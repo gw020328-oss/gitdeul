@@ -6,6 +6,10 @@
 (function () {
   const CFG = GD.CFG, U = GD.util, H = GD.hex, V = GD.vis, WL = V.WL;
   const W3 = GD.w3 = {};
+  /* 시험: index_gpu.html 로 열면 WebGPURenderer 로 그린다. 셰이더를 글(GLSL)로 고쳐 넣는 길(ShaderMaterial, onBeforeCompile)이
+     없어서, 하늘과 바람과 물은 노드(TSL)로 따로 적는다. GPU 가 false 이면 전과 똑같이 WebGLRenderer 로 돈다. */
+  const GPU = !!window.GD_GPU && !!THREE.WebGPURenderer, N = GPU ? THREE.TSL : null;
+  W3.gpu = GPU;
   const SQ3 = Math.sqrt(3), OUT = 2, BOT = -0.86;
   /* 색을 적는 세 가지 길 (three.js r152 부터 색 관리가 켜져 있다)
      C(r, g, b)  눈에 보이는 색(sRGB)을 0~1 로 적는다. 계산에 쓰는 선형 값으로 바꿔 준다.
@@ -15,17 +19,19 @@
   const HX = h => new THREE.Color(h);
   const LIN = h => new THREE.Color().setHex(h, THREE.LinearSRGBColorSpace);
   const LK = Math.PI;        // 빛의 세기: r155 부터 단위가 바뀌었다. 예전 숫자에 원주율을 곱해야 같은 밝기가 된다.
-  let R, S, cam, Q, sun, hemi, dome, ground, comp = null, water = null, waterMat = null, NM = null;
+  let R, S, cam, Q, sun, hemi, dome, ground, comp = null, pipe = null, water = null, waterMat = null, NM = null;
   const uTime = { value: 0 };
   // 하늘이 비치는 세기(envMapIntensity)는 r163 부터 재질에 envMap 을 직접 줘야 먹는다. 그래서 재질마다 W3.env 를 넣는다.
-  const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .9, envMap: W3.env, envMapIntensity: .55 }, o || {}));
+  const Std = GPU ? THREE.MeshStandardNodeMaterial : THREE.MeshStandardMaterial;
+  const mat = (c, o) => new Std(Object.assign({ color: c, roughness: .9, envMap: W3.env, envMapIntensity: .55 }, o || {}));
   W3.mat = mat; W3.C = C; W3.HX = HX; W3.LIN = LIN; W3.uTime = uTime; W3.env = null;
 
   /* ================= 처음 한 번 ================= */
   W3.init = function (canvas, quality) {
     Q = W3.Q = Object.assign({ id: quality }, CFG.quality[quality] || CFG.quality.mid);
     W3.canvas = canvas;
-    R = W3.R = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
+    if (GPU) { R = W3.R = new THREE.WebGPURenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance', forceWebGL: window.GD_GPU === 'gl2' }); }
+    else R = W3.R = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
     R.shadowMap.enabled = Q.shadow > 0; R.shadowMap.type = THREE.PCFShadowMap;      // PCFSoftShadowMap 은 r182 에서 없어졌다. PCFShadowMap 이 부드러운 그림자다.
     R.info.autoReset = false;
     R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .9; R.outputColorSpace = THREE.SRGBColorSpace;
@@ -34,9 +40,14 @@
     cam = W3.cam = new THREE.PerspectiveCamera(29, 1, .05, 90);
     W3.LAND = new THREE.Group(); W3.OBJ = new THREE.Group(); W3.FAR = new THREE.Group(); W3.ACT = new THREE.Group(); W3.OUTG = new THREE.Group();
     S.add(W3.LAND, W3.OBJ, W3.FAR, W3.ACT, W3.OUTG);
-    buildSky(); buildLights(); buildWaterTex(); buildSnow(); buildGeoms();
-    resize(); buildPost();
-    window.addEventListener('resize', resize);
+    const rest = () => {
+      buildSky(); buildLights(); buildWaterTex(); buildSnow(); buildGeoms();
+      resize(); buildPost();
+      window.addEventListener('resize', resize);
+    };
+    // WebGPURenderer 는 기기를 잡을 때까지 기다려야 그릴 수 있다. 그때는 약속(Promise)을 돌려준다.
+    if (GPU) return R.init().then(() => { W3.backend = R.backend.isWebGPUBackend ? 'webgpu' : 'webgl2'; rest(); buildFogNode(); });
+    rest();
   };
 
   function pixelRatio() {
@@ -69,7 +80,7 @@
     sky.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false })));
     const pm = new THREE.PMREMGenerator(R); S.environment = W3.env = pm.fromScene(sky, .03).texture; pm.dispose(); g.dispose();
     // 눈에 보이는 하늘: 낮은 해와 엷은 구름
-    const sm = new THREE.ShaderMaterial({
+    const sm = GPU ? skyNodeMaterial() : new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTime, sunDir: { value: sunDir }, uTint: { value: skyTint } },
       vertexShader: 'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 vDir;uniform vec3 sunDir;uniform vec3 uTint;uniform float uTime;
@@ -86,11 +97,52 @@
     });
     dome = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 20), sm); dome.renderOrder = -10; dome.frustumCulled = false; S.add(dome);
   }
+  /* WebGPURenderer 는 다 그린 뒤에 화면 전체에 톤 매핑을 건다. WebGL 쪽에서는 하늘과 안개가 톤 매핑을 거치지 않았다.
+     같은 색이 나오도록, 하늘과 안개의 색은 톤 매핑(ACES)을 거꾸로 푼 값으로 넣는다. 숫자는 three.js 의 ACESFilmicToneMapping 과 같다. */
+  const ACES_IN = new THREE.Matrix3().set(.59719, .35458, .04823, .07600, .90834, .01566, .02840, .13383, .83777);
+  const ACES_OUT = new THREE.Matrix3().set(1.60475, -.53108, -.07367, -.10208, 1.10813, -.00605, -.00327, -.07276, 1.07602);
+  const ACES_IN_I = ACES_IN.clone().invert(), ACES_OUT_I = ACES_OUT.clone().invert(), _v3 = new THREE.Vector3();
+  const unfit = y => { y = Math.min(Math.max(y, 0), .99); const A = 1 - .983729 * y, B = .0245786 - .432951 * y, Cc = -(.000090537 + .238081 * y); return (-B + Math.sqrt(B * B - 4 * A * Cc)) / (2 * A); };
+  function untone(col, exposure) {         // col: 화면에 나와야 할 선형 색. 톤 매핑을 지나면 그 색이 되는 값으로 바꾼다.
+    _v3.set(col.r, col.g, col.b).applyMatrix3(ACES_OUT_I); _v3.set(unfit(_v3.x), unfit(_v3.y), unfit(_v3.z)).applyMatrix3(ACES_IN_I).multiplyScalar(.6 / exposure);
+    return col.setRGB(Math.max(_v3.x, 0), Math.max(_v3.y, 0), Math.max(_v3.z, 0));
+  }
+  // 위의 하늘 셰이더를 노드로 옮긴 것
+  // 여러 재질이 함께 쓰는 값은 renderGroup 에 넣어야 한다. 안 넣으면 먼저 만든 재질에는 바뀐 값이 닿지 않았다(밤에 먼 산이 해 질 녘 안개 색으로 남음).
+  const shared = v => N.uniform(v).setGroup(N.renderGroup);
+  const tN = GPU ? shared(0) : null, exN = GPU ? shared(.9) : null;
+  let toneN = null, untoneN = null;       // 노드에서 쓰는 톤 매핑과 그것을 거꾸로 푸는 셈
+  if (GPU) {
+    const { Fn, uniform, clamp, max, sqrt, float } = N, mIn = uniform(ACES_IN), mOut = uniform(ACES_OUT), iIn = uniform(ACES_IN_I), iOut = uniform(ACES_OUT_I);
+    toneN = Fn(([x]) => { const v = mIn.mul(x.mul(exN.div(.6))), a = v.mul(v.add(.0245786)).sub(.000090537), b = v.mul(v.mul(.983729).add(.432951)).add(.238081); return clamp(mOut.mul(a.div(b)), 0, 1); });
+    untoneN = Fn(([c]) => {
+      const y = clamp(iOut.mul(c), 0, .99), A = y.mul(-.983729).add(1), B = y.mul(-.432951).add(.0245786), Cc = y.mul(.238081).add(.000090537).negate();
+      return max(iIn.mul(B.negate().add(sqrt(B.mul(B).sub(A.mul(Cc).mul(4)))).div(A.mul(2))), 0).mul(float(.6).div(exN));
+    });
+  }
+  function skyNodeMaterial() {
+    const { Fn, vec2, vec3, float, positionLocal, normalize, mix, smoothstep, pow, max, min, dot, fract, sin, floor, uniform, select } = N;
+    const uSun = uniform(sunDir), uTint = uniform(skyTint);
+    const h = Fn(([p]) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)));
+    const n = Fn(([p]) => { const i = floor(p), g = fract(p), f = g.mul(g).mul(float(3).sub(g.mul(2))); return mix(mix(h(i), h(i.add(vec2(1, 0))), f.x), mix(h(i.add(vec2(0, 1))), h(i.add(vec2(1, 1))), f.x), f.y); });
+    const fbm = Fn(([p]) => n(p).mul(.5).add(n(p.mul(2.03).add(7)).mul(.25)).add(n(p.mul(4.1).add(3)).mul(.15)).add(n(p.mul(8.3)).mul(.1)));
+    const col = Fn(() => {
+      const d = normalize(positionLocal), e = d.y, hor = vec3(.94, .86, .74), zen = vec3(.58, .72, .88), gnd = vec3(.93, .88, .79);
+      const base = select(e.greaterThan(0), mix(hor, zen, smoothstep(0, .5, e)), mix(hor, gnd, smoothstep(0, .3, e.negate())));
+      const s = max(dot(d, uSun), 0);
+      const lit = base.add(vec3(1, .72, .42).mul(pow(s, 8).mul(.3).add(pow(s, 400).mul(2))).mul(smoothstep(-.06, .03, e)));
+      const p = d.xz.div(max(e, 0).add(.14)).mul(1.1).add(vec2(tN.mul(.004), 0));
+      const cl = smoothstep(.5, .8, fbm(p)).mul(smoothstep(.015, .16, e));
+      const c = mix(lit, mix(vec3(1, .95, .88), vec3(1, .82, .66), pow(s, 2)), cl.mul(.8)).mul(uTint);
+      return untoneN(pow(min(c, vec3(1)), vec3(2.2)));
+    });
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }); m.colorNode = col(); return m;
+  }
   function buildLights() {
     hemi = new THREE.HemisphereLight(HX(0xc4d6ee), HX(0xe6caa4), .3 * LK); S.add(hemi);
     sun = new THREE.DirectionalLight(C(1, .79, .56), 2.3 * LK); S.add(sun); S.add(sun.target);
     if (Q.shadow) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.bias = -.0006; sun.shadow.normalBias = .014; }
-    ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), Q.shadow ? new THREE.ShadowMaterial({ color: HX(0x5a4634), opacity: .2, fog: false }) : new THREE.MeshBasicMaterial({ visible: false }));
+    ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), Q.shadow ? new THREE.ShadowMaterial({ color: HX(0x5a4634), opacity: GPU ? .3 : .2, fog: false }) : new THREE.MeshBasicMaterial({ visible: false }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = BOT; ground.receiveShadow = true; S.add(ground);
   }
 
@@ -107,7 +159,18 @@
   const _c = new THREE.Color();
   /* 안개 색: r128 은 안개 색을 바꾸지 않고 다 그린 화면 색에 바로 섞었다. r152 부터는 화면의 색 공간으로 바꾼 뒤에 섞는다.
      같은 색이 나오도록 한 번 더 선형으로 바꾼 값을 준다. */
-  const fogScreen = new THREE.Color();
+  const fogScreen = new THREE.Color(), fogGlow = new THREE.Color(), fogD = GPU ? N.uniform(.007).setGroup(N.renderGroup) : null;
+  // 현실감(WebGPU 쪽): 해가 있는 쪽의 안개는 햇빛에 물들고, 높은 곳일수록 안개가 옅다. 먼 산의 능선이 겹겹이 보인다.
+  function buildFogNode() {
+    const { Fn, vec4, float, output, positionView, positionWorld, cameraPosition, normalize, dot, max, pow, exp, mix, uniform } = N;
+    const uFog = shared(S.fog.color), uGlow = shared(fogGlow), uSun = shared(sunDir);
+    S.fogNode = Fn(() => {
+      const dep = positionView.z.negate(), thin = mix(float(.55), float(1), exp(max(positionWorld.y.sub(.25), 0).mul(-.4)));
+      const f = float(1).sub(exp(fogD.mul(fogD).mul(dep).mul(dep).negate())).mul(thin);
+      const s = pow(max(dot(normalize(positionWorld.sub(cameraPosition)), uSun), 0), 5);
+      return vec4(mix(output.rgb, mix(uFog, uGlow, s.mul(.75)), f), output.a);
+    })();
+  }
   W3.exposureMul = 1;
   W3.setTime = function (t) {
     let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
@@ -119,8 +182,14 @@
     sun.color.copy(C(sc[0], sc[1], sc[2])); sun.intensity = si * LK;
     hemi.intensity = L(a.hi, b.hi) * LK;
     const tn = L3(a.tint, b.tint); skyTint.set(tn[0], tn[1], tn[2]);
-    const fg = L3(a.fog, b.fog); S.fog.color.copy(fogScreen.copy(C(fg[0], fg[1], fg[2])).convertSRGBToLinear());
+    const fg = L3(a.fog, b.fog); fogScreen.copy(C(fg[0], fg[1], fg[2])).convertSRGBToLinear();
     R.toneMappingExposure = L(a.ex, b.ex) * W3.exposureMul;
+    if (GPU) {
+      exN.value = R.toneMappingExposure;
+      fogGlow.copy(C(Math.min(1, fg[0] * .55 + sc[0] * .6), Math.min(1, fg[1] * .55 + sc[1] * .6), Math.min(1, fg[2] * .55 + sc[2] * .6))).convertSRGBToLinear();
+      untone(fogGlow, R.toneMappingExposure); untone(fogScreen, R.toneMappingExposure);
+    }
+    S.fog.color.copy(fogScreen);
     const e = W3.extent || 5;
     sun.position.copy(sunDir).multiplyScalar(e * 3);
     if (Q.shadow) { const c = sun.shadow.camera; if (c.right !== e) { c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = .5; c.far = e * 6; c.updateProjectionMatrix(); } }
@@ -133,10 +202,24 @@
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1), q = (y * 128 + x) * 4; im.data[q] = 128 + dx * 420; im.data[q + 1] = 128 + dy * 420; im.data[q + 2] = 255; im.data[q + 3] = 255; }
     g.putImageData(im, 0, 0); NM = new THREE.CanvasTexture(k); NM.wrapS = NM.wrapT = THREE.MirroredRepeatWrapping; NM.repeat.set(1, 1);
     W3.NM2 = NM.clone(); W3.NM2.needsUpdate = true;
-    waterMat = new THREE.MeshStandardMaterial({ color: C(.3, .46, .54), roughness: .12, metalness: .55, envMap: W3.env, envMapIntensity: 1.25, transparent: true, opacity: .86, normalMap: NM, normalScale: new THREE.Vector2(.35, .35) });
-    waterMat.onBeforeCompile = sh => {     // 물결 무늬가 땅의 자리에 붙어 있도록 한다 (r152 부터 텍스처마다 좌표와 변환이 따로 있다)
+    waterMat = new Std({ color: C(.3, .46, .54), roughness: .12, metalness: .55, envMap: W3.env, envMapIntensity: 1.25, transparent: true, opacity: .86, normalMap: GPU ? null : NM, normalScale: new THREE.Vector2(.35, .35) });
+    if (GPU) { W3.nmOff = shared(NM.offset); waterMat.normalNode = N.normalMap(N.texture(NM, N.positionLocal.xz.mul(.95).add(W3.nmOff)), N.vec2(.35, .35)); }      // 물결 무늬가 땅의 자리에 붙어 있도록 한다
+    if (!GPU) waterMat.onBeforeCompile = sh => {     // 물결 무늬가 땅의 자리에 붙어 있도록 한다 (r152 부터 텍스처마다 좌표와 변환이 따로 있다)
       sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_NORMALMAP\nvNormalMapUv=(normalMapTransform*vec3(position.x*.95,position.z*.95,1.)).xy;\n#endif');
     };
+  }
+  // 높음 설정의 물 반사를 노드로 옮긴 것. WebGL 쪽과 같은 차례로 섞는다(톤 매핑하고 화면 색으로 바꾼 그림을 물빛과 섞음).
+  function mirrorNodeMaterial() {
+    const { vec2, float, texture, positionWorld, cameraPosition, normalize, max, pow, mix, clamp, uniform, sRGBTransferOETF } = N;
+    const refl = N.reflector({ resolutionScale: .5 }); refl.target.rotateX(-Math.PI / 2); refl.target.position.y = WL; S.add(refl.target);
+    const q = positionWorld.xz.mul(.95);
+    const a = texture(NM, q.add(vec2(tN.mul(.006), tN.mul(.004)))).xyz.mul(2).sub(1), b = texture(NM, q.mul(1.9).sub(vec2(tN.mul(.005), 0))).xyz.mul(2).sub(1);
+    refl.uvNode = refl.uvNode.add(a.xy.add(b.xy).mul(.5 * .017));
+    const V = normalize(cameraPosition.sub(positionWorld)), F = pow(float(1).sub(max(V.y, 0)), 4).mul(.97).add(.03);
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, fog: false });
+    m.colorNode = untoneN(mix(uniform(C(.3, .46, .54)), sRGBTransferOETF(toneN(refl.rgb)), clamp(F.mul(1.1).add(.22), 0, 1)));
+    m.opacityNode = mix(float(.6), float(.97), F);
+    return m;
   }
   function buildWater(tris) {
     if (water) { W3.LAND.remove(water); water.geometry.dispose(); water = null; }
@@ -167,7 +250,7 @@
       const p = new Float32Array(tris.length), nr = new Float32Array(tris.length), uv = new Float32Array(tris.length / 3 * 2);
       for (let i = 0, j = 0; i < tris.length; i += 3, j += 2) { p[i] = tris[i]; p[i + 1] = WL; p[i + 2] = tris[i + 2]; nr[i + 1] = 1; uv[j] = tris[i]; uv[j + 1] = tris[i + 2]; }
       g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      water = new THREE.Mesh(g, waterMat); water.receiveShadow = true;
+      water = new THREE.Mesh(g, GPU && Q.mirror ? (W3.mirrorMat || (W3.mirrorMat = mirrorNodeMaterial())) : waterMat); water.receiveShadow = true;
     }
     water.renderOrder = 2; W3.LAND.add(water);
   }
@@ -179,7 +262,13 @@
     for (let i = 0; i < SNOW.n * 3; i++) SNOW.seed[i] = r();
     g.setAttribute('position', new THREE.BufferAttribute(a, 3)); SNOW.g = g;
     const k = document.createElement('canvas'); k.width = k.height = 32; const c = k.getContext('2d'), gr = c.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32);
-    SNOW.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: .023, map: new THREE.CanvasTexture(k), transparent: true, opacity: .85, depthWrite: false, sizeAttenuation: true })); SNOW.pts.frustumCulled = false; S.add(SNOW.pts);
+    const par = { size: .023, map: new THREE.CanvasTexture(k), transparent: true, opacity: .85, depthWrite: false, sizeAttenuation: true };
+    if (GPU) {       // WebGPU 의 점은 늘 1화소라서, 작은 판(Sprite)을 눈송이 수만큼 한 번에 그린다
+      const at = new THREE.InstancedBufferAttribute(a, 3); at.setUsage(THREE.DynamicDrawUsage); SNOW.g = { attributes: { position: at } };
+      const m = new THREE.PointsNodeMaterial(par); m.positionNode = N.instancedDynamicBufferAttribute(at);
+      SNOW.pts = new THREE.Sprite(m); SNOW.pts.count = SNOW.n;
+    } else SNOW.pts = new THREE.Points(g, new THREE.PointsMaterial(par));
+    SNOW.pts.frustumCulled = false; S.add(SNOW.pts);
   }
   function snowFrame(t, cx, cy, cz) {
     const p = SNOW.g.attributes.position.array, bx = SNOW.box[0], by = SNOW.box[1], bz = SNOW.box[2], m = (v, b) => ((v % b) + b) % b - b / 2;
@@ -192,7 +281,18 @@
      높음 설정의 번짐과 색 보정, 물 반사는 '이미 톤 매핑된 그림' 위에서 맞춘 것이라, 같은 화면을 지키려고 예전 차례를 그대로 둔다.
      three.js 가 XR 용 그림판에만 켜 주는 길(isXRRenderTarget)을 빌린다. 공식으로 열어 둔 설정이 아니므로 판을 올릴 때 다시 확인한다. */
   function legacyTarget(rt) { rt.isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace; }
+  // 높음 설정의 후처리를 노드로 옮긴 것. 차례는 WebGL 쪽과 같다: 톤 매핑한 그림 위에 번짐을 더하고 색을 보정한다.
+  function buildPostNode() {
+    const { pass, renderOutput, Fn, vec2, vec3, vec4, float, min, mix, dot, distance, smoothstep, screenUV } = N;
+    pipe = new THREE.RenderPipeline(R); pipe.outputColorTransform = false;
+    const seen = renderOutput(pass(S, cam)), glow = THREE.bloom(seen, .0768, .7, .9);      // 번짐의 세기는 r128 의 .16 x .48 과 같다
+    pipe.outputNode = Fn(() => {
+      const c = min(seen.rgb.add(glow.rgb), vec3(1)).mul(vec3(1.035, 1, .95)).mul(.95).add(.035), l = dot(c, vec3(.3, .59, .11));
+      return vec4(mix(vec3(l), c, 1.08).mul(mix(float(1), float(.87), smoothstep(.4, .9, distance(screenUV, vec2(.5, .48))))), 1);
+    })();
+  }
   function buildPost() {
+    if (GPU) { if (Q.post) buildPostNode(); return; }
     if (!Q.post || !THREE.EffectComposer || !THREE.UnrealBloomPass) return;
     const w = window.innerWidth * W3.dpr, h = window.innerHeight * W3.dpr;
     comp = new THREE.EffectComposer(R, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
@@ -254,7 +354,14 @@
     const edge = {}; const E = (p, q) => { const key = p < q ? p + '_' + q : q + '_' + p; edge[key] = edge[key] ? 0 : [p, q]; };
     for (let i = 0; i < inIdx.length; i += 3) { E(inIdx[i], inIdx[i + 1]); E(inIdx[i + 1], inIdx[i + 2]); E(inIdx[i + 2], inIdx[i]); }
     T.rim = Object.keys(edge).filter(k2 => edge[k2]).map(k2 => edge[k2]);
-    if (!terrMat) { terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, envMap: W3.env, envMapIntensity: .35, normalMap: W3.NM2, normalScale: new THREE.Vector2(.4, .4) }); skirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, envMap: W3.env, envMapIntensity: .2 }); }
+    if (!terrMat) { terrMat = new Std({ vertexColors: true, roughness: .96, envMap: W3.env, envMapIntensity: .35, normalMap: W3.NM2, normalScale: new THREE.Vector2(.4, .4) }); skirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, envMap: W3.env, envMapIntensity: .2 }); }
+    if (GPU && !terrMat.colorNode) {       // 현실감: 흙의 얼룩(크고 작은 잡음 셋)과 물 높이 가까이의 젖은 흙(어둡고 매끈함)
+      const { vec3, float, positionWorld, mx_noise_float, smoothstep, mix } = N, pw = positionWorld;
+      const blot = mx_noise_float(pw.mul(1.7)).mul(.1).add(mx_noise_float(pw.mul(7)).mul(.06)).add(mx_noise_float(pw.mul(31)).mul(.035)).add(1);
+      const wet = float(1).sub(smoothstep(WL - .005, WL + .07, pw.y));
+      terrMat.colorNode = vec3(blot.mul(mix(float(1), float(.58), wet)));
+      terrMat.roughnessNode = mix(float(.96), float(.35), wet.mul(.85));
+    }
     for (const m of [inner, outer]) if (m) { W3.LAND.remove(m); m.geometry.dispose(); }
     const mk = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', T.pos); g.setAttribute('color', T.col); g.setAttribute('normal', T.nor); g.setAttribute('uv', T.uv); g.setIndex(idx); const m = new THREE.Mesh(g, terrMat); m.receiveShadow = true; m.castShadow = Q.id === 'high'; m.frustumCulled = false; W3.LAND.add(m); return m; };
     inner = mk(inIdx); outer = mk(outIdx);
@@ -333,6 +440,17 @@
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
   const G = {}, LAYER = {};
   function sway(m, amp, useY) {
+    if (GPU) {       // 같은 흔들림을 노드로 적는다. positionLocal 은 풀 한 포기를 제자리에 놓은 뒤의 자리다.
+      const { Fn, vec3, float, positionLocal, positionGeometry, sin, cos } = N;
+      m.positionNode = Fn(() => {
+        const p = positionLocal, ph = p.x.mul(2.6).add(p.z.mul(1.9)), kk = useY ? positionGeometry.y : float(1);
+        const dx = sin(tN.mul(1.1).add(ph)).add(sin(tN.mul(2.3).add(ph.mul(1.7))).mul(.3)).mul(amp).mul(kk), dz = cos(tN.mul(.9).add(ph)).mul(amp * .5).mul(kk);
+        return p.add(vec3(dx, 0, dz));
+      })();
+      // 현실감: 밑동은 어둡고 끝은 밝게. 포기 사이에 빛이 덜 드는 것을 흉내 낸다.
+      if (useY) m.colorNode = vec3(N.mix(float(.42), float(1.15), N.smoothstep(0, .85, positionGeometry.y)));
+      return m;
+    }
     m.onBeforeCompile = sh => {
       sh.uniforms.uTime = uTime; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <project_vertex>',
         'vec4 mvPosition=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nmvPosition=instanceMatrix*mvPosition;float ph=instanceMatrix[3].x*2.6+instanceMatrix[3].z*1.9;float kk=' + (useY ? 'position.y' : '1.0') + ';mvPosition.x+=(sin(uTime*1.1+ph)+.3*sin(uTime*2.3+ph*1.7))*' + amp.toFixed(4) + '*kk;mvPosition.z+=cos(uTime*.9+ph)*' + (amp * .5).toFixed(4) + '*kk;\n#endif\nmvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;');
@@ -407,11 +525,28 @@
     for (let i = 0; i < 12; i++) { const dx = (r() * 2 - 1) * H.R * .866, dz = (r() * 2 - 1) * H.R; if (H.atK(c[0] + dx / k, c[1] + dz / k) === key) return [c[0] + dx, c[1] + dz]; }
     return c;
   }
+  /* 걸어서 못 지나가는 것. 나무 줄기는 TREES, 바위와 마을 집은 COLL(칸마다 [x, z, 반지름]), 집과 비닐하우스는 W3.solids(네모).
+     W3.pushOut 은 그 안으로 들어간 자리를 가장 가까운 바깥으로 밀어낸다. 걷는 쪽에서는 벽을 타고 미끄러지는 것처럼 된다. */
+  const COLL = {}; W3.solids = [];
+  W3.pushOut = function (x, z, pr) {
+    for (let pass = 0; pass < 2; pass++) {
+      const key = H.atK(x, z), ks = [key].concat(H.neighbors(key));
+      for (const k of ks) {
+        for (const t of TREES[k] || []) { const r = .075 + pr, dx = x - (t[0]), dz = z - (t[1]), d = Math.hypot(dx, dz); if (d < r) { const q = d > 1e-5 ? r / d : 1; x = t[0] + (d > 1e-5 ? dx * q : r); z = t[1] + dz * q; } }
+        for (const t of COLL[k] || []) { const r = t[2] + pr, dx = x - t[0], dz = z - t[1], d = Math.hypot(dx, dz); if (d < r) { const q = d > 1e-5 ? r / d : 1; x = t[0] + (d > 1e-5 ? dx * q : r); z = t[1] + dz * q; } }
+      }
+      for (const b of W3.solids) {
+        const dx = x - b.x, dz = z - b.z, ca = Math.cos(b.a), sa = Math.sin(b.a); let lx = dx * ca - dz * sa, lz = dx * sa + dz * ca; const ex = b.hw + pr - Math.abs(lx), ez = b.hd + pr - Math.abs(lz);
+        if (ex > 0 && ez > 0) { if (ex < ez) lx = (lx < 0 ? -1 : 1) * (b.hw + pr); else lz = (lz < 0 ? -1 : 1) * (b.hd + pr); x = b.x + lx * ca + lz * sa; z = b.z - lx * sa + lz * ca; }
+      }
+    }
+    return [x, z];
+  };
   const TREES = {};          // 칸마다 나무가 선 자리와 높이. 나무 위에 앉는 이웃이 쓴다.
   W3.trees = key => TREES[key] || [];
   function genCell(key, outVeg) {
     const Z = GD.S.z[T.zone], z = GD.zone(T.zone), b = bag(), tile = Z.tiles[key], v = visOf(Z, key), veg = outVeg || v.veg, snowy = !!z.cfg.snow;
-    const trees = []; if (!outVeg) TREES[key] = trees;
+    const trees = []; if (!outVeg) { TREES[key] = trees; COLL[key] = []; }
     const r = U.rng(U.hashStr(key) * 31 + 5), d = Q.veg, bl = d >= 1 ? 5 : d >= .6 ? 4 : 3, c = H.centerK(key);
     const clump = (px, pz, col, tiltMax, hMin, hVar, layer) => { const h = W3.sample(px, pz); if (h < WL + .012) return; for (let k = 0; k < bl; k++) { mk2(px + (r() - .5) * .02, h - .004, pz + (r() - .5) * .02, .1 + r() * tiltMax, r() * 6.28, .0034, hMin + r() * hVar, .0034); put(b, layer, col); } };
     if (veg === 'stubble' || veg === 'crop') {
@@ -446,9 +581,10 @@
       for (let a = 0; a < Math.round(50 * d); a++) { const p = rndIn(key, r); clump(p[0], p[1], C(.36 + r() * .1, .55 + r() * .1, .24), .6, .04, .06, 'grass'); }
     } else if (veg === 'pebble' || veg === 'boulder') {
       const big = veg === 'boulder', n = big ? 5 : Math.round(12 * d);
-      for (let a = 0; a < n; a++) { const p = rndIn(key, r, big ? .25 : .08), s = big ? .12 + r() * .14 : .02 + r() * .035, h = W3.sample(p[0], p[1]); mk(p[0], h + s * .25, p[1], r() * 3, r() * 3, r() * 3, s * 1.3, s * (big ? 1.1 : .7), s); const t = .46 + r() * .16; put(b, 'rock', C(t, t * .97, t * .92)); }
-    } else if (veg === 'hut') {
-      for (let a = 0; a < 3; a++) { const p = rndIn(key, r, .35), h = W3.sample(p[0], p[1]) - .01, ry = r() * 3, s = .9 + r() * .3; mk(p[0], h, p[1], 0, ry, 0, .16 * s, .1 * s, .12 * s); put(b, 'box', C(.92, .88, .8)); mk(p[0], h + .1 * s, p[1], 0, ry, 0, .15 * s, .08 * s, .12 * s); put(b, 'roof', C(.5 + r() * .2, .32, .26)); }
+      for (let a = 0; a < n; a++) { const p = rndIn(key, r, big ? .25 : .08), s = big ? .12 + r() * .14 : .02 + r() * .035, h = W3.sample(p[0], p[1]); mk(p[0], h + s * .25, p[1], r() * 3, r() * 3, r() * 3, s * 1.3, s * (big ? 1.1 : .7), s); if (big && !outVeg) COLL[key].push([p[0], p[1], s * 1.05]); const t = .46 + r() * .16; put(b, 'rock', C(t, t * .97, t * .92)); }
+    } else if (veg === 'hut') {      // 마을: 한 칸에 작은 집 둘. 벽 2.0 x 1.5m, 처마 2.0m, 지붕 끝 2.9m
+      const ax = r() * 3.14;
+      for (const sg of [-1, 1]) { const px = c[0] + Math.cos(ax) * sg * .27, pz = c[1] + Math.sin(ax) * sg * .27, h = W3.sample(px, pz) - .01, ry = ax + (r() - .5) * .5, s = .92 + r() * .16; mk(px, h, pz, 0, ry, 0, .74 * s, .74 * s, .56 * s); put(b, 'box', C(.92, .88, .8)); mk(px, h + .74 * s, pz, 0, ry, 0, .7 * s, .33 * s, .56 * s); put(b, 'roof', C(.5 + r() * .2, .32, .26)); if (!outVeg) COLL[key].push([px, pz, .36 * s]); }
     } else if (veg === 'weir') {
       for (let a = -3; a <= 3; a++) { mk(c[0] + a * .14, Math.min(W3.sample(c[0] + a * .14, c[1]), WL) - .04, c[1], 0, 0, 0, .13, .12, .1); put(b, 'box', C(.62, .62, .6)); }
     }
@@ -475,7 +611,7 @@
   function refreshVeg(keys) {
     const Z = GD.S.z[T.zone];
     if (!keys) {
-      for (const k in VEG) delete VEG[k]; for (const k in TREES) delete TREES[k]; keys = Object.keys(Z.tiles);
+      for (const k in VEG) delete VEG[k]; for (const k in TREES) delete TREES[k]; for (const k in COLL) delete COLL[k]; keys = Object.keys(Z.tiles);
       // 구역 바깥 두 겹: 걸을 때 구역이 풍경과 이어져 보이도록 풀이나 나무를 세운다
       const ov = GD.zone(T.zone).cfg.outVeg, bags = [];
       if (ov) T.cells.forEach((k, i) => { if (!T.inZone[i]) bags.push(genCell(k, ov)); });
@@ -507,8 +643,28 @@
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMap: W3.env, envMapIntensity: .3 })); m.receiveShadow = true; W3.FAR.add(m);
     const r = U.rng(123), mh1 = mat(snowy ? C(.52, .53, .5) : C(.36, .46, .34), { roughness: 1, envMapIntensity: .2 }), mh2 = mat(snowy ? C(.58, .64, .72) : C(.46, .56, .6), { roughness: 1, envMapIntensity: .2 });
+    if (GPU) {       // 현실감: 둥근 덩어리 대신 능선이 있는 산을 두 겹 두른다
+      const ridge = (r0, r1, hMax, seed, lo, hi) => {
+        const SEG = 200, ROW = 8, pos = [], col = [], idx = [], ph = seed * 13.7;
+        for (let j = 0; j <= ROW; j++) for (let i = 0; i <= SEG; i++) {
+          const t = j / ROW, a = i / SEG * 6.2832, ca = Math.cos(a), sa = Math.sin(a), nx = ca * 2.4 + ph, nz = sa * 2.4 + ph;
+          const Hh = hMax * (.2 + .8 * U.fbm(nx, nz)) * (.7 + .6 * U.fbm(nx * 3.3 + 9, nz * 3.3)), k = sea ? U.sstep(.05, .4, ca) : 1, rad = r0 + (r1 - r0) * t;
+          pos.push(ca * rad, (Hh * Math.pow(Math.sin(t * Math.PI / 2), 1.5) + (U.fbm(ca * rad * .4 + 3, sa * rad * .4) - .5) * hMax * .22 * t) * k - .45, sa * rad);
+          const m = U.sstep(.35, .95, t * (.8 + .4 * U.fbm(nx * 5, nz * 5))), q = .88 + .24 * U.vnoise(a * 60, j * 3.1);
+          _c.setRGB((lo[0] + (hi[0] - lo[0]) * m) * q, (lo[1] + (hi[1] - lo[1]) * m) * q, (lo[2] + (hi[2] - lo[2]) * m) * q).convertSRGBToLinear(); col.push(_c.r, _c.g, _c.b);
+        }
+        for (let j = 0; j < ROW; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1; idx.push(a, b, c, b, c + 1, c); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+        const nr = g.attributes.normal; let up = 0; for (let i = 0; i < nr.count; i += 37) up += nr.getY(i); if (up < 0) for (let i = 0; i < nr.count; i++) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));      // 법선이 하늘 쪽을 보게 한다
+        W3.FAR.add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0, side: THREE.DoubleSide })));      // 하늘 비침은 낮의 하늘로 굳어 있어서 밤에 산이 붉게 떴다. 해와 하늘빛만 받게 한다.
+      };
+      ridge(12.5, 21, 1.5, 3, snowy ? [.62, .58, .44] : (z.cfg.farColor || [.44, .54, .32]), snowy ? [.8, .8, .78] : [.4, .5, .36]);
+      ridge(21, 33, 3.6, 1, snowy ? [.5, .5, .46] : [.34, .44, .31], snowy ? [.84, .86, .9] : [.5, .56, .44]);
+      ridge(37, 54, 8.5, 2, snowy ? [.56, .6, .66] : [.42, .52, .52], snowy ? [.88, .9, .94] : [.58, .64, .66]);
+    } else {
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * .3, d = 26 + r() * 6, h = new THREE.Mesh(G.sph, mh1); if (sea && Math.cos(a) < .15) continue; h.position.set(Math.cos(a) * d, -.4, Math.sin(a) * d); h.scale.set(7 + r() * 6, 1.2 + r() * 1.5, 5 + r() * 4); h.rotation.y = r() * 3; W3.FAR.add(h); }
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r() * .3, d = 39 + r() * 9, h = new THREE.Mesh(G.sph, mh2); if (sea && Math.cos(a) < .15) continue; h.position.set(Math.cos(a) * d, -.5, Math.sin(a) * d); h.scale.set(10 + r() * 8, 3 + r() * 4, 7 + r() * 5); h.rotation.y = r() * 3; W3.FAR.add(h); }
+    }
     const b = bag();
     for (let i = 0; i < Q.far; i++) { const a = r() * 6.283, d = rIn + 2.5 + r() * 22, x = Math.cos(a) * d, zz = Math.sin(a) * d, s = 1 + r() * .9; if (sea && x < 3) continue; pine(b, x, zz, s, r, 0, true, snowy); }
     fill('far', [b], W3.FAR);
@@ -543,17 +699,25 @@
     S.fog.density = walk ? .028 : .007;
   };
   W3.render = function (dt) {
-    uTime.value += dt;
+    uTime.value += dt; if (tN) { tN.value = uTime.value; fogD.value = S.fog.density; }
     if (NM) { NM.offset.x += dt * .004; NM.offset.y += dt * .0025; }
     if (SNOW.pts.visible) snowFrame(uTime.value, cam.position.x, Math.max(cam.position.y, 1.2), cam.position.z);
     dome.position.copy(cam.position);
     R.info.reset();              // 그리기 횟수를 한 장면 단위로 센다(그림자, 반사, 후처리까지 더해서)
-    if (comp) comp.render(); else R.render(S, cam);
+    if (comp) comp.render(); else if (pipe) pipe.render(); else R.render(S, cam);
   };
-  W3.stats = function () { return { calls: R.info.render.calls, tris: R.info.render.triangles, geoms: R.info.memory.geometries, tex: R.info.memory.textures, dpr: W3.dpr, quality: Q.id }; };
+  W3.stats = function () { const i = R.info.render, m = R.info.memory || {}; return { calls: GPU ? i.drawCalls : i.calls, tris: i.triangles, geoms: m.geometries || 0, tex: m.textures || 0, dpr: W3.dpr, quality: Q.id, renderer: GPU ? W3.backend : 'webgl' }; };
   // 초당 장면 수를 재는 데 쓴다: 장면을 n번 그리고 한 장에 걸린 시간(ms)을 돌려준다
+  // 그릴 때마다 그래픽 카드가 일을 마치기를 기다린다. WebGPU 는 기다리는 일이 약속(Promise)이라 결과도 약속으로 돌려준다.
   W3.bench = function (n) {
-    const gl = R.getContext(), px = new Uint8Array(4), one = () => { if (comp) comp.render(); else R.render(S, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    if (GPU && W3.backend === 'webgpu') return (async () => {
+      // 그림자와 빛은 장면 번호가 바뀔 때만 새로 고쳐진다. 재는 동안에도 실제 한 장면처럼 새로 고치게 번호를 넘긴다.
+      const one = async () => { R._nodes.nodeFrame.update(); if (pipe) pipe.render(); else R.render(S, cam); await R.backend.device.queue.onSubmittedWorkDone(); };
+      for (let i = 0; i < 3; i++) await one();
+      const t0 = performance.now(); for (let i = 0; i < n; i++) await one();
+      const ms = (performance.now() - t0) / n; R.info.reset(); await one(); return ms;
+    })();
+    const gl = GPU ? R.backend.gl : R.getContext(), px = new Uint8Array(4), one = () => { if (GPU) R._nodes.nodeFrame.update(); if (comp) comp.render(); else if (pipe) pipe.render(); else R.render(S, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     for (let i = 0; i < 3; i++) one();
     const t0 = performance.now(); for (let i = 0; i < n; i++) one();
     const ms = (performance.now() - t0) / n; R.info.reset(); one();     // 숫자 판에는 마지막 한 장면만 남긴다

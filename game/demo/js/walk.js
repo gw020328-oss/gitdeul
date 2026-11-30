@@ -9,20 +9,24 @@
   const active = () => GD.view && GD.view.mode === 'walk' && GD.view.tw >= 1 && !GD.ui.modalOpen() && GD.S.started;
 
   /* ---------- 서는 자리 ---------- */
-  function canStand(x, z) {
-    if (!W3.inZone(x, z) || W3.sample(x, z) < WL - .16) return false;
-    const k = H.atK(x, z), t = GD.S.z[W3.T.zone].tiles[k];
-    if (t === 'house' || t === 'greenhouse' || t === 'pavilion') { const c = H.centerK(k); if (Math.hypot(x - c[0], z - c[1]) < H.R * .62) return false; }
-    return true;
+  /* 구역 밖과 깊은 물(무릎 위, 0.45m 넘게)에는 서지 못한다. 연못, 냇가의 깊은 물, 바다가 그렇다.
+     여울, 갯골, 물 댄 논처럼 얕은 물은 걸을 수 있고 깊을수록 느려진다. 갯벌과 습지도 조금 느리다.
+     집, 비닐하우스, 나무 줄기, 바위, 마을 집은 W3.pushOut 이 막는다. 부딪히면 벽을 따라 미끄러진다. */
+  const DEEP = .165, BODY = .085;      // 못 들어가는 물 깊이(0.45m), 몸의 반지름(0.23m)
+  function canStand(x, z) { return W3.inZone(x, z) && W3.sample(x, z) >= WL - DEEP; }
+  function clear(x, z) { const p = W3.pushOut(x, z, BODY); return Math.hypot(p[0] - x, p[1] - z) < 1e-4; }
+  function pace(x, z) {
+    const depth = WL - W3.sample(x, z), t = W3.tileAt(x, z);
+    return (depth > .01 ? 1 - .5 * Math.min(1, depth / DEEP) : 1) * (t === 'mud' ? .72 : t === 'marsh' || t === 'mixed' ? .86 : 1);
   }
   WK.toSpawn = function () {
     const z = GD.zone(GD.S.zone), Z = GD.S.z[z.id]; let best = null, bd = 1e9;
     const want = H.centerK(z.cfg.spawn || '0,0');
-    for (const k in Z.tiles) { const c = H.centerK(k); if (!canStand(c[0], c[1]) || W3.sample(c[0], c[1]) < WL + .01) continue; const d = Math.hypot(c[0] - want[0], c[1] - want[1]); if (d < bd) { bd = d; best = c; } }
+    for (const k in Z.tiles) { const c = H.centerK(k); if (!canStand(c[0], c[1]) || !clear(c[0], c[1]) || W3.sample(c[0], c[1]) < WL + .01) continue; const d = Math.hypot(c[0] - want[0], c[1] - want[1]); if (d < bd) { bd = d; best = c; } }
     best = best || want; WK.pos.x = best[0]; WK.pos.z = best[1];
     WK.yaw = Math.atan2(WK.pos.x, WK.pos.z); WK.pitch = -.04; WK.eyeY = Math.max(W3.sample(WK.pos.x, WK.pos.z), WL) + Wk.eye;
   };
-  WK.ensure = function () { if (!canStand(WK.pos.x, WK.pos.z)) WK.toSpawn(); };
+  WK.ensure = function () { if (!canStand(WK.pos.x, WK.pos.z)) WK.toSpawn(); else if (!clear(WK.pos.x, WK.pos.z)) { const p = W3.pushOut(WK.pos.x, WK.pos.z, BODY); if (canStand(p[0], p[1])) { WK.pos.x = p[0]; WK.pos.z = p[1]; } else WK.toSpawn(); } };
 
   /* ---------- 시점 ---------- */
   const look = (dx, dy) => { const k = .0026 * (GD.S.settings.look || 1); WK.yaw -= dx * k; WK.pitch = Math.max(-1.1, Math.min(1.1, WK.pitch - dy * k)); };
@@ -58,8 +62,8 @@
       WK.fast = !!(keys.ShiftLeft || keys.ShiftRight);
       if (f || sd) {
         if (WK.sit) WK.setSit(false);
-        const dx = -Math.sin(WK.yaw) * f + Math.cos(WK.yaw) * sd, dz = -Math.cos(WK.yaw) * f - Math.sin(WK.yaw) * sd, l = Math.hypot(dx, dz), sp = (WK.fast ? Wk.run : Wk.speed) * dt;
-        const tryMove = (nx, nz) => { if (!canStand(nx, nz)) return false; for (const a of GD.actors.list) { if (a.gone || a.move === 'hover' || a.move === 'swim' || a.move === 'plant' || a.state === 'fly' || a.state === 'land') continue; const d1 = Math.hypot(a.x - nx, a.z - nz); if (d1 < .34 && d1 < Math.hypot(a.x - pos.x, a.z - pos.z)) return false; } pos.x = nx; pos.z = nz; return true; };
+        const dx = -Math.sin(WK.yaw) * f + Math.cos(WK.yaw) * sd, dz = -Math.cos(WK.yaw) * f - Math.sin(WK.yaw) * sd, l = Math.hypot(dx, dz), sp = (WK.fast ? Wk.run : Wk.speed) * dt * pace(pos.x, pos.z);
+        const tryMove = (nx, nz) => { const q = W3.pushOut(nx, nz, BODY); nx = q[0]; nz = q[1]; if (!canStand(nx, nz) || Math.hypot(nx - pos.x, nz - pos.z) < sp * .05) return false; for (const a of GD.actors.list) { if (a.gone || a.move === 'hover' || a.move === 'swim' || a.move === 'plant' || a.state === 'fly' || a.state === 'land') continue; const d1 = Math.hypot(a.x - nx, a.z - nz); if (d1 < .34 && d1 < Math.hypot(a.x - pos.x, a.z - pos.z)) return false; } pos.x = nx; pos.z = nz; return true; };
         if (tryMove(pos.x + dx / l * sp, pos.z + dz / l * sp) || tryMove(pos.x + dx / l * sp, pos.z) || tryMove(pos.x, pos.z + dz / l * sp)) { mv = true; WK.bob += dt * (WK.fast ? 11 : 7); }
       }
     }
