@@ -86,6 +86,7 @@
   /* ---------- AI 패널 ---------- */
   function aiPanel() {
     const s = S(), zid = s.zone, z = GD.zone(zid), Z = s.z[zid], n = RL.counts(zid), unk = RL.unknown(zid, n);
+    const hdTag = document.querySelector('#ai .hd .tag'); if (hdTag) hdTag.outerHTML = zoneBasis(zid);
     $('aisays').textContent = '고민: ' + (z.dilemma || '') + ' · 이 구역의 AI는 ' + ({ count: '무엇을 몇 칸 바꿀지까지 말해 줘요', lack: '무엇이 모자란지만 말해 줘요', unknown: '어려운 발길은 아직 모른다고 말해요', conflict: '알려 주지만 다 들어줄 수는 없어요' }[z.aiDetail] || '');
     if (!selSp || GD.SP[selSp].zone !== zid) selSp = null;
     let h = '';
