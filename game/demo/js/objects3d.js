@@ -18,8 +18,8 @@
       trash: mat(C(.17, .18, .2), { roughness: .5, flatShading: true }), print: mat(C(.25, .2, .16), { roughness: 1 }), white: mat(C(.95, .95, .93), { roughness: .8 }),
       pot: mat(C(.26, .17, .12), { roughness: .35, envMapIntensity: .9 }), green: mat(C(.4, .5, .3), { roughness: 1 }), net: mat(C(.42, .5, .55), { roughness: .8 }),
       glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.35, .5) }),
-      hint: new THREE.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: .0, depthWrite: false, fog: false }),
-      ring: new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: .75, depthWrite: false, fog: false, side: THREE.DoubleSide })
+      hint: new THREE.MeshBasicMaterial({ color: W3.LIN(0xfff2c4), transparent: true, opacity: .0, depthWrite: false, fog: false }),
+      ring: new THREE.MeshBasicMaterial({ color: W3.LIN(0xfff6d8), transparent: true, opacity: .75, depthWrite: false, fog: false, side: THREE.DoubleSide })
     };
     G.post = new THREE.CylinderGeometry(1, 1, 1, 6); G.post.translate(0, .5, 0);
     G.gh = new THREE.CylinderGeometry(.17, .17, .74, 14, 1, false, 0, Math.PI); G.gh.rotateZ(Math.PI / 2); G.gh.rotateY(Math.PI / 2);
@@ -97,7 +97,7 @@
     g.fillStyle = '#3d3a32'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 44; g.font = '600 ' + fs + 'px "Apple SD Gothic Neo","Noto Sans KR",sans-serif';
     while (g.measureText(text).width > 228 && fs > 18) { fs -= 2; g.font = '600 ' + fs + 'px "Apple SD Gothic Neo","Noto Sans KR",sans-serif'; }
     g.fillText(text, 128, 50);
-    const t = new THREE.CanvasTexture(k); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; texCache[text] = t; return t;
+    const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache[text] = t; return t;
   }
   function namePost(key, name) {          // 깃든 자리의 이름 팻말
     const c = H.centerK(key), x = c[0] + H.R * .42, z = c[1] + H.R * .42, g = groupAt(x, z, -.6);
@@ -152,6 +152,6 @@
       if (g.userData.ring) { g.userData.ring.scale.setScalar(1 + .12 * Math.sin(t * 2.4 + i)); }
     }
   };
-  W3.showHover = function (key, ok) { if (!W3.hover) return; if (!key) { W3.hover.visible = false; return; } const c = H.centerK(key); W3.hover.position.set(c[0], .2, c[1]); W3.hover.visible = true; W3.hover.children[0].material.color.set(ok === false ? 0xffb4a0 : 0xffffff); };
+  W3.showHover = function (key, ok) { if (!W3.hover) return; if (!key) { W3.hover.visible = false; return; } const c = H.centerK(key); W3.hover.position.set(c[0], .2, c[1]); W3.hover.visible = true; W3.hover.children[0].material.color.copy(W3.LIN(ok === false ? 0xffb4a0 : 0xffffff)); };
   W3.initObjects = init;
 })();

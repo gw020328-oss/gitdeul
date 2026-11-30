@@ -23,8 +23,8 @@
     const u16 = dec(D.uv, Uint16Array), uv = new Float32Array(u16.length); for (let i = 0; i < u16.length; i++) uv[i] = u16[i] / 65535; g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(new THREE.BufferAttribute(dec(D.idx, Uint16Array), 1));
     g.morphAttributes.position = ks.map(k => fp(P[k])); g.morphAttributes.normal = ks.map(k => fn(P[k]));
-    const m = new THREE.MeshStandardMaterial({ morphTargets: true, morphNormals: true, roughness: .72, envMapIntensity: .4 });
-    loads.push(new Promise(res => new THREE.TextureLoader().load(D.tex, t => { t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; m.map = t; m.needsUpdate = true; res(); }, undefined, () => res())));
+    const m = new THREE.MeshStandardMaterial({ roughness: .72, envMap: W3.env, envMapIntensity: .4 });
+    loads.push(new Promise(res => new THREE.TextureLoader().load(D.tex, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.needsUpdate = true; res(); }, undefined, () => res())));
     return (MESHY[name] = { geo: g, mat: m, n: ks.length });
   }
   A.preload = function () {

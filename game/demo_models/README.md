@@ -134,7 +134,7 @@ m.update(dt, t, "idle");     // mode: idle, feed, alert, move, rest, 그리고 �
 
 ## 미리보기
 
-`preview.html`을 브라우저로 직접 열면 된다(서버 없이 된다). 인터넷에 연결되어 있어야 three.js를 불러온다.
+`preview.html`을 브라우저로 직접 열면 된다(서버 없이 된다). 인터넷에 연결되어 있어야 three.js를 불러온다. 미리보기는 three.js r128로 돌고, 데모는 r187로 돈다. `simple_models.js`는 두 판에서 같은 색이 나오게 돼 있다.
 
 - 윗줄 버튼: 보기(옆, 위, 비스듬), 움직임, 풀의 자람, 실제 크기.
 - 주소 끝에 `#` 다음에 쓸 수 있는 말: `top`, `iso`, `feed`, `alert`, `move`, `rest`, `fly`, `s1`, `s2`, `s3`, `real`, `nobar`, `only=crane,stork`, `test`.
