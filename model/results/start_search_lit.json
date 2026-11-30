@@ -1,0 +1,482 @@
+[
+ {
+  "board": {
+   "paddy": 9,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 8,
+   "grass": 19,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 11,
+  "model": {
+   "crane": 0.3745060440547006,
+   "stork": 0.34207301072779156,
+   "swan": 0,
+   "kestrel": 0.5751387600770497,
+   "beangoose": 0.019380650244671106,
+   "wfgoose": 0.47539383515627087,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.3745060440547006
+ },
+ {
+  "board": {
+   "paddy": 13,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 5,
+   "grass": 18,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 12,
+  "model": {
+   "crane": 0.35798049221252376,
+   "stork": 0.3549800388698277,
+   "swan": 0.04378748709883497,
+   "kestrel": 0.8342208004653024,
+   "beangoose": 0.10537219042879636,
+   "wfgoose": 0.531969847625702,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.35798049221252376
+ },
+ {
+  "board": {
+   "paddy": 10,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 8,
+   "grass": 18,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 12,
+  "model": {
+   "crane": 0.37773421218773356,
+   "stork": 0.34207301072779156,
+   "swan": 0,
+   "kestrel": 0.7177007524810064,
+   "beangoose": 0,
+   "wfgoose": 0.482208352368923,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.37773421218773356
+ },
+ {
+  "board": {
+   "paddy": 14,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 5,
+   "grass": 17,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 13,
+  "model": {
+   "crane": 0.35798049221252376,
+   "stork": 0.35687862650585467,
+   "swan": 0.052046853754033916,
+   "kestrel": 0.8342208004653024,
+   "beangoose": 0.10537219042879636,
+   "wfgoose": 0.531969847625702,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.35798049221252376
+ },
+ {
+  "board": {
+   "paddy": 13,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 6,
+   "grass": 17,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 13,
+  "model": {
+   "crane": 0.36154610799946724,
+   "stork": 0.3549800388698277,
+   "swan": 0.05427224324634251,
+   "kestrel": 0.8011879748445964,
+   "beangoose": 0.07943497553288534,
+   "wfgoose": 0.530502539571632,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36154610799946724
+ },
+ {
+  "board": {
+   "paddy": 12,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 7,
+   "grass": 17,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 13,
+  "model": {
+   "crane": 0.36249033588378743,
+   "stork": 0.35276431833968275,
+   "swan": 0.05466935338542957,
+   "kestrel": 0.756202697299066,
+   "beangoose": 0.06987828647258824,
+   "wfgoose": 0.5198625406465829,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36249033588378743
+ },
+ {
+  "board": {
+   "paddy": 15,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 4,
+   "grass": 17,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 13,
+  "model": {
+   "crane": 0.36168998372420347,
+   "stork": 0.36910508184414154,
+   "swan": 0.06601648072606907,
+   "kestrel": 0.8342208004653024,
+   "beangoose": 0.13695550302728687,
+   "wfgoose": 0.5777365563946144,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36168998372420347
+ },
+ {
+  "board": {
+   "paddy": 14,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 6,
+   "grass": 16,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 14,
+  "model": {
+   "crane": 0.36154610799946724,
+   "stork": 0.35687862650585467,
+   "swan": 0.06419737553447673,
+   "kestrel": 0.8011879748445964,
+   "beangoose": 0.05893650991125467,
+   "wfgoose": 0.530502539571632,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36154610799946724
+ },
+ {
+  "board": {
+   "paddy": 15,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 5,
+   "grass": 16,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 14,
+  "model": {
+   "crane": 0.36168998372420347,
+   "stork": 0.35687862650585467,
+   "swan": 0.06601648072606907,
+   "kestrel": 0.8342208004653024,
+   "beangoose": 0.1164570374056562,
+   "wfgoose": 0.5777365563946144,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36168998372420347
+ },
+ {
+  "board": {
+   "paddy": 13,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 7,
+   "grass": 16,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 14,
+  "model": {
+   "crane": 0.36249033588378743,
+   "stork": 0.35276431833968275,
+   "swan": 0.06316069527039195,
+   "kestrel": 0.756202697299066,
+   "beangoose": 0.049379820850957844,
+   "wfgoose": 0.530502539571632,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36249033588378743
+ },
+ {
+  "board": {
+   "paddy": 16,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 4,
+   "grass": 16,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 14,
+  "model": {
+   "crane": 0.36168998372420347,
+   "stork": 0.36910508184414154,
+   "swan": 0.06601648072606907,
+   "kestrel": 0.8517786906103457,
+   "beangoose": 0.1342910757236457,
+   "wfgoose": 0.7191725520249955,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36168998372420347
+ },
+ {
+  "board": {
+   "paddy": 17,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 3,
+   "grass": 16,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 14,
+  "model": {
+   "crane": 0.3603547891965781,
+   "stork": 0.36910508184414154,
+   "swan": 0.0501464917022982,
+   "kestrel": 0.8517786906103457,
+   "beangoose": 0.15283009869785166,
+   "wfgoose": 0.7547028237929612,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.3603547891965781
+ },
+ {
+  "board": {
+   "paddy": 12,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 8,
+   "grass": 16,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 14,
+  "model": {
+   "crane": 0.37773421218773356,
+   "stork": 0.34321384720088094,
+   "swan": 0.05466935338542957,
+   "kestrel": 0.756202697299066,
+   "beangoose": 0.026760180807829253,
+   "wfgoose": 0.5192256322055305,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.37773421218773356
+ },
+ {
+  "board": {
+   "paddy": 16,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 5,
+   "grass": 15,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 15,
+  "model": {
+   "crane": 0.36168998372420347,
+   "stork": 0.35687862650585467,
+   "swan": 0.06601648072606907,
+   "kestrel": 0.8517786906103457,
+   "beangoose": 0.12352969229493214,
+   "wfgoose": 0.7191725520249955,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36168998372420347
+ },
+ {
+  "board": {
+   "paddy": 14,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 7,
+   "grass": 15,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 15,
+  "model": {
+   "crane": 0.36249033588378743,
+   "stork": 0.3546629059757096,
+   "swan": 0.07308582755852615,
+   "kestrel": 0.756202697299066,
+   "beangoose": 0.03861843742224413,
+   "wfgoose": 0.530502539571632,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36249033588378743
+ },
+ {
+  "board": {
+   "paddy": 15,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 6,
+   "grass": 15,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 15,
+  "model": {
+   "crane": 0.36525559951114694,
+   "stork": 0.35687862650585467,
+   "swan": 0.07014354286463188,
+   "kestrel": 0.8011879748445964,
+   "beangoose": 0.07975843908103152,
+   "wfgoose": 0.5686968907043615,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36525559951114694
+ },
+ {
+  "board": {
+   "paddy": 17,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 4,
+   "grass": 15,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 15,
+  "model": {
+   "crane": 0.36168998372420347,
+   "stork": 0.36910508184414154,
+   "swan": 0.0501464917022982,
+   "kestrel": 0.8517786906103457,
+   "beangoose": 0.12352969229493214,
+   "wfgoose": 0.7191725520249955,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.36168998372420347
+ },
+ {
+  "board": {
+   "paddy": 18,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 3,
+   "grass": 15,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 15,
+  "model": {
+   "crane": 0.3603547891965781,
+   "stork": 0.36910508184414154,
+   "swan": 0.0501464917022982,
+   "kestrel": 0.8517786906103457,
+   "beangoose": 0.14206871526913806,
+   "wfgoose": 0.7547028237929612,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.3603547891965781
+ },
+ {
+  "board": {
+   "paddy": 13,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 8,
+   "grass": 15,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 15,
+  "model": {
+   "crane": 0.38063153565905394,
+   "stork": 0.34321384720088094,
+   "swan": 0.06316069527039195,
+   "kestrel": 0.756202697299066,
+   "beangoose": 0.015998797379115585,
+   "wfgoose": 0.5298656311305796,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.38063153565905394
+ },
+ {
+  "board": {
+   "paddy": 19,
+   "water": 0,
+   "marsh": 0,
+   "reedbed": 0,
+   "wood": 3,
+   "grass": 14,
+   "house": 1,
+   "greenhouse": 0,
+   "cells": 37
+  },
+  "diff": 16,
+  "model": {
+   "crane": 0.37117466072783517,
+   "stork": 0.36910508184414154,
+   "swan": 0.0501464917022982,
+   "kestrel": 0.8517786906103457,
+   "beangoose": 0.14206871526913806,
+   "wfgoose": 0.7547028237929612,
+   "mallard": 0
+  },
+  "craneWithLiterature": 0.37117466072783517
+ }
+]

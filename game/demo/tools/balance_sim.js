@@ -17,7 +17,7 @@ const ctx = {
   location: { hash: '' }, addEventListener() { }, name: ''
 };
 ctx.window = ctx; vm.createContext(ctx);
-for (const f of ['content_data.js', 'config.js', 'util.js', 'data_base.js', 'content.js', 'visuals.js', 'state.js', 'rules.js', 'sim.js'])
+for (const f of ['content_data.js', 'config.js', 'util.js', 'data_base.js', 'content.js', 'visuals.js', 'state.js', 'rules.js', 'student_field.js', 'field_model.js', 'sim.js'])
   vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), ctx, { filename: f });
 const GD = ctx.GD, CFG = GD.CFG, SIM = GD.sim, RL = GD.rules;
 GD.state.save = GD.state.saveNow = () => true;

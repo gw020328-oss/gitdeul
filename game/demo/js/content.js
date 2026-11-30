@@ -10,7 +10,8 @@
     field: {
       hasWalk: true, snow: true, base: 'grass', fixed: ['house'],
       smallOn: ['paddy'], cropOn: ['paddy'],
-      start: { '3,-3': 'house', '0,-2': 'paddy', '1,-2': 'paddy', '0,-1': 'paddy', '1,-1': 'paddy', '-1,1': 'marsh', '-3,1': 'wood', '-3,2': 'wood' },
+      // 처음 땅은 겨울 들녘 모델(model/README.md 13장)의 기록 범위 안이고, 두루미 황새 큰고니가 모두 낮음에서 시작한다 (11월 30일)
+      start: { '3,-3': 'house', '-3,0': 'wood', '-3,1': 'wood', '-3,2': 'wood', '-3,3': 'wood', '-2,-1': 'wood', '-2,0': 'wood', '-2,1': 'wood', '1,0': 'paddy', '0,0': 'paddy', '0,1': 'paddy', '1,-1': 'paddy', '1,1': 'paddy', '2,-1': 'paddy', '2,0': 'paddy', '-1,1': 'paddy', '0,-1': 'paddy', '0,2': 'paddy', '2,-2': 'paddy', '2,1': 'paddy', '3,-1': 'paddy', '-1,0': 'paddy' },
       spawn: '3,-2',
       trash: true,
       sky: 'winter'
