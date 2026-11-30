@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>깃들 데모 (WebGPURenderer 시험)</title>
+</head>
+<body>
+<!-- 시험용 문. index.html 을 그대로 가져와 three.js 를 불러오는 자리(LIBS)만 WebGPURenderer 쪽으로 바꿔 끼운다.
+     서버로 열어야 한다. 예: http://localhost:8765/demo/index_gpu.html
+     주소 끝에 #gl2 를 붙이면 WebGPURenderer 를 쓰되 속은 WebGL 2 로 그린다(WebGPU 가 안 되는 기기에서 벌어지는 일). -->
+<script>
+fetch('index.html').then(function (r) { return r.text(); }).then(function (t) {
+  var B = 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
+  var libs = '<script type="importmap">' + JSON.stringify({ imports: { 'three': B + 'build/three.webgpu.js', 'three/webgpu': B + 'build/three.webgpu.js', 'three/tsl': B + 'build/three.tsl.js', 'three/addons/': B + 'examples/jsm/' } }) + '<\/script>\n' +
+    '<script type="module">\n' +
+    "import * as THREE from 'three';\n" +
+    "import { bloom } from 'three/addons/tsl/display/BloomNode.js';\n" +
+    "window.THREE = Object.assign({}, THREE, { bloom });\n" +
+    "window.GD_GPU = /gl2/.test(location.hash) ? 'gl2' : 'gpu';\n" +
+    '<\/script>';
+  var a = t.indexOf('<!--LIBS-->'), b = t.indexOf('<!--/LIBS-->');
+  t = t.slice(0, a) + libs + t.slice(b);
+  document.open(); document.write(t); document.close();
+});
+</script>
+</body>
+</html>

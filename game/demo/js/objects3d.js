@@ -41,25 +41,31 @@
   function groupAt(x, z, ry) { const g = new THREE.Group(); g.position.set(x, ground(x, z) - .008, z); g.rotation.y = ry || 0; W3.OBJ.add(g); return g; }
 
   /* ---------- 집 ---------- */
-  function house(key) {
-    const c = H.centerK(key), g = groupAt(c[0], c[1], .42); g.scale.setScalar(1.05);
-    const b = (w, h, d, m, x, y, z) => box(w, h, d, m, x, y, z, g);
-    b(.74, .04, .46, M.stone, 0, .02, 0); b(.66, .2, .38, M.wall, 0, .14, 0);
-    [-.33, -.11, .11, .33].forEach(x => { b(.022, .2, .022, M.dark, x, .14, .19); b(.022, .2, .022, M.dark, x, .14, -.19); }); b(.68, .022, .022, M.dark, 0, .235, .19);
-    b(.1, .15, .014, M.dark, 0, .115, .193);
-    [-.22, .22].forEach(x => { const w = new THREE.Mesh(G.box, M.glow); w.scale.set(.11, .085, .012); w.position.set(x, .15 - .0425, .193); g.add(w); b(.13, .012, .016, M.dark, x, .15, .195); b(.012, .1, .016, M.dark, x, .15, .195); });
-    const prism = (hw, hgt, len, m, y) => { const sh = new THREE.Shape(); sh.moveTo(-hw, 0); sh.lineTo(hw, 0); sh.lineTo(0, hgt); sh.closePath(); const ge = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); ge.translate(0, 0, -len / 2); ge.rotateY(Math.PI / 2); own.push(ge); return add(ge, m, 0, y, 0, g); };
-    prism(.3, .2, .86, M.tile, .24); if (GD.zone(W3.T.zone).cfg.snow) prism(.255, .185, .82, M.snow, .268);
-    b(.05, .16, .05, M.wall, .2, .38, -.08);
-    b(.52, .016, .1, M.dark, 0, .052, .25);
-    [[-.5, .1, .045], [-.58, .02, .036], [-.48, -.02, .03]].forEach(([x, z, s]) => { const p = add(G.sph, M.pot, x, s * 1.05, z, g); p.scale.set(s, s * 1.15, s); });
+  /* 크기는 실제 치수(m)로 적고 1/2.7 을 곱해 땅의 단위로 바꾼다(config.js: 1 은 약 2.7m, 두루미 1.5m 가 0.56).
+     한 칸의 폭이 2.9m 라서 여느 집(8~10m)은 들어가지 않는다. 한 칸에 들어가는 가장 큰 실제 건물인 농막과 소형 비닐하우스의 치수를 쓴다. */
+  const MU = 1 / 2.7;
+  function house(key) {      // 농막: 벽 2.4 x 1.8m, 처마 2.25m, 용마루 3.1m
+    const c = H.centerK(key), g = groupAt(c[0], c[1], .42);
+    const b = (w, h, d, m, x, y, z) => box(w * MU, h * MU, d * MU, m, x * MU, y * MU, z * MU, g);
+    b(2.7, .15, 2.1, M.stone, 0, .075, 0); b(2.4, 2.1, 1.8, M.wall, 0, 1.2, 0);
+    [-1.2, -.4, .4, 1.2].forEach(x => { b(.1, 2.1, .1, M.dark, x, 1.2, .9); b(.1, 2.1, .1, M.dark, x, 1.2, -.9); }); b(2.5, .1, .1, M.dark, 0, 2.2, .9);
+    b(.8, 1.8, .06, M.dark, 0, 1.05, .91);
+    [-.82, .82].forEach(x => { const w = new THREE.Mesh(G.box, M.glow); w.scale.set(.62 * MU, .55 * MU, .05 * MU); w.position.set(x * MU, 1.18 * MU, .91 * MU); g.add(w); b(.72, .06, .07, M.dark, x, 1.45, .92); b(.06, .62, .07, M.dark, x, 1.45, .92); });
+    const prism = (hw, hgt, len, m, y) => { const sh = new THREE.Shape(); sh.moveTo(-hw * MU, 0); sh.lineTo(hw * MU, 0); sh.lineTo(0, hgt * MU); sh.closePath(); const ge = new THREE.ExtrudeGeometry(sh, { depth: len * MU, bevelEnabled: false }); ge.translate(0, 0, -len * MU / 2); ge.rotateY(Math.PI / 2); own.push(ge); return add(ge, m, 0, y * MU, 0, g); };
+    prism(1.25, .85, 2.9, M.tile, 2.25); if (GD.zone(W3.T.zone).cfg.snow) prism(1.08, .8, 2.76, M.snow, 2.37);
+    b(.3, .8, .3, M.wall, .7, 3.0, -.3);
+    b(1.6, .1, .4, M.dark, 0, .2, 1.1);
+    [[-1.6, .3, .2], [-1.85, .0, .16], [-1.55, -.2, .13]].forEach(([x, z, r]) => { const p = add(G.sph, M.pot, x * MU, r * 1.05 * MU, z * MU, g); p.scale.set(r * MU, r * 1.15 * MU, r * MU); });
+    W3.solids.push({ x: c[0], z: c[1], hw: 1.25 * MU, hd: .95 * MU, a: .42 });
   }
-  function greenhouse(key) {
-    const c = H.centerK(key), g = groupAt(c[0], c[1], 0);
-    for (const dx of [-.19, .19]) { add(G.gh, M.house, dx, .0, 0, g); for (const dz of [-.36, -.12, .12, .36]) { const t = add(G.rib, M.rib, dx, 0, dz, g, false); } }
+  function greenhouse(key) {      // 소형 단동 비닐하우스: 폭 2.6m, 높이 2.0m, 길이 2.8m
+    const c = H.centerK(key), g = groupAt(c[0], c[1], 0), sx = 1.3 * MU / .17, sy = 2.0 * MU / .17, sz = 2.8 * MU / .74;
+    add(G.gh, M.house, 0, 0, 0, g).scale.set(sx, sy, sz);
+    for (const dz of [-1.38, -.69, 0, .69, 1.38]) add(G.rib, M.rib, 0, 0, dz * MU, g, false).scale.set(sx, sy, 1.6);
+    W3.solids.push({ x: c[0], z: c[1], hw: 1.35 * MU, hd: 1.45 * MU, a: 0 });
   }
   function pavilion(key) {
-    const c = H.centerK(key), g = groupAt(c[0], c[1], .3);
+    const c = H.centerK(key), g = groupAt(c[0], c[1], .3); g.scale.set(1.9, 2.6, 1.9);      // 정자: 바닥 2.4m, 기둥 2.1m, 지붕 끝 3.5m
     box(.46, .03, .46, M.dark, 0, .045, 0, g);
     for (const [x, z] of [[-.19, -.19], [.19, -.19], [-.19, .19], [.19, .19]]) post(.018, .3, M.dark, x, .04, z, g);
     const r = add(G.roof, M.tile, 0, .34, 0, g); r.scale.set(.42, .16, .42);
@@ -134,7 +140,7 @@
   W3.rebuildObjects = function () {
     if (!M) init();
     for (const o of W3.OBJ.children.slice()) W3.OBJ.remove(o);
-    own.forEach(o => o.dispose && o.dispose()); own.length = 0; W3.traceObj = []; W3.trashObj = [];
+    own.forEach(o => o.dispose && o.dispose()); own.length = 0; W3.traceObj = []; W3.trashObj = []; W3.solids.length = 0;
     const zoneId = W3.T.zone, z = GD.zone(zoneId), Z = GD.S.z[zoneId], s = GD.S;
     for (const key in Z.tiles) { const t = Z.tiles[key]; if (t === 'house') house(key); else if (t === 'greenhouse') greenhouse(key); else if (t === 'pavilion') pavilion(key); }
     for (const key in Z.items) { let k = 0; for (const id in Z.items[key]) item(id, key, k++); }

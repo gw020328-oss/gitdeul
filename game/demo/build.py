@@ -1,5 +1,6 @@
 # 깃들 데모를 묶는다.
 #   python3 demo/build.py
+#   python3 demo/build.py --gpu     WebGPURenderer 시험판을 배포_대기/gh-pages_gpu.html 로 묶는다(깃들_데모.html 은 그대로)
 #
 # 하는 일
 #   1. demo_content/ 의 자료(zones.json, species.json, news.json)를 demo/js/content_data.js 로 옮긴다.
@@ -67,5 +68,30 @@ for src in srcs:
     parts.append('<script type="module">/* %s */\n%s\n</script>' % (os.path.basename(src), code))
 html = html[:a] + "\n".join(parts) + "\n" + html[b + len("<!--/GAME-->"):]
 html = html.replace("<title>깃들 데모</title>", "<title>깃들 데모</title>\n<!-- demo/build.py 가 만든 파일이다. 고칠 때는 demo/ 의 파일을 고치고 다시 묶는다. -->")
-write(OUT, html)
-print("만든 파일:", OUT, "(%.1f MB)" % (os.path.getsize(OUT) / 1e6))
+if "--gpu" not in sys.argv:
+    write(OUT, html)
+    print("만든 파일:", OUT, "(%.1f MB)" % (os.path.getsize(OUT) / 1e6))
+else:
+    # ---------- 3. WebGPURenderer 시험판 (python3 demo/build.py --gpu) ----------
+    # index_gpu.html 이 하는 일(LIBS 자리를 three.webgpu.js 로 바꿔 끼우기)을 묶을 때 미리 해 둔다.
+    # 화면 왼쪽 아래에 시험판 표시와 지금 쓰는 길(WebGPU 또는 WebGL 2)을 보여 준다. 깃들_데모.html 은 건드리지 않는다.
+    B = "https://cdn.jsdelivr.net/npm/three@0.187.0/"
+    libs = """<!--LIBS-->
+<script type="importmap">
+{ "imports": { "three": "%sbuild/three.webgpu.js", "three/webgpu": "%sbuild/three.webgpu.js", "three/tsl": "%sbuild/three.tsl.js", "three/addons/": "%sexamples/jsm/" } }
+</script>
+<script type="module" onerror="document.getElementById('err').textContent='3D 라이브러리(three.js)를 불러오지 못했어요. 인터넷에 연결돼 있는지 확인해 주세요.'">
+import * as THREE from 'three';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+window.THREE = Object.assign({}, THREE, { bloom });
+window.GD_GPU = /gl2/.test(location.hash) ? 'gl2' : 'gpu';
+</script>
+<div id="gputag" style="position:fixed;left:10px;bottom:6px;z-index:30;font:11px ui-monospace,Menlo,monospace;color:#fff;background:rgba(40,60,50,.72);padding:3px 8px;border-radius:8px;pointer-events:none">WebGPU 시험판</div>
+<script>setInterval(function () { var w = window.GD && GD.w3, e = document.getElementById('gputag'); if (w && w.backend && e) e.textContent = 'WebGPU 시험판 · ' + (w.backend === 'webgpu' ? 'WebGPU 로 그리는 중' : 'WebGL 2 로 그리는 중 (이 브라우저는 WebGPU 가 안 됨)'); }, 1000);</script>
+<!--/LIBS-->""" % (B, B, B, B)
+    a, b = html.index("<!--LIBS-->"), html.index("<!--/LIBS-->") + len("<!--/LIBS-->")
+    html = (html[:a] + libs + html[b:]).replace("<title>깃들 데모</title>", "<title>깃들 데모 (WebGPU 시험판)</title>")
+    gout = os.path.join(ROOT, "배포_대기", "gh-pages_gpu.html")
+    os.makedirs(os.path.dirname(gout), exist_ok=True)
+    write(gout, html)
+    print("만든 파일:", gout, "(%.1f MB)" % (os.path.getsize(gout) / 1e6))

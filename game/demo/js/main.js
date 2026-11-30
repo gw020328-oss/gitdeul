@@ -59,8 +59,8 @@
     const order = ['high', 'mid', 'low'], i = order.indexOf(s.settings.quality);
     if (avg >= CFG.autoLowerFps || i >= 2) return;
     // 창이 가려져 있어도 장면 수가 떨어진다. 장면 하나를 그리는 데 걸리는 시간을 직접 재서, 정말 느릴 때만 묻는다.
-    const ms = W3.bench(6); fps.benchMs = ms;
-    if (1000 / ms < CFG.autoLowerFps * 1.4) UI.modal('화면이 끊기나요', '지금 초당 ' + Math.round(avg) + '장면이에요. 그래픽을 ' + CFG.quality[order[i + 1]].name + '으로 낮추면 더 부드러워져요. 설정에서 언제든 바꿀 수 있어요.', [['낮추기', () => { s.settings.quality = order[i + 1]; GD.state.saveNow(); location.reload(); }], ['그대로 두기']]);
+    Promise.resolve(W3.bench(6)).then(ms => { fps.benchMs = ms;
+    if (1000 / ms < CFG.autoLowerFps * 1.4) UI.modal('화면이 끊기나요', '지금 초당 ' + Math.round(avg) + '장면이에요. 그래픽을 ' + CFG.quality[order[i + 1]].name + '으로 낮추면 더 부드러워져요. 설정에서 언제든 바꿀 수 있어요.', [['낮추기', () => { s.settings.quality = order[i + 1]; GD.state.saveNow(); location.reload(); }], ['그대로 두기']]); });
   }
 
   /* ---------- 한 장면 ---------- */
@@ -122,7 +122,11 @@
     if (!window.THREE) { $('err').textContent = '3D 라이브러리(three.js)를 불러오지 못했어요. 인터넷에 연결돼 있는지 확인해 주세요.'; return; }
     const hasSave = GD.state.load() && GD.S.started && GD.S.today;
     const qm = hash.match(/q=(low|mid|high)/); if (qm) GD.S.settings.quality = qm[1];
-    W3.init($('c'), GD.S.settings.quality); W3.initObjects(); A.preload();
+    const ready = W3.init($('c'), GD.S.settings.quality);      // WebGPURenderer 일 때만 약속을 돌려준다. 그때는 준비가 끝난 뒤에 이어 간다.
+    if (ready && ready.then) ready.then(() => boot2(hasSave)); else boot2(hasSave);
+  }
+  function boot2(hasSave) {
+    W3.initObjects(); A.preload();
     if (/noui/.test(hash)) document.body.classList.add('noui');
     W3.build(GD.S.zone); W3.rebuildObjects();
     UI.bind(); TD.bind(); GD.tut.bind(); TD.defaultTool(); devPanel();

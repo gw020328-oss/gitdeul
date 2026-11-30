@@ -82,6 +82,8 @@ const PRELUDE = `(() => {
   window.__seed = n => { game = mb(n); };
   window.__realRaf = window.requestAnimationFrame.bind(window);
   window.__raf = []; window.requestAnimationFrame = cb => { window.__raf.push(cb); return window.__raf.length; };
+  // WebGPURenderer 는 제 장면 시계(requestAnimationFrame)로 그림자와 빛을 새로 고친다. 게임의 고리(frame)만 빼고 한 번씩 돌려 준다.
+  window.__tick = () => { const q = window.__raf.splice(0); for (const cb of q) { if (cb.name === 'frame') window.__raf.push(cb); else cb(performance.now()); } };
   try { localStorage.clear(); } catch (e) { }
 })();`;
 // 쪽 안에서 도는 도우미
@@ -89,6 +91,7 @@ const HELPER = `(() => {
   const T = window.__gdT = {};
   const CFG = GD.CFG, W3 = GD.w3, A = GD.actors, WK = GD.walk, TD = GD.tend;
   const css = document.createElement('style'); css.textContent = 'body>*:not(canvas){display:none !important}'; document.head.appendChild(css);
+  const step0 = GD.step; GD.step = dt => { __tick(); step0(dt); };
   T.quiet = () => { let n = 40; while (GD.ui.modalOpen() && n--) GD.ui.close(); GD.sim.paused = false; };
   T.run = (sec, dt) => { dt = dt || .05; for (let t = 0; t < sec - 1e-6; t += dt) { GD.step(dt); T.quiet(); } };
   T.zone = id => { __seed(1000 + id.length * 7 + id.charCodeAt(0)); if (GD.S.zone !== id) GD.sim.setZone(id); T.quiet(); GD.dev.nextMorning(1); T.quiet(); };
@@ -162,7 +165,7 @@ async function shoot(url, out, opt) {
       if (ok !== true) throw new Error('데모가 뜨지 않는다 (' + q + ') ' + ok);
       await ev('GD.actors.ready().then(() => 1)', true);
       await ev(HELPER); await ev('__gdT.quiet(); GD.dev.openAll(); 1');
-      const gpu = await ev('(() => { const g = GD.w3.R.getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?"; })()');
+      const gpu = await ev('(() => { if (GD.w3.gpu) return "WebGPURenderer: " + GD.w3.backend; const g = GD.w3.R.getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?"; })()');
       for (const z of zones) {
         await ev('__gdT.zone("' + z + '"); 1');
         for (const [tn, frac] of [['1새벽', .04], ['2낮', .36], ['3해질녘', .71], ['4밤', .9]]) {
@@ -176,7 +179,7 @@ async function shoot(url, out, opt) {
           }
           const info = Object.assign({ shot: pre }, await ev('__gdT.info()'));
           if (opt.bench !== undefined && tn === '2낮') {       // 같은 장면을 여러 번 그려서 한 장에 걸리는 시간(ms)을 잰다
-            info.ms = {}; for (const v of walk ? ['tend', 'walk'] : ['tend']) info.ms[v] = await ev('(__gdT.' + v + '(), GD.w3.bench(20), Math.min(GD.w3.bench(80), GD.w3.bench(80), GD.w3.bench(80)))');
+            info.ms = {}; for (const v of walk ? ['tend', 'walk'] : ['tend']) info.ms[v] = await ev('(async () => { __gdT.' + v + '(); await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
             bench.push(q + '\t' + z + '\t' + info.ms.tend.toFixed(2) + '\t' + (info.ms.walk || 0).toFixed(2));
           }
           report.push(info);
