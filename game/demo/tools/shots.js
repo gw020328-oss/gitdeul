@@ -1,0 +1,204 @@
+/* 깃들 데모: 화면 찍기와 견주기
+   three.js 판을 올리거나 렌더러를 바꿀 때, 같은 자리에서 찍은 화면을 고치기 전과 뒤로 견주려고 만들었다.
+   Chrome 을 창 없이 띄워서 데모를 열고, 정해진 차례대로 구역과 때를 옮기며 화면을 PNG 로 남긴다.
+
+   찍기    node demo/tools/shots.js shoot <주소> <남길 폴더> [--q=low,mid,high] [--zones=field,stream,forest,coast] [--size=1280x800] [--bench=1]
+   견주기  node demo/tools/shots.js diff <폴더 A> <폴더 B> <남길 폴더>
+
+   - 주소는 미리 띄워 둔 서버의 것이다. 예: http://localhost:8765/demo/index.html
+   - 구역은 늘 같은 차례로 다 찍어야 견줄 수 있다. 구역을 빼면 날짜가 달라져서 이웃이 다른 자리에 온다.
+   - --bench=1 을 붙이면 구역마다 낮 장면을 여러 번 그려서 한 장에 걸리는 시간을 함께 잰다.
+   - 난수를 정해 두고 장면을 직접 한 장씩 넘기므로, 같은 코드면 같은 화면이 나온다.
+     three.js 가 속에서 쓰는 난수(uuid)는 따로 흘려서, 판이 달라도 게임 쪽 난수가 같게 한다.
+   - Chrome 의 자리는 CHROME 환경 변수로 바꿀 수 있다. 다른 것은 내려받지 않는다(node 22 이상).
+   - 견주기는 화면마다 평균 차이와 크게 다른 화소의 비율을 적고, A, B, 차이(네 배로 키움)를 나란히 놓은 그림을 만든다. */
+const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib'), { spawn } = require('child_process');
+
+/* ================= PNG ================= */
+function pngDecode(buf) {
+  let p = 8, w = 0, h = 0, ct = 0; const idat = [];
+  while (p < buf.length) {
+    const len = buf.readUInt32BE(p), type = buf.toString('latin1', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; if (d[8] !== 8 || (ct !== 2 && ct !== 6) || d[12]) throw new Error('이 PNG 는 읽지 못한다'); }
+    else if (type === 'IDAT') idat.push(d);
+    p += 12 + len;
+  }
+  const bpp = ct === 6 ? 4 : 3, raw = zlib.inflateSync(Buffer.concat(idat)), st = w * bpp, out = new Uint8Array(w * h * 3), cur = new Uint8Array(st); let prev = new Uint8Array(st);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (st + 1)], row = raw.subarray(y * (st + 1) + 1, (y + 1) * (st + 1));
+    for (let i = 0; i < st; i++) {
+      const a = i >= bpp ? cur[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0; let v = row[i];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      cur[i] = v & 255;
+    }
+    for (let x = 0; x < w; x++) { out[(y * w + x) * 3] = cur[x * bpp]; out[(y * w + x) * 3 + 1] = cur[x * bpp + 1]; out[(y * w + x) * 3 + 2] = cur[x * bpp + 2]; }
+    prev.set(cur);
+  }
+  return { w, h, data: out };
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function pngEncode(w, h, rgb) {
+  const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) Buffer.from(rgb.buffer, rgb.byteOffset + y * w * 3, w * 3).copy(raw, y * (w * 3 + 1) + 1);
+  const chunk = (type, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(type, 4, 'latin1'); d.copy(b, 8); b.writeUInt32BE(crc(b.subarray(4, 8 + d.length)), 8 + d.length); return b; };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/* ================= 견주기 ================= */
+function diffDirs(dirA, dirB, out) {
+  fs.mkdirSync(out, { recursive: true });
+  const names = fs.readdirSync(dirA).filter(n => n.endsWith('.png') && fs.existsSync(path.join(dirB, n))).sort(), rows = [];
+  for (const n of names) {
+    const A = pngDecode(fs.readFileSync(path.join(dirA, n))), B = pngDecode(fs.readFileSync(path.join(dirB, n)));
+    if (A.w !== B.w || A.h !== B.h) { rows.push({ name: n, note: '크기가 다르다' }); continue; }
+    const N = A.w * A.h, a = A.data, b = B.data; let sum = 0, big = 0, sr = 0, sg = 0, sb = 0, la = 0, lb = 0;
+    const hw = A.w >> 1, hh = A.h >> 1, sheet = new Uint8Array(hw * 3 * hh * 3), acc = new Float32Array(hw * hh * 9);
+    for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
+      const i = (y * A.w + x) * 3, dr = b[i] - a[i], dg = b[i + 1] - a[i + 1], db = b[i + 2] - a[i + 2], m = (Math.abs(dr) + Math.abs(dg) + Math.abs(db)) / 3;
+      sum += m; if (m > 12) big++; sr += dr; sg += dg; sb += db; la += .3 * a[i] + .59 * a[i + 1] + .11 * a[i + 2]; lb += .3 * b[i] + .59 * b[i + 1] + .11 * b[i + 2];
+      if ((x >> 1) < hw && (y >> 1) < hh) { const q = ((y >> 1) * hw + (x >> 1)) * 9; for (let c = 0; c < 3; c++) { acc[q + c] += a[i + c] / 4; acc[q + 3 + c] += b[i + c] / 4; } acc[q + 6] += Math.abs(dr); acc[q + 7] += Math.abs(dg); acc[q + 8] += Math.abs(db); }
+    }
+    for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) { const q = (y * hw + x) * 9; for (let k = 0; k < 3; k++) for (let c = 0; c < 3; c++) sheet[(y * hw * 3 + k * hw + x) * 3 + c] = Math.min(255, acc[q + k * 3 + c]); }
+    fs.writeFileSync(path.join(out, n), pngEncode(hw * 3, hh, sheet));
+    rows.push({ name: n, mean: sum / N, big: big / N * 100, dr: sr / N, dg: sg / N, db: sb / N, lumA: la / N, lumB: lb / N });
+  }
+  const f = (v, d) => (v >= 0 && d !== 0 ? ' ' : '') + v.toFixed(d === undefined ? 2 : d);
+  const lines = ['화면\t평균 차이(0~255)\t크게 다른 화소(%)\t빨강\t초록\t파랑\t밝기 A\t밝기 B'];
+  rows.forEach(r => lines.push(r.note ? r.name + '\t' + r.note : [r.name, f(r.mean), f(r.big, 1), f(r.dr), f(r.dg), f(r.db), f(r.lumA, 1), f(r.lumB, 1)].join('\t')));
+  const ok = rows.filter(r => !r.note), avg = k => ok.reduce((s, r) => s + r[k], 0) / (ok.length || 1);
+  lines.push(['모두 ' + ok.length + '장', f(avg('mean')), f(avg('big'), 1), f(avg('dr')), f(avg('dg')), f(avg('db')), f(avg('lumA'), 1), f(avg('lumB'), 1)].join('\t'));
+  fs.writeFileSync(path.join(out, '견준_결과.tsv'), lines.join('\n') + '\n');
+  console.log(lines.join('\n'));
+}
+
+/* ================= 찍기 ================= */
+// 쪽이 열리기 전에 넣는 것: 정해 둔 난수, 저절로 도는 고리 멈추기, 저장 지우기
+const PRELUDE = `(() => {
+  const mb = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  let game = mb(12345); const lib = mb(999);
+  Math.random = function () { const l = (new Error().stack || '').split('\\n')[2] || ''; return /\\/three@/.test(l) ? lib() : game(); };
+  window.__seed = n => { game = mb(n); };
+  window.__realRaf = window.requestAnimationFrame.bind(window);
+  window.__raf = []; window.requestAnimationFrame = cb => { window.__raf.push(cb); return window.__raf.length; };
+  try { localStorage.clear(); } catch (e) { }
+})();`;
+// 쪽 안에서 도는 도우미
+const HELPER = `(() => {
+  const T = window.__gdT = {};
+  const CFG = GD.CFG, W3 = GD.w3, A = GD.actors, WK = GD.walk, TD = GD.tend;
+  const css = document.createElement('style'); css.textContent = 'body>*:not(canvas){display:none !important}'; document.head.appendChild(css);
+  T.quiet = () => { let n = 40; while (GD.ui.modalOpen() && n--) GD.ui.close(); GD.sim.paused = false; };
+  T.run = (sec, dt) => { dt = dt || .05; for (let t = 0; t < sec - 1e-6; t += dt) { GD.step(dt); T.quiet(); } };
+  T.zone = id => { __seed(1000 + id.length * 7 + id.charCodeAt(0)); if (GD.S.zone !== id) GD.sim.setZone(id); T.quiet(); GD.dev.nextMorning(1); T.quiet(); };
+  T.time = (frac, settle) => { __seed(Math.round(frac * 1000) + 7); GD.setMode('tend', true); GD.S.clock = frac * CFG.dayLen; T.run(settle === undefined ? 9 : settle); };
+  T.species = () => { const o = []; A.list.forEach(a => { if (!a.gone && !a.guest && o.indexOf(a.sp) < 0) o.push(a.sp); }); return o; };
+  T.tend = () => { TD.az = .677; TD.zoom = 1; GD.setMode('tend', true); GD.step(0); };
+  T.walk = () => { GD.setMode('walk', true); WK.toSpawn(); GD.step(0); GD.step(0); };
+  T.lookAt = (sp, dist) => {
+    const a = A.list.find(a => a.sp === sp && !a.gone); if (!a) return false;
+    GD.setMode('walk', true); WK.toSpawn();
+    let dx = WK.pos.x - a.x, dz = WK.pos.z - a.z, l = Math.hypot(dx, dz); if (l < .01) { dx = 1; dz = 0; l = 1; }
+    dist = dist || Math.max(.9, (a.size || .3) * 3.2);
+    WK.pos.x = a.x + dx / l * dist; WK.pos.z = a.z + dz / l * dist; WK.yaw = Math.atan2(WK.pos.x - a.x, WK.pos.z - a.z);
+    const y = a.obj.position.y + (a.size || .3) * .45; GD.step(0); WK.pitch = Math.atan2(y - WK.eyeY, dist); GD.step(0); return true;
+  };
+  T.present = () => new Promise(r => __realRaf(() => __realRaf(() => r(1))));
+  T.info = () => ({ rev: window.THREE && THREE.REVISION, zone: GD.S.zone, day: GD.S.day, clock: +(GD.S.clock / CFG.dayLen).toFixed(3), sp: T.species(), stats: W3.stats(), err: document.getElementById('err').textContent });
+})();`;
+
+function launch(size) {
+  const bin = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-shots-'));
+  const proc = spawn(bin, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
+    '--window-size=' + size.join(','), '--force-device-scale-factor=1', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  return new Promise((res, rej) => {
+    let buf = ''; const to = setTimeout(() => rej(new Error('Chrome 이 뜨지 않는다')), 20000);
+    proc.stderr.on('data', d => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) { clearTimeout(to); res({ proc, ws: m[1], dir }); } });
+    proc.on('exit', c => rej(new Error('Chrome 이 끝났다 ' + c + '\n' + buf)));
+  });
+}
+function cdp(wsUrl) {
+  return new Promise((res, rej) => {
+    const ws = new WebSocket(wsUrl), wait = {}, subs = []; let id = 0;
+    ws.onerror = e => rej(new Error('CDP 연결 실패'));
+    ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { const w = wait[m.id]; delete wait[m.id]; m.error ? w.rej(new Error(m.error.message)) : w.res(m.result); } else if (m.method) subs.forEach(f => f(m)); };
+    ws.onopen = () => res({ send: (method, params, sessionId) => new Promise((r, j) => { const i = ++id; wait[i] = { res: r, rej: j }; ws.send(JSON.stringify({ id: i, method, params: params || {}, sessionId })); }), on: f => subs.push(f), close: () => ws.close() });
+  });
+}
+
+async function shoot(url, out, opt) {
+  fs.mkdirSync(out, { recursive: true });
+  const size = (opt.size || '1280x800').split('x').map(Number), qs = (opt.q || 'low,mid,high').split(','), zones = (opt.zones || 'field,stream,forest,coast').split(',');
+  const ch = await launch(size), c = await cdp(ch.ws), logs = [], report = [], bench = [], urls = {}, failed = [];
+  try {
+    const { targetId } = await c.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId: S } = await c.send('Target.attachToTarget', { targetId, flatten: true });
+    const send = (m, p) => c.send(m, p, S);
+    c.on(m => {
+      if (m.method === 'Runtime.consoleAPICalled' && /warning|error/.test(m.params.type)) logs.push('[' + m.params.type + '] ' + m.params.args.map(a => a.value !== undefined ? a.value : a.description || '').join(' ').slice(0, 400));
+      if (m.method === 'Runtime.exceptionThrown') logs.push('[exception] ' + ((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text).slice(0, 400));
+      if (m.method === 'Log.entryAdded' && /warning|error/.test(m.params.entry.level)) logs.push('[log ' + m.params.entry.level + '] ' + m.params.entry.text.slice(0, 300) + ' ' + (m.params.entry.url || ''));
+      if (m.method === 'Network.requestWillBeSent') urls[m.params.requestId] = m.params.request.url;
+      if (m.method === 'Network.loadingFailed') { failed.push(urls[m.params.requestId] || '?'); logs.push('[못 받음] ' + (urls[m.params.requestId] || '?') + ' ' + m.params.errorText); }
+    });
+    await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: PRELUDE });
+    const ev = async (expr, awaitPromise) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: !!awaitPromise, returnByValue: true }); if (r.exceptionDetails) throw new Error(((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text) + '\n  ' + expr.slice(0, 200)); return r.result.value; };
+    const snap = async name => { await ev('__gdT.present()', true); const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(r.data, 'base64')); process.stdout.write('.'); };
+    for (const q of qs) {
+      logs.push('--- ' + q);
+      let ok = false;
+      for (let n = 0; n < 4 && ok !== true; n++) {       // 개발용 서버가 파일 하나를 못 주는 때가 있다. 그때는 쪽을 다시 연다.
+        failed.length = 0; ok = false;
+        await send('Page.navigate', { url: 'about:blank' }); await new Promise(r => setTimeout(r, 200 + n * 500));
+        await send('Page.navigate', { url: url + '#auto&notut&q=' + q });
+        for (let i = 0; i < 300 && !ok; i++) { await new Promise(r => setTimeout(r, 200)); ok = await ev('!!(window.GD && GD.step && GD.dev && GD.actors && GD.S && GD.S.started) || (document.getElementById("err") || {}).textContent || false'); }
+        if (typeof ok === 'string' && !failed.some(u => /\.js$/.test(u))) throw new Error('쪽의 오류: ' + ok);
+        if (ok !== true) logs.push('[다시 엶] ' + q + ' ' + failed.join(', ') + ' ' + ok);
+      }
+      if (ok !== true) throw new Error('데모가 뜨지 않는다 (' + q + ') ' + ok);
+      await ev('GD.actors.ready().then(() => 1)', true);
+      await ev(HELPER); await ev('__gdT.quiet(); GD.dev.openAll(); 1');
+      const gpu = await ev('(() => { const g = GD.w3.R.getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?"; })()');
+      for (const z of zones) {
+        await ev('__gdT.zone("' + z + '"); 1');
+        for (const [tn, frac] of [['1새벽', .04], ['2낮', .36], ['3해질녘', .71], ['4밤', .9]]) {
+          await ev('__gdT.time(' + frac + '); 1');
+          const pre = q + '_' + z + '_' + tn + '_';
+          await ev('__gdT.tend(); 1'); await snap(pre + '가꾸기');
+          const walk = await ev('GD.zone("' + z + '").hasWalk');
+          if (walk) {
+            await ev('__gdT.walk(); 1'); await snap(pre + '걷기');
+            if (tn === '2낮' || tn === '4밤') { const sp = await ev('__gdT.species()'); for (const id of sp.slice(0, tn === '2낮' ? 5 : 2)) { if (await ev('__gdT.lookAt("' + id + '")')) await snap(pre + '이웃_' + id); } }
+          }
+          const info = Object.assign({ shot: pre }, await ev('__gdT.info()'));
+          if (opt.bench !== undefined && tn === '2낮') {       // 같은 장면을 여러 번 그려서 한 장에 걸리는 시간(ms)을 잰다
+            info.ms = {}; for (const v of walk ? ['tend', 'walk'] : ['tend']) info.ms[v] = await ev('(__gdT.' + v + '(), GD.w3.bench(20), Math.min(GD.w3.bench(80), GD.w3.bench(80), GD.w3.bench(80)))');
+            bench.push(q + '\t' + z + '\t' + info.ms.tend.toFixed(2) + '\t' + (info.ms.walk || 0).toFixed(2));
+          }
+          report.push(info);
+        }
+        if (z === zones[0]) {       // 새가 내려앉는 순간: 새 아침을 맞고 낮으로 넘긴 뒤 2초
+          await ev('__gdT.zone("' + z + '"); __gdT.time(.04); __seed(77); GD.S.clock = .125 * GD.CFG.dayLen; __gdT.run(2.2); 1');
+          const sp = await ev('(GD.actors.list.find(a => a.state === "land" && a.obj.visible) || {}).sp || ""');
+          if (sp && await ev('__gdT.lookAt("' + sp + '", 1.6)')) await snap(q + '_' + z + '_5내려앉기_' + sp);
+        }
+      }
+      report.push({ quality: q, gpu });
+    }
+  } finally {
+    fs.writeFileSync(path.join(out, '찍은_기록.json'), JSON.stringify({ url, when: new Date().toISOString(), report, logs }, null, 1));
+    c.close(); ch.proc.kill(); try { fs.rmSync(ch.dir, { recursive: true, force: true }); } catch (e) { }
+  }
+  const bad = logs.filter(l => !l.startsWith('---') && !/favicon/.test(l));
+  if (bench.length) console.log('\n한 장 그리는 시간(ms)\n그래픽\t구역\t가꾸기\t걷기\n' + bench.join('\n'));
+  console.log('\n찍은 곳:', out, '· 콘솔 경고와 오류', bad.length + '건'); bad.slice(0, 30).forEach(l => console.log('  ' + l));
+}
+
+const args = process.argv.slice(2), opt = {}; const pos = args.filter(a => { const m = a.match(/^--(\w+)=(.*)$/); if (m) opt[m[1]] = m[2]; return !m; });
+if (pos[0] === 'shoot' && pos.length === 3) shoot(pos[1], pos[2], opt).catch(e => { console.error('\n실패:', e.message); process.exit(1); });
+else if (pos[0] === 'diff' && pos.length === 4) diffDirs(pos[1], pos[2], pos[3]);
+else console.log('찍기    node demo/tools/shots.js shoot <주소> <남길 폴더> [--q=low,mid,high] [--zones=field,stream,forest,coast] [--size=1280x800] [--bench=1]\n견주기  node demo/tools/shots.js diff <폴더 A> <폴더 B> <남길 폴더>');

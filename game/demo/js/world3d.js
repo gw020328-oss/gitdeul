@@ -7,23 +7,30 @@
   const CFG = GD.CFG, U = GD.util, H = GD.hex, V = GD.vis, WL = V.WL;
   const W3 = GD.w3 = {};
   const SQ3 = Math.sqrt(3), OUT = 2, BOT = -0.86;
+  /* 색을 적는 세 가지 길 (three.js r152 부터 색 관리가 켜져 있다)
+     C(r, g, b)  눈에 보이는 색(sRGB)을 0~1 로 적는다. 계산에 쓰는 선형 값으로 바꿔 준다.
+     HX(0x..)    눈에 보이는 색을 16진수로 적는다. three.js 가 선형 값으로 바꿔 준다.
+     LIN(0x..)   16진수를 바꾸지 않고 선형 값 그대로 읽는다. r128 때 바꾸지 않고 쓰던 곳의 화면을 지키려고 둔다. */
   const C = (r, g, b) => new THREE.Color(r, g, b).convertSRGBToLinear();
-  const HX = h => new THREE.Color(h).convertSRGBToLinear();
+  const HX = h => new THREE.Color(h);
+  const LIN = h => new THREE.Color().setHex(h, THREE.LinearSRGBColorSpace);
+  const LK = Math.PI;        // 빛의 세기: r155 부터 단위가 바뀌었다. 예전 숫자에 원주율을 곱해야 같은 밝기가 된다.
   let R, S, cam, Q, sun, hemi, dome, ground, comp = null, water = null, waterMat = null, NM = null;
   const uTime = { value: 0 };
-  const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .9, envMapIntensity: .55 }, o || {}));
-  W3.mat = mat; W3.C = C; W3.HX = HX; W3.uTime = uTime;
+  // 하늘이 비치는 세기(envMapIntensity)는 r163 부터 재질에 envMap 을 직접 줘야 먹는다. 그래서 재질마다 W3.env 를 넣는다.
+  const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .9, envMap: W3.env, envMapIntensity: .55 }, o || {}));
+  W3.mat = mat; W3.C = C; W3.HX = HX; W3.LIN = LIN; W3.uTime = uTime; W3.env = null;
 
   /* ================= 처음 한 번 ================= */
   W3.init = function (canvas, quality) {
     Q = W3.Q = Object.assign({ id: quality }, CFG.quality[quality] || CFG.quality.mid);
     W3.canvas = canvas;
     R = W3.R = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
-    R.shadowMap.enabled = Q.shadow > 0; R.shadowMap.type = Q.id === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    R.shadowMap.enabled = Q.shadow > 0; R.shadowMap.type = THREE.PCFShadowMap;      // PCFSoftShadowMap 은 r182 에서 없어졌다. PCFShadowMap 이 부드러운 그림자다.
     R.info.autoReset = false;
-    R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .9; R.outputEncoding = THREE.sRGBEncoding;
+    R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .9; R.outputColorSpace = THREE.SRGBColorSpace;
     S = W3.scene = new THREE.Scene();
-    S.fog = new THREE.FogExp2(HX(0xe9d6ba), .007);
+    S.fog = new THREE.FogExp2(fogScreen, .007);
     cam = W3.cam = new THREE.PerspectiveCamera(29, 1, .05, 90);
     W3.LAND = new THREE.Group(); W3.OBJ = new THREE.Group(); W3.FAR = new THREE.Group(); W3.ACT = new THREE.Group(); W3.OUTG = new THREE.Group();
     S.add(W3.LAND, W3.OBJ, W3.FAR, W3.ACT, W3.OUTG);
@@ -60,7 +67,7 @@
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     sky.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false })));
-    const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromScene(sky, .03).texture; pm.dispose(); g.dispose();
+    const pm = new THREE.PMREMGenerator(R); S.environment = W3.env = pm.fromScene(sky, .03).texture; pm.dispose(); g.dispose();
     // 눈에 보이는 하늘: 낮은 해와 엷은 구름
     const sm = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTime, sunDir: { value: sunDir }, uTint: { value: skyTint } },
@@ -74,14 +81,14 @@
        float s=max(dot(d,sunDir),0.);c+=vec3(1.,.72,.42)*(pow(s,8.)*.3+pow(s,400.)*2.)*smoothstep(-.06,.03,e);
        if(e>.015){vec2 p=d.xz/(e+.14)*1.1+vec2(uTime*.004,0.);float cl=smoothstep(.5,.8,fbm(p))*smoothstep(.015,.16,e);vec3 cc=mix(vec3(1.,.95,.88),vec3(1.,.82,.66),pow(s,2.));c=mix(c,cc,cl*.8);}
        c*=uTint;c=pow(min(c,vec3(1.)),vec3(2.2));gl_FragColor=vec4(c,1.);
-       #include <encodings_fragment>
+       #include <colorspace_fragment>
       }`
     });
     dome = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 20), sm); dome.renderOrder = -10; dome.frustumCulled = false; S.add(dome);
   }
   function buildLights() {
-    hemi = new THREE.HemisphereLight(HX(0xc4d6ee), HX(0xe6caa4), .3); S.add(hemi);
-    sun = new THREE.DirectionalLight(C(1, .79, .56), 2.3); S.add(sun); S.add(sun.target);
+    hemi = new THREE.HemisphereLight(HX(0xc4d6ee), HX(0xe6caa4), .3 * LK); S.add(hemi);
+    sun = new THREE.DirectionalLight(C(1, .79, .56), 2.3 * LK); S.add(sun); S.add(sun.target);
     if (Q.shadow) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.bias = -.0006; sun.shadow.normalBias = .014; }
     ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), Q.shadow ? new THREE.ShadowMaterial({ color: HX(0x5a4634), opacity: .2, fog: false }) : new THREE.MeshBasicMaterial({ visible: false }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = BOT; ground.receiveShadow = true; S.add(ground);
@@ -98,6 +105,9 @@
     { t: 1.00, el: .55, az: -1.8, sun: [.55, .64, .95], si: .5, hi: .14, tint: [.26, .31, .48], fog: [.22, .26, .38], ex: .44 }
   ];
   const _c = new THREE.Color();
+  /* 안개 색: r128 은 안개 색을 바꾸지 않고 다 그린 화면 색에 바로 섞었다. r152 부터는 화면의 색 공간으로 바꾼 뒤에 섞는다.
+     같은 색이 나오도록 한 번 더 선형으로 바꾼 값을 준다. */
+  const fogScreen = new THREE.Color();
   W3.exposureMul = 1;
   W3.setTime = function (t) {
     let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
@@ -106,10 +116,10 @@
     const jump = Math.abs(a.az - b.az) > 2, el = jump ? (f < .5 ? a.el * (1 - f * 2) : b.el * (f * 2 - 1)) : L(a.el, b.el), az = jump ? (f < .5 ? a.az : b.az) : L(a.az, b.az);
     sunDir.set(Math.cos(az) * Math.cos(el), Math.sin(el) + .02, Math.sin(az) * Math.cos(el)).normalize();
     const sc = L3(a.sun, b.sun), si = L(a.si, b.si) * (jump ? Math.abs(f * 2 - 1) * .8 + .2 : 1);
-    sun.color.copy(C(sc[0], sc[1], sc[2])); sun.intensity = si;
-    hemi.intensity = L(a.hi, b.hi);
+    sun.color.copy(C(sc[0], sc[1], sc[2])); sun.intensity = si * LK;
+    hemi.intensity = L(a.hi, b.hi) * LK;
     const tn = L3(a.tint, b.tint); skyTint.set(tn[0], tn[1], tn[2]);
-    const fg = L3(a.fog, b.fog); S.fog.color.copy(C(fg[0], fg[1], fg[2]));
+    const fg = L3(a.fog, b.fog); S.fog.color.copy(fogScreen.copy(C(fg[0], fg[1], fg[2])).convertSRGBToLinear());
     R.toneMappingExposure = L(a.ex, b.ex) * W3.exposureMul;
     const e = W3.extent || 5;
     sun.position.copy(sunDir).multiplyScalar(e * 3);
@@ -123,9 +133,9 @@
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1), q = (y * 128 + x) * 4; im.data[q] = 128 + dx * 420; im.data[q + 1] = 128 + dy * 420; im.data[q + 2] = 255; im.data[q + 3] = 255; }
     g.putImageData(im, 0, 0); NM = new THREE.CanvasTexture(k); NM.wrapS = NM.wrapT = THREE.MirroredRepeatWrapping; NM.repeat.set(1, 1);
     W3.NM2 = NM.clone(); W3.NM2.needsUpdate = true;
-    waterMat = new THREE.MeshStandardMaterial({ color: C(.3, .46, .54), roughness: .12, metalness: .55, envMapIntensity: 1.25, transparent: true, opacity: .86, normalMap: NM, normalScale: new THREE.Vector2(.35, .35) });
-    waterMat.onBeforeCompile = sh => {     // 물결 무늬가 땅의 자리에 붙어 있도록 한다
-      sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_UV\nvUv=(uvTransform*vec3(position.x*.95,position.z*.95,1.)).xy;\n#endif');
+    waterMat = new THREE.MeshStandardMaterial({ color: C(.3, .46, .54), roughness: .12, metalness: .55, envMap: W3.env, envMapIntensity: 1.25, transparent: true, opacity: .86, normalMap: NM, normalScale: new THREE.Vector2(.35, .35) });
+    waterMat.onBeforeCompile = sh => {     // 물결 무늬가 땅의 자리에 붙어 있도록 한다 (r152 부터 텍스처마다 좌표와 변환이 따로 있다)
+      sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_NORMALMAP\nvNormalMapUv=(normalMapTransform*vec3(position.x*.95,position.z*.95,1.)).xy;\n#endif');
     };
   }
   function buildWater(tris) {
@@ -138,7 +148,7 @@
       g.setAttribute('position', new THREE.BufferAttribute(p, 3));
       const w = window.innerWidth * W3.dpr * .5, h = window.innerHeight * W3.dpr * .5;
       water = new THREE.Reflector(g, {
-        clipBias: .002, textureWidth: Math.max(256, Math.min(1024, Math.round(w))), textureHeight: Math.max(256, Math.min(1024, Math.round(h))), color: 0x000000, shader: {
+        multisample: 0, clipBias: .002, textureWidth: Math.max(256, Math.min(1024, Math.round(w))), textureHeight: Math.max(256, Math.min(1024, Math.round(h))), color: 0x000000, shader: {
           uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, tNormal: { value: null }, uTime: { value: 0 } },
           vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vW;void main(){vUv=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
           fragmentShader: `uniform vec3 color;uniform sampler2D tDiffuse;uniform sampler2D tNormal;uniform float uTime;varying vec4 vUv;varying vec3 vW;
@@ -146,10 +156,11 @@
            vec3 V=normalize(cameraPosition-vW);float F=.03+.97*pow(1.-max(V.y,0.),4.);
            vec4 uv=vUv;uv.xy+=d*.017*uv.w;vec3 refl=texture2DProj(tDiffuse,uv).rgb;
            vec3 col=mix(color,refl,clamp(F*1.1+.22,0.,1.));gl_FragColor=vec4(col,mix(.6,.97,F));
-           #include <encodings_fragment>
+           #include <colorspace_fragment>
           }`}
       });
       water.material.uniforms.color.value = C(.3, .46, .54); water.material.uniforms.tNormal.value = NM; water.material.uniforms.uTime = uTime; water.material.transparent = true;
+      legacyTarget(water.getRenderTarget());      // r128 의 Reflector 는 비친 그림도 화면과 같은 색 공간으로 그렸다
       water.rotation.x = -Math.PI / 2; water.position.y = WL;
     } else {
       // 낮음, 보통: 하늘만 비추는 가벼운 물
@@ -177,16 +188,23 @@
   }
 
   /* ---------- 후처리 (높음에서만) ---------- */
+  /* r128 은 그림을 텍스처에 그릴 때도 톤 매핑과 색 공간 변환을 재질에서 했다. r155 부터는 화면에 바로 그릴 때만 한다.
+     높음 설정의 번짐과 색 보정, 물 반사는 '이미 톤 매핑된 그림' 위에서 맞춘 것이라, 같은 화면을 지키려고 예전 차례를 그대로 둔다.
+     three.js 가 XR 용 그림판에만 켜 주는 길(isXRRenderTarget)을 빌린다. 공식으로 열어 둔 설정이 아니므로 판을 올릴 때 다시 확인한다. */
+  function legacyTarget(rt) { rt.isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace; }
   function buildPost() {
     if (!Q.post || !THREE.EffectComposer || !THREE.UnrealBloomPass) return;
     const w = window.innerWidth * W3.dpr, h = window.innerHeight * W3.dpr;
-    const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding });
-    comp = new THREE.EffectComposer(R, rt); comp.addPass(new THREE.RenderPass(S, cam));
-    comp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .16, .7, .9));
+    comp = new THREE.EffectComposer(R, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
+    legacyTarget(comp.renderTarget1); legacyTarget(comp.renderTarget2);
+    comp.addPass(new THREE.RenderPass(S, cam));
+    // 번짐의 세기: r128 의 .16 과 같은 밝기가 r187 에서는 .0256 이다. 예전에는 세기가 두 번 곱해졌고(.16 x .48), 지금은 한 번 곱하고 3 을 더 곱한다.
+    comp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .0256, .7, .9));
+    // 색 보정. r128 의 그림판은 8비트라 1 을 넘는 밝기가 잘렸다. 지금 그림판은 넘는 값도 담으므로 여기서 잘라 준다.
     comp.addPass(new THREE.ShaderPass({
       uniforms: { tDiffuse: { value: null } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;c*=vec3(1.035,1.0,.95);c=c*.95+.035;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.08);float d=distance(vUv,vec2(.5,.52));c*=mix(1.,.87,smoothstep(.4,.9,d));gl_FragColor=vec4(c,1.);}'
+      fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=min(texture2D(tDiffuse,vUv).rgb,vec3(1.));c*=vec3(1.035,1.0,.95);c=c*.95+.035;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.08);float d=distance(vUv,vec2(.5,.52));c*=mix(1.,.87,smoothstep(.4,.9,d));gl_FragColor=vec4(c,1.);}'
     }));
   }
 
@@ -236,7 +254,7 @@
     const edge = {}; const E = (p, q) => { const key = p < q ? p + '_' + q : q + '_' + p; edge[key] = edge[key] ? 0 : [p, q]; };
     for (let i = 0; i < inIdx.length; i += 3) { E(inIdx[i], inIdx[i + 1]); E(inIdx[i + 1], inIdx[i + 2]); E(inIdx[i + 2], inIdx[i]); }
     T.rim = Object.keys(edge).filter(k2 => edge[k2]).map(k2 => edge[k2]);
-    if (!terrMat) { terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, envMapIntensity: .35, normalMap: W3.NM2, normalScale: new THREE.Vector2(.4, .4) }); skirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, envMapIntensity: .2 }); }
+    if (!terrMat) { terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, envMap: W3.env, envMapIntensity: .35, normalMap: W3.NM2, normalScale: new THREE.Vector2(.4, .4) }); skirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, envMap: W3.env, envMapIntensity: .2 }); }
     for (const m of [inner, outer]) if (m) { W3.LAND.remove(m); m.geometry.dispose(); }
     const mk = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', T.pos); g.setAttribute('color', T.col); g.setAttribute('normal', T.nor); g.setAttribute('uv', T.uv); g.setIndex(idx); const m = new THREE.Mesh(g, terrMat); m.receiveShadow = true; m.castShadow = Q.id === 'high'; m.frustumCulled = false; W3.LAND.add(m); return m; };
     inner = mk(inIdx); outer = mk(outIdx);
@@ -446,7 +464,7 @@
       if (!n) continue;
       if (!mesh) {
         const cap = Math.ceil(n * 1.25) + 16; mesh = L[which] = new THREE.InstancedMesh(L.geo, L.mat, cap); mesh.userData.cap = cap;
-        mesh.instanceColor = new THREE.BufferAttribute(new Float32Array(cap * 3), 3);
+        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
         mesh.castShadow = L.shadow && which !== 'far'; mesh.receiveShadow = which !== 'far'; mesh.frustumCulled = false; parent.add(mesh);
       }
       const ma = mesh.instanceMatrix.array, ca = mesh.instanceColor.array; let o = 0;
@@ -487,7 +505,7 @@
     }
     for (let j = 0; j < RING; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1, d2 = c + 1; idx.push(a, c, b, b, c, d2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .3 })); m.receiveShadow = true; W3.FAR.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMap: W3.env, envMapIntensity: .3 })); m.receiveShadow = true; W3.FAR.add(m);
     const r = U.rng(123), mh1 = mat(snowy ? C(.52, .53, .5) : C(.36, .46, .34), { roughness: 1, envMapIntensity: .2 }), mh2 = mat(snowy ? C(.58, .64, .72) : C(.46, .56, .6), { roughness: 1, envMapIntensity: .2 });
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * .3, d = 26 + r() * 6, h = new THREE.Mesh(G.sph, mh1); if (sea && Math.cos(a) < .15) continue; h.position.set(Math.cos(a) * d, -.4, Math.sin(a) * d); h.scale.set(7 + r() * 6, 1.2 + r() * 1.5, 5 + r() * 4); h.rotation.y = r() * 3; W3.FAR.add(h); }
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r() * .3, d = 39 + r() * 9, h = new THREE.Mesh(G.sph, mh2); if (sea && Math.cos(a) < .15) continue; h.position.set(Math.cos(a) * d, -.5, Math.sin(a) * d); h.scale.set(10 + r() * 8, 3 + r() * 4, 7 + r() * 5); h.rotation.y = r() * 3; W3.FAR.add(h); }

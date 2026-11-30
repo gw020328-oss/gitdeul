@@ -5,7 +5,7 @@
  *   window.GD_SIMPLE.make(id, opts)    { group, height, update(dt, t, mode), ... }
  *
  * 규칙
- *  - 전역 THREE(r128)만 쓴다. 텍스처와 바깥 파일은 없다. 색은 꼭짓점 색으로만 준다.
+ *  - 전역 THREE 만 쓴다(r128 과 r187 에서 모두 돈다). 텍스처와 바깥 파일은 없다. 색은 꼭짓점 색으로만 준다.
  *  - 1 단위 = 1 m. 발밑 가운데가 원점, 위가 +Y, 앞이 +Z.
  *  - 한 모형은 삼각형 400개 안쪽이다.
  *  - mode: "idle", "feed", "alert", "move", "rest", 그리고 새만 "fly"(날개를 펴고 퍼덕임)
@@ -16,7 +16,7 @@
 (function () {
 "use strict";
 const T = window.THREE;
-if (!T) { console.error("GD_SIMPLE: THREE(r128)가 필요합니다"); return; }
+if (!T) { console.error("GD_SIMPLE: THREE가 필요합니다"); return; }
 
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs, exp = Math.exp;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -36,7 +36,8 @@ const damp = (cur, tgt, dt, rate) => cur + (tgt - cur) * (1 - exp(-dt * rate));
 
 /* ---------- 색 (게임과 같게 sRGB 입력을 선형으로 바꿔 꼭짓점 색에 넣는다) ---------- */
 const _cc = {};
-function colr(h) { return _cc[h] || (_cc[h] = new T.Color(h).convertSRGBToLinear()); }
+// r152 부터는 new Color(16진수)가 저절로 선형으로 바뀐다. 어느 판에서나 한 번만 바뀌도록 숫자로 풀어서 넣는다.
+function colr(h) { return _cc[h] || (_cc[h] = new T.Color().setRGB(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255).convertSRGBToLinear()); }
 
 let _MAT = null;
 function material() {

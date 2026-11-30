@@ -86,39 +86,59 @@
 <div id="err"></div>
 
 <!--LIBS-->
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
+<!-- three.js 를 불러오는 곳은 여기 한 자리다. 판 번호와 주소는 import map 에만 적는다.
+     최신판에는 전역 THREE 를 만드는 파일이 없어서, 모듈로 불러와 window.THREE 에 붙여 준다.
+     게임 코드는 그 뒤에 돌아야 하므로 아래의 GAME 자리도 모두 모듈로 돈다(모듈은 적힌 차례대로 돈다).
+     게임 코드 안에서는 import 를 쓰지 않는다. 한 파일로 묶어 더블클릭으로 열 때(file://) 막히기 때문이다. -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module" onerror="document.getElementById('err').textContent='3D 라이브러리(three.js)를 불러오지 못했어요. 인터넷에 연결돼 있는지 확인해 주세요.'">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+window.THREE = Object.assign({}, THREE, { EffectComposer, RenderPass, ShaderPass, UnrealBloomPass, Reflector });
+</script>
 <!--/LIBS-->
 <script>window.onerror = function (m, s, l) { var e = document.getElementById('err'); if (e) e.textContent += '오류: ' + m + ' (' + (s || '').split('/').pop() + ':' + l + ')\n'; };</script>
 <!--GAME-->
-<script src="models/crane_meshy_anim.js"></script>
-<script src="models/stork_meshy.js"></script>
-<script src="models/swan_meshy.js"></script>
-<script src="../demo_models/simple_models.js"></script>
-<script src="js/content_data.js"></script>
-<script src="js/config.js"></script>
-<script src="js/util.js"></script>
-<script src="js/data_base.js"></script>
-<script src="js/content.js"></script>
-<script src="js/visuals.js"></script>
-<script src="js/state.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/world3d.js"></script>
-<script src="js/objects3d.js"></script>
-<script src="js/actors.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/walk.js"></script>
-<script src="js/tend.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/tutorial.js"></script>
-<script src="js/main.js"></script>
+<script type="gd-game" src="models/crane_meshy_anim.js"></script>
+<script type="gd-game" src="models/stork_meshy.js"></script>
+<script type="gd-game" src="models/swan_meshy.js"></script>
+<script type="gd-game" src="../demo_models/simple_models.js"></script>
+<script type="gd-game" src="js/content_data.js"></script>
+<script type="gd-game" src="js/config.js"></script>
+<script type="gd-game" src="js/util.js"></script>
+<script type="gd-game" src="js/data_base.js"></script>
+<script type="gd-game" src="js/content.js"></script>
+<script type="gd-game" src="js/visuals.js"></script>
+<script type="gd-game" src="js/state.js"></script>
+<script type="gd-game" src="js/rules.js"></script>
+<script type="gd-game" src="js/sim.js"></script>
+<script type="gd-game" src="js/world3d.js"></script>
+<script type="gd-game" src="js/objects3d.js"></script>
+<script type="gd-game" src="js/actors.js"></script>
+<script type="gd-game" src="js/audio.js"></script>
+<script type="gd-game" src="js/walk.js"></script>
+<script type="gd-game" src="js/tend.js"></script>
+<script type="gd-game" src="js/ui.js"></script>
+<script type="gd-game" src="js/tutorial.js"></script>
+<script type="gd-game" src="js/main.js"></script>
 <!--/GAME-->
+<script type="module">
+// 게임 코드를 위에 적힌 차례대로 하나씩 불러온다(모듈로 돈다).
+// 한꺼번에 받으면 python3 -m http.server 같은 간단한 서버가 연결을 끊어서 파일이 빠지는 때가 있었다.
+// 한 파일로 묶은 판에는 위의 자리에 코드가 바로 들어가 있어서 여기서 할 일이 없다.
+for (const s of document.querySelectorAll('script[type="gd-game"]')) {
+  try { await import(new URL(s.getAttribute('src'), location.href).href); }
+  catch (e) { document.getElementById('err').textContent += '파일을 불러오지 못했어요: ' + s.getAttribute('src') + ' (' + (e && e.message || e) + ')\n'; throw e; }
+}
+</script>
 </body>
 </html>
