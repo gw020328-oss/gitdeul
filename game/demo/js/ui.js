@@ -7,6 +7,10 @@
   const $ = id => document.getElementById(id);
   const S = () => GD.S;
   const tag = (k) => '<span class="tag ' + ({ temp: 'temp', game: 'game', literature: 'lit', model: 'model' }[k]) + '">' + GD.BASIS[k] + '</span>';
+  // 오는가 판단의 근거: 겨울 들녘 7종은 실제 모델(두루미는 모델과 문헌 규칙), 나머지는 아직 임시 규칙
+  const FMon = () => !!(window.GD_FM && window.GD_FM.installed);
+  const comeBasis = (spId) => FMon() && window.GD_FM.has(spId) && GD.SP[spId].zone === 'field' ? (spId === 'crane' ? tag('model') + tag('literature') : tag('model')) : tag('temp');
+  const zoneBasis = (zid) => FMon() && zid === 'field' ? tag('model') : tag('temp');
   let palTab = 'tile', selSp = null, dirty = true;
   UI.dirty = () => { dirty = true; };
 
@@ -86,10 +90,12 @@
     if (!selSp || GD.SP[selSp].zone !== zid) selSp = null;
     let h = '';
     for (const sp of z.species) {
-      const silent = RL.silent(sp.id) || unk, L = RL.level(RL.score(sp.id, n)), SL = RL.level(RL.stayScore(sp.id, n, zid)), st = SIM.stage(sp.id), hw = hereWord(Z, sp.id);
+      // 아직 모름과 덜 확실함은 종마다 (겨울 들녘 모델. 다른 구역에는 이 함수가 없어 판 전체 기준 그대로)
+      const usp = !unk && !!(RL.unknownSp && RL.unknownSp(sp.id, n)), unc = !unk && !usp && !!(RL.uncertainSp && RL.uncertainSp(sp.id, n));
+      const silent = RL.silent(sp.id) || unk || usp, L = RL.level(RL.score(sp.id, n)), SL = RL.level(RL.stayScore(sp.id, n, zid)), st = SIM.stage(sp.id), hw = hereWord(Z, sp.id);
       h += '<div class="row' + (selSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><div class="l1">' + (Z.here[sp.id] ? '<i class="here" title="오늘 와 있어요"></i>' : '') + '<b>' + esc(sp.name) + '</b><span class="tier">' + GD.TIER[sp.tier] + '</span>'
         + '<span class="lv l' + (silent ? 'x' : L) + '">' + (silent ? '아직 모름' : GD.LV[L]) + '</span></div>'
-        + '<p>' + esc(unk ? '이런 땅은 본 적이 없어요.' : silent ? (sp.stub ? '아직 내용 자료가 없어요.' : '관찰 기록이 없어서 AI가 아직 몰라요.') : RL.why(sp.id, n)) + '</p>'
+        + '<p>' + esc(unk || usp ? '이런 땅은 본 적이 없어요.' : silent ? (sp.stub ? '아직 내용 자료가 없어요.' : '관찰 기록이 없어서 AI가 아직 몰라요.') : RL.why(sp.id, n) + (unc ? ' 기록이 드물어 덜 확실해요.' : '')) + '</p>'
         + '<p class="st">머물 가능성 ' + (silent ? '아직 모름' : GD.LV[SL]) + ' · ' + (st ? GD.STG[st] + ' · 편안함 ' + Math.round(s.comfort[sp.id]) + (hw ? ' · ' + hw : '') : '아직 온 적 없음') + '</p>'
         + '<i class="cf"><u style="width:' + (s.comfort[sp.id] || 0) + '%"></u></i></div>';
     }
@@ -101,7 +107,7 @@
     else ex = RL.explain(zid, pick, n);
     $('exp').textContent = ex;
     const care = RL.care(zid, n);
-    $('ainote').innerHTML = '돌봄: ' + (care.list.length ? esc(care.list.join(', ')) : '아직 없음') + '. 돌봄이 있으면 온 이웃이 더 편히 머물러요.<br>오고 머무는 판단은 진짜 모델 대신 ' + tag('temp') + '이 하고 있어요. 돈의 숫자와 흔적이 생기는 빈도는 ' + tag('game') + '이에요.';
+    $('ainote').innerHTML = '돌봄: ' + (care.list.length ? esc(care.list.join(', ')) : '아직 없음') + '. 돌봄이 있으면 온 이웃이 더 편히 머물러요.<br>' + (FMon() && zid === 'field' ? '올 가능성은 ' + tag('model') + '이 판단해요. 두루미는 ' + tag('model') + '에 잠잘 물가가 있는지를 ' + tag('literature') + '으로 더해요. 돌봄과 물꼬는 ' + tag('literature') + ', 돈과 불청객은 ' + tag('game') + '이에요.' : '오고 머무는 판단은 진짜 모델 대신 ' + tag('temp') + '이 하고 있어요. 돈의 숫자와 흔적이 생기는 빈도는 ' + tag('game') + '이에요.');
   }
   $('rows').addEventListener('click', e => { const c = e.target.closest('.row'); if (c) { selSp = selSp === c.dataset.sp ? null : c.dataset.sp; GD.emit('aiPick', c.dataset.sp); UI.dirty(); } });
 
@@ -218,7 +224,7 @@
     if (!SIM.canSleep() || open) return;
     const st = SIM.settlement(), s = S();
     let h = '<table><tr><th>오늘 한 일</th><th>달라진 것</th></tr>' + (st.rows.length ? st.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') : '<tr><td>둘러보기만 했어요</td><td>땅은 그대로예요</td></tr>') + '</table>';
-    h += '<h3>내일의 가능성' + tag('temp') + '</h3><table><tr><th>이웃</th><th>올 가능성</th><th>아침과 견주면</th><th>머물 가능성</th></tr>';
+    h += '<h3>내일의 가능성' + zoneBasis(s.zone) + '</h3><table><tr><th>이웃</th><th>올 가능성</th><th>아침과 견주면</th><th>머물 가능성</th></tr>';
     st.tomorrow.filter(t => t.zone === s.zone).forEach(t => { const sp = GD.SP[t.sp]; h += '<tr><td>' + esc(sp.name) + (t.here ? ' · ' + GD.STG[t.stage] : '') + '</td><td>' + lvChip(t.lv, t.silent) + '</td><td>' + (t.silent ? '' : t.lv > t.lv0 ? '올랐어요' : t.lv < t.lv0 ? '내렸어요' : '그대로') + '</td><td>' + lvChip(t.stay, t.silent) + '</td></tr>'; });
     h += '</table>';
     const other = SIM.openZones().filter(z => z.id !== s.zone);
@@ -254,7 +260,7 @@
       const k = s.rec[sp.id] || 0, info = s.recInfo[sp.id] || [], nm = s.names[sp.id];
       h += '<h2>' + esc(sp.name) + (sp.sci ? '<small>' + esc(sp.sci) + '</small>' : '') + '</h2><div>' + GD.TIER[sp.tier] + ' · ' + GD.TIER_LINE[sp.tier] + '</div>';
       h += sp.badges.map(b => '<span class="stamp' + (sp.badgesChecked ? '' : ' q') + '">' + esc(b) + '</span>').join('') + (sp.badges.length && !sp.badgesChecked ? '<small class="in">표지는 확인 중이에요</small>' : '');
-      h += '<div class="rec" style="border-color:transparent;padding-left:0;margin:8px 0 0"><span class="dim">판단의 근거:</span> 지금은 ' + tag('temp') + ' · 모델을 연결하면 ' + tag(sp.basis === 'literature' ? 'literature' : 'model') + (sp.basis === 'literature' ? ' 좌표 자료가 없어 발표된 연구로 판단해요.' : '') + '</div>';
+      h += '<div class="rec" style="border-color:transparent;padding-left:0;margin:8px 0 0"><span class="dim">판단의 근거:</span> ' + (FMon() && window.GD_FM.has(sp.id) && sp.zone === 'field' ? '올 가능성은 ' + comeBasis(sp.id) + (sp.id === 'crane' ? ' 잠잘 물가가 필요하다는 것은 문헌, 얼마나 깎는지는 게임 규칙이에요.' : '') + ' · 머물 가능성은 ' + tag('model') + tag('literature') : '지금은 ' + tag('temp') + ' · 모델을 연결하면 ' + tag(sp.basis === 'literature' ? 'literature' : 'model') + (sp.basis === 'literature' ? ' 좌표 자료가 없어 발표된 연구로 판단해요.' : '')) + '</div>';
       if (nm) h += '<p>깃든 자리의 이름: <b>' + esc(nm.name) + '</b> (' + nm.y + '해째 ' + nm.d + '일째)</p>';
       if (s.traceRec[sp.id]) h += '<p>찾은 흔적: ' + s.traceRec[sp.id] + '번</p>';
       const scenes = [sp.stages.visit, sp.stages.stay, sp.stages.settle];
@@ -333,7 +339,7 @@
       + '<button class="mbtn b2" data-act="export">파일로 내보내기</button><button class="mbtn b2" data-act="import">파일에서 불러오기</button><button class="mbtn b2" data-act="reset">처음부터 다시</button><input type="file" id="impf" accept=".json,application/json" style="display:none">'
       + '<label>이름</label><div class="line">지킴이 <input type="text" id="setKeeper" maxlength="10" style="width:120px;font-size:13px;padding:4px 8px" value="' + esc(s.keeper || '') + '"> 보호구역 <input type="text" id="setPark" maxlength="14" style="width:160px;font-size:13px;padding:4px 8px" value="' + esc(s.park || '') + '"> <button class="mbtn b2" data-act="names" style="margin:0;padding:5px 12px;font-size:13px">바꾸기</button></div>'
       + '<label>안내</label><div class="line">처음 온 사람을 위한 첫 아침 안내를 다시 볼 수 있어요. 지금 하던 판은 그대로 두고, 들녘의 새벽으로 돌아가 한 번 더 밟아요.</div><button class="mbtn b2" data-act="tut">첫 아침 다시 보기</button>'
-      + '<label>이 데모에 대하여</label><div class="line">AI의 판단은 모두 임시 규칙이에요. 실제 모델은 아직 연결하지 않았어요. 숫자는 모두 임시예요. 내용 자료: 구역 ' + info.zones.length + '곳, 이웃 ' + info.species + '종' + (info.stubs ? ' (자료 없는 종 ' + info.stubs + ')' : '') + '. 간단한 모형: ' + (window.GD_SIMPLE ? '있음' : '없음(임시 덩어리로 보여요)') + '.</div></div>';
+      + '<label>이 데모에 대하여</label><div class="line">' + (FMon() ? '겨울 들녘 일곱 종의 올 가능성은 탐조 기록으로 배운 실제 모델이 판단해요. 나머지 구역은 아직 임시 규칙이에요.' : 'AI의 판단은 모두 임시 규칙이에요. 실제 모델은 아직 연결하지 않았어요.') + ' 숫자는 모두 임시예요. 내용 자료: 구역 ' + info.zones.length + '곳, 이웃 ' + info.species + '종' + (info.stubs ? ' (자료 없는 종 ' + info.stubs + ')' : '') + '. 간단한 모형: ' + (window.GD_SIMPLE ? '있음' : '없음(임시 덩어리로 보여요)') + '.</div></div>';
     UI.modal('설정', h, [['닫기']]);
     $('mb').onclick = e => {
       const d = e.target.dataset;
