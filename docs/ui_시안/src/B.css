@@ -141,3 +141,21 @@ kbd{font-size:11.5px;font-weight:700;color:var(--ink-2);border:1px solid var(--l
 .rec.off{border-style:dashed;background:transparent}
 .rec .dim{color:var(--ink-2);font-size:13px}
 .ai-hd .fold-open{color:var(--ink-2)}
+
+/* 세 단계: 팻말 각인 */
+:root{--stg-visit:#6e5232;--stg-stay:#2f5a3a;--stg-settle:#9b3a2a;--stg-on:#fbf3e2;--stg-off:#b9a27f}
+.stg{border-radius:3px;border-width:2px}
+.stg.settle.done{box-shadow:inset 0 0 0 2px rgba(251,243,226,.55),0 2px 0 #3a2614}
+.stg.stay.done{box-shadow:0 1px 0 #3a2614}
+.stg-word.stay,.stg-word.settle{font-weight:800}
+.stg-word.settle{font-family:var(--font-title);font-size:1.1em;font-weight:400}
+.here-tag{background:var(--wood);color:var(--wood-ink);font-weight:700}
+.drow.here .stt{color:inherit}
+.drow .stt.stg-word.visit{color:var(--stg-visit)}.drow .stt.stg-word.stay{color:var(--stg-stay)}.drow .stt.stg-word.settle{color:var(--stg-settle)}
+.toast{font-size:13.5px}.toast b{font:19px var(--font-title)}.toast small{color:var(--ink-2);font-size:12.5px}
+.rec.on{border-top:4px solid var(--sc)}
+.rec.due.s-settle{border:2px dashed var(--sc);border-top:6px solid var(--sc);background:rgba(155,58,42,.05)}
+.rec.due h4 .when{color:var(--stg-settle)}
+.dlist-legend p{color:var(--ink-2)}
+:root{--here:var(--ink);--here-ink:var(--paper)}
+.here-tag{background:var(--here);color:var(--here-ink);border:0}

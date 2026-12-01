@@ -145,3 +145,23 @@ kbd{font-size:11.5px;color:var(--ink-2);border:1px solid var(--line);border-radi
 .src a{color:var(--b-lit)}
 .rec.off{border-left-style:dashed}
 .rec .dim{color:var(--ink-2);font-size:13px}
+
+/* 세 단계: 인주 도장 */
+:root{--stg-visit:#73603f;--stg-stay:#3b6a4b;--stg-settle:#a23f29;--stg-on:#fffaf0;--stg-off:#b3a689}
+.stg{border-radius:50%}
+.stg.settle.done{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--sc);transform:rotate(-8deg)}
+.stg.settle.due{border-width:2px;transform:rotate(-8deg)}
+.stg-word.stay{font-family:var(--font-title);font-weight:700}
+.stg-word.settle{font-family:var(--font-title);font-weight:700}
+.here-tag{color:var(--stamp);border:1px solid var(--stamp);background:rgba(255,255,255,.4)}
+.drow.here .stt{color:inherit}
+.drow .stt.stg-word.visit{color:var(--stg-visit)}.drow .stt.stg-word.stay{color:var(--stg-stay)}.drow .stt.stg-word.settle{color:var(--stg-settle)}
+.toast{font-size:13.5px}.toast b{font:700 15px var(--font-title)}.toast small{color:var(--ink-2);font-size:12.5px}
+.rec.on{border-left-color:var(--sc)}
+.rec.due.s-settle{border:1.5px dashed var(--sc);border-left:4px solid var(--sc);background:rgba(162,63,41,.05);border-radius:var(--radius);padding:10px 14px}
+.rec.due p{color:var(--ink)}
+.rec h4 .when{font:19px/1 var(--font-note)}
+.rec.due h4 .when{font:13px var(--font-body);color:var(--stg-settle)}
+.dlist-legend p{color:var(--ink-2)}
+:root{--here:var(--ink);--here-ink:var(--paper)}
+.here-tag{background:var(--here);color:var(--here-ink);border:0}

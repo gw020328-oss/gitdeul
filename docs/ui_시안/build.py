@@ -93,7 +93,19 @@ DIRS = {
                ('#b34a26', '#fffaf0', '도장'), ('#5a430e', '#f6e3a4', '보통'), ('#24502e', '#d2e8c6', '높음')]),
 }
 
-ICONS = ['i-book', 'i-map', 'i-coin', 'i-sun', 'i-moon', 'i-walk', 'i-hex', 'i-sprout', 'i-flower', 'i-eye', 'i-bird', 'i-pen', 'i-snow', 'i-drop', 'i-leaf', 'i-wave']
+ICONS = ['i-book', 'i-map', 'i-coin', 'i-sun', 'i-moon', 'i-walk', 'i-hex', 'i-sprout', 'i-flower', 'i-eye', 'i-bird', 'i-pen', 'i-snow', 'i-drop', 'i-leaf', 'i-wave', 'i-track', 'i-nest', 'i-feather']
+
+
+STG = {'visit': ('i-track', '들름'), 'stay': ('i-nest', '머묾'), 'settle': ('i-feather', '깃듦')}
+STATE = {'rec': '적었어요', 'due': '다다랐어요. 바라보면 적혀요', 'off': '아직이에요'}
+
+
+def stg(m):
+    # {{stg:단계:상태[:sm]}} 를 세 단계 표시 하나로 바꾼다. 단계 visit, stay, settle. 상태 rec(적음), due(다다랐지만 안 적음), off(아직)
+    k, st, sm = m.group(1), m.group(2), m.group(3)
+    icon, name = STG[k]
+    cls = {'rec': 'done', 'due': 'due', 'off': 'off'}[st]      # 'rec' 는 도감 기록 칸의 클래스와 겹쳐서 done 으로 씀
+    return '<i class="stg %s %s%s" title="%s: %s"><svg class="ic"><use href="#%s"/></svg></i>' % (k, cls, ' sm' if sm else '', name, STATE[st], icon)
 
 
 def sheet(d):
@@ -112,6 +124,7 @@ def sheet(d):
 
 def main():
     tpl, base, icons = read('markup.html'), read('base.css'), read('icons.svg')
+    tpl = re.sub(r'\{\{stg:(\w+):(\w+)(?::(\w+))?\}\}', stg, tpl)
     icons = re.sub(r'<!--.*?-->', '', icons, flags=re.S)
     bg_tend, bg_walk = jpeg_uri('field_tend.jpg'), jpeg_uri('field_walk.jpg')
     crane = jpeg_uri('crane_cover.jpg', q=82)

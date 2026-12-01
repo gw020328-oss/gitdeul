@@ -116,7 +116,7 @@ kbd{font:inherit}
 .stamps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .recs{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;min-width:0;align-content:start}
 .rec{padding:10px 12px}
-.rec.story,.rec.off{grid-column:1 / -1}
+.rec.story,.rec.due,.rec.off{grid-column:1 / -1}
 .rec h4{display:flex;align-items:baseline;gap:8px;margin:0 0 4px}
 .rec p{margin:4px 0 0}
 .rec .k{margin-right:6px}
@@ -145,3 +145,52 @@ kbd{font:inherit}
 .legend .btns button{padding-left:11px;padding-right:11px}
 .legend .btns button{white-space:nowrap}
 .legend .btns kbd{display:none}
+
+/* ===== 세 단계 표시: 들름(발자국), 머묾(둥지), 깃듦(깃털). 단계마다 기호, 색, 낱말이 다르고 오를수록 크고 진함 ===== */
+.stg{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;vertical-align:middle;color:var(--sc);border:1.5px solid var(--sc)}
+.stg.visit{--sc:var(--stg-visit);width:20px;height:20px}
+.stg.stay{--sc:var(--stg-stay);width:24px;height:24px}
+.stg.settle{--sc:var(--stg-settle);width:29px;height:29px}
+.stg.sm.visit{width:15px;height:15px}.stg.sm.stay{width:18px;height:18px}.stg.sm.settle{width:22px;height:22px}
+.stg .ic{width:66%;height:66%}
+.stg.visit .ic{stroke-width:calc(var(--icon-stroke) * 1.05)}
+.stg.settle .ic{stroke-width:calc(var(--icon-stroke) * 1.35)}
+.stg.done{background:var(--sc);color:var(--stg-on)}            /* 적은 단계: 채움 */
+.stg.due{background:transparent;border-style:dashed}          /* 다다랐지만 아직 안 적음: 테두리만 */
+.stg.off{--sc:var(--stg-off);background:transparent;opacity:.6} /* 아직 못 다다름: 흐림 */
+.stg-word{white-space:nowrap}
+.stg-word.visit{color:var(--stg-visit)}.stg-word.stay{color:var(--stg-stay)}.stg-word.settle{color:var(--stg-settle)}
+.stgs{display:inline-flex;align-items:center;gap:3px;min-width:64px}
+.stg-line{display:inline-flex;align-items:center;gap:5px}
+.l1 .stg{margin-left:-1px}
+.here-tag{font-size:11.5px;line-height:1.5;padding:0 7px;border-radius:999px;white-space:nowrap}
+.drow .nm{flex:1}
+.dlist-legend{margin-top:10px;padding:0 6px}
+.dlist-legend p{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;line-height:1.5}
+.dlist-legend span{display:inline-flex;align-items:center;gap:4px}
+.dlist-legend p.stg-states{display:block}
+.stg-states{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:6px 0 0}
+.stg-states .stg{margin-left:6px}.stg-states .stg:first-child{margin-left:0}
+.stg-legend{list-style:none;margin:0;padding:0}
+.stg-legend li{display:flex;align-items:center;gap:8px;margin:5px 0}
+.stg-legend .stg-word{min-width:30px}
+.toast{position:absolute;left:50%;top:92px;transform:translateX(-50%);margin-left:-10px;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 14px}
+.toast b{display:block}
+.toast small{display:block}
+.rec h4 .stg{align-self:center}
+.rec.s-visit{--sc:var(--stg-visit)}.rec.s-stay{--sc:var(--stg-stay)}.rec.s-settle{--sc:var(--stg-settle)}
+.rec h4 .st-name{color:var(--sc)}
+.rec.s-settle h4 .st-name{font-size:1.25em}
+.toast{width:max-content;max-width:560px}
+/* AI 줄의 .stay(머물 가능성 줄)와 이름이 겹쳐서 되돌림 */
+.stg{margin-top:0}
+.stg-word.stay{display:inline;margin-top:0}
+.stg-states>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin-right:6px}.stg-states>span .stg{margin-left:0}.legend .stg-states{font-size:12.5px;gap:4px 8px}
+.dlist-legend span{gap:5px}.dlist-legend .stg{margin-right:1px}
+.stg-word.stay{font-size:inherit;justify-content:normal}
+
+/* "와 있음": 단계 색 셋과 겹치지 않게 먹빛, 눈 모양. AI 패널 줄과 도감 목록이 같은 표시를 씀 */
+.here-mark{width:17px;height:17px;border-radius:50%;background:var(--here);color:var(--here-ink);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.here-mark .ic{width:12px;height:12px;stroke-width:2.2}
+.here-tag{display:inline-flex;align-items:center;gap:3px;background:var(--here);color:var(--here-ink);border:0;font-weight:600;padding:0 8px 0 6px}
+.here-tag .ic{width:12px;height:12px;stroke-width:2.2}
