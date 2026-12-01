@@ -11,17 +11,51 @@
   const FMon = () => !!(window.GD_FM && window.GD_FM.installed);
   const comeBasis = (spId) => FMon() && window.GD_FM.has(spId) && GD.SP[spId].zone === 'field' ? (spId === 'crane' ? tag('model') + tag('literature') : tag('model')) : tag('temp');
   const zoneBasis = (zid) => FMon() && zid === 'field' ? tag('model') : tag('temp');
-  let palTab = 'tile', selSp = null, dirty = true;
+  const ic = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '"><use href="#i-' + name + '"/></svg>';
+  const ZICON = { field: 'snow', stream: 'drop', forest: 'leaf', coast: 'wave' };
+  UI.ic = ic;
+  /* 세 단계 표시: 들름 발자국, 머묾 둥지, 깃듦 깃털 도장. 오를수록 크고 진하다.
+     기호 하나의 상태: 도감에 적었으면 done(채움), 다다랐지만 안 적었으면 due(점선), 아직이면 off(흐림).
+     '지금 와 있음'은 단계와 다른 뜻이라 먹빛 눈 표시(hereMark, hereTag)로 따로 둔다. */
+  const STK = ['', 'visit', 'stay', 'settle'], STI = ['', 'track', 'nest', 'feather'], STS = { done: '적었어요', due: '찾아가 바라보면 적혀요', off: '아직이에요' };
+  const stg = (i, state, sm) => i ? '<span class="stg ' + STK[i] + ' ' + state + (sm ? ' sm' : '') + '" title="' + GD.STG[i] + ': ' + STS[state] + '">' + ic(STI[i]) + '</span>' : '';
+  const stgState = (spId, i) => (S().rec[spId] || 0) >= i ? 'done' : SIM.stage(spId) >= i ? 'due' : 'off';
+  const stgWord = i => i ? '<span class="stg-word ' + STK[i] + '">' + GD.STG[i] + '</span>' : '';
+  const HERE = '지금 와 있어요', HERE_SHORT = { '자리를 비켰어요': '자리 비킴', '흔적만 있어요': '흔적만', '지금은 보이지 않아요': '안 보일 때' };
+  const hereMark = hw => '<i class="here-mark' + (hw === HERE ? '' : ' dim') + '" title="' + esc(hw || '') + '">' + ic('eye') + '</i>';
+  const hereTag = hw => hw ? '<span class="here-tag' + (hw === HERE ? '' : ' dim') + '" title="' + esc(hw) + '">' + ic('eye') + (hw === HERE ? '와 있음' : HERE_SHORT[hw] || hw) + '</span>' : '';
+  const stgLegend = () => '<div class="stg-legend"><p>' + [1, 2, 3].map(i => '<span>' + stg(i, 'done', true) + stgWord(i) + ' ' + ['', '처음 들렀어요', '며칠째 머물러요', '제 터로 삼았어요'][i] + '</span>').join('') + '</p><p>채움은 적은 기록, 점선은 다다랐지만 아직 안 적음(찾아가 바라보면 적혀요), 흐림은 아직이에요. 먹빛 눈 꼬리표는 지금 와 있는 이웃이에요.</p></div>';
+  // 소식 줄 앞의 기호: 머무는 이웃, 깃든 이웃
+  const newsMark = (id) => {
+    const s = S(), Z = s.z[s.zone], z = GD.zone(s.zone), k = id === 'stay' ? 2 : id === 'settled' ? 3 : 0; if (!k) return '';
+    const due = z.species.some(sp => Z.here[sp.id] && SIM.stage(sp.id) === k && (s.rec[sp.id] || 0) < k);
+    return stg(k, due ? 'due' : 'done', true);
+  };
+  UI.stg = stg;
+  /* 가능성은 글 대신 막대 셋(낮음 하나, 보통 둘, 높음 셋)으로. 색만으로 가르지 않게 막대 수가 다르다.
+     아직 모름은 점선 동그라미의 물음표. 마우스를 올리면 낱말이 보인다. */
+  const LVC = ['low', 'mid', 'high', 'unk'];
+  const lvMeter = (lv, silent, what) => silent ? '<span class="lvm unk" title="' + (what || '올 가능성') + ': 아직 모름">?</span>' : '<span class="lvm ' + LVC[lv] + '" title="' + (what || '올 가능성') + ': ' + GD.LV[lv] + '"><i></i><i></i><i></i></span>';
+  const tierMark = sp => sp.tier === 'hard' ? '<span class="tier-hard" title="' + GD.TIER.hard + ': ' + GD.TIER_LINE.hard + '">' + ic('peak') + '</span>' : '';
+  // 처음 한 번만 하는 말. 이미 있는 s.seen 에 적는다(저장의 모양은 그대로)
+  const once = key => !(S().seen && S().seen[key]);
+  const saw = key => { const s = S(); if (!s.seen) return; if (!s.seen[key]) { s.seen[key] = 1; GD.state.save(); } };
+  // 접힌 칸(details)이 다시 그려져도 열린 채로 남게 기억한다
+  const openKeys = {};
+  const fold = (key, summary, body, cls) => '<details class="fold' + (cls ? ' ' + cls : '') + '" data-k="' + key + '"' + (openKeys[key] ? ' open' : '') + '><summary>' + summary + '</summary>' + body + '</details>';
+  document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.k) openKeys[d.dataset.k] = d.open; }, true);
+  let newsIdx = 0; const lastCame = {};
+  let palTab = 'tile', selSp = null, dirty = true, aiFold = false;
   UI.dirty = () => { dirty = true; };
 
   /* ================= 알림 ================= */
-  UI.toast = function (msg, sub, ms, cls, html) {
-    const box = $('notes'), n = document.createElement('div'); n.className = 'card note' + (cls ? ' ' + cls : '');
-    n.innerHTML = '<span>' + (html ? msg : esc(msg)) + '</span>' + (sub ? '<small>' + (html ? sub : esc(sub)) + '</small>' : '');
+  UI.toast = function (msg, sub, ms, cls, html, icon) {
+    const box = $('notes'), n = document.createElement('div'); n.className = 'card note' + (cls ? ' ' + cls : '') + (icon ? ' withic' : '');
+    n.innerHTML = (icon || '') + (icon ? '<div>' : '') + '<span>' + (html ? msg : esc(msg)) + '</span>' + (sub ? '<small>' + (html ? sub : esc(sub)) + '</small>' : '') + (icon ? '</div>' : '');
     box.appendChild(n); while (box.children.length > 3) box.removeChild(box.firstChild);
     requestAnimationFrame(() => n.classList.add('on'));
     const kill = () => { n.classList.remove('on'); setTimeout(() => n.remove(), 500); };
-    const t = setTimeout(kill, ms || 5200); n.addEventListener('click', () => { clearTimeout(t); kill(); });
+    const t = setTimeout(kill, ms || 5200); n.addEventListener('click', e => { if (e.target.closest('summary, details')) { clearTimeout(t); return; } clearTimeout(t); kill(); });
     return n;
   };
 
@@ -51,28 +85,38 @@
   }
   function topCard() {
     const s = S(), z = GD.zone(s.zone), Z = s.z[s.zone], ph = SIM.phase();
+    document.body.dataset.zone = s.zone; document.body.dataset.q = s.settings.quality;
+    $('zmark').innerHTML = ic(ZICON[s.zone] || 'hex');
     $('ttl').textContent = z.name + (Z.done ? ' · ' + z.keeper + (s.keeper ? ' ' + s.keeper : '') : '');
-    $('sub').textContent = s.year + '해째 ' + z.season + ' · ' + s.day + '일째 / ' + CFG.yearDays + ' · ' + ph.name;
+    $('sub').textContent = s.year + '해째 ' + z.season + ' · ' + s.day + '일째 / ' + CFG.yearDays;
+    $('phase').textContent = ph.name;
+    $('timeic').innerHTML = '<use href="#i-' + (ph.id === 'dusk' || ph.id === 'night' ? 'moon' : 'sun') + '"/>';
+    // 돈은 숫자만. 오늘 아침 수입과 근거는 마우스를 올리면
     const L = s.today && s.today.income;
-    $('coin').innerHTML = '돈 <b>' + s.money + '</b>' + tag('game') + (L ? '<small>오늘 아침 +' + L.sum + ' (기본 ' + L.base + (L.big ? ' · 돈 되는 칸 ' + L.big : '') + (L.stay ? ' · 보전 ' + L.stay : '') + (L.crop ? ' · 수확 ' + L.crop : '') + ')</small>' : '');
+    $('coin').innerHTML = ic('coin', 'coin') + '<b>' + s.money + '</b><span class="pop">돈' + tag('game') + (L ? '<br>오늘 아침 +' + L.sum + '<br>기본 ' + L.base + (L.big ? ' · 돈 되는 칸 ' + L.big : '') + (L.stay ? ' · 보전 ' + L.stay : '') + (L.crop ? ' · 수확 ' + L.crop : '') : '') + '</span>';
     $('clk').className = SIM.canSleep() ? 'sleep' : '';
   }
+  const nameList = (ids, max) => { const nm = ids.map(id => GD.SP[id].name); return nm.length > max ? nm.slice(0, max).join(', ') + ' 외 ' + (nm.length - max) + '종' : nm.join(', '); };
+  // 오늘의 소식: 온 이웃 한 줄, 할 거리는 한 줄씩 넘기며 본다
   function newsBox() {
-    const s = S(), T = s.today, z = GD.zone(s.zone); if (!T) { $('news').innerHTML = ''; return; }
-    const came = (T.came[s.zone] || []).map(id => GD.SP[id].name);
-    $('news').innerHTML = '<b>오늘의 소식</b><div class="who">' + (came.length ? '오늘 온 이웃: ' + esc(came.join(', ')) : '오늘은 아무도 오지 않았어요') + '</div><ul>' + T.news.map(n => '<li>' + esc(n.text) + '</li>').join('') + '</ul>';
+    const s = S(), T = s.today; if (!T) { $('news').innerHTML = ''; return; }
+    const came = T.came[s.zone] || [], N = T.news.length; if (newsIdx >= N) newsIdx = 0;
+    const cur = T.news[newsIdx], m = cur ? newsMark(cur.id) : '';
+    $('news').innerHTML = '<b>' + ic('bird') + '오늘의 소식</b><div class="who" title="' + esc(came.map(id => GD.SP[id].name).join(', ')) + '">' + (came.length ? esc(U.josa(nameList(came, 3), '이/가')) + ' 왔어요' : '아무도 오지 않았어요') + '</div>'
+      + (cur ? '<div class="nline">' + m + '<span>' + esc(cur.text) + '</span>' + (N > 1 ? '<span class="pg"><button data-n="-1" aria-label="앞 소식">' + ic('prev') + '</button>' + (newsIdx + 1) + '/' + N + '<button data-n="1" aria-label="다음 소식">' + ic('next') + '</button></span>' : '') + '</div>' : '');
   }
+  $('news').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const N = (S().today.news || []).length || 1; newsIdx = (newsIdx + +b.dataset.n + N) % N; newsBox(); });
   function guestBox() {
     const s = S(), z = GD.zone(s.zone), Z = s.z[s.zone]; let h = '';
     if (Z.guest && Z.guest.state === 'waiting') {
       const g = z.earn.guest || { name: '손님' }, hit = SIM.guestHitPreview(s.zone), n = RL.counts(s.zone), guarded = (n['@sign'] || 0) + (n['@blind'] || 0) > 0;
-      h += '<b>' + esc(U.josa(g.name, '이/가')) + ' 찾아왔어요</b>받으면 돈이 되지만 이웃의 편안함이 깎여요. ' + (s.zone === 'field' ? (guarded ? '푯말이나 가림막 덕에 멀리서만 보게 할 수 있어요.' : '푯말이나 가림막이 있으면 덜 깎여요.') : '') + ' 내버려 둬도 편안함이 깎여요.'
-        + '<div><button class="p" data-g="send">돌려보낸다</button><button data-g="take">받는다 (돈 +' + CFG.income.guest + ', 편안함 -' + hit + ')</button></div>';
+      h += '<b>' + esc(U.josa(g.name, '이/가')) + ' 왔어요</b>' + (s.zone === 'field' ? (guarded ? '푯말 덕에 덜 깎여요.' : '푯말이나 가림막이 있으면 덜 깎여요.') : '내버려 둬도 편안함이 깎여요.')
+        + '<div><button class="p" data-g="send">돌려보낸다</button><button data-g="take">받는다 · 돈 +' + CFG.income.guest + ', 편안함 -' + hit + '</button></div>';
     }
     if (Z.intruder) {
       const it = GD.INTRUDER[Z.intruder.id], zi = z.intruder || {};
-      h += (h ? '<div style="height:8px"></div>' : '') + '<b>불청객: ' + esc(it.name) + '</b>' + esc((it.harm || zi.harm || '이웃의 편안함이 깎인다') + '. 막는 법: ' + (it.counter || zi.counter || []).join(', ') + '.')
-        + '<div><button class="p" data-g="fix">걷어 낸다 (돈 ' + CFG.intruderFixCost + ')</button></div>';
+      h += (h ? '<div class="gap"></div>' : '') + '<b title="' + esc((it.harm || zi.harm || '') + '. 막는 법: ' + (it.counter || zi.counter || []).join(', ')) + '">불청객: ' + esc(it.name) + '</b>' + esc(it.harm || zi.harm || '이웃의 편안함이 깎인다') + '.'
+        + '<div><button class="p" data-g="fix">걷어 낸다 · 돈 ' + CFG.intruderFixCost + '</button></div>';
     }
     $('guest').innerHTML = h;
   }
@@ -83,50 +127,75 @@
     UI.dirty();
   });
 
-  /* ---------- AI 패널 ---------- */
+  /* ---------- AI 패널 ----------
+     줄마다 이름, 와 있음, 단계, 어려운 발길, 올 가능성 막대만. 고른 이웃만 한 문장.
+     무엇을 바꿀지는 칸 기호 하나와 한 문장. 돌봄과 근거는 '근거 보기'로 접는다. */
+  const SCOPE = { count: '무엇을 몇 칸 바꿀지까지 말해 줘요', lack: '무엇이 모자란지만 말해 줘요', unknown: '어려운 발길은 아직 모른다고 말해요', conflict: '알려 주지만 다 들어줄 수는 없어요' };
+  // AI가 권하는 칸: 육각 견본과 +개수. 누르면 그 칸(아이템)을 고른다
+  function hintChip(zid, h) {
+    const z = GD.zone(zid), item = h.T[0] === '@', id = item ? h.T.slice(1) : h.T, def = item ? z.item[id] : z.tile[id]; if (!def) return '';
+    const sw = item ? (V.itemSwatch[id] || '#a08b62') : V.swatch(id), tool = item ? { t: 'item', id } : { t: 'tile', id };
+    return '<button class="hchip" data-tool=\'' + JSON.stringify(tool) + '\' title="누르면 ' + esc(def.name) + '을 골라요"><i style="background:' + sw + '"></i>' + esc(def.name) + ' ' + (h.less ? '-' : '+') + h.k + '</button>';
+  }
   function aiPanel() {
     const s = S(), zid = s.zone, z = GD.zone(zid), Z = s.z[zid], n = RL.counts(zid), unk = RL.unknown(zid, n);
     const hdTag = document.querySelector('#ai .hd .tag'); if (hdTag) hdTag.outerHTML = zoneBasis(zid);
-    $('aisays').textContent = '고민: ' + (z.dilemma || '') + ' · 이 구역의 AI는 ' + ({ count: '무엇을 몇 칸 바꿀지까지 말해 줘요', lack: '무엇이 모자란지만 말해 줘요', unknown: '어려운 발길은 아직 모른다고 말해요', conflict: '알려 주지만 다 들어줄 수는 없어요' }[z.aiDetail] || '');
+    $('aisays').innerHTML = (z.dilemma ? '<span class="k"><i>고민</i>' + esc(z.dilemma) + '</span>' : '') + (once('ai_' + zid) ? '이 구역의 AI는 ' + (SCOPE[z.aiDetail] || '') : '');
     if (!selSp || GD.SP[selSp].zone !== zid) selSp = null;
-    let h = '';
+    let h = ''; const cnt = [0, 0, 0, 0];
     for (const sp of z.species) {
       // 아직 모름과 덜 확실함은 종마다 (겨울 들녘 모델. 다른 구역에는 이 함수가 없어 판 전체 기준 그대로)
       const usp = !unk && !!(RL.unknownSp && RL.unknownSp(sp.id, n)), unc = !unk && !usp && !!(RL.uncertainSp && RL.uncertainSp(sp.id, n));
-      const silent = RL.silent(sp.id) || unk || usp, L = RL.level(RL.score(sp.id, n)), SL = RL.level(RL.stayScore(sp.id, n, zid)), st = SIM.stage(sp.id), hw = hereWord(Z, sp.id);
-      h += '<div class="row' + (selSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><div class="l1">' + (Z.here[sp.id] ? '<i class="here" title="오늘 와 있어요"></i>' : '') + '<b>' + esc(sp.name) + '</b><span class="tier">' + GD.TIER[sp.tier] + '</span>'
-        + '<span class="lv l' + (silent ? 'x' : L) + '">' + (silent ? '아직 모름' : GD.LV[L]) + '</span></div>'
-        + '<p>' + esc(unk || usp ? '이런 땅은 본 적이 없어요.' : silent ? (sp.stub ? '아직 내용 자료가 없어요.' : '관찰 기록이 없어서 AI가 아직 몰라요.') : RL.why(sp.id, n) + (unc ? ' 기록이 드물어 덜 확실해요.' : '')) + '</p>'
-        + '<p class="st">머물 가능성 ' + (silent ? '아직 모름' : GD.LV[SL]) + ' · ' + (st ? GD.STG[st] + ' · 편안함 ' + Math.round(s.comfort[sp.id]) + (hw ? ' · ' + hw : '') : '아직 온 적 없음') + '</p>'
-        + '<i class="cf"><u style="width:' + (s.comfort[sp.id] || 0) + '%"></u></i></div>';
+      const silent = RL.silent(sp.id) || unk || usp, L = RL.level(RL.score(sp.id, n)), SL = RL.level(RL.stayScore(sp.id, n, zid)), st = SIM.stage(sp.id), hw = hereWord(Z, sp.id), c = Math.round(s.comfort[sp.id] || 0);
+      cnt[silent ? 3 : L]++;
+      h += '<div class="row' + (selSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><div class="l1">' + (Z.here[sp.id] ? hereMark(hw) : '') + '<b>' + esc(sp.name) + '</b>' + stg(st, stgState(sp.id, st), true) + tierMark(sp) + '<span class="tier">' + GD.TIER[sp.tier] + '</span>'
+        + lvMeter(L, silent) + '</div>'
+        + '<p>' + esc(unk || usp ? '이런 땅은 본 적이 없어요.' : silent ? (sp.stub ? '아직 내용 자료가 없어요.' : '관찰 기록이 없어서 AI가 아직 몰라요.') : RL.why(sp.id, n)) + (unc ? ' <span class="unsure" title="기록이 드물어 덜 확실해요"><i></i>덜 확실</span>' : '') + '</p>'
+        + '<div class="st"><span>머묾 ' + lvMeter(SL, silent, '머물 가능성') + '</span>' + (st ? '<span>' + stg(st, stgState(sp.id, st), true) + stgWord(st) + '</span>' : '') + '</div>'
+        + '<i class="cf" title="편안함 ' + c + '"><u style="width:' + c + '%"></u></i></div>';
     }
     $('rows').innerHTML = h;
-    let ex;
+    $('ai').classList.toggle('fold', aiFold); $('aifold').textContent = aiFold ? '펼치기' : '접기';
+    $('aisum').innerHTML = [2, 1, 0, 3].filter(i => cnt[i]).map(i => '<span class="sumi">' + lvMeter(i === 3 ? 0 : i, i === 3) + cnt[i] + '</span>').join('');
+    // 무엇을 바꾸면 달라질까: 고른 이웃(없으면 가능성이 낮은 첫 이웃)
     const pick = selSp || (z.species.find(sp => !sp.stub && !RL.silent(sp.id) && RL.level(RL.score(sp.id, n)) < 2) || {}).id;
-    if (unk) ex = RL.explain(zid, z.species[0].id, n);
-    else if (!pick) ex = '올 가능성이 모두 높아요. 그래도 매번 오는 건 아니에요. 머물게 하려면 조용히 지켜보고 돌봄 아이템을 놓아 보세요.';
-    else ex = RL.explain(zid, pick, n);
-    $('exp').textContent = ex;
+    let ex = '';
+    if (unk) ex = esc(RL.explain(zid, z.species[0].id, n));
+    else if (!pick) ex = '모두 높음이에요. 머물게 하려면 돌봄을 놓아 보세요.';
+    else {
+      const sp = GD.SP[pick], L = RL.level(RL.score(pick, n)), traced = !!s.traceRec[pick];
+      const detail = traced ? (z.aiDetail === 'unknown' ? 'lack' : 'count') : z.aiDetail;
+      const usp = !!(RL.unknownSp && RL.unknownSp(pick, n)), hh = !RL.silent(pick) && !usp && L < 2 && detail === 'count' ? RL.hint(pick, n, zid) : null;
+      if (hh) ex = hintChip(zid, hh) + ' ' + esc(U.josa(sp.name, '이/가')) + ' \'' + GD.LV[Math.min(2, hh.L + 1)] + '\'으로 올라요';
+      else if (L === 2 && !RL.silent(pick) && !usp) ex = esc(U.josa(sp.name, '은/는')) + ' 올 가능성이 높아요. 머물게 하려면 돌봄을 놓아 보세요.';
+      else ex = esc(RL.explain(zid, pick, n));
+    }
+    $('exp').innerHTML = ex;
     const care = RL.care(zid, n);
-    $('ainote').innerHTML = '돌봄: ' + (care.list.length ? esc(care.list.join(', ')) : '아직 없음') + '. 돌봄이 있으면 온 이웃이 더 편히 머물러요.<br>' + (FMon() && zid === 'field' ? '올 가능성은 ' + tag('model') + '이 판단해요. 두루미는 ' + tag('model') + '에 잠잘 물가가 있는지를 ' + tag('literature') + '으로 더해요. 돌봄과 물꼬는 ' + tag('literature') + ', 돈과 불청객은 ' + tag('game') + '이에요.' : '오고 머무는 판단은 진짜 모델 대신 ' + tag('temp') + '이 하고 있어요. 돈의 숫자와 흔적이 생기는 빈도는 ' + tag('game') + '이에요.');
+    $('ainote').innerHTML = '<p>돌봄: ' + (care.list.length ? esc(care.list.join(', ')) : '아직 없음') + '. 돌봄이 있으면 온 이웃이 더 편히 머물러요.</p><p>' + (FMon() && zid === 'field' ? '올 가능성은 ' + tag('model') + '이 판단해요. 두루미는 ' + tag('model') + '에 잠잘 물가가 있는지를 ' + tag('literature') + '으로 더해요. 돌봄과 물꼬는 ' + tag('literature') + ', 돈과 불청객은 ' + tag('game') + '이에요.' : '오고 머무는 판단은 진짜 모델 대신 ' + tag('temp') + '이 하고 있어요. 돈의 숫자와 흔적이 생기는 빈도는 ' + tag('game') + '이에요.') + '</p>'
+      + '<p class="keys">' + lvMeter(0) + lvMeter(1) + lvMeter(2) + ' 올 가능성 낮음, 보통, 높음 · ' + lvMeter(0, true) + ' 아직 모름 · ' + tierMark({ tier: 'hard' }) + ' 어려운 발길 · 막대는 편안함</p>';
   }
-  $('rows').addEventListener('click', e => { const c = e.target.closest('.row'); if (c) { selSp = selSp === c.dataset.sp ? null : c.dataset.sp; GD.emit('aiPick', c.dataset.sp); UI.dirty(); } });
+  $('aifold').addEventListener('click', () => { aiFold = !aiFold; UI.dirty(); });
+  $('rows').addEventListener('click', e => { const c = e.target.closest('.row'); if (c) { selSp = selSp === c.dataset.sp ? null : c.dataset.sp; saw('ai_' + S().zone); GD.emit('aiPick', c.dataset.sp); UI.dirty(); } });
+  $('exp').addEventListener('click', e => { const c = e.target.closest('[data-tool]'); if (!c) return; const t = JSON.parse(c.dataset.tool); palTab = t.t === 'item' ? 'care' : 'tile'; GD.tend.tool = t; GD.emit('palTab', palTab); UI.dirty(); });
 
   /* ---------- 칸, 돌봄, 벌이, 꾸밈 ---------- */
-  const TABS = [['tile', '칸'], ['care', '돌봄'], ['earn', '벌이'], ['decor', '꾸밈']];
+  const TABS = [['tile', '칸', 'hex'], ['care', '돌봄', 'sprout'], ['earn', '벌이', 'coin'], ['decor', '꾸밈', 'flower']];
   const sameTool = (a, b) => a && b && a.t === b.t && a.id === b.id;
   function palette() {
     const s = S(), zid = s.zone, z = GD.zone(zid), Z = s.z[zid], n = RL.counts(zid), tool = GD.tend.tool;
-    $('tabs').innerHTML = TABS.map(t => '<span class="' + (palTab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</span>').join('');
-    const chip = (t, sw, label, em, cls) => '<div class="chip' + (sameTool(tool, t) ? ' sel' : '') + (cls ? ' ' + cls : '') + '" data-tool=\'' + JSON.stringify(t) + '\'><i style="background:' + sw + '"></i>' + esc(label) + (em ? ' <em>' + esc(em) + '</em>' : '') + '</div>';
-    let h = '', note = '';
+    $('tabs').innerHTML = TABS.map(t => '<span class="' + (palTab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + ic(t[2]) + t[1] + '</span>').join('');
+    const chip = (t, sw, label, em, cls, tip) => '<div class="chip' + (sameTool(tool, t) ? ' sel' : '') + (cls ? ' ' + cls : '') + '" data-tool=\'' + JSON.stringify(t) + '\'' + (tip ? ' title="' + esc(tip) + '"' : '') + '><i style="background:' + sw + '"></i>' + esc(label) + (em ? ' <em>' + esc(em) + '</em>' : '') + '</div>';
+    let h = '', note = '', short = '';
     if (palTab === 'tile') {
-      h = z.paintTiles.map(t => chip({ t: 'tile', id: t.id }, V.swatch(t.id), t.name, n[t.id] + '칸')).join('');
+      h = z.paintTiles.map(t => chip({ t: 'tile', id: t.id }, V.swatch(t.id), t.name, n[t.id] + '칸', '', t.goodFor)).join('');
+      short = (tool && tool.t === 'tile' && z.tile[tool.id] ? z.tile[tool.id].name : '칸') + ' · 한 칸 돈 ' + SIM.tileCost(zid, tool && tool.t === 'tile' && z.tile[tool.id] ? tool.id : z.paintTiles[0].id);
       note = '칸 바꾸기는 한 칸에 돈 ' + SIM.tileCost(zid, z.paintTiles[0].id) + '. 칸을 고르고 땅의 육각형 칸을 누르세요. 누른 채 끌면 이어서 바뀌어요.';
       if (tool && tool.t === 'tile' && z.tile[tool.id] && !z.tile[tool.id].money && !z.tile[tool.id].decor) note = z.tile[tool.id].name + ': ' + z.tile[tool.id].goodFor + '. 한 칸에 돈 ' + SIM.tileCost(zid, tool.id) + '.' + (z.tile[tool.id].engine ? ' (게임 쪽에서 임시로 넣은 칸)' : '');
     } else if (palTab === 'care') {
       h = z.items.map(i => { const open2 = SIM.itemOpen(zid, i.id), st = Z.stock[i.id] || 0; return chip({ t: 'item', id: i.id }, V.itemSwatch[i.id] || '#a08b62', i.name, n['@' + i.id] + '개' + (st ? ' · 가진 것 ' + st : ''), open2 ? '' : 'off'); }).join('')
         + (n.soldable ? '<div class="chip info">남겨 둔 먹이 <em>' + (n.soldable - n.sold) + ' / ' + n.soldable + '칸</em></div>' : '');
+      short = (tool && tool.t === 'item' && z.item[tool.id] ? z.item[tool.id].name : '아이템') + ' · 돈 ' + SIM.itemCost(zid);
       note = '아이템은 돈 ' + SIM.itemCost(zid) + '. 놓은 것을 다시 누르면 거둬요. 거둔 것은 돈 없이 다시 놓을 수 있어요. 먹이는 팔지 않고 남겨 두면 돼요.';
       if (tool && tool.t === 'item' && z.item[tool.id]) { const it = z.item[tool.id]; note = it.name + ': ' + it.does + '. 놓는 곳: ' + (it.placeOn.indexOf('*') >= 0 ? '아무 칸' : it.placeOn.map(id => z.tile[id] ? z.tile[id].name : id).join(', ')) + '.' + (SIM.itemOpen(zid, it.id) ? '' : ' 어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.') + (it.engine ? ' (쉴 자리를 구역마다 무엇으로 할지는 아직 정해지지 않아 임시로 둔 것)' : ''); }
     } else if (palTab === 'earn') {
@@ -134,15 +203,18 @@
       const sm = z.earn.small; if (sm) h += chip({ t: 'small' }, '#d9bf6a', sm.name, '남은 칸 ' + (n.soldable - n.sold));
       const ec = SIM.expandCost(zid); h += '<div class="chip' + (ec === undefined ? ' off' : '') + '" data-act="expand"><i style="background:#c9d6c2"></i>땅 넓히기 <em>' + (ec === undefined ? '다 넓혔어요' : '돈 ' + ec) + '</em></div>';
       const big = z.tiles.find(t => t.money);
+      short = big ? big.name + ' · 매일 +' + CFG.income.big : '벌이';
       note = (big ? '돈 되는 칸은 짓는 데 돈 ' + SIM.tileCost(zid, big.id) + ', 매일 +' + CFG.income.big + '. 헐면 절반이 돌아와요. ' + (z.earn.big && z.earn.big.price ? '대가: ' + z.earn.big.price + '. ' : '') : '')
         + (sm ? sm.name + '는 한 칸에 한 해 한 번, 돈 +' + CFG.income.small + '. 남기면 먹이가 돼요' + (sm.leaveFor ? '(' + sm.leaveFor + ')' : '') + '. ' : '') + '어려운 발길의 이웃이 머물면 보전 수입이 매일 들어와요.';
     } else {
       h = GD.DECOR.map(d => chip(d.occupy ? { t: 'tile', id: d.id } : { t: 'decor', id: d.id }, V.decorSwatch[d.id], d.name, '돈 ' + CFG.decorCost[d.id])).join('');
+      short = '꾸밈 · 판단에 드는 것은 길과 정자';
       note = '꾸밈은 내 보호구역을 꾸며요. 길과 정자는 칸을 차지해서 이웃의 판단에 들어가요. 돌담은 상관이 없어요.';
     }
-    $('chips').innerHTML = h; $('palnote').innerHTML = esc(note) + tag('game') + (z.hasWalk ? '' : '<br>이 구역은 걷는 화면이 준비 중이에요. 이웃에 마우스를 가만히 올려 두면 바라보는 것이고, 옅은 고리(흔적)는 눌러서 찾아요.');
+    $('chips').innerHTML = h;
+    $('palnote').innerHTML = fold('pal', esc(short) + '<span class="more">자세히</span>', '<p>' + esc(note) + tag('game') + (z.hasWalk ? '' : '<br>이 구역은 걷는 화면이 준비 중이에요. 이웃에 마우스를 가만히 올려 두면 바라보는 것이고, 옅은 고리(흔적)는 눌러서 찾아요.') + '</p>', 'palfold');
   }
-  $('tabs').addEventListener('click', e => { const t = e.target.dataset.tab; if (t) { palTab = t; GD.emit('palTab', t); UI.dirty(); } });
+  $('tabs').addEventListener('click', e => { const c = e.target.closest('[data-tab]'), t = c && c.dataset.tab; if (t) { palTab = t; GD.emit('palTab', t); UI.dirty(); } });
   $('chips').addEventListener('click', e => {
     const c = e.target.closest('.chip'); if (!c) return;
     if (c.dataset.act === 'expand') { const r = SIM.expand(S().zone); UI.toast(r.msg, r.sub); UI.dirty(); return; }
@@ -151,13 +223,16 @@
 
   function buttons() {
     const s = S(), z = GD.zone(s.zone), walk = GD.view.mode === 'walk', can = SIM.canSleep();
-    $('bMode').innerHTML = walk ? '땅 가꾸러 가기 <kbd>M</kbd>' : (z.hasWalk ? '걸으러 가기 <kbd>M</kbd>' : '걷는 화면은 준비 중');
+    $('bMode').innerHTML = walk ? ic('hex') + '가꾸기<kbd>M</kbd>' : (z.hasWalk ? ic('walk') + '걷기<kbd>M</kbd>' : ic('walk') + '걷는 화면은 준비 중');
+    $('bMode').title = walk ? '땅 가꾸러 가기' : '걸으러 가기';
     $('bMode').disabled = !walk && !z.hasWalk;
-    $('bSleep').innerHTML = can ? '잠자리에 들기 <kbd>Z</kbd>' : '해가 지면 잘 수 있어요';
+    $('bSleep').innerHTML = ic('moon') + (can ? '잠자리에 들기<kbd>Z</kbd>' : '해 질 녘부터');
+    $('bSleep').title = can ? '오늘의 결산을 보고 잠들어요' : '해가 지면 잘 수 있어요';
     $('bSleep').disabled = !can;
     $('bSit').classList.toggle('on', !!GD.walk.sit);
-    $('bSit').innerHTML = GD.walk.sit ? '일어서기 <kbd>C</kbd>' : '앉아서 바라보기 <kbd>C</kbd>';
-    $('tag').textContent = 'W A S D 걷기 · Shift 뛰기 · ' + (GD.walk.locked ? '마우스로 둘러보기 (Esc로 풀기)' : GD.walk.freeLook ? '마우스를 움직여 둘러보기' : '화면을 한 번 누르면 마우스로 둘러봐요') + ' · C 앉기 · M 가꾸기 · B 도감 · T 지도 · N 소리';
+    $('bSit').innerHTML = ic('eye') + (GD.walk.sit ? '일어서기<kbd>C</kbd>' : '앉기<kbd>C</kbd>');
+    $('bSit').title = '앉아서 바라보면 시간이 빨리 가요';
+    $('tag').innerHTML = '<span>WASD 걷기 · ' + (GD.walk.locked ? 'Esc 풀기' : GD.walk.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · T 지도 · N 소리</span>';
   }
   UI.refresh = function () {
     if (!S() || !S().today) return;
@@ -165,7 +240,7 @@
     if (GD.view.mode === 'tend') { aiPanel(); palette(); }
   };
   UI.frame = function () {
-    const w = Math.round(S().clock / CFG.dayLen * 1000) / 10; if (UI._w !== w) { UI._w = w; $('clku').style.width = w + '%'; }
+    const w = Math.round(S().clock / CFG.dayLen * 1000) / 10; if (UI._w !== w) { UI._w = w; $('clku').style.left = w + '%'; }
     if (dirty) { dirty = false; UI.refresh(); }
   };
   function obsBar() {
@@ -178,18 +253,21 @@
   /* ================= 아침 소식 ================= */
   GD.on('morning', () => {
     if (GD.tut && GD.tut.quietMorning()) { UI.dirty(); return; }      // 첫 아침의 첫날에는 아침 소식을 띄우지 않는다
-    const s = S(), T = s.today, z = GD.zone(s.zone), came = (T.came[s.zone] || []).map(id => GD.SP[id].name);
-    let head = came.length ? '오늘은 ' + U.josa(U.joinNames(came), '이/가') + ' 찾아왔어요.' : '오늘 아침에는 아무도 오지 않았어요.';
+    const s = S(), T = s.today, came = T.came[s.zone] || [], prev = lastCame[s.zone], fresh = prev ? came.filter(id => prev.indexOf(id) < 0) : came;
+    SIM.openZones().forEach(o => { lastCame[o.id] = (T.came[o.id] || []).slice(); });
+    newsIdx = 0;
+    const head = fresh.length ? U.josa(nameList(fresh, 3), '이/가') + ' 새로 왔어요' : came.length ? '어제 온 이웃이 그대로 있어요' : '아무도 오지 않았어요';
     const lines = [];
-    T.back.forEach(id => { const nm = s.names[id]; if (nm && nm.zone === s.zone) lines.push(U.josa(GD.SP[id].name, '이/가') + ' \'' + nm.name + '\'' + U.josa(nm.name, '으로/로').slice(nm.name.length) + ' 돌아왔어요.'); });
-    SIM.openZones().forEach(o => { if (o.id === s.zone) return; const c = (T.came[o.id] || []).map(id => GD.SP[id].name); lines.push(o.name + ': ' + (c.length ? U.josa(U.joinNames(c), '이/가') + ' 왔어요.' : '조용해요.')); });
-    T.news.forEach(n => lines.push(n.text));
-    UI.toast('<b>' + s.day + '일째 아침</b> · ' + esc(head), '<ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>', 15000, 'morning', true);
+    T.back.forEach(id => { const nm = s.names[id]; if (nm && nm.zone === s.zone) lines.push(U.josa(GD.SP[id].name, '이/가') + ' \'' + nm.name + '\'' + U.josa(nm.name, '으로/로').slice(nm.name.length) + ' 돌아왔어요'); });
+    const others = SIM.openZones().filter(o => o.id !== s.zone), on = others.reduce((a, o) => a + (T.came[o.id] || []).length, 0);
+    let sub = lines.length ? '<ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '';
+    if (others.length) sub += fold('morning', '다른 구역에도 ' + on + '종이 왔어요', '<ul>' + others.map(o => { const c = T.came[o.id] || []; return '<li>' + esc(o.name + ': ' + (c.length ? nameList(c, 4) : '조용해요')) + '</li>'; }).join('') + '</ul>', 'mfold');
+    UI.toast('<b>' + s.day + '일째 아침</b> · ' + esc(head), sub, 15000, 'morning', true);
     UI.dirty();
   });
   GD.on('phase', ph => {
-    if (ph === 'dusk') UI.toast('해 질 녘이에요', '이제 잠자리에 들 수 있어요. 해 질 녘에만 나오는 이웃도 있어요.');
-    else if (ph === 'night') UI.toast('밤이 됐어요', '밤에 다니는 이웃이 나올 때예요.');
+    if (ph === 'dusk') UI.toast('해 질 녘이에요', '이제 잘 수 있어요.');
+    else if (ph === 'night') UI.toast('밤이 됐어요');
     else if (ph === 'day') UI.toast('날이 밝았어요');
     UI.dirty();
   });
@@ -209,8 +287,8 @@
     let sub = (scene ? scene.replace(/\.$/, '') + '. ' : '') + '돈 +' + o.gain + '.';
     if (o.events.indexOf('care') >= 0) sub += ' 푯말과 가림막을 살 수 있게 됐어요.';
     if (o.k === 1) sub += ' ' + GD.TIER_LINE[sp.tier] + '.';
-    UI.toast(sp.name + '의 ' + GD.STG[o.k] + '을 도감에 적었어요', sub, 8000);
-    if (o.name) UI.modal(U.josa(sp.name, '이/가') + ' 깃들었어요', esc(U.josa(sp.name, '이/가') + ' 이 땅을 제 터로 삼았어요. 깃든 자리에 이름을 지어 주세요. 이웃이 아니라 땅의 이름이에요. 팻말이 서고, 지도와 도감에 남아요.')
+    UI.toast(esc(sp.name + '의 ') + stgWord(o.k) + '을 도감에 적었어요', esc(sub), 8000, 'rec', true, stg(o.k, 'done'));
+    if (o.name) UI.modal(U.josa(sp.name, '이/가') + ' 깃들었어요', '<p class="settle-line">' + stg(3, 'done') + '<span>' + stgWord(3) + ' · ' + esc(s.year + '해째 ' + s.day + '일째') + '</span></p>' + esc(U.josa(sp.name, '이/가') + ' 이 땅을 제 터로 삼았어요. 깃든 자리에 이름을 지어 주세요. 이웃이 아니라 땅의 이름이에요. 팻말이 서고, 지도와 도감에 남아요.')
       + '<p><input type="text" id="nm" maxlength="12" value="' + esc(o.name.suggest) + '"></p>', [['이 이름으로 짓기', () => { const nm = SIM.nameSpot(o.sp, $('nm').value); UI.toast('\'' + nm + '\' 팻말을 세웠어요'); }]], { after: () => { const i = $('nm'); i.focus(); i.select(); } });
     o.events.forEach(ev => {
       if (ev.open) { const nz = GD.zone(ev.open); UI.modal(U.josa(nz.name, '이/가') + ' 열렸어요', esc(U.josa(sp.name, '이/가') + ' 깃들었어요. 깃듦이 다음 구역을 여는 열쇠예요.') + '<small>' + (ev.ready ? '지도(T)에서 ' + esc(U.josa(nz.name, '으로/로')) + ' 갈 수 있어요. 날은 모든 구역에서 같이 가요. 돈도 하나로 써요.' : '이 구역의 내용 자료는 아직 준비 중이에요.') + '</small>', [['계속 가꾸기'], ['지도 보기', () => { setTimeout(UI.map, 0); }]]); }
@@ -220,24 +298,23 @@
   });
 
   /* ================= 오늘의 결산과 잠 ================= */
-  const lvChip = (lv, silent) => '<span class="lv l' + (silent ? 'x' : lv) + '">' + (silent ? '아직 모름' : GD.LV[lv]) + '</span>';
   UI.sleep = function (forced) {
     if (!SIM.canSleep() || open) return;
     const st = SIM.settlement(), s = S();
     let h = '<table><tr><th>오늘 한 일</th><th>달라진 것</th></tr>' + (st.rows.length ? st.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') : '<tr><td>둘러보기만 했어요</td><td>땅은 그대로예요</td></tr>') + '</table>';
-    h += '<h3>내일의 가능성' + zoneBasis(s.zone) + '</h3><table><tr><th>이웃</th><th>올 가능성</th><th>아침과 견주면</th><th>머물 가능성</th></tr>';
-    st.tomorrow.filter(t => t.zone === s.zone).forEach(t => { const sp = GD.SP[t.sp]; h += '<tr><td>' + esc(sp.name) + (t.here ? ' · ' + GD.STG[t.stage] : '') + '</td><td>' + lvChip(t.lv, t.silent) + '</td><td>' + (t.silent ? '' : t.lv > t.lv0 ? '올랐어요' : t.lv < t.lv0 ? '내렸어요' : '그대로') + '</td><td>' + lvChip(t.stay, t.silent) + '</td></tr>'; });
+    h += '<h3>내일' + zoneBasis(s.zone) + '</h3><table class="tmr"><tr><th>이웃</th><th>올</th><th>머묾</th><th></th></tr>';
+    st.tomorrow.filter(t => t.zone === s.zone).forEach(t => { const sp = GD.SP[t.sp]; h += '<tr><td><span class="stg-line">' + esc(sp.name) + (t.here && t.stage ? stg(t.stage, stgState(t.sp, t.stage), true) : '') + '</span></td><td>' + lvMeter(t.lv, t.silent) + '</td><td>' + lvMeter(t.stay, t.silent, '머물 가능성') + '</td><td class="chg">' + (t.silent ? '' : t.lv > t.lv0 ? '오름' : t.lv < t.lv0 ? '내림' : '') + '</td></tr>'; });
     h += '</table>';
     const other = SIM.openZones().filter(z => z.id !== s.zone);
-    if (other.length) h += '<small>다른 구역: ' + other.map(z => z.name + ' ' + st.tomorrow.filter(t => t.zone === z.id && !t.silent && t.lv === 2).length + '종이 높음').join(', ') + '</small>';
-    h += '<small>가능성이 높아도 매번 오지는 않아요. 오고 안 오고는 AI가 정해요. 오늘 돈은 ' + (st.moneyDelta >= 0 ? '+' : '') + st.moneyDelta + ', 지금 ' + st.money + '이에요.</small>';
+    if (other.length) h += '<small>다른 구역에서 높음 ' + other.reduce((a, z) => a + st.tomorrow.filter(t => t.zone === z.id && !t.silent && t.lv === 2).length, 0) + '종</small>';
+    h += '<small>' + (once('settle_note') ? '높아도 매번 오지는 않아요. AI가 정해요. ' : '') + '오늘 돈 ' + (st.moneyDelta >= 0 ? '+' : '') + st.moneyDelta + '</small>'; saw('settle_note');
     const go = () => { UI.close(); UI.fadeTo(() => { const r = SIM.nextMorning(); }); return false; };
     UI.modal(s.day + '일째의 결산', h, forced ? [['잠자리에 들기', go]] : [['잠자리에 들기', go], ['조금 더 있기']]);
   };
   UI.fadeTo = function (fn) { const f = $('fade'); f.classList.add('on'); SIM.paused = true; setTimeout(() => { fn(); f.classList.remove('on'); SIM.paused = open; UI.dirty(); }, 700); };
   GD.on('nightEnd', () => { UI.toast('밤이 깊었어요', '오늘을 마무리해요.'); UI.sleep(true); });
   GD.on('yearEnd', sum => {
-    const s = S(), rows = sum.rows.map(r => '<tr><td>' + esc(GD.zone(r.zone).name) + '</td><td>' + esc(GD.SP[r.sp].name) + '</td><td>' + (GD.STG[r.stage] || '오지 않음') + '</td><td>도감 ' + r.rec + ' / 3</td></tr>').join('');
+    const s = S(), rows = sum.rows.map(r => '<tr><td>' + esc(GD.zone(r.zone).name) + '</td><td>' + esc(GD.SP[r.sp].name) + '</td><td><span class="stg-line">' + (r.stage ? stg(r.stage, r.rec >= r.stage ? 'done' : 'due', true) + stgWord(r.stage) : '오지 않음') + '</span></td><td><span class="stgs" title="도감 ' + r.rec + ' / 3">' + [1, 2, 3].map(i => stg(i, r.rec >= i ? 'done' : r.stage >= i ? 'due' : 'off', true)).join('') + '</span></td></tr>').join('');
     UI.modal(sum.year + '해째가 끝났어요', '철새와 여름새가 떠났어요. 이번 해의 기록이에요.<table>' + (rows || '<tr><td>아직 만난 이웃이 없어요</td></tr>') + '</table>'
       + (sum.names.length ? '<p>이름을 지은 자리: ' + esc(sum.names.map(n => n.name).join(', ')) + '</p>' : '') + '모은 돈 ' + sum.money + ' · 수확 수입 +' + sum.crop + tag('game')
       + '<small>깃들었던 이웃은 땅이 머물 만하게 남아 있으면 다음 해 첫 며칠 안에 돌아와요. 돌아오는지도 AI가 정해요. 도감의 기록과 자리의 이름은 그대로 남아요.</small>',
@@ -249,34 +326,45 @@
   function dexHtml() {
     const s = S(); dexZone = dexZone || s.zone; const z = GD.zone(dexZone), Z = s.z[dexZone];
     const total = GD.ALLSP.reduce((a, sp) => a + (s.rec[sp.id] || 0), 0);
-    let h = '<div class="dex"><div class="list"><div class="ztab">' + GD.ZONES.map(o => '<span class="' + (o.id === dexZone ? 'on' : '') + (s.z[o.id] && s.z[o.id].open ? '' : ' lock') + '" data-z="' + o.id + '">' + o.name + '</span>').join('') + '</div>';
+    let h = '<div class="dex-count">적은 기록 ' + total + ' / ' + GD.ALLSP.length * 3 + '</div><div class="ztab">' + GD.ZONES.map(o => '<span class="z-' + o.id + (o.id === dexZone ? ' on' : '') + (s.z[o.id] && s.z[o.id].open ? '' : ' lock') + '" data-z="' + o.id + '">' + ic(ZICON[o.id] || 'hex') + o.name + '</span>').join('') + '</div><div class="dex"><div class="list">';
     z.species.forEach(sp => {
       const k = s.rec[sp.id] || 0, st = SIM.stage(sp.id), hw = Z ? hereWord(Z, sp.id) : null;
-      h += '<div class="drow' + (k || s.met[sp.id] ? ' seen' : '') + (hw === '지금 와 있어요' ? ' here' : '') + (dexSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><span class="dots">' + [1, 2, 3].map(i => '<i class="' + (k >= i ? 'on' : '') + '"></i>').join('') + '</span><span class="nm">' + esc(sp.name) + '<small>' + GD.TIER[sp.tier] + '</small></span><span class="stt">' + (hw || (st ? GD.STG[st] : '아직 못 만남')) + '</span></div>';
+      h += '<div class="drow' + (k || s.met[sp.id] ? ' seen' : '') + (hw === HERE ? ' here' : '') + (dexSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><span class="stgs">' + [1, 2, 3].map(i => stg(i, stgState(sp.id, i), true)).join('') + '</span><span class="nm" title="' + GD.TIER[sp.tier] + (st ? ' · ' + GD.STG[st] : ' · 아직 못 만남') + '">' + esc(sp.name) + tierMark(sp) + '</span>' + hereTag(hw) + '</div>';
     });
-    h += '<small>적은 기록 ' + total + ' / ' + GD.ALLSP.length * 3 + '. 왔다고 저절로 적히지 않아요. 단계마다 찾아가 바라봐야 적혀요.</small></div><div class="det">';
+    h += fold('dexkey', '기호 풀이', stgLegend() + '<p class="dim">왔다고 저절로 적히지 않아요. 단계마다 찾아가 바라봐야 적혀요. ' + tierMark({ tier: 'hard' }) + ' 어려운 발길</p>', 'dexkey') + '</div><div class="det">';
     const sp = dexSp && GD.SP[dexSp].zone === dexZone ? GD.SP[dexSp] : null;
-    if (!sp) h += '<p style="color:#8c8771">왼쪽에서 이웃을 고르세요. 서른여섯 종이 네 구역에 나뉘어 있어요.</p>';
+    if (!sp) h += '<p class="pick">왼쪽에서 이웃을 고르세요.</p>';
     else {
       const k = s.rec[sp.id] || 0, info = s.recInfo[sp.id] || [], nm = s.names[sp.id];
-      h += '<h2>' + esc(sp.name) + (sp.sci ? '<small>' + esc(sp.sci) + '</small>' : '') + '</h2><div>' + GD.TIER[sp.tier] + ' · ' + GD.TIER_LINE[sp.tier] + '</div>';
-      h += sp.badges.map(b => '<span class="stamp' + (sp.badgesChecked ? '' : ' q') + '">' + esc(b) + '</span>').join('') + (sp.badges.length && !sp.badgesChecked ? '<small class="in">표지는 확인 중이에요</small>' : '');
-      h += '<div class="rec" style="border-color:transparent;padding-left:0;margin:8px 0 0"><span class="dim">판단의 근거:</span> ' + (FMon() && window.GD_FM.has(sp.id) && sp.zone === 'field' ? '올 가능성은 ' + comeBasis(sp.id) + (sp.id === 'crane' ? ' 잠잘 물가가 필요하다는 것은 문헌, 얼마나 깎는지는 게임 규칙이에요.' : '') + ' · 머물 가능성은 ' + tag('model') + tag('literature') : '지금은 ' + tag('temp') + ' · 모델을 연결하면 ' + tag(sp.basis === 'literature' ? 'literature' : 'model') + (sp.basis === 'literature' ? ' 좌표 자료가 없어 발표된 연구로 판단해요.' : '')) + '</div>';
-      if (nm) h += '<p>깃든 자리의 이름: <b>' + esc(nm.name) + '</b> (' + nm.y + '해째 ' + nm.d + '일째)</p>';
-      if (s.traceRec[sp.id]) h += '<p>찾은 흔적: ' + s.traceRec[sp.id] + '번</p>';
+      // 왼쪽 단: 표지(이름, 학명, 발길, 표지 도장, 판단의 근거, 깃든 자리)
+      h += '<div class="dcard"><div class="cover"><h2>' + esc(sp.name) + '</h2>' + (sp.sci ? '<i class="sci">' + esc(sp.sci) + '</i>' : '') + '<p class="tierline">' + GD.TIER[sp.tier] + ' · ' + GD.TIER_LINE[sp.tier] + '</p>';
+      h += '<div class="stamps">' + sp.badges.map(b => '<span class="stamp' + (sp.badgesChecked ? '' : ' q') + '">' + esc(b) + '</span>').join('') + '</div>' + (sp.badges.length && !sp.badgesChecked ? '<small class="in">표지는 확인 중이에요</small>' : '');
+      h += FMon() && window.GD_FM.has(sp.id) && sp.zone === 'field'
+        ? '<p class="basis-line"' + (sp.id === 'crane' ? ' title="잠잘 물가가 필요하다는 것은 문헌, 얼마나 깎는지는 게임 규칙이에요."' : '') + '>올 ' + comeBasis(sp.id) + '<br>머묾 ' + tag('model') + tag('literature') + '</p>'
+        : '<p class="basis-line" title="모델을 연결하면 ' + (sp.basis === 'literature' ? '문헌 규칙. 좌표 자료가 없어 발표된 연구로 판단해요.' : '모델') + '">지금은 ' + tag('temp') + '</p>';
+      if (nm) h += '<p class="spot">깃든 자리의 이름<br><b>' + esc(nm.name) + '</b> (' + nm.y + '해째 ' + nm.d + '일째)</p>';
+      if (s.traceRec[sp.id]) h += '<p class="tierline">찾은 흔적: ' + s.traceRec[sp.id] + '번</p>';
+      h += '</div><div class="recs">';
+      // 오른쪽 단: 단계마다의 기록. 실제 이야기는 머묾 뒤에 넓게
       const scenes = [sp.stages.visit, sp.stages.stay, sp.stages.settle];
-      for (let i = 1; i <= 3; i++) {
-        const r = info.find(x => x.k === i);
-        h += '<div class="rec' + (r ? ' on' : '') + '"><b>' + GD.STG[i] + '</b> ';
-        if (!r) h += '<span class="dim">' + (i === 1 ? '찾아온 이웃을 처음 바라보면 적혀요' : i === 2 ? '머묾이 된 이웃을 바라보면 적혀요' : '깃듦이 된 이웃을 바라보면 적혀요') + '</span>';
+      const cell = i => {
+        const r = info.find(x => x.k === i), state = r ? 'done' : stgState(sp.id, i);
+        let c = '<section class="rec s-' + STK[i] + (r ? ' on' : state === 'due' ? ' due' : ' off') + (i === 3 ? ' wide' : '') + '"><h4>' + stg(i, r ? 'done' : state) + '<span class="st-name">' + GD.STG[i] + '</span>' + (r ? '<span class="when">' + r.year + '해째 ' + r.day + '일째</span>' : state === 'due' ? '<span class="due-when">아직 안 적었어요</span>' : '') + '</h4>';
+        if (!r && state === 'due') c += '<p' + (i === 3 ? ' title="적으면 깃든 자리에 이름을 지을 수 있어요"' : '') + '>찾아가 바라보면 적혀요</p>';
+        else if (!r) c += '<p class="dim">아직이에요</p>';
         else {
-          h += '<span class="dim">' + r.year + '해째 ' + r.day + '일째</span>' + (scenes[i - 1] ? '<p>' + esc(scenes[i - 1]) + '</p>' : '');
-          if (i < 3) h += '<p><span class="dim">' + (i === 1 ? '온 까닭' : '머문 까닭') + ':</span> ' + esc(r.why || 'AI가 아직 모르는 이웃이에요') + '</p><p><span class="dim">그날의 내 땅:</span> ' + esc(r.land) + '</p>';
-          if (i === 2) h += '<p><span class="dim">실제 이야기' + (sp.story.checked ? '' : ' (임시, 확인 중)') + ':</span> ' + esc(sp.story.text || '아직 적지 못했어요') + '</p>' + (sp.story.sources || []).map(u => /^https?:/.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a><br>' : '<span class="dim">출처: ' + esc(u) + '</span><br>').join('');
-          if (i === 3) h += '<p><span class="dim">깃들기까지:</span> ' + r.days + '일</p><p><span class="dim">그동안 내가 한 일:</span> ' + esc(r.did) + '</p>';
+          if (scenes[i - 1]) c += '<p class="scene">' + esc(scenes[i - 1]) + '</p>';
+          // 까닭과 그날의 땅은 접어 둔다
+          c += fold('rec' + i, '자세히', i < 3 ? '<p><span class="k">' + (i === 1 ? '온 까닭' : '머문 까닭') + '</span>' + esc(r.why || 'AI가 아직 모르는 이웃이에요') + '</p><p><span class="k">그날의 내 땅</span>' + esc(r.land) + '</p>'
+            : '<p><span class="k">깃들기까지</span>' + r.days + '일</p><p><span class="k">그동안 내가 한 일</span>' + esc(r.did) + '</p>', 'recfold');
         }
-        h += '</div>';
-      }
+        return c + '</section>';
+      };
+      h += cell(1) + cell(2);
+      const r2 = info.find(x => x.k === 2);
+      // 실제 이야기는 글을 고치지 않고 접기만 한다(글은 민영의 GD-36)
+      if (r2) h += '<section class="rec story">' + fold('story', '실제 이야기' + (sp.story.checked ? '' : '<span class="dim">임시, 확인 중</span>'), '<p>' + esc(sp.story.text || '아직 적지 못했어요') + '</p>' + ((sp.story.sources || []).length ? '<p class="dim"><span class="k">출처</span>' + sp.story.sources.map(u => /^https?:/.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener" title="' + esc(u) + '">' + esc(u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]) + '</a>' : esc(u)).join(' · ') + '</p>' : ''), 'storyfold') + '</section>';
+      h += cell(3) + '</div></div>';
       if (k < 2) h += '<small>실제 이야기는 머묾을 적으면 열려요.</small>';
     }
     return h + '</div></div>';
@@ -297,12 +385,12 @@
     let g = '';
     GD.ZONES.forEach((z, i) => {
       const [cx, cy] = pos[i], Z = s.z[z.id], openZ = Z && Z.open, pts = H.corners(cx, cy, RB, true).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-      g += '<polygon points="' + pts + '" fill="' + (openZ ? V.zoneColor[z.id] : '#ddd6c6') + '" stroke="' + (z.id === s.zone ? '#5c8062' : '#b9ab8e') + '" stroke-width="' + (z.id === s.zone ? 4 : 1.5) + '"/>';
+      g += '<polygon points="' + pts + '" ' + (openZ ? 'fill="' + V.zoneColor[z.id] + '" ' : '') + 'class="' + (openZ ? '' : 'zlock ') + (z.id === s.zone ? 'zcur' : 'zoff') + '" stroke-width="' + (z.id === s.zone ? 4 : 1.5) + '"/>';
       if (openZ) {
         const rr = RB * .92 / (SQ3 * (Z.rings + .5)), k = rr / H.R;
         for (const key in Z.tiles) { const c = H.centerK(key), t = Z.tiles[key], wet = t === 'paddy' && Z.items[key] && Z.items[key].watergate; g += '<polygon points="' + H.corners(cx + c[0] * k, cy + c[1] * k, rr * .94, false).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '" fill="' + (wet ? V.tile('paddy+watergate').sw : V.swatch(t)) + '"/>'; }
-        for (const id in s.names) { const nm = s.names[id]; if (nm.zone !== z.id) continue; const c = H.centerK(nm.cell); g += '<circle cx="' + (cx + c[0] * k) + '" cy="' + (cy + c[1] * k) + '" r="4" fill="#b8623e" stroke="#fff" stroke-width="1.5"/>'; }
-      } else g += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="14" fill="#8c8771">' + z.name + '</text>';
+        for (const id in s.names) { const nm = s.names[id]; if (nm.zone !== z.id) continue; const c = H.centerK(nm.cell); g += '<circle cx="' + (cx + c[0] * k) + '" cy="' + (cy + c[1] * k) + '" r="4" class="spot" stroke-width="1.5"/>'; }
+      } else g += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="15" class="zname">' + z.name + '</text>';
     });
     return '<svg id="mapsvg" viewBox="0 0 670 310">' + g + '</svg>';
   }
@@ -317,7 +405,7 @@
       else if (!openZ) st = prev.name + '에서 어려운 발길의 이웃 한 종이 깃들면 열려요';
       else st = (Z.done ? '완성했어요. 솟대가 섰어요. ' : '') + '깃든 어려운 발길 ' + settled + ' / ' + z.hard.length + (z.hasWalk ? '' : ' · 걷는 화면은 준비 중');
       const names = Object.keys(s.names).filter(id => s.names[id].zone === z.id).map(id => s.names[id].name);
-      cards += '<div class="zcard' + (z.id === s.zone ? ' cur' : '') + '"><b>' + z.name + (z.id === s.zone ? ' · 지금 여기' : '') + '</b>' + esc(st) + (names.length ? '<br>이름을 지은 자리: ' + esc(names.join(', ')) : '') + (openZ && z.id !== s.zone ? '<br><button data-go="' + z.id + '">이 구역으로 가기</button>' : '') + '</div>';
+      cards += '<div class="zcard z-' + z.id + (z.id === s.zone ? ' cur' : '') + '"><b>' + ic(ZICON[z.id] || 'hex') + z.name + (z.id === s.zone ? ' · 지금 여기' : '') + '</b>' + esc(st) + (names.length ? '<br>이름을 지은 자리: ' + esc(names.join(', ')) : '') + (openZ && z.id !== s.zone ? '<br><button data-go="' + z.id + '">이 구역으로 가기</button>' : '') + '</div>';
     });
     UI.modal((S().park || '깃들 보호구역') + ' 지도', mapSvg() + '<div class="zrow">' + cards + '</div><small>구역은 큰 육각형이고 서로 변을 맞대고 있어요. 그 안의 칸은 작은 육각형이에요. 붉은 점은 이름을 지은 자리예요. 날은 열린 구역 모두에서 같이 가요.</small>' + (GD.dev && GD.dev.on ? '<button class="mbtn b2" data-dev="open">개발용: 모두 열기</button>' : ''), [['닫기']], { wide: true });
     $('mb').onclick = e => {
@@ -358,6 +446,8 @@
 
   /* ================= 버튼과 키 ================= */
   UI.bind = function () {
+    let from = 0; const seg = $('clk').querySelectorAll('i');
+    CFG.phases.forEach((p, i) => { if (seg[i]) seg[i].style.width = Math.round((p.until - from) * 1000) / 10 + '%'; from = p.until; });
     $('bDex').onclick = UI.dex; $('bMap').onclick = UI.map; $('bSet').onclick = UI.settings;
     $('bMode').onclick = () => GD.toggleMode(); $('bSleep').onclick = () => UI.sleep(false);
     $('bSit').onclick = () => GD.walk.setSit(!GD.walk.sit);
