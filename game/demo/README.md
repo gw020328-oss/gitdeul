@@ -89,7 +89,7 @@ python3 demo/build.py
 | 파일 | 맡은 일 |
 |---|---|
 | `index.html` | 화면의 틀. 파일을 차례로 불러온다 |
-| `css/style.css` | 화면 꾸밈 |
+| `css/style.css` | 화면 꾸밈. 색, 글꼴, 틀은 맨 위 `:root`의 변수에 모여 있다 |
 | `js/config.js` | 숫자 모음. 하루 길이, 확률, 편안함, 돈, 그래픽 설정. 숫자는 여기서만 고친다 |
 | `js/util.js` | 난수, 조사 붙이기, 육각형 계산(`GD.hex`) |
 | `js/data_base.js` | 바탕 자료. `demo_content/`가 없어도 들녘이 돈다 |
@@ -115,6 +115,12 @@ python3 demo/build.py
 | `tools/balance_sim.js` | 화면 없이 규칙만 돌리는 균형 모의. `node demo/tools/balance_sim.js` |
 
 모델을 연결할 때는 `rules.js`의 `score`, `stayScore`, `unknown`만 바꾸면 된다. 판단은 칸 종류별 개수로 한다.
+
+## 화면의 틀 (12월 1일, UI 방향 A 관찰 수첩)
+
+3D 장면 위의 HTML 창은 `docs/ui_시안/`의 A 방향(관찰 수첩)으로 꾸몄다. 종이 바탕에 먹 글씨, 고운바탕(제목)과 고운돋움(본문), 날짜와 때만 나눔손글씨 펜이다. 위 띠는 구역, 하루의 때, 돈, 도감과 지도와 설정 단추를 한 줄에 모았다. AI 패널은 접을 수 있고, 접으면 높음 보통 낮음의 개수만 보인다. 판단의 근거(모델, 문헌 규칙, 임시 규칙, 게임 규칙)는 기운 네모 도장이라 가능성 알약과 모양부터 갈린다. 구역마다 강조색이 있어 위 띠의 구역 표시, 도구 탭의 밑줄, 도감과 지도의 구역 탭, 첫 아침 안내의 왼쪽 선에 쓴다. 웹 글꼴은 `css/style.css` 맨 첫 줄의 `@import`로 부른다. `build.py`가 스타일시트 링크를 한 줄만 묶기 때문이다. 인터넷이 없으면 변수 뒤쪽의 글꼴(맥은 애플 명조와 애플 산돌고딕, 윈도는 바탕과 맑은 고딕)로 보인다.
+
+UI 방향 바꾸기. 민영이 B(들머리 팻말)나 C(포근한 조약돌)를 고르면 `css/style.css`에서 두 곳만 고치면 된다. 첫째, 맨 첫 줄 `@import`의 글꼴을 그 방향의 것으로 바꾼다(B는 Song Myung과 Nanum Gothic, C는 Jua와 Pretendard. Pretendard는 Google Fonts에 없어서 `docs/ui_시안/build.py`의 `PRETENDARD` 주소를 `@import`로 한 줄 더 쓴다). 둘째, `:root`의 변수를 `docs/ui_시안/src/B.css`나 `C.css` 맨 위의 같은 이름의 값으로 바꾼다. 색(`--paper`, `--ink`, `--accent`, `--stamp`, `--zone-*`, `--lv-*`, `--b-*`), 틀(`--radius`, `--border`, `--shadow`, `--panel-bg`), 글꼴(`--font-*`), 결(`--tape`, `--tilt`, `--note-size`, `--icon-stroke`)이 모두 변수라서 다른 줄은 손대지 않아도 방향이 바뀐다. 세 단계 표시의 색(`--stg-*`, `--here`)도 그 파일 맨 끝에 있다. B의 나무 테와 못, C의 큰 둥근 단추처럼 변수만으로 안 되는 결은 그 방향 CSS의 `.panel`, `.topbar` 규칙을 `.card`, `#topbar`에 옮겨 덧붙이면 된다.
 
 ## three.js를 불러오는 방식 (11월 30일, r128에서 r187로 올림)
 
