@@ -32,6 +32,9 @@
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 9c2.2 0 2.2-2 4.5-2S9.8 9 12 9s2.2-2 4.5-2S18.8 9 21 9M3 14c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2M3 19c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2"/></symbol>
 <symbol id="i-track" viewBox="0 0 24 24"><path d="M12 21.5v-9M12 12.5L6 5.5M12 12.5l6-7M12 12.5V3"/><path d="M12 17.5l-3 2.5"/></symbol>
 <symbol id="i-nest" viewBox="0 0 24 24"><circle cx="9.3" cy="9.8" r="2.6"/><circle cx="14.7" cy="9.8" r="2.6"/><path d="M2.8 13.2h18.4c-.9 4.4-4.6 7.3-9.2 7.3s-8.3-2.9-9.2-7.3z"/><path d="M5.2 16.8l13.2-1.6"/></symbol>
+<symbol id="i-peak" viewBox="0 0 24 24"><path d="M2.5 19.5L9 8l3.5 6 2.5-4 6.5 9.5z"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
 </svg>
 
 <!-- 위 띠: 구역과 날짜, 하루의 때, 돈, 창을 여는 단추 -->
@@ -60,9 +63,8 @@
   <div class="hd"><svg class="ic"><use href="#i-eye"/></svg><b>AI의 판단</b><span class="tag temp">임시 규칙</span><span id="aisum"></span><button id="aifold">접기</button></div>
   <small id="aisays"></small>
   <div id="rows"></div>
-  <div class="hd h2"><b>무엇을 바꾸면 달라질까</b></div>
   <p id="exp"></p>
-  <em id="ainote"></em>
+  <details id="aibasis"><summary>근거 보기</summary><div id="ainote"></div></details>
 </div>
 <i class="tendonly" id="aitape"></i>
 
