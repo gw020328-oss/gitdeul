@@ -14,13 +14,31 @@
   const ic = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '"><use href="#i-' + name + '"/></svg>';
   const ZICON = { field: 'snow', stream: 'drop', forest: 'leaf', coast: 'wave' };
   UI.ic = ic;
+  /* 세 단계 표시: 들름 발자국, 머묾 둥지, 깃듦 깃털 도장. 오를수록 크고 진하다.
+     기호 하나의 상태: 도감에 적었으면 done(채움), 다다랐지만 안 적었으면 due(점선), 아직이면 off(흐림).
+     '지금 와 있음'은 단계와 다른 뜻이라 먹빛 눈 표시(hereMark, hereTag)로 따로 둔다. */
+  const STK = ['', 'visit', 'stay', 'settle'], STI = ['', 'track', 'nest', 'feather'], STS = { done: '적었어요', due: '찾아가 바라보면 적혀요', off: '아직이에요' };
+  const stg = (i, state, sm) => i ? '<span class="stg ' + STK[i] + ' ' + state + (sm ? ' sm' : '') + '" title="' + GD.STG[i] + ': ' + STS[state] + '">' + ic(STI[i]) + '</span>' : '';
+  const stgState = (spId, i) => (S().rec[spId] || 0) >= i ? 'done' : SIM.stage(spId) >= i ? 'due' : 'off';
+  const stgWord = i => i ? '<span class="stg-word ' + STK[i] + '">' + GD.STG[i] + '</span>' : '';
+  const HERE = '지금 와 있어요', HERE_SHORT = { '자리를 비켰어요': '자리 비킴', '흔적만 있어요': '흔적만', '지금은 보이지 않아요': '안 보일 때' };
+  const hereMark = hw => '<i class="here-mark' + (hw === HERE ? '' : ' dim') + '" title="' + esc(hw || '') + '">' + ic('eye') + '</i>';
+  const hereTag = hw => hw ? '<span class="here-tag' + (hw === HERE ? '' : ' dim') + '" title="' + esc(hw) + '">' + ic('eye') + (hw === HERE ? '와 있음' : HERE_SHORT[hw] || hw) + '</span>' : '';
+  const stgLegend = () => '<div class="stg-legend"><p>' + [1, 2, 3].map(i => '<span>' + stg(i, 'done', true) + stgWord(i) + ' ' + ['', '처음 들렀어요', '며칠째 머물러요', '제 터로 삼았어요'][i] + '</span>').join('') + '</p><p>채움은 적은 기록, 점선은 다다랐지만 아직 안 적음(찾아가 바라보면 적혀요), 흐림은 아직이에요. 먹빛 눈 꼬리표는 지금 와 있는 이웃이에요.</p></div>';
+  // 소식 줄 앞의 기호: 머무는 이웃, 깃든 이웃
+  const newsMark = (id) => {
+    const s = S(), Z = s.z[s.zone], z = GD.zone(s.zone), k = id === 'stay' ? 2 : id === 'settled' ? 3 : 0; if (!k) return '';
+    const due = z.species.some(sp => Z.here[sp.id] && SIM.stage(sp.id) === k && (s.rec[sp.id] || 0) < k);
+    return stg(k, due ? 'due' : 'done', true);
+  };
+  UI.stg = stg;
   let palTab = 'tile', selSp = null, dirty = true, aiFold = false;
   UI.dirty = () => { dirty = true; };
 
   /* ================= 알림 ================= */
-  UI.toast = function (msg, sub, ms, cls, html) {
-    const box = $('notes'), n = document.createElement('div'); n.className = 'card note' + (cls ? ' ' + cls : '');
-    n.innerHTML = '<span>' + (html ? msg : esc(msg)) + '</span>' + (sub ? '<small>' + (html ? sub : esc(sub)) + '</small>' : '');
+  UI.toast = function (msg, sub, ms, cls, html, icon) {
+    const box = $('notes'), n = document.createElement('div'); n.className = 'card note' + (cls ? ' ' + cls : '') + (icon ? ' withic' : '');
+    n.innerHTML = (icon || '') + (icon ? '<div>' : '') + '<span>' + (html ? msg : esc(msg)) + '</span>' + (sub ? '<small>' + (html ? sub : esc(sub)) + '</small>' : '') + (icon ? '</div>' : '');
     box.appendChild(n); while (box.children.length > 3) box.removeChild(box.firstChild);
     requestAnimationFrame(() => n.classList.add('on'));
     const kill = () => { n.classList.remove('on'); setTimeout(() => n.remove(), 500); };
@@ -67,7 +85,7 @@
   function newsBox() {
     const s = S(), T = s.today, z = GD.zone(s.zone); if (!T) { $('news').innerHTML = ''; return; }
     const came = (T.came[s.zone] || []).map(id => GD.SP[id].name);
-    $('news').innerHTML = '<b>' + ic('bird') + '오늘의 소식</b><div class="who">' + (came.length ? '오늘 온 이웃: ' + esc(came.join(', ')) : '오늘은 아무도 오지 않았어요') + '</div><ul>' + T.news.map(n => '<li>' + esc(n.text) + '</li>').join('') + '</ul>';
+    $('news').innerHTML = '<b>' + ic('bird') + '오늘의 소식</b><div class="who">' + (came.length ? '오늘 온 이웃: ' + esc(came.join(', ')) : '오늘은 아무도 오지 않았어요') + '</div><ul>' + T.news.map(n => { const m = newsMark(n.id); return '<li' + (m ? ' class="mk"' : '') + '>' + m + esc(n.text) + '</li>'; }).join('') + '</ul>';
   }
   function guestBox() {
     const s = S(), z = GD.zone(s.zone), Z = s.z[s.zone]; let h = '';
@@ -104,11 +122,12 @@
       const usp = !unk && !!(RL.unknownSp && RL.unknownSp(sp.id, n)), unc = !unk && !usp && !!(RL.uncertainSp && RL.uncertainSp(sp.id, n));
       const silent = RL.silent(sp.id) || unk || usp, L = RL.level(RL.score(sp.id, n)), SL = RL.level(RL.stayScore(sp.id, n, zid)), st = SIM.stage(sp.id), hw = hereWord(Z, sp.id);
       cnt[silent ? 3 : L]++;
-      h += '<div class="row' + (selSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><div class="l1">' + (Z.here[sp.id] ? '<i class="here" title="오늘 와 있어요"></i>' : '') + '<b>' + esc(sp.name) + '</b><span class="tier">' + GD.TIER[sp.tier] + '</span>'
+      h += '<div class="row' + (selSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><div class="l1">' + (Z.here[sp.id] ? hereMark(hw) : '') + '<b>' + esc(sp.name) + '</b>' + stg(st, stgState(sp.id, st), true) + '<span class="tier">' + GD.TIER[sp.tier] + '</span>'
         + lvChip(L, silent) + '</div>'
         + '<p>' + esc(unk || usp ? '이런 땅은 본 적이 없어요.' : silent ? (sp.stub ? '아직 내용 자료가 없어요.' : '관찰 기록이 없어서 AI가 아직 몰라요.') : RL.why(sp.id, n)) + '</p>'
         + (unc ? '<p class="unsure"><i></i>기록이 드물어 덜 확실해요.</p>' : '')
-        + '<div class="st"><span>머물 가능성 ' + lvChip(SL, silent, 'sm') + '</span><span>' + (st ? GD.STG[st] + ' · 편안함 ' + Math.round(s.comfort[sp.id]) + (hw ? ' · ' + hw : '') : '아직 온 적 없음') + '</span></div>'
+        + '<div class="st"><span>머물 가능성 ' + lvChip(SL, silent, 'sm') + '</span><span>' + (st ? stg(st, stgState(sp.id, st)) + stgWord(st) + ' · 편안함 ' + Math.round(s.comfort[sp.id]) : '아직 온 적 없음') + '</span></div>'
+        + (hw && hw !== HERE ? '<p class="where">' + hereMark(hw) + esc(hw) + '</p>' : '')
         + '<i class="cf"><u style="width:' + (s.comfort[sp.id] || 0) + '%"></u></i></div>';
     }
     $('rows').innerHTML = h;
@@ -197,8 +216,9 @@
     const lines = [];
     T.back.forEach(id => { const nm = s.names[id]; if (nm && nm.zone === s.zone) lines.push(U.josa(GD.SP[id].name, '이/가') + ' \'' + nm.name + '\'' + U.josa(nm.name, '으로/로').slice(nm.name.length) + ' 돌아왔어요.'); });
     SIM.openZones().forEach(o => { if (o.id === s.zone) return; const c = (T.came[o.id] || []).map(id => GD.SP[id].name); lines.push(o.name + ': ' + (c.length ? U.josa(U.joinNames(c), '이/가') + ' 왔어요.' : '조용해요.')); });
-    T.news.forEach(n => lines.push(n.text));
-    UI.toast('<b>' + s.day + '일째 아침</b> · ' + esc(head), '<ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>', 15000, 'morning', true);
+    const marks = lines.map(() => '');
+    T.news.forEach(n => { lines.push(n.text); marks.push(newsMark(n.id)); });
+    UI.toast('<b>' + s.day + '일째 아침</b> · ' + esc(head), '<ul>' + lines.map((l, i) => '<li' + (marks[i] ? ' class="mk"' : '') + '>' + marks[i] + esc(l) + '</li>').join('') + '</ul>', 15000, 'morning', true);
     UI.dirty();
   });
   GD.on('phase', ph => {
@@ -223,8 +243,8 @@
     let sub = (scene ? scene.replace(/\.$/, '') + '. ' : '') + '돈 +' + o.gain + '.';
     if (o.events.indexOf('care') >= 0) sub += ' 푯말과 가림막을 살 수 있게 됐어요.';
     if (o.k === 1) sub += ' ' + GD.TIER_LINE[sp.tier] + '.';
-    UI.toast(sp.name + '의 ' + GD.STG[o.k] + '을 도감에 적었어요', sub, 8000);
-    if (o.name) UI.modal(U.josa(sp.name, '이/가') + ' 깃들었어요', esc(U.josa(sp.name, '이/가') + ' 이 땅을 제 터로 삼았어요. 깃든 자리에 이름을 지어 주세요. 이웃이 아니라 땅의 이름이에요. 팻말이 서고, 지도와 도감에 남아요.')
+    UI.toast(esc(sp.name + '의 ') + stgWord(o.k) + '을 도감에 적었어요', esc(sub), 8000, 'rec', true, stg(o.k, 'done'));
+    if (o.name) UI.modal(U.josa(sp.name, '이/가') + ' 깃들었어요', '<p class="settle-line">' + stg(3, 'done') + '<span>' + stgWord(3) + ' · ' + esc(s.year + '해째 ' + s.day + '일째') + '</span></p>' + esc(U.josa(sp.name, '이/가') + ' 이 땅을 제 터로 삼았어요. 깃든 자리에 이름을 지어 주세요. 이웃이 아니라 땅의 이름이에요. 팻말이 서고, 지도와 도감에 남아요.')
       + '<p><input type="text" id="nm" maxlength="12" value="' + esc(o.name.suggest) + '"></p>', [['이 이름으로 짓기', () => { const nm = SIM.nameSpot(o.sp, $('nm').value); UI.toast('\'' + nm + '\' 팻말을 세웠어요'); }]], { after: () => { const i = $('nm'); i.focus(); i.select(); } });
     o.events.forEach(ev => {
       if (ev.open) { const nz = GD.zone(ev.open); UI.modal(U.josa(nz.name, '이/가') + ' 열렸어요', esc(U.josa(sp.name, '이/가') + ' 깃들었어요. 깃듦이 다음 구역을 여는 열쇠예요.') + '<small>' + (ev.ready ? '지도(T)에서 ' + esc(U.josa(nz.name, '으로/로')) + ' 갈 수 있어요. 날은 모든 구역에서 같이 가요. 돈도 하나로 써요.' : '이 구역의 내용 자료는 아직 준비 중이에요.') + '</small>', [['계속 가꾸기'], ['지도 보기', () => { setTimeout(UI.map, 0); }]]); }
@@ -239,7 +259,7 @@
     const st = SIM.settlement(), s = S();
     let h = '<table><tr><th>오늘 한 일</th><th>달라진 것</th></tr>' + (st.rows.length ? st.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') : '<tr><td>둘러보기만 했어요</td><td>땅은 그대로예요</td></tr>') + '</table>';
     h += '<h3>내일의 가능성' + zoneBasis(s.zone) + '</h3><table><tr><th>이웃</th><th>올 가능성</th><th>아침과 견주면</th><th>머물 가능성</th></tr>';
-    st.tomorrow.filter(t => t.zone === s.zone).forEach(t => { const sp = GD.SP[t.sp]; h += '<tr><td>' + esc(sp.name) + (t.here ? ' · ' + GD.STG[t.stage] : '') + '</td><td>' + lvChip(t.lv, t.silent) + '</td><td>' + (t.silent ? '' : t.lv > t.lv0 ? '올랐어요' : t.lv < t.lv0 ? '내렸어요' : '그대로') + '</td><td>' + lvChip(t.stay, t.silent) + '</td></tr>'; });
+    st.tomorrow.filter(t => t.zone === s.zone).forEach(t => { const sp = GD.SP[t.sp]; h += '<tr><td><span class="stg-line">' + esc(sp.name) + (t.here && t.stage ? ' ' + stg(t.stage, stgState(t.sp, t.stage), true) + stgWord(t.stage) : '') + '</span></td><td>' + lvChip(t.lv, t.silent) + '</td><td>' + (t.silent ? '' : t.lv > t.lv0 ? '올랐어요' : t.lv < t.lv0 ? '내렸어요' : '그대로') + '</td><td>' + lvChip(t.stay, t.silent) + '</td></tr>'; });
     h += '</table>';
     const other = SIM.openZones().filter(z => z.id !== s.zone);
     if (other.length) h += '<small>다른 구역: ' + other.map(z => z.name + ' ' + st.tomorrow.filter(t => t.zone === z.id && !t.silent && t.lv === 2).length + '종이 높음').join(', ') + '</small>';
@@ -250,7 +270,7 @@
   UI.fadeTo = function (fn) { const f = $('fade'); f.classList.add('on'); SIM.paused = true; setTimeout(() => { fn(); f.classList.remove('on'); SIM.paused = open; UI.dirty(); }, 700); };
   GD.on('nightEnd', () => { UI.toast('밤이 깊었어요', '오늘을 마무리해요.'); UI.sleep(true); });
   GD.on('yearEnd', sum => {
-    const s = S(), rows = sum.rows.map(r => '<tr><td>' + esc(GD.zone(r.zone).name) + '</td><td>' + esc(GD.SP[r.sp].name) + '</td><td>' + (GD.STG[r.stage] || '오지 않음') + '</td><td>도감 ' + r.rec + ' / 3</td></tr>').join('');
+    const s = S(), rows = sum.rows.map(r => '<tr><td>' + esc(GD.zone(r.zone).name) + '</td><td>' + esc(GD.SP[r.sp].name) + '</td><td><span class="stg-line">' + (r.stage ? stg(r.stage, r.rec >= r.stage ? 'done' : 'due', true) + stgWord(r.stage) : '오지 않음') + '</span></td><td><span class="stgs" title="도감 ' + r.rec + ' / 3">' + [1, 2, 3].map(i => stg(i, r.rec >= i ? 'done' : r.stage >= i ? 'due' : 'off', true)).join('') + '</span></td></tr>').join('');
     UI.modal(sum.year + '해째가 끝났어요', '철새와 여름새가 떠났어요. 이번 해의 기록이에요.<table>' + (rows || '<tr><td>아직 만난 이웃이 없어요</td></tr>') + '</table>'
       + (sum.names.length ? '<p>이름을 지은 자리: ' + esc(sum.names.map(n => n.name).join(', ')) + '</p>' : '') + '모은 돈 ' + sum.money + ' · 수확 수입 +' + sum.crop + tag('game')
       + '<small>깃들었던 이웃은 땅이 머물 만하게 남아 있으면 다음 해 첫 며칠 안에 돌아와요. 돌아오는지도 AI가 정해요. 도감의 기록과 자리의 이름은 그대로 남아요.</small>',
@@ -265,9 +285,9 @@
     let h = '<div class="dex-count">적은 기록 ' + total + ' / ' + GD.ALLSP.length * 3 + '</div><div class="ztab">' + GD.ZONES.map(o => '<span class="z-' + o.id + (o.id === dexZone ? ' on' : '') + (s.z[o.id] && s.z[o.id].open ? '' : ' lock') + '" data-z="' + o.id + '">' + ic(ZICON[o.id] || 'hex') + o.name + '</span>').join('') + '</div><div class="dex"><div class="list">';
     z.species.forEach(sp => {
       const k = s.rec[sp.id] || 0, st = SIM.stage(sp.id), hw = Z ? hereWord(Z, sp.id) : null;
-      h += '<div class="drow' + (k || s.met[sp.id] ? ' seen' : '') + (hw === '지금 와 있어요' ? ' here' : '') + (dexSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><span class="dots">' + [1, 2, 3].map(i => '<i class="' + (k >= i ? 'on' : '') + '"></i>').join('') + '</span><span class="nm">' + esc(sp.name) + '<small>' + GD.TIER[sp.tier] + '</small></span><span class="stt">' + (hw || (st ? GD.STG[st] : '아직 못 만남')) + '</span></div>';
+      h += '<div class="drow' + (k || s.met[sp.id] ? ' seen' : '') + (hw === HERE ? ' here' : '') + (dexSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><span class="stgs">' + [1, 2, 3].map(i => stg(i, stgState(sp.id, i), true)).join('') + '</span><span class="nm">' + esc(sp.name) + '<small>' + GD.TIER[sp.tier] + '</small></span>' + hereTag(hw) + (st ? '<span class="stt stg-word ' + STK[st] + '">' + GD.STG[st] + '</span>' : '<span class="stt">아직 못 만남</span>') + '</div>';
     });
-    h += '<small>왔다고 저절로 적히지 않아요. 단계마다 찾아가 바라봐야 적혀요.</small></div><div class="det">';
+    h += stgLegend() + '<small>왔다고 저절로 적히지 않아요. 단계마다 찾아가 바라봐야 적혀요.</small></div><div class="det">';
     const sp = dexSp && GD.SP[dexSp].zone === dexZone ? GD.SP[dexSp] : null;
     if (!sp) h += '<p class="pick">왼쪽에서 이웃을 고르세요. 서른여섯 종이 네 구역에 나뉘어 있어요.</p>';
     else {
@@ -282,8 +302,10 @@
       // 오른쪽 단: 단계마다의 기록. 실제 이야기는 머묾 뒤에 넓게
       const scenes = [sp.stages.visit, sp.stages.stay, sp.stages.settle];
       const cell = i => {
-        const r = info.find(x => x.k === i); let c = '<section class="rec' + (r ? ' on' : ' off') + (i === 3 ? ' wide' : '') + '"><h4>' + GD.STG[i] + (r ? '<span class="when">' + r.year + '해째 ' + r.day + '일째</span>' : '') + '</h4>';
-        if (!r) c += '<p class="dim">' + (i === 1 ? '찾아온 이웃을 처음 바라보면 적혀요' : i === 2 ? '머묾이 된 이웃을 바라보면 적혀요' : '깃듦이 된 이웃을 바라보면 적혀요') + '</p>';
+        const r = info.find(x => x.k === i), state = r ? 'done' : stgState(sp.id, i);
+        let c = '<section class="rec s-' + STK[i] + (r ? ' on' : state === 'due' ? ' due' : ' off') + (i === 3 ? ' wide' : '') + '"><h4>' + stg(i, r ? 'done' : state) + '<span class="st-name">' + GD.STG[i] + '</span>' + (r ? '<span class="when">' + r.year + '해째 ' + r.day + '일째</span>' : state === 'due' ? '<span class="due-when">' + GD.STG[i] + '에 다다랐어요. 아직 안 적었어요</span>' : '') + '</h4>';
+        if (!r && state === 'due') c += '<p>찾아가 바라보면 적혀요.' + (i === 3 ? ' 적으면 깃든 자리에 이름을 지을 수 있어요.' : '') + '</p>';
+        else if (!r) c += '<p class="dim">' + (i === 1 ? '찾아온 이웃을 처음 바라보면 적혀요' : i === 2 ? '머묾이 된 이웃을 바라보면 적혀요' : '깃듦이 된 이웃을 바라보면 적혀요') + '</p>';
         else {
           if (scenes[i - 1]) c += '<p class="scene">' + esc(scenes[i - 1]) + '</p>';
           if (i < 3) c += '<p><span class="k">' + (i === 1 ? '온 까닭' : '머문 까닭') + '</span>' + esc(r.why || 'AI가 아직 모르는 이웃이에요') + '</p><p><span class="k">그날의 내 땅</span>' + esc(r.land) + '</p>';

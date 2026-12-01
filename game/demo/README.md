@@ -122,6 +122,8 @@ python3 demo/build.py
 
 UI 방향 바꾸기. 민영이 B(들머리 팻말)나 C(포근한 조약돌)를 고르면 `css/style.css`에서 두 곳만 고치면 된다. 첫째, 맨 첫 줄 `@import`의 글꼴을 그 방향의 것으로 바꾼다(B는 Song Myung과 Nanum Gothic, C는 Jua와 Pretendard. Pretendard는 Google Fonts에 없어서 `docs/ui_시안/build.py`의 `PRETENDARD` 주소를 `@import`로 한 줄 더 쓴다). 둘째, `:root`의 변수를 `docs/ui_시안/src/B.css`나 `C.css` 맨 위의 같은 이름의 값으로 바꾼다. 색(`--paper`, `--ink`, `--accent`, `--stamp`, `--zone-*`, `--lv-*`, `--b-*`), 틀(`--radius`, `--border`, `--shadow`, `--panel-bg`), 글꼴(`--font-*`), 결(`--tape`, `--tilt`, `--note-size`, `--icon-stroke`)이 모두 변수라서 다른 줄은 손대지 않아도 방향이 바뀐다. 세 단계 표시의 색(`--stg-*`, `--here`)도 그 파일 맨 끝에 있다. B의 나무 테와 못, C의 큰 둥근 단추처럼 변수만으로 안 되는 결은 그 방향 CSS의 `.panel`, `.topbar` 규칙을 `.card`, `#topbar`에 옮겨 덧붙이면 된다.
 
+세 단계 표시. 들름은 발자국(흙빛), 머묾은 둥지(숲빛), 깃듦은 깃털 도장(인주빛, 가장 크고 진함)이다. 빨강은 깃듦에만 쓴다. 기호 하나의 상태는 셋이다. 도감에 적었으면 채움(`done`), 그 단계에 다다랐지만 아직 안 적었으면 점선(`due`), 아직이면 흐림(`off`). 적은 단계는 저장의 `s.rec[id]`, 다다른 단계는 `SIM.stage(id)`에서 온다. "지금 와 있어요"는 단계와 다른 뜻이라 먹빛 눈 꼬리표("와 있음")로 떼어 놓았다. 자리를 비켰거나 흔적만 있거나 나올 때가 아니면 점선 꼬리표로 보인다. 같은 기호를 도감 목록과 카드, AI 패널 줄, 도감에 적을 때의 알림, 깃든 자리 이름 짓기 창, 결산의 내일 표, 한 해 끝의 표, 오늘의 소식과 아침 소식(머무는 이웃, 깃든 이웃)에 쓴다. 기호를 만드는 곳은 `js/ui.js` 위쪽의 `stg()`이고, 그림은 `index.html`의 `i-track`, `i-nest`, `i-feather`다. 저장의 모양은 바꾸지 않았다.
+
 ## three.js를 불러오는 방식 (11월 30일, r128에서 r187로 올림)
 
 - 판은 r187(0.187.0)이다. 주소와 판 번호는 `index.html`의 `<!--LIBS-->` 자리에 있는 import map 한 곳에만 적는다.

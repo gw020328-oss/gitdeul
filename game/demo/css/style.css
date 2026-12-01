@@ -34,6 +34,9 @@
   --note-size:19px;                     /* 손글씨(날짜, 때)의 크기. 손글씨가 아닌 글꼴이면 14px 쯤 */
   --icon-stroke:1.6; --icon-cap:round; --icon-join:round;
   --dur:.18s; --ease:cubic-bezier(.3,.7,.4,1);
+  /* 세 단계: 들름 흙빛, 머묾 숲빛, 깃듦 인주빛. 빨강은 깃듦에만. '와 있음'은 먹빛 */
+  --stg-visit:#73603f; --stg-stay:#3b6a4b; --stg-settle:#a23f29; --stg-on:#fffaf0; --stg-off:#b3a689; --stg-tilt:-8deg;
+  --here:var(--ink); --here-ink:var(--paper);
 }
 body[data-zone=stream]{--zone:var(--zone-stream)}
 body[data-zone=forest]{--zone:var(--zone-forest)}
@@ -155,7 +158,6 @@ body.noui .card, body.noui #aitape, body.noui #bar, body.noui #main, body.noui #
 .cf{display:none;height:5px;border-radius:3px;background:var(--paper-2);margin-top:6px;overflow:hidden}
 .row.on .cf{display:block}
 .cf u{display:block;height:100%;background:var(--accent)}
-.row .here{width:8px;height:8px;border-radius:50%;background:var(--stamp);flex:none}
 #exp{margin:2px 0 0;font-size:13.5px}
 #ai em{display:block;font-style:normal;font-size:12.5px;color:var(--ink-2);margin-top:10px;line-height:1.85}
 
@@ -224,7 +226,7 @@ body[data-q=low] #modal, body[data-q=low] #intro{backdrop-filter:none;-webkit-ba
 /* ================= 도감: 펼친 수첩 ================= */
 .dex-count{font:var(--note-size)/1 var(--font-note);color:var(--ink-2);margin:-4px 0 8px}
 .dex{display:flex;gap:22px;min-height:440px}
-.dex .list{width:290px;flex:none;padding-right:20px;border-right:1px solid rgba(120,100,60,.2)}
+.dex .list{width:330px;flex:none;padding-right:20px;border-right:1px solid rgba(120,100,60,.2)}
 .ztab{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
 .ztab span{display:inline-flex;align-items:center;gap:5px;font-size:13px;padding:5px 10px 4px;cursor:pointer;color:var(--ink-2);background:var(--paper-2);border:1px solid var(--line);border-bottom:3px solid var(--z);border-radius:var(--radius) var(--radius) 0 0}
 .ztab span .ic{width:14px;height:14px;color:var(--z)}
@@ -239,13 +241,10 @@ body[data-q=low] #modal, body[data-q=low] #intro{backdrop-filter:none;-webkit-ba
 #modal .drow .nm small{display:inline;font:12px var(--font-body);color:var(--ink-2);margin:0 0 0 5px}
 .drow .stt{font-size:12.5px;white-space:nowrap}
 .drow.here .stt{color:var(--stamp)}
-.dots{display:inline-flex;gap:3px;margin-right:2px}
-.dots i{width:8px;height:8px;border-radius:50%;border:1.2px solid var(--ink-2);display:block}
-.dots i.on{background:var(--accent);border-color:var(--accent)}
 .dex .det{flex:1;font-size:13.5px;line-height:1.65;min-width:0}
 .dex .det>p.pick{color:var(--ink-2)}
 .dcard{display:flex;gap:22px}
-.cover{width:240px;flex:none}
+.cover{width:220px;flex:none}
 .cover h2{font:700 26px/1.2 var(--font-title);margin:0}
 .cover .sci{display:block;font:italic 13.5px var(--font-title);color:var(--ink-2)}
 .cover .tierline{margin:6px 0 0;font-size:13px;color:var(--ink-2)}
@@ -301,7 +300,7 @@ body[data-q=low] #modal, body[data-q=low] #intro{backdrop-filter:none;-webkit-ba
 
 /* ================= 첫 아침 안내와 한 줄 귀띔 ================= */
 #tut{left:50%;bottom:64px;transform:translateX(-50%);display:none;align-items:center;gap:12px;font-size:15px;line-height:1.55;padding:11px 14px 11px 18px;max-width:min(760px,calc(100vw - 80px));z-index:6;border-left:5px solid var(--zone)}
-body.tend #tut{bottom:156px}
+body.tend #tut{bottom:156px;max-width:min(760px,calc(100vw - 720px));min-width:420px}   /* 왼쪽 AI 패널과 오른쪽 소식에 닿지 않게 */
 body.walk #tut{bottom:84px}   /* 좁은 창에서는 아래 조작 도움말이 두 줄이 돼서 겹친다 */
 #tut.tip{border-left-color:var(--t-dusk);font-size:14px}
 #tutline{flex:1}
@@ -313,6 +312,59 @@ body.walk #obs{bottom:84px}
 body.walk.tut #obs, body.walk.tipon #obs{bottom:160px}
 .tutglow{outline:3px solid #d29a2e !important;outline-offset:2px;animation:tutglow 1.2s ease-in-out infinite}
 @keyframes tutglow{0%,100%{outline-color:rgba(210,154,46,1)}50%{outline-color:rgba(210,154,46,.25)}}
+/* ================= 세 단계 표시: 들름(발자국), 머묾(둥지), 깃듦(깃털 도장) ================= */
+.stg{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;vertical-align:middle;color:var(--sc);border:1.5px solid var(--sc);border-radius:50%}
+.stg.visit{--sc:var(--stg-visit);width:20px;height:20px}
+.stg.stay{--sc:var(--stg-stay);width:24px;height:24px}
+.stg.settle{--sc:var(--stg-settle);width:29px;height:29px}
+.stg.sm.visit{width:15px;height:15px}.stg.sm.stay{width:18px;height:18px}.stg.sm.settle{width:22px;height:22px}
+.stg .ic{width:66%;height:66%}
+.stg.visit .ic{stroke-width:calc(var(--icon-stroke) * 1.05)}
+.stg.settle .ic{stroke-width:calc(var(--icon-stroke) * 1.35)}
+.stg.done{background:var(--sc);color:var(--stg-on)}            /* 적은 단계: 채움 */
+.stg.due{background:transparent;border-style:dashed}          /* 다다랐지만 아직 안 적음: 점선 */
+.stg.off{--sc:var(--stg-off);background:transparent;opacity:.6} /* 아직 못 다다름: 흐림 */
+.stg.settle.done{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--sc);transform:rotate(var(--stg-tilt))}
+.stg.settle.due{border-width:2px;transform:rotate(var(--stg-tilt))}
+.stg-word{white-space:nowrap}
+.stg-word.visit{color:var(--stg-visit)}
+.stg-word.stay{color:var(--stg-stay);font-family:var(--font-title);font-weight:700}
+.stg-word.settle{color:var(--stg-settle);font-family:var(--font-title);font-weight:700}
+.stgs{display:inline-flex;align-items:center;gap:3px;min-width:61px}
+.stg-line{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.here-mark{width:17px;height:17px;border-radius:50%;background:var(--here);color:var(--here-ink);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.here-mark .ic{width:12px;height:12px;stroke-width:2.2}
+.here-mark.dim{background:transparent;color:var(--here);border:1.2px dashed var(--here);box-sizing:border-box;opacity:.7}
+.here-tag{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;line-height:1.55;padding:0 8px 0 6px;border-radius:999px;white-space:nowrap;background:var(--here);color:var(--here-ink);font-weight:600;flex:none}
+.here-tag .ic{width:12px;height:12px;stroke-width:2.2}
+.here-tag.dim{background:transparent;color:var(--ink-2);border:1px dashed var(--ink-2);font-weight:400;padding:0 7px 0 5px}
+.row .l1 .stg{margin-left:-1px}
+.row p.where{display:none;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2)}
+.row.on p.where{display:flex}
+.drow .stt.stg-word{font-size:13px}
+.drow.here .stt{color:inherit}
+.drow.here .stt.visit{color:var(--stg-visit)}.drow.here .stt.stay{color:var(--stg-stay)}.drow.here .stt.settle{color:var(--stg-settle)}
+.stg-legend{margin:10px 0 0;padding:0 4px}
+.stg-legend p{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+.stg-legend p:last-child{display:block}
+.stg-legend span{display:inline-flex;align-items:center;gap:5px}
+.rec.s-visit{--sc:var(--stg-visit)}.rec.s-stay{--sc:var(--stg-stay)}.rec.s-settle{--sc:var(--stg-settle)}
+.rec.on{border-left-color:var(--sc)}
+.rec h4{align-items:center}
+.rec h4 .st-name{color:var(--sc)}
+.rec.s-settle h4 .st-name{font-size:1.25em}
+.rec.off h4 .st-name{color:var(--ink-2)}
+.rec.due{border:1.5px dashed var(--sc);border-left:4px solid var(--sc);border-radius:var(--radius);padding:10px 14px;background:rgba(255,255,255,.25)}
+.rec.due.s-settle{background:rgba(162,63,41,.05)}
+.rec .due-when{font-size:12.5px;font-weight:400;font-family:var(--font-body);color:var(--sc)}
+.note.withic{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 18px 10px 14px}
+.note.withic .stg{flex:none}
+.note .stg-word{font-size:inherit}
+#news li.mk,.note li.mk{list-style:none;margin-left:-18px}
+#news li.mk .stg,.note li.mk .stg{margin-right:5px;vertical-align:-3px}
+.note li.mk{margin-left:0}
+.settle-line{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+
 /* 시작하기 전에는 시작 화면만 보인다 */
 body.pre #topbar, body.pre #side, body.pre #ai, body.pre #aitape, body.pre #pal, body.pre #main, body.pre #tag, body.pre #cross, body.pre #dev, body.pre #fps{display:none !important}
 
