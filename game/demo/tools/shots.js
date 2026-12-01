@@ -3,6 +3,9 @@
    Chrome 을 창 없이 띄워서 데모를 열고, 정해진 차례대로 구역과 때를 옮기며 화면을 PNG 로 남긴다.
 
    찍기    node demo/tools/shots.js shoot <주소> <남길 폴더> [--q=low,mid,high] [--zones=field,stream,forest,coast] [--size=1280x800] [--bench=1]
+   넓은 들 node demo/tools/shots.js shoot <주소> <남길 폴더> --set=open [--snap=mid]
+           구역마다 낮에 가꾸는 화면, 판 가장자리에서 바깥, 둘레에서 판, 쌍안경, 탐조대를 찍고(--snap 의 그래픽에서만),
+           모든 그래픽에서 가꾸기, 걷기, 가장자리에서 바깥의 한 장 그리는 시간을 잰다. 예전 판에서도 돌아서 전과 뒤를 같은 자리에서 견준다.
    견주기  node demo/tools/shots.js diff <폴더 A> <폴더 B> <남길 폴더>
 
    - 주소는 미리 띄워 둔 서버의 것이다. 예: http://localhost:8765/demo/index.html
@@ -111,6 +114,18 @@ const HELPER = `(() => {
   T.info = () => ({ rev: window.THREE && THREE.REVISION, zone: GD.S.zone, day: GD.S.day, clock: +(GD.S.clock / CFG.dayLen).toFixed(3), sp: T.species(), stats: W3.stats(), err: document.getElementById('err').textContent });
 })();`;
 
+// --set=open 에서 더 쓰는 도우미. 예전 판(넓은 들이 없는 판)에서도 돌아서 전과 뒤를 같은 자리에서 찍는다.
+const OPEN_HELPER = `(() => {
+  const T = window.__gdT, W3 = GD.w3, WK = GD.walk, CFG = GD.CFG;
+  const ANG = { field: -0.6, stream: 2.2, forest: 0.9, coast: 2.9 };     // 구역마다 바라볼 쪽(라디안). 넓은 들이 있으면 그쪽이 정한 길 쪽을 쓴다
+  T.ang = () => (W3.field && W3.field.view !== undefined) ? W3.field.view : ANG[GD.S.zone];
+  T.stand = (x, z, yaw, pitch) => { GD.setMode('walk', true); if (WK.setBinoc) WK.setBinoc(false); WK.pos.x = x; WK.pos.z = z; WK.yaw = yaw; WK.pitch = pitch; WK.eyeY = Math.max(W3.sample(x, z), GD.vis.WL) + CFG.walk.eye; GD.step(0); GD.step(0); };
+  T.edgeOut = () => { const a = T.ang(), r = W3.zoneR - .55; T.stand(Math.cos(a) * r, Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)), -.03); };
+  T.fieldIn = () => { const a = T.ang(), r = W3.zoneR * 2.3; T.stand(Math.cos(a) * r, Math.sin(a) * r, Math.atan2(Math.cos(a), Math.sin(a)), -.1); };
+  T.hide = () => { const h = W3.field && W3.field.hides && W3.field.hides[0]; if (!h) return false; T.stand(h.x, h.z, Math.atan2(h.x, h.z), -.08); return true; };
+  T.binoc = on => { if (!WK.setBinoc) return false; if (on) { T.fieldIn(); const a = GD.actors.list.filter(a => !a.gone && !a.guest && a.obj && a.obj.visible).sort((p, q) => Math.hypot(q.x - WK.pos.x, q.z - WK.pos.z) - Math.hypot(p.x - WK.pos.x, p.z - WK.pos.z))[0]; if (a) { const d = Math.hypot(a.x - WK.pos.x, a.z - WK.pos.z); WK.yaw = Math.atan2(WK.pos.x - a.x, WK.pos.z - a.z); WK.pitch = Math.atan2(a.obj.position.y + (a.size || .3) * .4 - WK.eyeY, d); } } WK.setBinoc(on); for (let i = 0; i < 30; i++) GD.step(.03); const s = document.getElementById('gdShotBinoc'); if (s) s.remove(); if (on) { const c = document.createElement('style'); c.id = 'gdShotBinoc'; c.textContent = 'body>#binoc{display:block !important}'; document.head.appendChild(c); } return true; };
+})();`;
+
 function launch(size) {
   const bin = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-shots-'));
@@ -166,6 +181,27 @@ async function shoot(url, out, opt) {
       await ev('GD.actors.ready().then(() => 1)', true);
       await ev(HELPER); await ev('__gdT.quiet(); GD.dev.openAll(); 1');
       const gpu = await ev('(() => { if (GD.w3.gpu) return "WebGPURenderer: " + GD.w3.backend; const g = GD.w3.R.getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?"; })()');
+      if (opt.set === 'open') {       // 넓은 들: 판 가장자리에서 바깥, 둘레에서 판, 가꾸는 화면, 탐조대, 쌍안경
+        await ev(OPEN_HELPER);
+        const snapQ = (opt.snap || 'mid').split(',').indexOf(q) >= 0;
+        for (const z of zones) {
+          await ev('__gdT.zone("' + z + '"); __gdT.time(.36); 1');
+          const pre = q + '_' + z + '_', info = Object.assign({ shot: pre }, await ev('__gdT.info()'));
+          if (snapQ) {
+            await ev('__gdT.tend(); 1'); await snap(pre + '1가꾸기');
+            await ev('__gdT.edgeOut(); 1'); await snap(pre + '2가장자리에서_바깥');
+            await ev('__gdT.fieldIn(); 1'); await snap(pre + '3둘레에서_판');
+            if (await ev('__gdT.binoc(true)')) { await snap(pre + '4쌍안경'); await ev('__gdT.binoc(false); 1'); }
+            if (await ev('__gdT.hide()')) await snap(pre + '5탐조대');
+          }
+          info.ms = {}; for (const v of ['tend', 'walk', 'edgeOut']) info.ms[v] = await ev('(async () => { __gdT.' + v + '(); await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
+          info.tris = await ev('(__gdT.edgeOut(), GD.w3.bench(1), GD.w3.stats().tris)');
+          bench.push(q + '\t' + z + '\t' + info.ms.tend.toFixed(2) + '\t' + info.ms.walk.toFixed(2) + '\t' + info.ms.edgeOut.toFixed(2));
+          report.push(info);
+        }
+        report.push({ quality: q, gpu });
+        continue;
+      }
       for (const z of zones) {
         await ev('__gdT.zone("' + z + '"); 1');
         for (const [tn, frac] of [['1새벽', .04], ['2낮', .36], ['3해질녘', .71], ['4밤', .9]]) {
@@ -197,11 +233,11 @@ async function shoot(url, out, opt) {
     c.close(); ch.proc.kill(); try { fs.rmSync(ch.dir, { recursive: true, force: true }); } catch (e) { }
   }
   const bad = logs.filter(l => !l.startsWith('---') && !/favicon/.test(l));
-  if (bench.length) console.log('\n한 장 그리는 시간(ms)\n그래픽\t구역\t가꾸기\t걷기\n' + bench.join('\n'));
+  if (bench.length) console.log('\n한 장 그리는 시간(ms)\n그래픽\t구역\t가꾸기\t걷기' + (opt.set === 'open' ? '\t가장자리에서 바깥' : '') + '\n' + bench.join('\n'));
   console.log('\n찍은 곳:', out, '· 콘솔 경고와 오류', bad.length + '건'); bad.slice(0, 30).forEach(l => console.log('  ' + l));
 }
 
 const args = process.argv.slice(2), opt = {}; const pos = args.filter(a => { const m = a.match(/^--(\w+)=(.*)$/); if (m) opt[m[1]] = m[2]; return !m; });
 if (pos[0] === 'shoot' && pos.length === 3) shoot(pos[1], pos[2], opt).catch(e => { console.error('\n실패:', e.message); process.exit(1); });
 else if (pos[0] === 'diff' && pos.length === 4) diffDirs(pos[1], pos[2], pos[3]);
-else console.log('찍기    node demo/tools/shots.js shoot <주소> <남길 폴더> [--q=low,mid,high] [--zones=field,stream,forest,coast] [--size=1280x800] [--bench=1]\n견주기  node demo/tools/shots.js diff <폴더 A> <폴더 B> <남길 폴더>');
+else console.log('찍기    node demo/tools/shots.js shoot <주소> <남길 폴더> [--q=low,mid,high] [--zones=field,stream,forest,coast] [--size=1280x800] [--bench=1] [--set=open --snap=mid]\n견주기  node demo/tools/shots.js diff <폴더 A> <폴더 B> <남길 폴더>');

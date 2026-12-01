@@ -13,12 +13,13 @@
      여울, 갯골, 물 댄 논처럼 얕은 물은 걸을 수 있고 깊을수록 느려진다. 갯벌과 습지도 조금 느리다.
      집, 비닐하우스, 나무 줄기, 바위, 마을 집은 W3.pushOut 이 막는다. 부딪히면 벽을 따라 미끄러진다. */
   const DEEP = .165, BODY = .085;      // 못 들어가는 물 깊이(0.45m), 몸의 반지름(0.23m)
-  function canStand(x, z) { return W3.inZone(x, z) && W3.sample(x, z) >= WL - DEEP; }
+  function canStand(x, z) { return W3.walkable(x, z) && W3.sample(x, z) >= WL - DEEP; }
   function clear(x, z) { const p = W3.pushOut(x, z, BODY); return Math.hypot(p[0] - x, p[1] - z) < 1e-4; }
   function pace(x, z) {
     const depth = WL - W3.sample(x, z), t = W3.tileAt(x, z);
-    return (depth > .01 ? 1 - .5 * Math.min(1, depth / DEEP) : 1) * (t === 'mud' ? .72 : t === 'marsh' || t === 'mixed' ? .86 : 1);
+    return (depth > .01 ? 1 - .5 * Math.min(1, depth / DEEP) : 1) * (t === 'mud' ? .72 : t === 'marsh' || t === 'mixed' ? .86 : 1) * W3.fieldPace(x, z);
   }
+  WK.canStand = canStand; WK.clear = clear;
   WK.toSpawn = function () {
     const z = GD.zone(GD.S.zone), Z = GD.S.z[z.id]; let best = null, bd = 1e9;
     const want = H.centerK(z.cfg.spawn || '0,0');
