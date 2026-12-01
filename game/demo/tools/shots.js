@@ -123,7 +123,25 @@ const OPEN_HELPER = `(() => {
   T.edgeOut = () => { const a = T.ang(), r = W3.zoneR - .55; T.stand(Math.cos(a) * r, Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)), -.03); };
   T.fieldIn = () => { const a = T.ang(), r = W3.zoneR * 2.3; T.stand(Math.cos(a) * r, Math.sin(a) * r, Math.atan2(Math.cos(a), Math.sin(a)), -.1); };
   T.hide = () => { const h = W3.field && W3.field.hides && W3.field.hides[0]; if (!h) return false; T.stand(h.x, h.z, Math.atan2(h.x, h.z), -.08); return true; };
-  T.binoc = on => { if (!WK.setBinoc) return false; if (on) { T.fieldIn(); const a = GD.actors.list.filter(a => !a.gone && !a.guest && a.obj && a.obj.visible).sort((p, q) => Math.hypot(q.x - WK.pos.x, q.z - WK.pos.z) - Math.hypot(p.x - WK.pos.x, p.z - WK.pos.z))[0]; if (a) { const d = Math.hypot(a.x - WK.pos.x, a.z - WK.pos.z); WK.yaw = Math.atan2(WK.pos.x - a.x, WK.pos.z - a.z); WK.pitch = Math.atan2(a.obj.position.y + (a.size || .3) * .4 - WK.eyeY, d); } } WK.setBinoc(on); for (let i = 0; i < 30; i++) GD.step(.03); const s = document.getElementById('gdShotBinoc'); if (s) s.remove(); if (on) { const c = document.createElement('style'); c.id = 'gdShotBinoc'; c.textContent = 'body>#binoc{display:block !important}'; document.head.appendChild(c); } return true; };
+  T.binoc = on => {
+    if (!WK.setBinoc) return false;
+    if (on) {        // 둘레에서 판 쪽, 탐조대 두 곳 가운데 가리지 않은 이웃이 보이는 자리에서, 가장 큰 이웃을 겨눈다(물고기와 풀은 빼고)
+      const ray = new THREE.Raycaster(), spots = [() => T.fieldIn()].concat((W3.field.hides || []).map(h => () => T.stand(h.x, h.z, Math.atan2(h.x, h.z), -.05)));
+      let a = null;
+      for (const go of spots) {
+        go(); const eye = new THREE.Vector3(WK.pos.x, WK.eyeY, WK.pos.z);
+        const seen = b => { const t = new THREE.Vector3(b.x, b.obj.position.y + (b.size || .3) * .4, b.z), d = t.clone().sub(eye), l = d.length(); ray.set(eye, d.normalize()); ray.far = l - .1; return !ray.intersectObjects([W3.OBJ, W3.LAND, W3.FBIG], true).length; };
+        a = GD.actors.list.filter(b => !b.gone && !b.guest && !b.intruder && b.obj && b.obj.visible && b.move !== 'swim' && b.move !== 'plant' && seen(b)).sort((p, q) => (q.size || .3) - (p.size || .3))[0];
+        if (a) break;
+      }
+      if (!a) T.fieldIn();
+      else { const d = Math.hypot(a.x - WK.pos.x, a.z - WK.pos.z); WK.yaw = Math.atan2(WK.pos.x - a.x, WK.pos.z - a.z); WK.pitch = Math.atan2(a.obj.position.y + (a.size || .3) * .4 - WK.eyeY, d); }
+    }
+    WK.setBinoc(on); for (let i = 0; i < 30; i++) GD.step(.03);
+    const s = document.getElementById('gdShotBinoc'); if (s) s.remove();
+    if (on) { const c = document.createElement('style'); c.id = 'gdShotBinoc'; c.textContent = 'body>#binoc{display:block !important}'; document.head.appendChild(c); }
+    return true;
+  };
 })();`;
 
 function launch(size) {
