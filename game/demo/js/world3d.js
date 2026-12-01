@@ -162,6 +162,7 @@
   /* 안개 색: r128 은 안개 색을 바꾸지 않고 다 그린 화면 색에 바로 섞었다. r152 부터는 화면의 색 공간으로 바꾼 뒤에 섞는다.
      같은 색이 나오도록 한 번 더 선형으로 바꾼 값을 준다. */
   const fogScreen = new THREE.Color(), fogGlow = new THREE.Color(), fogD = GPU ? N.uniform(.007).setGroup(N.renderGroup) : null;
+  const fadeN = GPU ? N.uniform(0).setGroup(N.renderGroup) : null, fR0N = GPU ? N.uniform(6).setGroup(N.renderGroup) : null, fR1N = GPU ? N.uniform(10).setGroup(N.renderGroup) : null;
   // 현실감(WebGPU 쪽): 해가 있는 쪽의 안개는 햇빛에 물들고, 높은 곳일수록 안개가 옅다. 먼 산의 능선이 겹겹이 보인다.
   function buildFogNode() {
     const { Fn, vec4, float, output, positionView, positionWorld, cameraPosition, normalize, dot, max, pow, exp, mix, uniform } = N;
@@ -169,8 +170,11 @@
     S.fogNode = Fn(() => {
       const dep = positionView.z.negate(), thin = mix(float(.55), float(1), exp(max(positionWorld.y.sub(.25), 0).mul(-.4)));
       const f = float(1).sub(exp(fogD.mul(fogD).mul(dep).mul(dep).negate())).mul(thin);
-      const s = pow(max(dot(normalize(positionWorld.sub(cameraPosition)), uSun), 0), 5);
-      return vec4(mix(output.rgb, mix(uFog, uGlow, s.mul(.75)), f), output.a);
+      const dv = normalize(positionWorld.sub(cameraPosition)), s = pow(max(dot(dv, uSun), 0), 5);
+      const fogged = mix(output.rgb, mix(uFog, uGlow, s.mul(.75)), f);
+      // 가꾸는 화면: 판에서 멀어질수록 하늘 공 아래쪽의 바탕빛으로 사라진다(WebGL 쪽 fadeShader 와 같은 셈)
+      const bg = untoneN(pow(N.min(mix(N.vec3(.94, .86, .74), N.vec3(.93, .88, .79), N.smoothstep(0, .3, dv.y.negate())).mul(shared(skyTint)), N.vec3(1)), N.vec3(2.2)));
+      return vec4(mix(fogged, bg, fadeN.mul(N.smoothstep(fR0N, fR1N, N.length(positionWorld.xz)))), output.a);
     })();
   }
   W3.exposureMul = 1;
@@ -192,9 +196,11 @@
       untone(fogGlow, R.toneMappingExposure); untone(fogScreen, R.toneMappingExposure);
     }
     S.fog.color.copy(fogScreen);
-    if (hazeK) { hazeCol.copy(C(fg[0], fg[1], fg[2])).multiplyScalar(.55 * (FC.hazeLight || 1)); hazeSet(hazeK); }
-    const e = W3.extent || 5;
-    sun.position.copy(sunDir).multiplyScalar(e * 3);
+    // 그림자: 가꾸는 화면에서는 판을 덮는다. 걷는 화면에서는 걷는 사람 둘레를 덮어서 둘레의 볏짚 더미, 전봇대, 탐조대도 그림자를 드리운다.
+    // 그림자 판의 한 칸 단위로 자리를 맞춰서 걸을 때 그림자 가장자리가 떨리지 않게 한다.
+    const walkSh = FIELD && W3.mode === 'walk' && W3.shadowAt, e = walkSh ? Math.max(W3.extent || 5, 6.5) : (W3.extent || 5), tx = (Q.shadow ? 2 * e / Q.shadow : .05);
+    const cx = walkSh ? Math.round(W3.shadowAt.x / tx) * tx : 0, cz = walkSh ? Math.round(W3.shadowAt.z / tx) * tx : 0;
+    sun.target.position.set(cx, 0, cz); sun.position.copy(sunDir).multiplyScalar(e * 3); sun.position.x += cx; sun.position.z += cz;
     if (Q.shadow) { const c = sun.shadow.camera; if (c.right !== e) { c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = .5; c.far = e * 6; c.updateProjectionMatrix(); } }
   };
 
@@ -313,7 +319,7 @@
 
   /* ================= 지형 ================= */
   const T = W3.T = {};      // 지금 구역의 지형 자료
-  let terrMat, skirtMat, fieldMat = null, skirt = null, inner = null, outer = null, fwater = null, rimLine = null;
+  let terrMat, skirtMat, fieldMat = null, skirt = null, inner = null, outer = null, outerFar = null, fwater = null, rimLine = null;
   const DIR6 = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (30 + 60 * i); return [Math.cos(a), Math.sin(a)]; });
 
   function visOf(Z, key) {           // 칸의 생김새. 물꼬가 놓인 논은 물 댄 논이 된다.
@@ -360,12 +366,12 @@
     for (let i = 0; i < inIdx.length; i += 3) { E(inIdx[i], inIdx[i + 1]); E(inIdx[i + 1], inIdx[i + 2]); E(inIdx[i + 2], inIdx[i]); }
     T.rim = Object.keys(edge).filter(k2 => edge[k2]).map(k2 => edge[k2]);
     /* 칸을 바꿀 때 다시 셈할 곳. 둘레의 들은 바뀌지 않으므로 처음 한 번만 셈한다.
-       dyn: 판의 칸에 닿은 점. nv: 법선을 다시 셀 점(dyn 과 그 이웃). nt: 그 점에 닿은 세모. edge1: 판 바로 바깥의 점(둔덕의 흙 비탈) */
+       dyn: 판의 칸에 닿은 점. nv: 법선을 다시 셀 점(dyn 과 그 이웃). nt: 그 점에 닿은 세모. */
     const dyn = new Uint8Array(n); for (let i = 0; i < n; i++) for (const ci of vcells[i]) if (ci >= 0 && T.inZone[ci]) { dyn[i] = 1; break; }
-    const nv = dyn.slice(), edge1 = new Uint8Array(n);
-    for (let i = 0; i < outIdx.length; i += 3) { const a = outIdx[i], b = outIdx[i + 1], c = outIdx[i + 2]; if (dyn[a] || dyn[b] || dyn[c]) { nv[a] = nv[b] = nv[c] = 1; if (!dyn[a]) edge1[a] = 1; if (!dyn[b]) edge1[b] = 1; if (!dyn[c]) edge1[c] = 1; } }
+    const nv = dyn.slice();
+    for (let i = 0; i < outIdx.length; i += 3) { const a = outIdx[i], b = outIdx[i + 1], c = outIdx[i + 2]; if (dyn[a] || dyn[b] || dyn[c]) nv[a] = nv[b] = nv[c] = 1; }
     const nt = []; for (let i = 0; i < outIdx.length; i += 3) if (nv[outIdx[i]] || nv[outIdx[i + 1]] || nv[outIdx[i + 2]]) nt.push(i);
-    T.dyn = dyn; T.nv = nv; T.nt = nt; T.edge1 = edge1;
+    T.dyn = dyn; T.nv = nv; T.nt = nt;
     if (!terrMat) { terrMat = new Std({ vertexColors: true, roughness: .96, envMap: W3.env, envMapIntensity: .35, normalMap: W3.NM2, normalScale: new THREE.Vector2(.4, .4) }); skirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, envMap: W3.env, envMapIntensity: .2 }); }
     if (GPU && !terrMat.colorNode) {       // 현실감: 흙의 얼룩(크고 작은 잡음 셋)과 물 높이 가까이의 젖은 흙(어둡고 매끈함)
       const { vec3, float, positionWorld, mx_noise_float, smoothstep, mix } = N, pw = positionWorld;
@@ -374,14 +380,18 @@
       terrMat.colorNode = vec3(blot.mul(mix(float(1), float(.58), wet)));
       terrMat.roughnessNode = mix(float(.96), float(.35), wet.mul(.85));
     }
-    if (!fieldMat) {     // 둘레의 들은 재질을 따로 쓴다. 가꾸는 화면에서 옅게 바래 보이게 해서 판이 또렷이 읽히도록
-      fieldMat = terrMat.clone(); W3.fieldTint = new THREE.Color(1, 1, 1);
-      if (GPU) { fieldMat.colorNode = terrMat.colorNode.mul(N.uniform(W3.fieldTint)); fieldMat.roughnessNode = terrMat.roughnessNode; }
-      hazeAdd(fieldMat, W3.fieldTint);
+    if (!fieldMat) {     // 둘레의 들은 판과 같은 셰이더와 잡음을 쓴다. WebGL 쪽에는 가꾸는 화면에서 멀수록 바탕빛으로 사라지는 셈만 더한다
+      fieldMat = terrMat.clone();
+      if (GPU) { fieldMat.colorNode = terrMat.colorNode; fieldMat.roughnessNode = terrMat.roughnessNode; } else fadeShader(fieldMat);
     }
-    for (const m of [inner, outer]) if (m) { W3.LAND.remove(m); m.geometry.dispose(); }
-    const mk = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', T.pos); g.setAttribute('color', T.col); g.setAttribute('normal', T.nor); g.setAttribute('uv', T.uv); g.setIndex(idx); const m = new THREE.Mesh(g, idx === outIdx && FIELD ? fieldMat : terrMat); m.receiveShadow = true; m.castShadow = Q.id === 'high' && (idx === inIdx || !FIELD); m.frustumCulled = false; W3.LAND.add(m); return m; };
-    inner = mk(inIdx); outer = mk(outIdx);
+    for (const m of [inner, outer, outerFar]) if (m) { W3.LAND.remove(m); m.geometry.dispose(); } outerFar = null;
+    const mk = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', T.pos); g.setAttribute('color', T.col); g.setAttribute('normal', T.nor); g.setAttribute('uv', T.uv); g.setIndex(idx); const m = new THREE.Mesh(g, idx !== inIdx && FIELD ? fieldMat : terrMat); m.receiveShadow = true; m.castShadow = Q.id === 'high' && (idx === inIdx || !FIELD); m.frustumCulled = false; W3.LAND.add(m); return m; };
+    inner = mk(inIdx);
+    if (FIELD) {        // 둘레를 가까운 것과 먼 것으로 나눈다. 가꾸는 화면은 가까운 것만 그린다(먼 것은 어차피 바탕빛으로 사라져 있다)
+      const P = T.pos.array, near = [], far = [], lim = Math.pow(FL.fade1 + .25, 2);
+      for (let i = 0; i < outIdx.length; i += 3) { const a = outIdx[i] * 3, b = outIdx[i + 1] * 3, c = outIdx[i + 2] * 3, x = (P[a] + P[b] + P[c]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3; (x * x + z * z < lim ? near : far).push(outIdx[i], outIdx[i + 1], outIdx[i + 2]); }
+      outer = mk(near); outerFar = mk(far);
+    } else outer = mk(outIdx);
     W3.extent = H.extent(rings) + .6;
     W3.zoneR = SQ3 * H.R * (rings + .5);
   }
@@ -398,14 +408,13 @@
     const cv = T.cells.map(key => visOf(Z, key)); T.cv = cv;
     const padd = T.cells.map(key => Z.tiles[key] === 'paddy' || Z.tiles[key] === 'farmland');
     // 둘레의 들(칸이 아닌 땅)은 처음 한 번만 셈하고, 칸을 바꿀 때는 판에 닿은 점만 다시 셈한다
-    const first = !T.landOk, dyn = T.dyn, plinth = FIELD && rimMode() === 'plinth', inZ = T.inZone;
+    const first = !T.landOk, dyn = T.dyn, inZ = T.inZone;
     for (let i = 0; i < n; i++) {
       if (!first && !dyn[i]) continue;
       const x = P[i * 3], zz = P[i * 3 + 2], cs = T.vcells[i]; let h = 0, r = 0, g = 0, b = 0, sb = 0, bund = false, k = 0, fo = null;
       for (const ci of cs) {
         const isIn = ci >= 0 && inZ[ci];
         if (FIELD && !isIn) {
-          if (plinth && dyn[i]) continue;          // 둔덕: 판 가장자리의 점은 판의 높이만 따른다. 바로 바깥의 점과 사이가 흙 비탈이 된다
           if (!fo) fo = fieldAt(x, zz, FO);
           h += fo.h; r += fo.c[0]; g += fo.c[1]; b += fo.c[2]; sb += fo.snow; k++; continue;
         }
@@ -413,7 +422,6 @@
       }
       h /= k; r /= k; g /= k; b /= k; sb /= k;
       if (bund && k > 1) { h = Math.max(h, BUND_H); r = BUND_C[0]; g = BUND_C[1]; b = BUND_C[2]; sb = -.05; }
-      if (plinth && T.edge1[i]) { r = .42; g = .32; b = .22; sb = -.4; }
       let sn = snowy ? U.sstep(.5, .6, U.fbm(x * .9 + 3, zz * .9 + 7) + sb) : 0; if (h < WL + .014) sn = 0;
       const m = .9 + .2 * U.vnoise(x * 9, zz * 9);
       r = r * m * (1 - sn) + SNOWC[0] * sn; g = g * m * (1 - sn) + SNOWC[1] * sn; b = b * m * (1 - sn) + SNOWC[2] * sn; h += sn * .014;
@@ -530,7 +538,13 @@
     def('crown', G.ico, white({ roughness: .95, flatShading: true }), true);
     def('rock', G.rock, white({ flatShading: true }), true);
     def('bale', G.bale, mat(C(.85, .75, .42), { roughness: 1 }), true);
+    def('pole', G.cyl, white({ roughness: .9 }), true);       // 둘레의 들: 전봇대와 잎 진 나무(색은 하나씩 준다)
     def('wrap', G.bale, mat(C(.93, .93, .91), { roughness: .42 }), true);       // 둘레의 들: 하얗게 싼 볏짚 뭉치
+    // 둘레의 들: 큰 것 밑의 옅은 그늘 원. 그림자가 없는 낮음 설정에서도 물건이 땅에 붙어 보이게 한다
+    G.blob = new THREE.CircleGeometry(1, 20); G.blob.rotateX(-Math.PI / 2);
+    const bk = document.createElement('canvas'); bk.width = bk.height = 64; const bg = bk.getContext('2d'), gr = bg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.55, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); bg.fillStyle = gr; bg.fillRect(0, 0, 64, 64);
+    const BM = GPU ? THREE.MeshBasicNodeMaterial : THREE.MeshBasicMaterial;
+    def('blob', G.blob, new BM({ color: C(.16, .12, .08), alphaMap: new THREE.CanvasTexture(bk), transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false);
     def('box', G.box, white({ roughness: .9 }), true);
     def('roof', G.roof, white({ roughness: .8, flatShading: true }), true);
     W3.G = G;
@@ -649,7 +663,7 @@
       if (!mesh) {
         const cap = Math.ceil(n * 1.25) + 16; mesh = L[which] = new THREE.InstancedMesh(L.geo, L.mat, cap); mesh.userData.cap = cap;
         mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        mesh.castShadow = L.shadow && which !== 'far'; mesh.receiveShadow = which !== 'far'; mesh.frustumCulled = false; parent.add(mesh);
+        mesh.castShadow = L.shadow && which !== 'far' && !(which === 'fbig' && TREEL[name]); mesh.receiveShadow = which !== 'far'; mesh.frustumCulled = false; parent.add(mesh);
       }
       const ma = mesh.instanceMatrix.array, ca = mesh.instanceColor.array; let o = 0;
       for (const b of bags) { const src = b[name]; if (!src.m.length) continue; ma.set(src.m, o * 16); ca.set(src.c, o * 3); o += src.m.length / 16; }
@@ -682,7 +696,7 @@
     for (const o of W3.FAR.children.slice()) { W3.FAR.remove(o); if (o.geometry && !o.isInstancedMesh) o.geometry.dispose(); }
     for (const n in LAYER) LAYER[n].far = null;
     // 멀리 보이는 것의 재질은 구역마다 새로 만든다. 가꾸는 화면의 옅은 바램 목록에서 예전 것을 빼고 새것을 넣는다.
-    for (const m of farMats) { const i = HAZE.findIndex(e => e.m === m); if (i >= 0) HAZE.splice(i, 1); m.dispose(); } farMats.length = 0;
+    for (const m of farMats) m.dispose(); farMats.length = 0;
     // 너른 들: 가운데가 뚫린 둥근 띠
     const SEG = 56, RING = 22, pos = [], col = [], idx = [];
     for (let j = 0; j <= RING; j++) {
@@ -696,10 +710,10 @@
     }
     for (let j = 0; j < RING; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1, d2 = c + 1; idx.push(a, c, b, b, c, d2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const fm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMap: W3.env, envMapIntensity: .3 }), m = new THREE.Mesh(g, fm); m.receiveShadow = true; W3.FAR.add(m); if (FIELD) farMats.push(fm);
+    const fm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMap: W3.env, envMapIntensity: .3 }), m = new THREE.Mesh(g, fm); m.receiveShadow = true; W3.FAR.add(m); farMats.push(fm);
     const r = U.rng(123), mh1 = mat(snowy ? C(.52, .53, .5) : C(.36, .46, .34), { roughness: 1, envMapIntensity: .2 }), mh2 = mat(snowy ? C(.58, .64, .72) : C(.46, .56, .6), { roughness: 1, envMapIntensity: .2 });
-    if (FIELD) farMats.push(mh1, mh2);
-    if (GPU) {       // 현실감: 둥근 덩어리 대신 능선이 있는 산을 두 겹 두른다
+    farMats.push(mh1, mh2);
+    if (GPU || FIELD) {       // 현실감: 둥근 덩어리 대신 능선이 있는 산을 세 겹 두른다. 넓은 들이 켜져 있으면 WebGL 쪽도 같다(먼 겹일수록 안개에 묻혀 공기 원근이 생긴다)
       const ridge = (r0, r1, hMax, seed, lo, hi) => {
         const SEG = 200, ROW = 8, pos = [], col = [], idx = [], ph = seed * 13.7;
         for (let j = 0; j <= ROW; j++) for (let i = 0; i <= SEG; i++) {
@@ -712,11 +726,12 @@
         for (let j = 0; j < ROW; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1; idx.push(a, b, c, b, c + 1, c); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
         const nr = g.attributes.normal; let up = 0; for (let i = 0; i < nr.count; i += 37) up += nr.getY(i); if (up < 0) for (let i = 0; i < nr.count; i++) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));      // 법선이 하늘 쪽을 보게 한다
-        const rm = mat(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0, side: THREE.DoubleSide }); W3.FAR.add(new THREE.Mesh(g, rm)); if (FIELD) farMats.push(rm);      // 하늘 비침은 낮의 하늘로 굳어 있어서 밤에 산이 붉게 떴다. 해와 하늘빛만 받게 한다.
+        const rm = mat(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0, side: THREE.DoubleSide }); W3.FAR.add(new THREE.Mesh(g, rm)); farMats.push(rm);      // 하늘 비침은 낮의 하늘로 굳어 있어서 밤에 산이 붉게 떴다. 해와 하늘빛만 받게 한다.
       };
-      ridge(12.5, 21, 1.5, 3, snowy ? [.62, .58, .44] : (z.cfg.farColor || [.44, .54, .32]), snowy ? [.8, .8, .78] : [.4, .5, .36]);
-      ridge(21, 33, 3.6, 1, snowy ? [.5, .5, .46] : [.34, .44, .31], snowy ? [.84, .86, .9] : [.5, .56, .44]);
-      ridge(37, 54, 8.5, 2, snowy ? [.56, .6, .66] : [.42, .52, .52], snowy ? [.88, .9, .94] : [.58, .64, .66]);
+      const o = FIELD ? FL.rIn - 10 : 0;        // 넓은 들이 켜져 있으면 능선을 들 바깥으로 민다
+      ridge(12.5 + o, 21 + o, 1.5, 3, snowy ? [.62, .58, .44] : (z.cfg.farColor || [.44, .54, .32]), snowy ? [.8, .8, .78] : [.4, .5, .36]);
+      ridge(21 + o, 33 + o, 3.6, 1, snowy ? [.5, .5, .46] : [.34, .44, .31], snowy ? [.84, .86, .9] : [.5, .56, .44]);
+      ridge(37 + o, 54 + o, 8.5, 2, snowy ? [.56, .6, .66] : [.42, .52, .52], snowy ? [.88, .9, .94] : [.58, .64, .66]);
     } else {
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r() * .3, d = 26 + r() * 6, h = new THREE.Mesh(G.sph, mh1); if (sea && Math.cos(a) < .15) continue; h.position.set(Math.cos(a) * d, -.4, Math.sin(a) * d); h.scale.set(7 + r() * 6, 1.2 + r() * 1.5, 5 + r() * 4); h.rotation.y = r() * 3; W3.FAR.add(h); }
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r() * .3, d = 39 + r() * 9, h = new THREE.Mesh(G.sph, mh2); if (sea && Math.cos(a) < .15) continue; h.position.set(Math.cos(a) * d, -.5, Math.sin(a) * d); h.scale.set(10 + r() * 8, 3 + r() * 4, 7 + r() * 5); h.rotation.y = r() * 3; W3.FAR.add(h); }
@@ -724,218 +739,283 @@
     const b = bag();
     for (let i = 0; i < Q.far; i++) { const a = r() * 6.283, d = rIn + 2.5 + r() * 22, x = Math.cos(a) * d, zz = Math.sin(a) * d, s = 1 + r() * .9; if (sea && x < 3) continue; pine(b, x, zz, s, r, 0, true, snowy); }
     fill('far', [b], W3.FAR);
-    farMats.forEach(m => hazeAdd(m));
     if (sea) {                 // 바다: 구역의 물과 겹치지 않게 아주 조금 낮춘다
-      const sg = new THREE.PlaneGeometry(170, 170); sg.rotateX(-Math.PI / 2);
+      // 넓은 들이 켜져 있으면 들 안의 바다는 둘레의 물(fwater)이 그리고, 여기는 들 바깥만 그린다(겹쳐 그리면 물이 두 겹으로 진해진다)
+      const sg = FIELD ? new THREE.RingGeometry(FL.R + 1.7, 85, 96, 1) : new THREE.PlaneGeometry(170, 170); sg.rotateX(-Math.PI / 2);
       const sm = new THREE.Mesh(sg, FIELD ? fwaterMat : waterMat); sm.position.y = WL - .004; sm.renderOrder = 1; W3.FAR.add(sm);
     }
   }
 
   /* ================= 넓은 들: 판 둘레의 걸을 수 있는 땅 (12월 1일, GD-40) =================
      판(칸) 둘레에 걸을 수 있는 들을 넓게 깐다. 들은 칸이 아니어서 모델 판단, 돈, 칸 규칙에 들어가지 않는다.
-     구역마다 결이 다르다. 들녘은 둑길과 빈 논과 눈, 냇가는 강둑과 자갈밭, 숲은 숲 가장자리 오솔길, 바닷가는 갯벌 둑과 모래.
+     판과 들은 한 세모 그물이고 같은 셰이더와 잡음, 같은 눈 얼룩 셈을 쓴다. 판 가까이에서 들은 판의 바탕 칸과 같은 높이와 색이고,
+     멀어질수록 구역의 풍경(논배미와 둑, 냇물과 자갈 여울, 숲 가장자리, 갯골과 염생식물)이 나타난다. 땅은 아주 완만하게 오르내린다.
      - fieldAt(x, z): 그 자리의 높이, 색, 눈, 길인지, 무엇인지(kind). 세모 그물의 점마다 한 번 셈한다.
-     - 둘레의 풀과 나무는 칸마다 드문드문 놓는다. 작은 것(풀, 갈대)은 W3.OUTG, 큰 것(나무, 전봇대, 탐조대)은 W3.FBIG. 걸을 때만 보인다.
-     - 가꾸는 화면에서는 둘레의 땅만 옅게 바래 보인다(hazeSet). 판은 그대로이고, 판의 가장자리는 낮은 둔덕(흙 비탈)이라
-       "내가 가꾸는 곳"으로 또렷이 읽힌다. CFG.field.rim 을 'island' 로 두면 예전처럼 섬으로 잘린 흙 단면이 된다. */
-  function rimMode() { return FIELD ? (FC.rim || 'plinth') : 'island'; }
+     - 둘레의 풀과 나무는 칸마다 드문드문 놓고, 멀수록 줄여서 땅의 색이 대신한다. 작은 것은 W3.OUTG, 큰 것은 W3.FBIG. 걸을 때만 보인다.
+     - 가꾸는 화면에서는 판에서 멀어질수록 하늘 공의 바탕빛으로 사라진다(setFade). 판은 그대로라서 주인공으로 읽힌다.
+       CFG.field.rim 을 'island' 로 두면 예전처럼 섬으로 잘린 흙 단면이 된다. */
+  function rimMode() { return FIELD ? (FC.rim || 'blend') : 'island'; }
   const FO = { h: 0, c: [0, 0, 0], snow: 0, path: 0, kind: '', fk: 0 }, FQ = { h: 0, c: [0, 0, 0], snow: 0, path: 0, kind: '', fk: 0 };
   const dike = (d, hw, sl) => 1 - U.sstep(hw, hw + sl, d);       // 둑의 단면: 위는 평평하고 옆은 비탈
   const lerp = (a, b, t) => a + (b - a) * t;
   const hash2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  // 아주 완만한 오르내림. 판 가까이는 0 이라 판과 같은 높이로 이어진다.
+  const und = (x, z, r) => (U.fbm(x * .16 + 4, z * .16 + 9) - .5) * .26 * U.sstep(W3.zoneR + 1.2, FL.R, r);
+  // 구역마다 굽은 길과 물길의 모양 (u: 구역의 바라보는 쪽, v: 그 옆)
+  const roadV = u => .55 * Math.sin(u * .16 + .7) + .25 * Math.sin(u * .37 + 2) - .55 * Math.sin(.7) - .25 * Math.sin(2);
+  const roadU = v => FL.ub + .4 * Math.sin(v * .21 + 1);
+  const bend = v => .75 * Math.sin(v * .3 + .4) + .3 * Math.sin(v * .71 + 1.3);       // 냇물의 굽이
+  const seaX = z => FL.xD + .3 * Math.sin(z * .25 + .6);                            // 갯벌 둑
   function layoutField(zoneId) {
-    const zr = W3.zoneR, A = { field: -.6, stream: 2.2, forest: .9, coast: 2.9 }[zoneId], kind = A === undefined ? 'plain' : zoneId;
+    const zr = W3.zoneR, A = { field: -.6, stream: 2.2, forest: .9, coast: 2.9 }[zoneId], kind = A === undefined ? 'plain' : zoneId, z = GD.zone(zoneId);
     FL.R = Math.max(FC.radius || 11.5, zr + 7.7); FL.kind = kind; FL.A = A || 0; FL.view = A; FL.ca = Math.cos(FL.A); FL.sa = Math.sin(FL.A);
-    FL.base = rimMode() === 'plinth' ? -.028 : V.OUT_H; FL.rIn = FL.R + 1.6;
+    FL.rIn = FL.R + 1.6; FL.fade0 = zr * (FC.fade0 || 1.5); FL.fade1 = zr * (FC.fade1 || 2.5);
+    const bt = V.tile(z.base) || V.tile('grass'); FL.base = bt.h; FL.baseC = bt.c; FL.baseSnow = bt.snow === undefined ? 0 : bt.snow;
     const P = (u, v) => [u * FL.ca - v * FL.sa, u * FL.sa + v * FL.ca], hd = (u, v) => { const p = P(u, v); return { x: p[0], z: p[1] }; };
-    // 둑길, 강둑, 오솔길이 지나는 자리. 탐조대는 판을 바라보게 놓는다.
-    if (kind === 'field') { FL.ub = zr + 2.4; FL.hides = [hd(FL.ub - .62, 1.9), hd(-(zr + 1.6), -.78)]; }
-    else if (kind === 'stream') { FL.D = zr + 2.6; FL.W = 1.05; FL.uL = zr + .62; FL.hides = [hd(FL.uL, 2.4), hd(-(zr + 1.3), 1.0)]; }
-    else if (kind === 'forest') { FL.rt = zr + 1.25; FL.A2 = FL.A + 2.5; const h = a => ({ x: Math.cos(a) * (FL.rt + .4), z: Math.sin(a) * (FL.rt + .4) }); FL.hides = [h(FL.A - 1.25), h(FL.A + 1.9)]; }
-    else if (kind === 'coast') { FL.xD = zr + 1.55; FL.hides = [{ x: FL.xD, z: 2.0 }, { x: Math.cos(1.75) * (zr + 1.15), z: Math.sin(1.75) * (zr + 1.15) }]; }
-    else FL.hides = [];
+    // 탐조대는 판을 바라보게 길가에 놓는다. 먼 마을은 지붕 몇 채가 보이는 자리(구역의 바라보는 쪽 가까이)에 둔다.
+    if (kind === 'field') { FL.ub = zr + 2.5; FL.hides = [hd(roadU(1.9) - .75, 1.9), hd(-(zr + 1.7), roadV(-(zr + 1.7)) - .78)]; FL.village = { a: FL.A + .5, r: FL.R - 1.4, n: 5 }; }
+    else if (kind === 'stream') { FL.D = zr + 2.7; FL.uL = zr + .75; FL.hides = [hd(FL.uL + bend(2.4) * .4, 2.4), hd(-(zr + 1.3), 1.0)]; FL.village = { a: FL.A + .42, r: FL.R - 1.2, n: 4 }; }
+    else if (kind === 'forest') { FL.rt = zr + 1.3; FL.A2 = FL.A + 2.5; const h = a => { const rr = FL.rt + .5 * Math.sin(a * 2 + 1) + .3 * Math.sin(a * 5 + 2) + .45; return { x: Math.cos(a) * rr, z: Math.sin(a) * rr }; }; FL.hides = [h(FL.A - 1.25), h(FL.A + 1.9)]; FL.village = null; }
+    else if (kind === 'coast') { FL.xD = zr + 1.6; FL.hides = [{ x: seaX(2.0), z: 2.0 }, { x: Math.cos(1.75) * (zr + 1.2), z: Math.sin(1.75) * (zr + 1.2) }]; FL.village = { a: -.35, r: FL.R - 1.3, n: 5 }; }
+    else { FL.hides = []; FL.village = null; }
     FL.hides.forEach(h => { h.y = 0; h.a = Math.atan2(-h.x, -h.z); });
   }
   // 멀리 보이는 너른 들의 높이와 색. 들의 끝은 이것과 같아지도록 섞어서 이음매가 보이지 않게 한다.
   function farY(x, z, d) { const sk = T.sea ? U.sstep(-FL.rIn * .35, -FL.rIn - .5, x) : 0; return (FL.base - .012 + (U.fbm(x * .15 + 2, z * .15) - .5) * .3 * U.sstep(FL.rIn + 1, FL.rIn + 8, d)) * (1 - sk) - .7 * sk; }
   function fieldAt(x, z, o) {
-    const r = Math.hypot(x, z), u = x * FL.ca + z * FL.sa, v = -x * FL.sa + z * FL.ca, n1 = (U.fbm(x * .8 + 2, z * .8) - .5) * .03, jit = .95 + .1 * U.vnoise(x * 2.3, z * 2.3);
-    const fade = U.sstep(FL.R + 1.9, FL.R + .3, r);       // 들의 끝으로 갈수록 0: 멀리 보이는 너른 들과 같아진다
-    let h = FL.base + n1, c0 = .5, c1 = .6, c2 = .34, sn = 0, path = 0, kind = 'plain', fk = 0;
-    const kd = FL.kind;
+    const r = Math.hypot(x, z), u = x * FL.ca + z * FL.sa, v = -x * FL.sa + z * FL.ca, zr = W3.zoneR, jit = .94 + .12 * U.vnoise(x * 2.3, z * 2.3);
+    const away = U.sstep(zr + .5, zr + 3.2, r);            // 판에서 멀어질수록 1. 판 가까이는 판의 바탕 칸과 같다
+    const fade = U.sstep(FL.R + 1.9, FL.R + .3, r);         // 들의 끝으로 갈수록 0: 멀리 보이는 너른 들과 같아진다
+    const lift = und(x, z, r), ground = Math.max(FL.base + lift, WL + .03);
+    let h = ground, c0 = FL.baseC[0] * jit, c1 = FL.baseC[1] * jit, c2 = FL.baseC[2] * jit, sn = FL.baseSnow, path = 0, kind = 'plain', fk = 0;
+    const kd = FL.kind, mixc = (rgb, t) => { c0 = lerp(c0, rgb[0], t); c1 = lerp(c1, rgb[1], t); c2 = lerp(c2, rgb[2], t); };
     if (kd === 'field') {
-      c0 = .74 * jit; c1 = .66 * jit; c2 = .44 * jit; kind = 'paddy';
-      const PU = 2.3, PV = 1.75, pu = u + .45, pv = v + .3, iu = Math.floor(pu / PU), iv = Math.floor(pv / PV), fu = pu - iu * PU, fv = pv - iv * PV, bd = Math.min(fu, PU - fu, fv, PV - fv);
-      const dA = Math.abs(v), dB = Math.abs(u - FL.ub), dC = Math.abs(u - FL.ub - .8), flood = hash2(iu, iv) < .16 && dA > 1 && dB > 1;
-      h -= .012;
-      if (flood) { const t = U.sstep(.07, .14, bd) * fade; h = lerp(h, WL - .026, t); c0 = lerp(c0, .38, t); c1 = lerp(c1, .33, t); c2 = lerp(c2, .24, t); sn = -1 * t; if (t > .5) kind = 'flood'; }
-      const bt = (1 - U.sstep(.035, .085, bd)) * fade; h += .045 * bt; c0 = lerp(c0, .64, bt); c1 = lerp(c1, .59, bt); c2 = lerp(c2, .38, bt); sn = lerp(sn, -.05, bt);
-      const ct = (1 - U.sstep(.1, .2, dC)) * fade; if (ct > 0) { h = lerp(h, WL - .075, ct); c0 = lerp(c0, .4, ct); c1 = lerp(c1, .36, ct); c2 = lerp(c2, .29, ct); sn = lerp(sn, -1, ct); if (ct > .5) kind = 'canal'; }
-      const rt = Math.max(dike(dA, .3, .16), dike(dB, .27, .14)) * fade;
+      // 겨울 논: 살짝 휜 논배미. 배미마다 높이가 조금 달라 둑이 낮은 계단이 된다. 둑이 없는 곳은 두 배미가 합쳐진다.
+      const wu = u + (U.fbm(x * .2 + 3, z * .2) - .5) * 1.7 + (U.fbm(x * .55, z * .55 + 6) - .5) * .35, wv = v + (U.fbm(x * .19 + 8, z * .19 + 1) - .5) * 1.5 + (U.fbm(x * .6 + 2, z * .6) - .5) * .3;
+      const PU = 2.7, PV = 1.9, pu = wu + .4, pv = wv + .2, iu = Math.floor(pu / PU), iv = Math.floor(pv / PV), fu = pu - iu * PU, fv = pv - iv * PV;
+      const keepU = hash2(fu < PU / 2 ? iu : iu + 1, iv + 50) > .22, keepV = hash2(iu + 70, fv < PV / 2 ? iv : iv + 1) > .22;
+      const bd = Math.min(keepU ? Math.min(fu, PU - fu) : 9, keepV ? Math.min(fv, PV - fv) : 9);
+      const cu = (iu + .5) * PU - .4, cv = (iv + .5) * PV - .2, pc = [cu * FL.ca - cv * FL.sa, cu * FL.sa + cv * FL.ca];
+      const floor = Math.max(FL.base + und(pc[0], pc[1], Math.hypot(pc[0], pc[1])) - .012, WL + .025);
+      const row = .93 + .07 * Math.sin(wv * 26 + Math.sin(wu * 2) * .6);       // 그루터기 줄
+      kind = 'paddy'; h = lerp(h, floor, away); mixc([.75 * jit * row, .65 * jit * row, .43 * jit], away); sn = lerp(sn, -.06, away);
+      const frozen = hash2(iu, iv) < .16 && floor < WL + .09;          // 낮은 배미에 물이 남아 얼었다(무논)
+      if (frozen) { const t = U.sstep(.07, .16, bd) * away * fade; h = lerp(h, WL - .022, t); mixc([.4, .36, .3], t); sn = lerp(sn, -1, t); if (t > .5) kind = 'flood'; }
+      const bt = (1 - U.sstep(.03, .085, bd)) * away * fade; h += .04 * bt; mixc([.63, .57, .39], bt); sn = lerp(sn, -.12, bt); if (bt > .6) kind = 'bund';
+      // 작은 물길: 둘째 둑길 옆을 굽이쳐 흐른다
+      const dC = Math.abs(u - roadU(v) - .9 - .28 * Math.sin(v * .43)), ct = (1 - U.sstep(.09, .19, dC)) * away * fade;
+      if (ct > 0) { h = lerp(h, WL - .06, ct); mixc([.38, .34, .27], ct); sn = lerp(sn, -1, ct); if (ct > .5) kind = 'ditch'; }
+      // 둑길 둘: 살짝 굽은 흙길. 판까지 이어진다
+      const dA = Math.abs(v - roadV(u)), dB = Math.abs(u - roadU(v)), rt = Math.max(dike(dA, .26, .2), dike(dB, .24, .18)) * fade;
       if (rt > 0) {
-        const rut = dA < .4 ? 1 - U.sstep(.025, .06, Math.abs(dA - .13)) : 1 - U.sstep(.025, .06, Math.abs(dB - .11));      // 바퀴 자국 두 줄
-        h = lerp(h, FL.base + .06, rt); c0 = lerp(c0, lerp(.66, .5, rut), rt); c1 = lerp(c1, lerp(.62, .44, rut), rt); c2 = lerp(c2, lerp(.55, .36, rut), rt); sn = lerp(sn, lerp(-.3, -.8, rut), rt);
-        if (rt > .6) kind = 'road';
+        const rut = dA < .45 ? 1 - U.sstep(.02, .055, Math.abs(dA - .12)) : 1 - U.sstep(.02, .055, Math.abs(dB - .11)), top = ground + .045 * away;
+        h = lerp(h, top, rt); mixc([lerp(.6, .48, rut), lerp(.55, .42, rut), lerp(.45, .34, rut)], rt); sn = lerp(sn, lerp(-.22, -.7, rut), rt); if (rt > .6) kind = 'road';
       }
-      path = Math.max(1 - U.sstep(.27, .33, dA), 1 - U.sstep(.24, .3, dB)) * fade;
+      path = Math.max(1 - U.sstep(.24, .3, dA), 1 - U.sstep(.22, .28, dB)) * fade;
     } else if (kd === 'stream') {
-      c0 = .44 * jit; c1 = .57 * jit; c2 = .3 * jit; kind = 'meadow';
-      const w = u - FL.D, aw = Math.abs(w), W = FL.W, dS = Math.abs(v);
-      h += (U.fbm(x * .4 + 7, z * .4) - .5) * .05;
-      // 냇물과 자갈밭
-      const gt = (1 - U.sstep(W + .55, W + .75, aw * (w < 0 ? 1 : 1.4))) * fade;
-      if (gt > 0) { const gh = WL + .012 + .01 * U.vnoise(x * 6, z * 6), gc = .6 * (.9 + .2 * U.vnoise(x * 11, z * 11)); h = lerp(h, gh, gt); c0 = lerp(c0, gc, gt); c1 = lerp(c1, gc * .98, gt); c2 = lerp(c2, gc * .92, gt); if (gt > .5) kind = 'gravel'; }
-      if (aw < W + .15) { const t = (1 - U.sstep(W - .05, W + .15, aw)) * fade, deep = WL - .03 - .33 * U.sstep(W, W - .55, aw); h = lerp(h, deep, t); c0 = lerp(c0, .42, t); c1 = lerp(c1, .4, t); c2 = lerp(c2, .34, t); if (t > .5) kind = 'river'; }
-      // 징검다리 여울: 냇물을 건너는 자리만 얕다
-      if (dS < .34 && aw < W + .2) { h = Math.max(h, WL - .07); }
-      // 강둑 둘: 판 쪽 강둑 위에 둑길이 있다
-      const L1 = dike(Math.abs(u - FL.uL), .26, .3) * fade, L2 = dike(Math.abs(w - W - 1.0), .24, .3) * fade;
-      if (L1 > 0) { const top = 1 - U.sstep(.2, .26, Math.abs(u - FL.uL)); h = lerp(h, FL.base + .13, L1); c0 = lerp(c0, lerp(.4, .63, top), L1); c1 = lerp(c1, lerp(.55, .56, top), L1); c2 = lerp(c2, lerp(.28, .43, top), L1); if (L1 > .6) kind = 'levee'; }
-      if (L2 > 0) { h = lerp(h, FL.base + .11, L2); c0 = lerp(c0, .4, L2); c1 = lerp(c1, .54, L2); c2 = lerp(c2, .28, L2); }
-      // 판에서 냇물을 건너 맞은편 강둑까지 가는 흙길, 반대쪽으로 들 끝까지 가는 흙길
-      const sp = (1 - U.sstep(.15, .21, dS)) * (u > 0 ? (1 - U.sstep(FL.D + W + 1.1, FL.D + W + 1.3, u)) : 1) * fade * (aw < W + .2 ? 0 : 1);
-      if (sp > 0) { c0 = lerp(c0, .6, sp); c1 = lerp(c1, .52, sp); c2 = lerp(c2, .39, sp); h -= .004 * sp; }
-      path = Math.max(sp, (1 - U.sstep(.2, .26, Math.abs(u - FL.uL))) * fade);
+      // 봄 냇가: 굽이치는 냇물, 안쪽 굽이의 자갈 여울, 버드나무 선 강둑
+      const b = bend(v), w = u - FL.D - b, aw = Math.abs(w), W = 1.0 + .22 * Math.sin(v * .45 + 2), dS = Math.abs(v);
+      mixc([.43 * jit, .57 * jit, .29 * jit], away); kind = 'meadow';
+      const inner = Math.sin(v * .3 + .4), gw = w < 0 ? .3 + .55 * Math.max(0, inner) : .25 + .5 * Math.max(0, -inner);
+      const gt = (1 - U.sstep(W + gw - .15, W + gw + .1, aw)) * fade;
+      if (gt > 0) { const gh = WL + .014 + .012 * U.vnoise(x * 6, z * 6), gc = .58 * (.88 + .24 * U.vnoise(x * 11, z * 11)); h = lerp(h, gh, gt); mixc([gc, gc * .97, gc * .9], gt); sn = -1; if (gt > .5) kind = 'gravel'; }
+      if (aw < W + .15) { const t = (1 - U.sstep(W - .05, W + .15, aw)) * fade, deep = WL - .03 - .3 * U.sstep(W, W - .55, aw); h = lerp(h, deep, t); mixc([.42, .4, .33], t); if (t > .5) kind = 'river'; }
+      if (dS < .34 && aw < W + .2) h = Math.max(h, WL - .07);        // 징검다리 여울: 냇물을 건너는 자리만 얕다
+      const uL = FL.uL + b * .4, L1 = dike(Math.abs(u - uL), .26, .34) * fade, L2 = dike(Math.abs(w - W - 1.0), .24, .34) * fade;
+      if (L1 > 0) { const top = 1 - U.sstep(.18, .25, Math.abs(u - uL)); h = lerp(h, ground + .11, L1); mixc([lerp(.42, .58, top), lerp(.55, .52, top), lerp(.28, .4, top)], L1); if (L1 > .6) kind = 'levee'; }
+      if (L2 > 0) { h = lerp(h, ground + .09, L2); mixc([.42, .55, .28], L2); }
+      const back = Math.abs(v - .4 * Math.sin(u * .3)), sp = Math.max(u > 0 && aw > W + .2 && u < FL.D + b + W + 1.2 ? 1 - U.sstep(.14, .2, dS) : 0, u < 0 ? 1 - U.sstep(.14, .2, back) : 0) * fade;
+      if (sp > 0) { mixc([.58, .51, .38], sp); h -= .004 * sp; }
+      path = Math.max(sp, (1 - U.sstep(.18, .25, Math.abs(u - uL))) * fade);
     } else if (kd === 'forest') {
-      const fm = U.sstep(FL.rt + 1.3, FL.rt + 2.3, r);       // 판 둘레는 풀밭, 그 바깥이 숲
-      c0 = lerp(.4, .27, fm) * jit; c1 = lerp(.55, .34, fm) * jit; c2 = lerp(.27, .19, fm) * jit; kind = 'meadow';
-      h += (U.fbm(x * .33 + 5, z * .33) - .5) * .2 * fm;
+      // 여름 숲: 판 둘레의 풀밭에서 숲 가장자리로 천천히 짙어진다. 숲 바닥은 이끼와 낙엽
+      const ang = Math.atan2(z, x), dR = Math.abs(r - FL.rt - .5 * Math.sin(ang * 2 + 1) - .3 * Math.sin(ang * 5 + 2)), fm = U.sstep(FL.rt + .9, FL.rt + 2.8, r);
+      const leaf = U.sstep(.42, .62, U.fbm(x * 1.3 + 2, z * 1.3)), floorC = [lerp(.3, .45, leaf) * jit, lerp(.38, .34, leaf) * jit, lerp(.2, .2, leaf) * jit];
+      mixc([.4 * jit, .55 * jit, .27 * jit], away); mixc(floorC, fm * fade); kind = 'meadow';
       const u2 = x * Math.cos(FL.A2) + z * Math.sin(FL.A2), v2 = -x * Math.sin(FL.A2) + z * Math.cos(FL.A2);
-      const tr = Math.max(1 - U.sstep(.17, .24, Math.abs(r - FL.rt)), u > 0 ? 1 - U.sstep(.16, .23, Math.abs(v)) : 0, u2 > 0 ? 1 - U.sstep(.15, .21, Math.abs(v2)) : 0) * fade;
-      if (tr > 0) { c0 = lerp(c0, .5, tr); c1 = lerp(c1, .43, tr); c2 = lerp(c2, .31, tr); h -= .006 * tr; if (tr > .5) kind = 'trail'; }
+      const d1 = u > 0 ? Math.abs(v - .3 * Math.sin(u * .5)) : 9, d2 = u2 > 0 ? Math.abs(v2 - .3 * Math.sin(u2 * .45 + 1)) : 9;
+      const tr = Math.max(1 - U.sstep(.14, .22, dR), 1 - U.sstep(.13, .21, d1), 1 - U.sstep(.12, .2, d2)) * fade;
+      if (tr > 0) { mixc([.48, .41, .3], tr * .85); h -= .005 * tr; if (tr > .5) kind = 'trail'; }
       path = tr;
-      const near = Math.min(Math.abs(r - FL.rt), u > 0 ? Math.abs(v) : 9, u2 > 0 ? Math.abs(v2) : 9);
-      fk = fm * U.sstep(.7, 1.2, near) * U.sstep(.36, .48, U.fbm(x * .4 + 11, z * .4 + 4)); if (fk > .5) kind = 'forest';      // 숲 사이사이에 빈터가 있다
+      const near = Math.min(dR, d1, d2);
+      fk = fm * U.sstep(.35, .8, near) * U.sstep(.3, .45, U.fbm(x * .38 + 11, z * .38 + 4)); if (fk > .5) kind = 'forest';
     } else if (kd === 'coast') {
-      const zr = W3.zoneR, shore = -zr * .5 + (U.fbm(z * .4, 3.3) - .5) * .6, flatEnd = -(FL.R - 1.6);      // 판의 바다 칸이 둘레의 갯벌로 이어지게 물가를 판 가까이 둔다
-      c0 = .82 * jit; c1 = .74 * jit; c2 = .56 * jit; kind = 'sand';
-      h += (U.fbm(x * .5 + 1, z * .5) - .5) * .07 * U.sstep(shore, shore + 1.5, x);
+      // 가을 바닷가: 모래밭에서 갯벌로. 갯골이 굽이치고 갯벌 위쪽에 칠면초 같은 붉은 염생식물. 판 뒤로 풀 덮인 갯벌 둑
+      const shore = -zr * .5 + (U.fbm(z * .4, 3.3) - .5) * .6, flatEnd = -(FL.R - 1.6), xD = seaX(z);
+      mixc([.8 * jit, .73 * jit, .56 * jit], away); kind = 'sand';
+      if (x > shore + 1.2) { const g = U.sstep(shore + 1.2, shore + 3, x) * (1 - U.sstep(xD - .6, xD - .3, x)) * U.sstep(.35, .55, U.fbm(x * .5, z * .5 + 3)); mixc([.6 * jit, .6 * jit, .4 * jit], g * away); }
       if (x < shore) {
-        const b = U.sstep(shore, shore - .8, x);
-        const wetk = .85 + .3 * U.vnoise(x * 1.7, z * 1.7); h = lerp(h, WL + .006 + .003 * Math.sin(z * 14 + x * 3), b); c0 = lerp(c0, .36 * wetk, b); c1 = lerp(c1, .33 * wetk, b); c2 = lerp(c2, .29 * wetk, b); if (b > .5) kind = 'flat';
+        const b = U.sstep(shore, shore - .8, x), wetk = .85 + .3 * U.vnoise(x * 1.7, z * 1.7);
+        h = lerp(h, WL + .006 + .003 * Math.sin(z * 14 + x * 3), b); mixc([.36 * wetk, .33 * wetk, .29 * wetk], b); if (b > .5) kind = 'flat';
+        const salt = U.sstep(.5, .62, U.fbm(x * 1.4 + 5, z * 1.4)) * U.sstep(shore - 2.6, shore - 1.4, x) * (1 - U.sstep(shore - .4, shore - .1, x)) * .75;
+        if (salt > 0) { mixc([.44, .31, .27], salt * .8 * fade); if (salt > .4 && kind === 'flat') kind = 'salt'; }
         const cx1 = -(zr + 3.1) + 1.1 * Math.sin(z * .42 + .5) + .45 * Math.sin(z * 1.05 + 2), cx2 = -(zr + 5.6) + .9 * Math.sin(z * .5 + 1.7), dc = Math.min(Math.abs(x - cx1), Math.abs(x - cx2) * 1.3);
-        const ck = (1 - U.sstep(.16, .36, dc)) * b * fade; if (ck > 0) { h = lerp(h, WL - .11, ck); c0 = lerp(c0, .34, ck); c1 = lerp(c1, .4, ck); c2 = lerp(c2, .4, ck); if (ck > .5) kind = 'creek'; }
+        const ck = (1 - U.sstep(.16, .36, dc)) * b * fade; if (ck > 0) { h = lerp(h, WL - .11, ck); mixc([.33, .36, .35], ck); if (ck > .5) kind = 'creek'; }
         const sea = U.sstep(flatEnd, flatEnd - 1.2, x); if (sea > 0) { h = lerp(h, WL - .42, sea); if (sea > .5) kind = 'sea'; }
       }
-      if (x > FL.xD + .4) { const rc = U.sstep(FL.xD + .4, FL.xD + .9, x); c0 = lerp(c0, .66, rc); c1 = lerp(c1, .58, rc); c2 = lerp(c2, .4, rc); if (rc > .5) kind = 'reclaim'; }
-      const dw = Math.abs(x - FL.xD), dk = dike(dw, .3, .22) * fade;
-      if (dk > 0) { h = lerp(h, FL.base + .17, dk); const top = 1 - U.sstep(.24, .3, dw); c0 = lerp(c0, lerp(.55, .67, top), dk); c1 = lerp(c1, lerp(.53, .67, top), dk); c2 = lerp(c2, lerp(.48, .64, top), dk); if (dk > .6) kind = 'dike'; }
-      const sp = (1 - U.sstep(.16, .22, Math.abs(z))) * (x > 0 && x < FL.xD ? 1 : 0) * fade;
-      if (sp > 0) { c0 = lerp(c0, .72, sp); c1 = lerp(c1, .64, sp); c2 = lerp(c2, .49, sp); }
-      path = Math.max(sp, (1 - U.sstep(.24, .3, dw)) * fade);
+      if (x > xD + .4) { const rc = U.sstep(xD + .4, xD + 1.0, x); mixc([.66 * jit, .58 * jit, .4 * jit], rc); if (rc > .5) kind = 'reclaim'; }
+      const dw = Math.abs(x - xD), dk = dike(dw, .26, .36) * fade;
+      if (dk > 0) { h = lerp(h, ground + .11, dk); const top = 1 - U.sstep(.18, .26, dw); mixc([lerp(.5, .63, top), lerp(.54, .59, top), lerp(.34, .5, top)], dk); if (dk > .6) kind = 'dike'; }
+      const sp = (1 - U.sstep(.15, .21, Math.abs(z - .25 * Math.sin(x * .6)))) * (x > 0 && x < xD ? 1 : 0) * fade;
+      if (sp > 0) mixc([.72, .65, .5], sp * .8);
+      path = Math.max(sp, (1 - U.sstep(.18, .26, dw)) * fade);
     }
     // 들의 끝: 멀리 보이는 너른 들의 높이와 색으로 섞는다
-    if (fade < 1) { const t = 1 - fade, g0 = farCol(); h = lerp(h, farY(x, z, Math.max(r, FL.rIn)) + .006, t); c0 = lerp(c0, g0[0], t); c1 = lerp(c1, g0[1], t); c2 = lerp(c2, g0[2], t); }
+    if (fade < 1) { const t = 1 - fade, g0 = farCol(); h = lerp(h, farY(x, z, Math.max(r, FL.rIn)) + .006, t); mixc(g0, t); }
     o.h = h; o.c[0] = c0; o.c[1] = c1; o.c[2] = c2; o.snow = sn; o.path = path; o.kind = kind; o.fk = fk; return o;
   }
   function farCol() { const z = GD.zone(T.zone); return z.cfg.farColor || (z.cfg.snow ? [.74, .66, .46] : [.5, .6, .34]); }
 
-  // 둘레의 물(도랑, 냇물, 무논). 바닷가는 멀리 보이는 바다가 덮으므로 따로 만들지 않는다.
-  let fwaterMat = null;
+  /* 가꾸는 화면에서 판 둘레가 바탕빛으로 사라지는 셈 (WebGL 쪽). 다 그린 색에, 그 자리 뒤에 보였을 하늘 공 아래쪽의 색(buildSky)을 섞는다.
+     WebGPU 쪽은 같은 셈을 안개 노드(buildFogNode)에서 한다. */
+  const FADE = { uTF: { value: 0 }, uR0: { value: 6 }, uR1: { value: 10 }, uTint: { value: skyTint } };
+  function fadeShader(m, before) {
+    m.onBeforeCompile = sh => {
+      if (before) before(sh);
+      Object.assign(sh.uniforms, FADE);
+      sh.vertexShader = 'varying vec3 vFw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFw = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      // 다 사라진 곳은 빛 셈을 건너뛰고 바탕빛만 칠한다(가꾸는 화면의 빠르기)
+      const pre = 'varying vec3 vFw;uniform float uTF;uniform float uR0;uniform float uR1;uniform vec3 uTint;\nvec3 gdBg() { float e = normalize(vFw - cameraPosition).y; return min(mix(vec3(.94, .86, .74), vec3(.93, .88, .79), smoothstep(0., -.3, e)) * uTint, vec3(1.)); }\n';
+      sh.fragmentShader = pre + sh.fragmentShader.replace('void main() {', 'void main() {\nfloat gdF = uTF * smoothstep(uR0, uR1, length(vFw.xz)); if (gdF > .995) { gl_FragColor = vec4(gdBg(), 1.); return; }')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (gdF > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, gdBg(), gdF);');
+    };
+    m.customProgramCacheKey = () => 'gdfade' + (before ? 'w' : '');
+  }
+  function setFade(on) {
+    FADE.uTF.value = on ? 1 : 0; FADE.uR0.value = FL.fade0 || 6; FADE.uR1.value = FL.fade1 || 10;
+    if (GPU) { fadeN.value = FADE.uTF.value; fR0N.value = FADE.uR0.value; fR1N.value = FADE.uR1.value; }
+  }
+
+  // 둘레의 물(물길, 냇물, 바다). 들녘의 무논은 얇은 얼음이다.
+  let fwaterMat = null, ficeMat = null;
   function buildFieldWater() {
     if (fwater) { W3.LAND.remove(fwater); fwater.geometry.dispose(); fwater = null; }
-    if (!fwaterMat) { fwaterMat = waterMat.clone(); hazeAdd(fwaterMat); }
-    if (T.sea) return;
+    if (!fwaterMat) {
+      fwaterMat = waterMat.clone(); ficeMat = waterMat.clone();
+      ficeMat.color.copy(C(.74, .8, .84)); ficeMat.roughness = .3; ficeMat.metalness = .15; ficeMat.opacity = .9; ficeMat.envMapIntensity = .8; ficeMat.normalScale = new THREE.Vector2(.06, .06);
+      if (!GPU) { fadeShader(fwaterMat, waterMat.onBeforeCompile); fadeShader(ficeMat, waterMat.onBeforeCompile); }
+    }
     const P = T.pos.array, idx = T.outIdx, p = [], uv = [];
     for (let i = 0; i < idx.length; i += 3) { const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3; if (Math.min(P[a + 1], P[b + 1], P[c + 1]) < WL + .004) for (const q of [a, b, c]) { p.push(P[q], WL, P[q + 2]); uv.push(P[q], P[q + 2]); } }
     if (!p.length) return;
     const g = new THREE.BufferGeometry(), nr = new Float32Array(p.length); for (let i = 1; i < nr.length; i += 3) nr[i] = 1;
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    fwater = new THREE.Mesh(g, fwaterMat); fwater.renderOrder = 2; fwater.receiveShadow = true; W3.LAND.add(fwater);
+    fwater = new THREE.Mesh(g, GD.zone(T.zone).cfg.snow ? ficeMat : fwaterMat); fwater.renderOrder = 2; fwater.receiveShadow = true; W3.LAND.add(fwater);
   }
-  // 가꾸는 화면에서 판의 테두리를 옅은 선으로 그린다. 판이 "내가 가꾸는 곳"으로 또렷이 읽히게 한다.
+  // 가꾸는 화면에서만 판의 경계를 아주 옅은 선으로 그린다
   let rimMat = null;
   function buildRimLine() {
     if (rimLine) { W3.LAND.remove(rimLine); rimLine.geometry.dispose(); rimLine = null; }
     if (rimMode() === 'island') return;
-    if (!rimMat) rimMat = new THREE.MeshBasicMaterial({ color: C(1, .96, .84), transparent: true, opacity: .7, depthWrite: false, fog: false });
-    const P = T.pos.array, pos = [], wd = .022;
+    if (!rimMat) rimMat = new THREE.MeshBasicMaterial({ color: C(1, .97, .88), transparent: true, opacity: FC.rimLine === undefined ? .22 : FC.rimLine, depthWrite: false, fog: false });
+    const P = T.pos.array, pos = [], wd = .014;
     for (const e of T.rim) {
       const a = e[0] * 3, b = e[1] * 3, ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
       let nx = -dz / l, nz = dx / l; if (nx * (ax + bx) + nz * (az + bz) < 0) { nx = -nx; nz = -nz; }       // 바깥쪽
-      const ya = Math.max(P[a + 1], WL) + .012, yb = Math.max(P[b + 1], WL) + .012, ex = nx * wd, ez = nz * wd;
+      const ya = Math.max(P[a + 1], WL) + .01, yb = Math.max(P[b + 1], WL) + .01, ex = nx * wd, ez = nz * wd;
       pos.push(ax - ex, ya, az - ez, bx - ex, yb, bz - ez, bx + ex, yb, bz + ez, ax - ex, ya, az - ez, bx + ex, yb, bz + ez, ax + ex, ya, az + ez);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     rimLine = new THREE.Mesh(g, rimMat); rimLine.renderOrder = 6; rimLine.visible = W3.mode !== 'walk'; W3.LAND.add(rimLine);
   }
 
-  /* 가꾸는 화면의 옅은 바램: 색을 낮추고 안개 빛을 조금 더한다(emissive). 걷는 화면에서는 그대로다. */
-  const HAZE = []; let hazeK = 0;
-  function hazeAdd(m, tint) { HAZE.push({ m, tint, base: m.color ? m.color.clone() : null }); }
-  const hazeCol = new THREE.Color();
-  function hazeSet(k) {
-    hazeK = k;
-    for (const e of HAZE) { if (e.base) e.m.color.copy(e.base).multiplyScalar(1 - k); if (e.tint) e.tint.setScalar(1 - k); if (e.m.emissive) e.m.emissive.copy(hazeCol).multiplyScalar(k); }
-  }
-
-  /* 둘레의 풀과 나무. 칸이 아니라 W3.trees 에 들지 않지만, 나무 줄기와 전봇대와 바위는 걸을 때 막는다(TREES, COLL). */
-  const SMALL = { stubble: 1, grass: 1, stem: 1, leaf: 1, plume: 1 };
+  /* 둘레의 풀과 나무. 칸이 아니라 W3.trees 에 들지 않지만, 나무 줄기와 전봇대와 바위와 집은 걸을 때 막는다(TREES, COLL).
+     크기는 실제 치수(m)에 1/2.7 을 곱한다. 땅에 붙어 보이도록 큰 것 밑에는 옅은 그늘 원(blob)을 깐다(그림자가 없는 낮음 설정에서도 보인다). */
+  const SMALL = { stubble: 1, grass: 1, stem: 1, leaf: 1, plume: 1 }, MU = 1 / 2.7;
+  const TREEL = { trunk: 1, crown: 1, branch: 1, bsnow: 1, tip: 1 };      // 둘레의 나무는 그림자를 드리우지 않고 밑의 그늘 원으로 땅에 붙인다(빠르기)
+  function blob(b, x, z, rad, k) { mk(x, W3.sample(x, z) + .006, z, 0, 0, 0, rad, 1, rad); put(b, 'blob', _c.setScalar(k || 1)); }
   function genFieldCell(key, b) {
     const c = H.centerK(key), rc = Math.hypot(c[0], c[1]); if (rc > FL.R + 1.4) return;
-    const r = U.rng(U.hashStr(key) * 17 + 3), d = Q.veg, z = GD.zone(T.zone), snowy = !!z.cfg.snow, trees = TREES[key] = [], coll = COLL[key] = [], kd = FL.kind, far = rc > FL.R - .5;
-    const at = p => fieldAt(p[0], p[1], FQ), bl = d >= 1 ? 4 : d >= .6 ? 3 : 2;
+    const r = U.rng(U.hashStr(key) * 17 + 3), z = GD.zone(T.zone), snowy = !!z.cfg.snow, trees = TREES[key] = [], coll = COLL[key] = [], kd = FL.kind, far = rc > FL.R - .5;
+    const dens = Q.veg * (1 - .78 * U.sstep(W3.zoneR + 2, FL.R, rc));        // 멀수록 풀을 줄이고 땅의 색이 대신한다
+    const at = p => fieldAt(p[0], p[1], FQ), bl = Q.veg >= 1 ? 4 : Q.veg >= .6 ? 3 : 2;
     const clump = (px, pz, col, hMin, hVar, layer) => { const h = W3.sample(px, pz); if (h < WL + .012) return; for (let k = 0; k < bl; k++) { mk2(px + (r() - .5) * .02, h - .004, pz + (r() - .5) * .02, .1 + r() * .6, r() * 6.28, .0034, hMin + r() * hVar, .0034); put(b, layer, col); } };
-    const tree = (px, pz, s, leaf) => {      // 넓은잎나무. 둘레의 것은 칸의 것보다 조금 단순하다
+    const tree = (px, pz, s, leaf, droop) => {      // 넓은잎나무와 버드나무(droop). 판의 나무와 같은 모양
       const by = W3.sample(px, pz) - .01, tone = .85 + r() * .3; if (by < WL) return;
       mk(px, by, pz, 0, r() * 6, 0, .026 * s, .5 * s, .026 * s); put(b, 'trunk'); trees.push([px, pz, by + .3 * s, 0, 0]);
-      for (let k = 0; k < 3; k++) { mk(px + (r() - .5) * .14 * s, by + (.5 + k * .1 + r() * .05) * s, pz + (r() - .5) * .14 * s, r() * 3, r() * 3, 0, (.18 - k * .03) * s, (.14 - k * .02) * s, (.18 - k * .03) * s); put(b, 'crown', C(leaf[0] * tone, leaf[1] * tone, leaf[2] * tone)); }
+      for (let k = 0; k < (far ? 2 : 3); k++) { const w = (.18 - k * .03) * s, hh = droop ? w * 1.35 : (.14 - k * .02) * s; mk(px + (r() - .5) * .14 * s, by + (droop ? .42 + k * .09 : .5 + k * .1 + r() * .05) * s, pz + (r() - .5) * .14 * s, r() * 3, r() * 3, 0, w, hh, w); put(b, 'crown', C(leaf[0] * tone, leaf[1] * tone, leaf[2] * tone)); }
+      blob(b, px, pz, .22 * s, .8);
+    };
+    const bare = (px, pz, s) => {         // 잎 진 겨울나무: 줄기와 가지만
+      const by = W3.sample(px, pz) - .01, Hh = .95 * s, col = C(.4, .36, .33); if (by < WL + .02) return;
+      mk(px, by, pz, 0, 0, 0, .024 * s, Hh, .024 * s); put(b, 'pole', col); trees.push([px, pz, by + Hh * .6, 0, 0]);
+      for (let k = 0; k < 7; k++) { const f = .38 + k * .085, az = r() * 6.28 + k * 2.4; mk2(px, by + Hh * f, pz, .45 + r() * .45, az, .009 * s * (1.2 - f), (.42 - f * .22) * s, .009 * s * (1.2 - f)); put(b, 'pole', col); }
+      blob(b, px, pz, .2 * s, .6);
     };
     if (kd === 'field') {
-      for (let a = 0; a < Math.round(16 * d); a++) {       // 벼 그루터기: 눈 사이로 드문드문
+      for (let a = 0; a < Math.round(18 * dens); a++) {       // 벼 그루터기: 눈 사이로 드문드문
         const p = rndIn(key, r), f = at(p); if (f.kind !== 'paddy' || W3.snowAt(p[0], p[1]) > .5) continue;
-        const h = W3.sample(p[0], p[1]), col = C(.8 + r() * .08, .67 + r() * .06, .38 + r() * .05);
-        for (let k = 0; k < bl; k++) { mk2(p[0] + (r() - .5) * .012, h - .005, p[1] + (r() - .5) * .012, r() * .42, r() * 6.28, .0032, .03 + r() * .03, .0032); put(b, 'stubble', col); }
+        const h = W3.sample(p[0], p[1]), col = C(.78 + r() * .08, .66 + r() * .06, .38 + r() * .05);
+        for (let k = 0; k < bl; k++) { mk2(p[0] + (r() - .5) * .012, h - .005, p[1] + (r() - .5) * .012, r() * .42, r() * 6.28, .0032, .028 + r() * .028, .0032); put(b, 'stubble', col); }
       }
-      const nearHide = FL.hides.some(h => Math.hypot(h.x - c[0], h.z - c[1]) < 1.4);
-      if (!far && !nearHide && at(c).kind === 'paddy' && at(c).path < .05 && r() < .04) for (let a = 0; a < 2 + (r() * 2 | 0); a++) {     // 곤포 사일리지(하얗게 싼 볏짚 뭉치). 실제 지름 1.2m 쯤인데 조금 작게
-        const p = [c[0] + (r() - .5) * .55, c[1] + (r() - .5) * .55], h = W3.sample(p[0], p[1]); if (at(p).kind !== 'paddy') continue; mk(p[0], h + .15, p[1], Math.PI / 2, 0, r() * 3.1, .155, .36, .155); put(b, 'wrap'); coll.push([p[0], p[1], .17]);
+      for (let a = 0; a < Math.round(10 * dens); a++) { const p = rndIn(key, r), f = at(p); if (f.kind === 'bund' || f.kind === 'ditch' && r() < .5) clump(p[0], p[1], C(.72 + r() * .08, .64 + r() * .06, .42), .04, .07, 'grass'); }     // 둑의 마른 풀
+      for (let a = 0; a < Math.round(4 * dens); a++) { const p = rndIn(key, r); if (at(p).kind === 'ditch') reed(b, p[0], p[1], .22 + r() * .2, r); }
+      const nearHide = FL.hides.some(h => Math.hypot(h.x - c[0], h.z - c[1]) < 1.6);
+      if (!far && !nearHide && rc > W3.zoneR + 1.5 && at(c).kind === 'paddy' && r() < .035) for (let a = 0; a < 3 + (r() * 3 | 0); a++) {     // 곤포 사일리지: 실제 지름 1.2m, 길이 1.2m
+        const p = [c[0] + (r() - .5) * .7, c[1] + (r() - .5) * .7]; if (at(p).kind !== 'paddy') continue; const h = W3.sample(p[0], p[1]), rad = .6 * MU;
+        mk(p[0], h + rad - .01, p[1], Math.PI / 2, 0, r() * 3.1, rad, 1.2 * MU, rad); put(b, 'wrap'); coll.push([p[0], p[1], rad]); blob(b, p[0], p[1], rad * 1.5, .9);
       }
-      for (let a = 0; a < Math.round(5 * d); a++) { const p = rndIn(key, r), f = at(p); if (f.kind === 'canal' || (f.kind === 'paddy' && Math.abs(Math.abs(p[0] * FL.ca + p[1] * FL.sa - FL.ub) - .8) < .3)) reed(b, p[0], p[1], .22 + r() * .2, r); }
-      if (rc > FL.R - 3 && r() < .1) for (let a = 0; a < 3; a++) { const p = rndIn(key, r, .2); if (at(p).kind === 'paddy') { const s = 1 + r() * .4; pine(b, p[0], p[1], s, r, undefined, true, snowy); trees.push([p[0], p[1], 0, 0, 0]); } }
+      if (rc > W3.zoneR + 2.2 && r() < .035) { const p = rndIn(key, r, .25), f = at(p); if (f.kind === 'bund' || f.kind === 'paddy') bare(p[0], p[1], 2 + r() * .9); }      // 논둑의 겨울나무
     } else if (kd === 'stream') {
-      for (let a = 0; a < Math.round(36 * d); a++) { const p = rndIn(key, r), f = at(p); if (f.kind === 'meadow' || f.kind === 'levee') clump(p[0], p[1], C(.4 + r() * .14, .58 + r() * .1, .26 + r() * .06), .04, .07, 'grass'); else if (f.kind === 'gravel' && r() < .35) { const s = .018 + r() * .03, h = W3.sample(p[0], p[1]); mk(p[0], h + s * .25, p[1], r() * 3, r() * 3, r() * 3, s * 1.3, s * .7, s); const t = .5 + r() * .18; put(b, 'rock', C(t, t * .98, t * .94)); } }
-      for (let a = 0; a < Math.round(14 * d); a++) { const p = rndIn(key, r), w = Math.abs(p[0] * FL.ca + p[1] * FL.sa - FL.D); if (w > FL.W - .2 && w < FL.W + .12) reed(b, p[0], p[1], .25 + r() * .22, r); }
-      const f = at(c), wv = c[0] * FL.ca + c[1] * FL.sa - FL.D;
-      if (!far && ((wv > FL.W + .5 && wv < FL.W + 2.4) || (wv < -(FL.W + .9) && r() < .3)) && r() < .22 && f.kind !== 'levee' && f.path < .3) { const p = rndIn(key, r, .25); tree(p[0], p[1], 1.6 + r() * .6, [.42, .6, .3]); }    // 버드나무
-      if (f.kind === 'meadow' && wv < -(FL.W + 2.4) && r() < .08) { const p = rndIn(key, r, .25); tree(p[0], p[1], 1.8 + r() * .6, [.26, .46, .2]); }
+      for (let a = 0; a < Math.round(40 * dens); a++) { const p = rndIn(key, r), f = at(p); if (f.kind === 'meadow' || f.kind === 'levee') clump(p[0], p[1], r() < .05 ? C(.86, .8, .4) : C(.4 + r() * .14, .58 + r() * .1, .26 + r() * .06), .04, .07, 'grass'); else if (f.kind === 'gravel' && r() < .4) { const s = .015 + r() * .03, h = W3.sample(p[0], p[1]); mk(p[0], h + s * .25, p[1], r() * 3, r() * 3, r() * 3, s * 1.3, s * .7, s); const t = .5 + r() * .18; put(b, 'rock', C(t, t * .98, t * .94)); } }
+      for (let a = 0; a < Math.round(14 * dens); a++) { const p = rndIn(key, r), w = Math.abs(p[0] * FL.ca + p[1] * FL.sa - FL.D - bend(-p[0] * FL.sa + p[1] * FL.ca)); if (w > .85 && w < 1.15) reed(b, p[0], p[1], .25 + r() * .22, r); }
+      const vv = -c[0] * FL.sa + c[1] * FL.ca, wv = c[0] * FL.ca + c[1] * FL.sa - FL.D - bend(vv), f = at(c);
+      if (!far && Math.abs(wv) > 1.35 && Math.abs(wv) < 2.6 && Math.abs(vv) > .6 && r() < .32 && f.kind !== 'levee' && f.path < .2) { const p = rndIn(key, r, .25); tree(p[0], p[1], 1.7 + r() * .6, [.55, .66, .32], true); }    // 강둑의 버드나무
+      if (f.kind === 'meadow' && wv < -2.8 && r() < .05) { const p = rndIn(key, r, .25); tree(p[0], p[1], 1.8 + r() * .6, [.28, .46, .21]); }
     } else if (kd === 'forest') {
       const f = at(c);
-      for (let a = 0; a < 3; a++) { const p = rndIn(key, r, .2), g = at(p); if (g.fk > .5 && r() < .7) { if (r() < .25) { const s = 1.2 + r() * .5; pine(b, p[0], p[1], s, r, undefined, far, false); trees.push([p[0], p[1], 0, 0, 0]); } else tree(p[0], p[1], 1.6 + r() * .9, [.24, .46, .2]); } }
-      for (let a = 0; a < Math.round((f.fk > .5 ? 14 : 44) * d); a++) { const p = rndIn(key, r), g = at(p); if (g.kind !== 'trail') clump(p[0], p[1], g.fk > .5 ? C(.3 + r() * .08, .45 + r() * .08, .22) : C(.38 + r() * .12, .56 + r() * .1, .25), .035, .06, 'grass'); }
+      for (let a = 0; a < 2; a++) { const p = rndIn(key, r, .2), g = at(p); if (g.fk > .45 && r() < .6 + .35 * g.fk) { const s = (1.3 + r() * 1.1) * (.75 + .25 * g.fk); if (r() < .22) { pine(b, p[0], p[1], s * .75, r, undefined, far, false); trees.push([p[0], p[1], 0, 0, 0]); blob(b, p[0], p[1], .2 * s, .7); } else tree(p[0], p[1], s, [.24, .46, .2]); } }
+      if (f.fk > .2 && f.fk < .6 && r() < .4) { const p = rndIn(key, r, .2), h = W3.sample(p[0], p[1]); mk(p[0], h + .03, p[1], 0, r() * 3, 0, .17, .08, .15); put(b, 'crown', C(.24, .38, .18)); }     // 숲 가장자리의 덤불
+      for (let a = 0; a < Math.round((f.fk > .5 ? 12 : 42) * dens); a++) { const p = rndIn(key, r), g = at(p); if (g.kind !== 'trail') clump(p[0], p[1], g.fk > .5 ? C(.32 + r() * .08, .44 + r() * .08, .22) : C(.38 + r() * .12, .56 + r() * .1, .25), .035, .06, 'grass'); }
     } else if (kd === 'coast') {
-      for (let a = 0; a < Math.round(22 * d); a++) {
+      for (let a = 0; a < Math.round(24 * dens); a++) {
         const p = rndIn(key, r), g = at(p);
-        if (g.kind === 'sand' && r() < .45) clump(p[0], p[1], C(.7 + r() * .08, .68 + r() * .06, .44), .05, .08, 'grass');
+        if (g.kind === 'sand' && r() < .4) clump(p[0], p[1], C(.68 + r() * .08, .66 + r() * .06, .42), .05, .08, 'grass');
+        else if (g.kind === 'salt') clump(p[0], p[1], C(.52 + r() * .08, .26 + r() * .06, .24), .02, .03, 'grass');      // 칠면초
         else if (g.kind === 'reclaim') { if (r() < .5) reed(b, p[0], p[1], .3 + r() * .25, r); }
-        else if (g.kind === 'dike' && p[0] < FL.xD - .2 && r() < .5) { const s = .03 + r() * .03, h = W3.sample(p[0], p[1]); mk(p[0], h + s * .2, p[1], r() * 3, r() * 3, r() * 3, s * 1.4, s * .8, s); const t = .5 + r() * .12; put(b, 'rock', C(t, t, t * .97)); }
+        else if (g.kind === 'dike' && p[0] < seaX(p[1]) - .15 && r() < .5) { const s = .03 + r() * .03, h = W3.sample(p[0], p[1]); mk(p[0], h + s * .2, p[1], r() * 3, r() * 3, r() * 3, s * 1.4, s * .8, s); const t = .5 + r() * .12; put(b, 'rock', C(t, t, t * .97)); }
+        else if (g.kind === 'dike' && r() < .5) clump(p[0], p[1], C(.6, .62, .38), .04, .06, 'grass');
       }
-      if (!far && c[0] > FL.xD + 2.6 && r() < .3) { const p = rndIn(key, r, .25), s = 1.1 + r() * .4; pine(b, p[0], p[1], s, r, undefined, false, false); trees.push([p[0], p[1], 0, 0, 0]); }     // 해송
+      if (!far && c[0] > seaX(c[1]) + 2.6 && r() < .25) { const p = rndIn(key, r, .25), s = 1.1 + r() * .4; pine(b, p[0], p[1], s, r, undefined, false, false); trees.push([p[0], p[1], 0, 0, 0]); blob(b, p[0], p[1], .2 * s, .7); }     // 해송
     }
   }
   function genFieldExtras(b) {
-    const kd = FL.kind, keyOf = (x, z) => H.atK(x, z), addColl = (x, z, rad) => { const k = keyOf(x, z); (COLL[k] = COLL[k] || []).push([x, z, rad]); };
-    if (kd === 'field') {      // 둑길을 따라 선 나무 전봇대
-      for (let t = -FL.R; t <= FL.R; t += 3.1) {
-        const x = t * FL.ca - .46 * FL.sa, z = t * FL.sa + .46 * FL.ca; if (Math.hypot(x, z) > FL.R + .5 || Math.hypot(x, z) < W3.zoneR + .6) continue;
-        const h = W3.sample(x, z) - .01; mk(x, h, z, 0, 0, 0, .014, .92, .014); put(b, 'trunk'); mk(x, h + .86, z, 0, FL.A, 0, .2, .014, .014); put(b, 'box', C(.36, .27, .2)); addColl(x, z, .02);
-      }
+    const kd = FL.kind, addColl = (x, z, rad) => { const k = H.atK(x, z); (COLL[k] = COLL[k] || []).push([x, z, rad]); }, P = (u, v) => [u * FL.ca - v * FL.sa, u * FL.sa + v * FL.ca];
+    if (kd === 'field') {      // 둑길을 따라 선 콘크리트 전봇대. 실제 높이 8m, 지름 25cm. 전깃줄 두 가닥
+      const poles = [];
+      for (let t = -FL.R; t <= FL.R; t += 4.6) { const p = P(t, roadV(t) + .78), rr = Math.hypot(p[0], p[1]); if (rr > FL.R + .4 || rr < W3.zoneR + .8) { poles.push(null); continue; } poles.push(p); }
+      const ph = 8 * MU, cross = 7.4 * MU;
+      poles.forEach((p, i) => {
+        if (!p) return; const h = W3.sample(p[0], p[1]) - .01, ry = FL.A;
+        mk(p[0], h, p[1], 0, 0, 0, .125 * MU * 1.1, ph, .125 * MU * 1.1); put(b, 'pole', C(.62, .62, .6)); mk(p[0], h + cross, p[1], 0, ry + Math.PI / 2, 0, 1.6 * MU, .05, .05); put(b, 'box', C(.5, .5, .48)); addColl(p[0], p[1], .05); blob(b, p[0], p[1], .14, .8);
+        const q = poles[i + 1]; if (!q) return; const hq = W3.sample(q[0], q[1]) - .01, dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), ya = Math.atan2(dx, dz);
+        for (const off of [-.22, .22]) { const ox = Math.cos(ry + Math.PI / 2) * off, oz = Math.sin(ry + Math.PI / 2) * off; mk((p[0] + q[0]) / 2 + ox, (h + hq) / 2 + cross + .02 - .06, (p[1] + q[1]) / 2 - oz, 0, ya, 0, .004, .004, l); put(b, 'box', C(.15, .15, .15)); }
+      });
     }
     if (kd === 'stream') {     // 징검다리
-      for (let t = FL.D - FL.W - .1; t <= FL.D + FL.W + .1; t += .27) { const k = Math.round(t / .27), x = t * FL.ca - (k % 2 ? .05 : -.05) * FL.sa, z = t * FL.sa + (k % 2 ? .05 : -.05) * FL.ca; mk(x, WL - .02, z, 0, k * .7, 0, .085, .07, .07); put(b, 'rock', C(.55, .54, .5)); }
+      for (let t = -1.25; t <= 1.25; t += .26) { const k = Math.round(t / .26), w = FL.D + bend(0) + t, p = P(w, k % 2 ? .05 : -.05); mk(p[0], WL - .02, p[1], 0, k * .7, 0, .09, .07, .075); put(b, 'rock', C(.55, .54, .5)); }
+    }
+    if (FL.village) {          // 먼 마을: 지붕 몇 채. 실제 크기의 시골집(8 x 6m, 처마 3m)
+      const v = FL.village, rr = U.rng(77 + FL.kind.length), roofs = [[.62, .3, .24], [.3, .42, .55], [.62, .44, .3], [.42, .44, .46]];
+      for (let i = 0; i < v.n; i++) {
+        const a = v.a + (rr() - .5) * .3, d = v.r + (rr() - .5) * 1.2, x = Math.cos(a) * d, z = Math.sin(a) * d, f = fieldAt(x, z, FQ); if (f.kind === 'river' || f.kind === 'sea' || f.kind === 'road' || f.h < WL + .02) continue;
+        const y = W3.sample(x, z) - .02, ry = a + Math.PI / 2 + (rr() - .5) * .4, w = 8 * MU, dpt = 6 * MU, eave = 3 * MU, rc = roofs[i % roofs.length];
+        mk(x, y, z, 0, ry, 0, w, eave, dpt); put(b, 'box', C(.9, .88, .82)); mk(x, y + eave, z, 0, ry, 0, w * .68, 1.6 * MU, dpt * .78); put(b, 'roof', C(rc[0], rc[1], rc[2]));
+        addColl(x, z, w * .55); blob(b, x, z, w * .75, .7);
+      }
     }
     for (const hd of FL.hides) hideModel(b, hd);
   }
-  // 탐조대: 판을 바라보는 작은 나무 오두막. 앞벽에 눈높이로 틈이 나 있다. 안에 서면 이웃이 알아채지 않는다.
+  // 탐조대: 판을 바라보는 작은 나무 오두막(실제 폭 2.4m, 깊이 2m, 높이 2.3m). 앞벽에 눈높이로 틈이 나 있다. 안에 서면 이웃이 알아채지 않는다.
   function hideModel(b, hd) {
-    const x = hd.x, z = hd.z, y = W3.sample(x, z) - .005, ry = Math.atan2(-x, -z), fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry), wood = C(.5, .38, .25), dark = C(.34, .25, .17);
+    const x = hd.x, z = hd.z, y = W3.sample(x, z) - .005, ry = Math.atan2(-x, -z), fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry), wood = C(.45, .38, .31), dark = C(.3, .25, .2);       // 비바람에 바랜 나무
     const B = (lx, ly, lz, w, hh, dd, col) => { mk(x + sx * lx + fx * lz, y + ly, z + sz * lx + fz * lz, 0, ry, 0, w, hh, dd); put(b, 'box', col); };
-    B(0, 0, 0, .78, .02, .6, dark);                          // 바닥
-    B(0, 0, .28, .78, .37, .03, wood); B(0, .6, .28, .78, .13, .03, wood);      // 앞벽과 틈 위의 벽. 틈(0.37~0.6)이 눈높이(0.5)에 온다
-    B(-.38, 0, 0, .03, .73, .6, wood); B(.38, 0, 0, .03, .73, .6, wood);       // 옆벽
-    for (const lx of [-.38, .38]) B(lx, 0, -.29, .04, .76, .04, dark);
-    mk(x - fx * .02, y + .73, z - fz * .02, 0, ry, 0, .92, .03, .78); put(b, 'box', C(.3, .3, .32));     // 지붕
-    hd.y = y;
+    B(0, 0, 0, .9, .02, .74, dark);                          // 바닥
+    B(0, 0, .35, .9, .37, .03, wood); B(0, .62, .35, .9, .24, .03, wood);      // 앞벽과 틈 위의 벽. 틈(0.37~0.62)이 눈높이(0.5)에 온다
+    B(-.44, 0, 0, .03, .86, .74, wood); B(.44, 0, 0, .03, .86, .74, wood);     // 옆벽
+    for (const lx of [-.44, .44]) B(lx, 0, -.36, .04, .88, .04, dark);
+    mk(x - fx * .03, y + .86, z - fz * .03, 0, ry, 0, 1.04, .035, .9); put(b, 'box', C(.3, .3, .32));     // 지붕
+    blob(b, x, z, .7, .9); hd.y = y;
   }
 
   /* ================= 밖에서 부르는 것 ================= */
@@ -959,14 +1039,15 @@
     refreshVeg(Object.keys(set));
   };
   W3.setMode = function (mode) {
-    W3.mode = mode; const walk = mode === 'walk', open = FIELD && rimMode() !== 'island';    // open: 가꾸는 화면에서도 둘레의 들이 옅게 보인다
-    // 둘레의 나무와 풀(OUTG, FBIG)은 걸을 때만 보인다. 가꾸는 화면에서 판을 가리지 않게
-    W3.FAR.visible = walk || open; W3.OUTG.visible = walk; W3.FBIG.visible = walk; if (outer) outer.visible = walk || open; if (fwater) fwater.visible = walk || open;
+    W3.mode = mode; const walk = mode === 'walk', open = FIELD && rimMode() !== 'island';    // open: 가꾸는 화면에서도 판 둘레가 보이다가 바탕빛으로 사라진다
+    // 둘레의 나무와 풀(OUTG, FBIG), 먼 풍경(FAR)은 걸을 때만 보인다. 가꾸는 화면에서 판을 가리지 않게
+    W3.FAR.visible = walk; W3.OUTG.visible = walk; W3.FBIG.visible = walk;
+    if (outer) outer.visible = walk || open; if (outerFar) outerFar.visible = walk; if (fwater) fwater.visible = walk || open;
     if (skirt) skirt.visible = !walk; ground.visible = !walk && !open; if (rimLine) rimLine.visible = !walk;
-    for (const n in LAYER) if (LAYER[n].far) LAYER[n].far.visible = walk;
-    hazeSet(walk || !open ? 0 : (FC.tendHaze === undefined ? .55 : FC.tendHaze));
+    setFade(!walk && open);
     S.fog.density = walk ? .028 : .007;
   };
+
   W3.render = function (dt) {
     uTime.value += dt; if (tN) { tN.value = uTime.value; fogD.value = S.fog.density; }
     if (NM) { NM.offset.x += dt * .004; NM.offset.y += dt * .0025; }

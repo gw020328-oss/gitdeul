@@ -76,6 +76,7 @@
     const P = WK.update(dt);
     A.update(dt, P, W3.uTime.value);
     if (started) { WK.interact(dt); TD.update(dt); GD.tut.frame(dt); }
+    W3.shadowAt = WK.pos;         // 걷는 화면의 그림자는 걷는 사람 둘레를 덮는다
     W3.setTime(S.clock / CFG.dayLen);
     // 카메라
     const walk = view.mode === 'walk';
