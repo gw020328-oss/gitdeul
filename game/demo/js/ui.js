@@ -232,7 +232,9 @@
     $('bSit').classList.toggle('on', !!GD.walk.sit);
     $('bSit').innerHTML = ic('eye') + (GD.walk.sit ? '일어서기<kbd>C</kbd>' : '앉기<kbd>C</kbd>');
     $('bSit').title = '앉아서 바라보면 시간이 빨리 가요';
-    $('tag').innerHTML = '<span>WASD 걷기 · ' + (GD.walk.locked ? 'Esc 풀기' : GD.walk.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · T 지도 · N 소리</span>';
+    // 화면 아래 안내. 쌍안경(F)은 늘 보이는 줄에 둔다. 쌍안경을 들었거나 탐조대 안, 길 위이면 둘째 줄로 알려 준다.
+    const WK = GD.walk, st = WK.binoc ? '쌍안경으로 보는 중 · F 내리기 · 멀리 있는 이웃도 가만히 바라보면 도감에 적혀요' : WK.hide ? '탐조대 안 · 이웃이 알아채지 않아요 · 멀리까지 바라볼 수 있어요' : WK.path ? '길 위 · 이웃이 덜 놀라요' : '';
+    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : '');
   }
   UI.refresh = function () {
     if (!S() || !S().today) return;
@@ -272,7 +274,8 @@
     UI.dirty();
   });
   GD.on('toast', o => UI.toast(o.msg, o.sub, o.ms));
-  GD.on('ui', UI.dirty); GD.on('land', UI.dirty); GD.on('zone', UI.dirty); GD.on('look', UI.dirty); GD.on('sit', UI.dirty);
+  GD.on('ui', UI.dirty); GD.on('land', UI.dirty); GD.on('zone', UI.dirty); GD.on('look', UI.dirty); GD.on('sit', UI.dirty); GD.on('walkstate', UI.dirty);
+  GD.on('binoc', on => { document.body.classList.toggle('binoc', !!on); UI.dirty(); });
   GD.on('spooked', sp => UI.toast('너무 가까이 갔어요', U.josa(GD.SP[sp].name, '이/가') + ' 놀라 물러났어요. 오늘은 편안함이 깎여요. 천천히 다가가세요.'));
   GD.on('trace', o => {
     const sp = GD.SP[o.sp], what = GD.TRACE[o.trace.what] || '흔적';
@@ -460,6 +463,7 @@
       else if (e.code === 'KeyT') UI.map();
       else if (e.code === 'KeyZ') UI.sleep(false);
       else if (e.code === 'KeyC' && GD.view.mode === 'walk') GD.walk.setSit(!GD.walk.sit);
+      else if (e.code === 'KeyF' && GD.view.mode === 'walk') GD.walk.setBinoc(!GD.walk.binoc);
       else if (e.code === 'KeyN') { const s = S(); s.settings.sound = !s.settings.sound; if (GD.audio) GD.audio.setMute(!s.settings.sound); UI.toast(s.settings.sound ? '소리를 켰어요' : '소리를 껐어요'); }
     });
   };

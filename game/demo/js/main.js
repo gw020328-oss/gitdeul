@@ -11,7 +11,7 @@
   function setMode(mode, instant) {
     const z = GD.zone(GD.S.zone); if (mode === 'walk' && !z.hasWalk) mode = 'tend';
     view.mode = mode; GD.S.mode = mode;
-    if (mode === 'walk') { WK.ensure(); W3.setMode('walk'); } else { WK.unlock(); WK.setSit(false); W3.showHover(null); }
+    if (mode === 'walk') { WK.ensure(); W3.setMode('walk'); } else { WK.unlock(); WK.setSit(false); WK.setBinoc(false); W3.showHover(null); }
     if (instant) { view.tw = 1; W3.setMode(mode); } else { view.tw = 0; from.pos.copy(W3.cam.position); from.q.copy(W3.cam.quaternion); from.fov = W3.cam.fov; }
     setBody(); UI.dirty();
   }
@@ -80,13 +80,13 @@
     // 카메라
     const walk = view.mode === 'walk';
     if (walk) { fpE.set(WK.pitch, WK.yaw, 0, 'YXZ'); toQ.setFromEuler(fpE); toP.set(WK.pos.x, WK.eyeY, WK.pos.z); } else TD.camPose(toP, toQ);
-    const toF = walk ? 52 : 29, cam = W3.cam;
+    const toF = walk ? 52 + ((CFG.walk.binocFov || 14) - 52) * WK.binK : 29, cam = W3.cam;      // 쌍안경을 들면 시야가 좁아진다(당겨 보인다)
     if (view.tw < 1) {
       view.tw = Math.min(1, view.tw + dt / 1.4); const e = view.tw * view.tw * (3 - 2 * view.tw);
       cam.position.lerpVectors(from.pos, toP, e); cam.quaternion.copy(from.q).slerp(toQ, e); cam.fov = from.fov + (toF - from.fov) * e; cam.updateProjectionMatrix();
       if (!walk && e > .3 && W3.mode !== 'tend') W3.setMode('tend');
       if (view.tw >= 1) UI.dirty();
-    } else { cam.position.copy(toP); cam.quaternion.copy(toQ); if (cam.fov !== toF) { cam.fov = toF; cam.updateProjectionMatrix(); } }
+    } else { cam.position.copy(toP); cam.quaternion.copy(toQ); if (Math.abs(cam.fov - toF) > 1e-3) { cam.fov = toF; cam.updateProjectionMatrix(); } }
     // 걷는 화면이 있는 구역에서는 위에서 볼 때 이웃을 보여 주지 않는다. 어디에 있는지는 걸어서 찾는다.
     const z = GD.zone(S.zone);
     W3.ACT.visible = !z.hasWalk || walk || view.tw < 1;
