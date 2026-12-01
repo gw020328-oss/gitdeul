@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+{{FONTS}}
+<style>
+{{BASE_CSS}}
+{{CSS}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">{{ICONS}}</svg>
+
+<div class="page">
+{{SHEET}}
+
+<!-- ================= 1. 가꾸는 화면: 위 띠와 도구 ================= -->
+<section class="shot" id="s1">
+<h2 class="shot-cap">1. 가꾸는 화면: 위 띠와 도구</h2>
+<div class="fit"><div class="stage" data-s="1">
+  <img class="bg" src="{{BG_TEND}}" alt="">
+  <header class="topbar panel">
+    <div class="tb-zone"><span class="zmark"><svg class="ic"><use href="#i-snow"/></svg></span><div><b class="tb-title">겨울 들녘</b><span class="tb-date">1해째 겨울 · 4일째 / 14</span></div></div>
+    <div class="tb-time"><svg class="ic"><use href="#i-sun"/></svg><div class="dayline"><i style="width:12%" class="dawn"></i><i style="width:50%" class="day"></i><i style="width:18%" class="dusk"></i><i style="width:20%" class="night"></i><u style="left:36%"></u></div><span class="tb-phase">낮</span></div>
+    <div class="tb-money"><svg class="ic coin"><use href="#i-coin"/></svg><b>98</b><span class="tb-sub">오늘 아침 +27<br>기본 3 · 돈 되는 칸 24</span></div>
+    <nav class="tb-btns"><button class="tbtn"><svg class="ic"><use href="#i-book"/></svg>도감<kbd>B</kbd></button><button class="tbtn"><svg class="ic"><use href="#i-map"/></svg>지도<kbd>T</kbd></button><button class="tbtn icon-only" aria-label="설정"><svg class="ic"><use href="#i-set"/></svg></button></nav>
+  </header>
+
+  <div class="ai-fold panel"><svg class="ic"><use href="#i-eye"/></svg><b>AI의 판단</b><span class="fold-sum"><span class="lv high sm">높음 2</span><span class="lv mid sm">보통 1</span><span class="lv low sm">낮음 4</span></span><span class="fold-open">펼치기</span></div>
+
+  <div class="rightcol">
+    <aside class="news panel"><h3><svg class="ic"><use href="#i-bird"/></svg>오늘의 소식</h3><p class="who">오늘 온 이웃: 황조롱이, 큰기러기, 쇠기러기</p><ul><li>구경꾼이 온대요</li><li>폐비닐이 날려 왔어요</li><li>볏짚을 팔지 남길지 정할 때예요</li></ul></aside>
+    <aside class="guest panel"><h3>구경꾼이 찾아왔어요</h3><p>받으면 돈이 되지만 이웃의 편안함이 깎여요. 푯말이나 가림막이 있으면 덜 깎여요. 내버려 둬도 편안함이 깎여요.</p><div class="btns"><button class="b-main">돌려보낸다</button><button class="b-sub">받는다 · 돈 +8, 편안함 -10</button></div></aside>
+  </div>
+
+  <div class="dock panel">
+    <div class="tabs"><span class="tab on"><svg class="ic"><use href="#i-hex"/></svg>칸</span><span class="tab"><svg class="ic"><use href="#i-sprout"/></svg>돌봄</span><span class="tab"><svg class="ic"><use href="#i-coin"/></svg>벌이</span><span class="tab"><svg class="ic"><use href="#i-flower"/></svg>꾸밈</span></div>
+    <div class="chips">
+      <span class="chip sel"><i class="sw" style="--sw:#cdb47c"></i>논<em>6칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#8f9a6b"></i>습지<em>1칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#86aebd"></i>물<em>0칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#c2a467"></i>갈대밭<em>0칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#cfc48f"></i>풀밭<em>27칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#4f6f55"></i>숲<em>2칸</em></span>
+    </div>
+    <p class="dock-note">논: 추수한 논의 낟알이 두루미와 기러기의 먹이다. 한 칸에 돈 3. <span class="basis game">게임 규칙</span></p>
+  </div>
+
+  <div class="mainbtns"><button class="b-sub"><svg class="ic"><use href="#i-walk"/></svg>걸으러 가기<kbd>M</kbd></button><button class="b-main" disabled><svg class="ic"><use href="#i-moon"/></svg>해가 지면 잘 수 있어요</button></div>
+</div></div>
+</section>
+
+<!-- ================= 2. AI 패널 ================= -->
+<section class="shot" id="s2">
+<h2 class="shot-cap">2. AI 패널: 단계, 까닭, 근거 줄, 덜 확실과 아직 모름</h2>
+<div class="fit"><div class="stage" data-s="2">
+  <img class="bg" src="{{BG_TEND}}" alt="">
+  <header class="topbar panel">
+    <div class="tb-zone"><span class="zmark"><svg class="ic"><use href="#i-snow"/></svg></span><div><b class="tb-title">겨울 들녘</b><span class="tb-date">1해째 겨울 · 4일째 / 14</span></div></div>
+    <div class="tb-time"><svg class="ic"><use href="#i-sun"/></svg><div class="dayline"><i style="width:12%" class="dawn"></i><i style="width:50%" class="day"></i><i style="width:18%" class="dusk"></i><i style="width:20%" class="night"></i><u style="left:36%"></u></div><span class="tb-phase">낮</span></div>
+    <div class="tb-money"><svg class="ic coin"><use href="#i-coin"/></svg><b>98</b><span class="tb-sub">오늘 아침 +27<br>기본 3 · 돈 되는 칸 24</span></div>
+    <nav class="tb-btns"><button class="tbtn"><svg class="ic"><use href="#i-book"/></svg>도감<kbd>B</kbd></button><button class="tbtn"><svg class="ic"><use href="#i-map"/></svg>지도<kbd>T</kbd></button><button class="tbtn icon-only" aria-label="설정"><svg class="ic"><use href="#i-set"/></svg></button></nav>
+  </header>
+
+  <aside class="ai panel">
+    <header class="ai-hd"><svg class="ic"><use href="#i-eye"/></svg><b>AI의 판단</b><span class="basis model">모델</span><span class="fold-open">접기</span></header>
+    <p class="ai-dilemma"><span class="k">고민</span>넓이를 어떻게 나눌까</p>
+    <p class="ai-scope">이 구역의 AI는 무엇을 몇 칸 바꿀지까지 말해 줘요</p>
+    <ol class="rows">
+      <li class="row on"><div class="l1"><b>두루미</b><span class="tier">어려운 발길</span><span class="lv mid">보통</span></div>
+        <p class="why">물이 더 있으면 좋아요.</p>
+        <p class="unsure"><i></i>기록이 드물어 덜 확실해요.</p>
+        <div class="stay"><span>머물 가능성 <span class="lv low sm">낮음</span></span><span>들름 · 편안함 11</span></div>
+        <i class="cf"><u style="width:11%"></u></i></li>
+      <li class="row"><div class="l1"><b>황새</b><span class="tier">어려운 발길</span><span class="lv high">높음</span></div></li>
+      <li class="row"><div class="l1"><b>큰고니</b><span class="tier">어려운 발길</span><span class="lv low">낮음</span></div></li>
+      <li class="row here"><div class="l1"><i class="here-dot" title="지금 와 있어요"></i><b>황조롱이</b><span class="tier">뜸한 발길</span><span class="lv high">높음</span></div></li>
+      <li class="row here"><div class="l1"><i class="here-dot"></i><b>큰기러기</b><span class="tier">뜸한 발길</span><span class="lv low">낮음</span></div></li>
+      <li class="row here"><div class="l1"><i class="here-dot"></i><b>쇠기러기</b><span class="tier">잦은 발길</span><span class="lv low">낮음</span></div></li>
+      <li class="row"><div class="l1"><b>청둥오리</b><span class="tier">잦은 발길</span><span class="lv low">낮음</span></div></li>
+    </ol>
+    <h4>무엇을 바꾸면 달라질까</h4>
+    <p class="exp">두루미는 칸 몇 개로는 부족해요. 땅을 더 크게 바꿔야 해요. 다만 이런 땅은 기록이 드물어 덜 확실해요.</p>
+    <p class="basis-line">올 가능성은 <span class="basis model">모델</span>이 판단해요. 두루미는 잠잘 물가가 있는지를 <span class="basis lit">문헌 규칙</span>으로 더해요. 돈과 불청객은 <span class="basis game">게임 규칙</span>이에요.</p>
+  </aside>
+
+  <aside class="legend panel">
+    <h3>상태 견본</h3>
+    <p class="legend-note">시안을 설명하려고 둔 칸이에요. 실제 화면에는 없어요.</p>
+    <div class="lv-row"><span class="lv low">낮음</span><span class="lv mid">보통</span><span class="lv high">높음</span><span class="lv unk">아직 모름</span></div>
+    <p class="unsure"><i></i>덜 확실: 기록이 드물어 덜 확실해요.</p>
+    <div class="row sample"><div class="l1"><b>산양</b><span class="tier">어려운 발길</span><span class="lv unk">아직 모름</span></div><p class="why">관찰 기록이 없어서 AI가 아직 몰라요.</p><p class="legend-note">여름 숲의 줄</p></div>
+    <h4>판단의 근거</h4>
+    <dl class="basis-list">
+      <dt><span class="basis model">모델</span></dt><dd>관찰 기록으로 배웠고 시험을 통과했어요</dd>
+      <dt><span class="basis lit">문헌 규칙</span></dt><dd>자료가 없어 발표된 연구에서 가져왔어요</dd>
+      <dt><span class="basis temp">임시 규칙</span></dt><dd>모델을 연결하기 전에 넣어 둔 규칙이에요</dd>
+      <dt><span class="basis game">게임 규칙</span></dt><dd>돈의 숫자처럼 우리가 정했어요</dd>
+    </dl>
+    <h4>단추</h4>
+    <div class="btns"><button class="b-main"><svg class="ic"><use href="#i-moon"/></svg>잠자리에 들기<kbd>Z</kbd></button><button class="b-sub">조금 더 있기</button></div>
+  </aside>
+
+  <div class="dock panel">
+    <div class="tabs"><span class="tab on"><svg class="ic"><use href="#i-hex"/></svg>칸</span><span class="tab"><svg class="ic"><use href="#i-sprout"/></svg>돌봄</span><span class="tab"><svg class="ic"><use href="#i-coin"/></svg>벌이</span><span class="tab"><svg class="ic"><use href="#i-flower"/></svg>꾸밈</span></div>
+    <div class="chips">
+      <span class="chip"><i class="sw" style="--sw:#cdb47c"></i>논<em>6칸</em></span>
+      <span class="chip sel"><i class="sw" style="--sw:#8f9a6b"></i>습지<em>1칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#86aebd"></i>물<em>0칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#c2a467"></i>갈대밭<em>0칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#cfc48f"></i>풀밭<em>27칸</em></span>
+      <span class="chip"><i class="sw" style="--sw:#4f6f55"></i>숲<em>2칸</em></span>
+    </div>
+    <p class="dock-note">칸 바꾸기는 한 칸에 돈 3. 칸을 고르고 땅의 육각형 칸을 누르세요. <span class="basis game">게임 규칙</span></p>
+  </div>
+  <div class="mainbtns"><button class="b-sub"><svg class="ic"><use href="#i-walk"/></svg>걸으러 가기<kbd>M</kbd></button><button class="b-main" disabled><svg class="ic"><use href="#i-moon"/></svg>해가 지면 잘 수 있어요</button></div>
+</div></div>
+</section>
+
+<!-- ================= 3. 도감 카드 ================= -->
+<section class="shot" id="s3">
+<h2 class="shot-cap">3. 도감 카드: 표지, 이야기, 출처</h2>
+<div class="fit"><div class="stage" data-s="3">
+  <img class="bg" src="{{BG_WALK}}" alt="">
+  <div class="scrim"></div>
+  <div class="dex panel">
+    <header class="dex-hd"><svg class="ic"><use href="#i-book"/></svg><h2>깃들 보호구역 도감</h2><span class="dex-count">적은 기록 14 / 108</span><button class="x" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></header>
+    <nav class="ztabs"><span class="zt on z-field"><svg class="ic"><use href="#i-snow"/></svg>겨울 들녘</span><span class="zt z-stream"><svg class="ic"><use href="#i-drop"/></svg>봄 냇가</span><span class="zt z-forest"><svg class="ic"><use href="#i-leaf"/></svg>여름 숲</span><span class="zt z-coast"><svg class="ic"><use href="#i-wave"/></svg>가을 바닷가</span></nav>
+    <div class="dex-body">
+      <ul class="dlist">
+        <li class="drow on seen"><span class="dots"><i class="on"></i><i class="on"></i><i></i></span><span class="nm">두루미<small>어려운 발길</small></span><span class="stt">머묾</span></li>
+        <li class="drow seen"><span class="dots"><i class="on"></i><i></i><i></i></span><span class="nm">황새<small>어려운 발길</small></span><span class="stt">들름</span></li>
+        <li class="drow"><span class="dots"><i></i><i></i><i></i></span><span class="nm">큰고니<small>어려운 발길</small></span><span class="stt">아직 못 만남</span></li>
+        <li class="drow seen here"><span class="dots"><i class="on"></i><i class="on"></i><i></i></span><span class="nm">황조롱이<small>뜸한 발길</small></span><span class="stt">지금 와 있어요</span></li>
+        <li class="drow seen here"><span class="dots"><i class="on"></i><i class="on"></i><i></i></span><span class="nm">큰기러기<small>뜸한 발길</small></span><span class="stt">지금 와 있어요</span></li>
+        <li class="drow seen here"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="nm">쇠기러기<small>잦은 발길</small></span><span class="stt">지금 와 있어요</span></li>
+        <li class="drow seen"><span class="dots"><i class="on"></i><i></i><i></i></span><span class="nm">청둥오리<small>잦은 발길</small></span><span class="stt">들름</span></li>
+        <li class="dlist-note">왔다고 저절로 적히지 않아요. 단계마다 찾아가 바라봐야 적혀요.</li>
+      </ul>
+      <article class="card">
+        <div class="cover">
+          <div class="photo"><img src="{{CRANE}}" alt="게임 속 두루미 한 쌍"></div>
+          <div class="cover-txt">
+            <h3>두루미</h3><i class="sci">Grus japonensis</i>
+            <p class="tierline">어려운 발길 · 땅이 잘 맞아야 찾아와요</p>
+            <div class="stamps"><span class="stamp">천연기념물</span><span class="stamp">멸종위기 I급</span></div>
+            <p class="basis-line">올 가능성은 <span class="basis model">모델</span><span class="basis lit">문헌 규칙</span><br>머물 가능성은 <span class="basis model">모델</span><span class="basis lit">문헌 규칙</span></p>
+          </div>
+        </div>
+        <div class="recs">
+          <section class="rec on"><h4><span class="st-name">들름</span><span class="when">1해째 6일째</span></h4><p class="scene">한 쌍이 번갈아 살피며 먹는다</p><p><span class="k">온 까닭</span>먹이를 찾을 논도, 밤에 쉴 얕은 물도 넉넉해요.</p><p><span class="k">그날의 내 땅</span>논 8, 습지 4, 물 3, 풀밭 18, 숲 2</p></section>
+          <section class="rec on"><h4><span class="st-name">머묾</span><span class="when">1해째 9일째</span></h4><p class="scene">가족이 깃을 다듬는다</p><p><span class="k">머문 까닭</span>먹이를 찾을 논도, 밤에 쉴 얕은 물도 넉넉해요.</p></section>
+          <section class="rec story"><h4><span class="st-name">실제 이야기</span></h4><p>겨울에 논에 떨어진 낟알을 먹고, 가족 단위로 다닌다. 철원에서는 한 쌍이 번갈아 먹으며 둘레를 살피는 모습이 찍혔다. 일본의 겨울 먹이터에서는 쌍이 함께 춤추는 모습이 조사됐다. 철원 조사에서는 멈춘 차가 약 250m 밖에 있으면 반응하지 않았고, 200m 안에서는 재두루미보다 민감했다.</p>
+            <p class="src"><span class="k">출처</span><a>koreascience.or.kr</a> · <a>news.tf.co.kr</a> · <a>univ-journal.net</a></p></section>
+          <section class="rec off"><h4><span class="st-name">깃듦</span></h4><p class="dim">깃듦이 된 이웃을 바라보면 적혀요</p></section>
+        </div>
+      </article>
+    </div>
+  </div>
+</div></div>
+</section>
+</div>
+
+<script>
+// 보기: 창 폭에 맞춰 1280x800 화면을 줄인다.
+// 찍기: 주소 끝에 #cap-화면-조각 (예: #cap-2-3) 을 붙이면 그 화면의 640x400 조각 하나를 창 가득 키워 보인다. 네 조각을 찍어 이어 붙여 PNG 를 만든다.
+// #cap-화면-9 는 화면 하나를 줄이지 않고 통째로 보인다(창이 1280x800 일 때 확인용).
+(function () {
+  function fit() { document.querySelectorAll('.fit').forEach(f => { const k = Math.min(1, f.clientWidth / 1280); f.style.height = (800 * k) + 'px'; f.firstElementChild.style.transform = 'scale(' + k + ')'; }); }
+  function cap() {
+    const m = location.hash.match(/^#cap-(\d)-(\d)$/); document.body.classList.toggle('cap', !!m); if (!m) { fit(); return; }
+    const s = +m[1], q = +m[2];
+    if (q === 9) { document.querySelectorAll('.stage').forEach(st => { st.style.display = +st.dataset.s === s ? 'block' : 'none'; st.style.transform = 'none'; }); return; }
+    document.querySelectorAll('.stage').forEach(st => { st.style.display = +st.dataset.s === s ? 'block' : 'none'; st.style.transform = 'scale(' + (innerWidth / 640) + ') translate(' + (-(q % 2) * 640) + 'px,' + (-Math.floor(q / 2) * 400) + 'px)'; });
+  }
+  addEventListener('resize', () => { if (!document.body.classList.contains('cap')) fit(); });
+  addEventListener('hashchange', cap); cap();
+})();
+</script>
+</body>
+</html>
