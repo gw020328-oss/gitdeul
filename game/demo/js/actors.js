@@ -153,6 +153,9 @@
     return false;
   }
   function spook(a) { if (GD.sim.spooked(a.sp)) GD.emit('spooked', a.sp); }
+  /* 사람이 이웃의 눈에 드는가. 탐조대(정자, 둘레의 탐조대) 안에 서 있으면 알아채지 않는다.
+     P.k 는 알아채는 거리와 달아나는 거리에 곱하는 값이다. 길 칸이나 둘레의 둑길 위에서는 CFG.walk.pathWary(게임 규칙)다. walk.js 가 정한다. */
+  const near = P => P.on && !P.hide;
 
   /* ---------- 날기 ----------
      간단한 모형의 새는 'fly' 모드에서 날개를 펴고 퍼덕인다. 방향과 높이는 여기서 옮긴다.
@@ -200,7 +203,7 @@
 
   function updWalker(a, dt, P) {          // 두루미와 황새
     const Wk = CFG.walk, quiet = P.still > 4, rA = quiet ? 0 : (P.fast ? Wk.alertRun : Wk.alert), rB = quiet ? .4 : (P.fast ? Wk.fleeRun : Wk.flee);
-    const dx = a.x - P.x, dz = a.z - P.z, d = P.on ? Math.hypot(dx, dz) / a.wary : 99;
+    const dx = a.x - P.x, dz = a.z - P.z, d = near(P) ? Math.hypot(dx, dz) / (a.wary * (P.k || 1)) : 99;
     let wantFeed = 0, wantAlert = 0, move = null, speed = 0; a.alt = 0;
     if (d < rB && P.fast && flies(a)) { spook(a); const sp2 = (a.i - 1) * .3; startFly(a, dx * Math.cos(sp2) - dz * Math.sin(sp2), dx * Math.sin(sp2) + dz * Math.cos(sp2)); return; }   // 뛰어오면 날아오른다
     if (d < rB) { a.state = 'away'; move = [dx / (d || 1), dz / (d || 1)]; speed = d < .45 ? .85 : .45; wantAlert = 1; a.calm = 3; spook(a); }
@@ -229,7 +232,7 @@
     } else a.mode = moving ? 'move' : wantAlert > .5 ? 'alert' : wantFeed ? 'feed' : 'idle';
   }
   function updFloater(a, dt, P) {         // 큰고니, 청둥오리, 원앙
-    const dx = a.x - P.x, dz = a.z - P.z, d = P.on ? Math.hypot(dx, dz) / a.wary : 99, rA = P.fast ? CFG.walk.alertRun * .8 : 1.3, rB = P.fast ? CFG.walk.fleeRun * .8 : .9;
+    const dx = a.x - P.x, dz = a.z - P.z, d = near(P) ? Math.hypot(dx, dz) / (a.wary * (P.k || 1)) : 99, rA = P.fast ? CFG.walk.alertRun * .8 : 1.3, rB = P.fast ? CFG.walk.fleeRun * .8 : .9;
     let wantFeed = 0, wantAlert = 0, move = null, speed = 0;
     if (d < rB && P.fast && flies(a)) { spook(a); const sp2 = (a.i - 1) * .3; startFly(a, dx * Math.cos(sp2) - dz * Math.sin(sp2), dx * Math.sin(sp2) + dz * Math.cos(sp2)); return; }   // 뛰어오면 물을 차고 날아오른다
     if (d < rA) { a.state = 'alert'; wantAlert = 1; if (d < rB) { move = [dx / (d || 1), dz / (d || 1)]; speed = .1; spook(a); } a.t = 2; }
@@ -245,7 +248,7 @@
     else a.mode = wantAlert > .5 ? 'alert' : wantFeed ? 'feed' : moving ? 'move' : 'idle';
   }
   function updGround(a, dt, P) {          // 기러기, 짐승, 게: 먹고, 살피고, 조금씩 옮겨 다닌다
-    const Wk = CFG.walk, dx = a.x - P.x, dz = a.z - P.z, d = P.on ? Math.hypot(dx, dz) / a.wary : 99, quiet = P.still > 4;
+    const Wk = CFG.walk, dx = a.x - P.x, dz = a.z - P.z, d = near(P) ? Math.hypot(dx, dz) / (a.wary * (P.k || 1)) : 99, quiet = P.still > 4;
     const rA = quiet ? .3 : (P.fast ? Wk.alertRun : Wk.alert), rB = quiet ? .3 : (P.fast ? Wk.fleeRun : Wk.flee);
     let move = null, speed = 0;
     if (d < rB) { spook(a); if (a.kind === 'bird') { const sp2 = ((a.i % 3) - 1) * .35; startFly(a, dx * Math.cos(sp2) - dz * Math.sin(sp2), dx * Math.sin(sp2) + dz * Math.cos(sp2)); return; } a.state = 'away'; move = [dx / (d || 1), dz / (d || 1)]; speed = a.kind === 'crab' ? .5 : .9; a.calm = 3; }
@@ -263,7 +266,7 @@
     a.mode = moving ? 'move' : a.state === 'alert' || a.state === 'away' ? 'alert' : a.state === 'feed' ? 'feed' : a.state === 'rest' ? 'rest' : 'idle';
   }
   function updSwim(a, dt, P) {            // 물고기: 물속을 천천히 돈다. 뛰어서 다가오면 흩어진다.
-    if (P && P.on && P.fast) { const dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz); if (d < 1.1) { spook(a); a.tx = a.x + dx / (d || 1) * .6; a.tz = a.z + dz / (d || 1) * .6; a.t = 2; } }
+    if (P && near(P) && P.fast) { const dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz); if (d < 1.1) { spook(a); a.tx = a.x + dx / (d || 1) * .6; a.tz = a.z + dz / (d || 1) * .6; a.t = 2; } }
     if (a.t <= 0) { a.t = 2 + Math.random() * 4; const ang = Math.random() * 6.283, rr = .1 + Math.random() * .4; a.tx = a.home.x + Math.cos(ang) * rr; a.tz = a.home.z + Math.sin(ang) * rr; }
     const ex = a.tx - a.x, ez = a.tz - a.z, l = Math.hypot(ex, ez); let moving = false;
     if (l > .03) moving = step(a, ex / l, ez / l, .12, dt, .06, 2.5);

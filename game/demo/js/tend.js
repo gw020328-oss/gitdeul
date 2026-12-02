@@ -1,5 +1,6 @@
 /* 깃들 데모: 가꾸는 화면 (위에서 봄)
    구역이 큰 육각형으로 보인다. 칸을 눌러 바꾸고, 아이템과 꾸밈을 놓는다.
+   땅을 고르면 지금 그 땅인 칸들에 테두리가 둘린다. 마우스가 올라간 칸에는 더 굵은 테두리가 쳐진다.
    걷는 화면이 아직 없는 구역(냇가, 숲, 바닷가)은 이 화면에서 이웃을 바라보고 흔적을 찾는다:
    이웃에 마우스를 가만히 올려 두면 바라보는 것이고, 옅은 고리(흔적)를 누르면 찾은 것이다. */
 (function () {
@@ -25,11 +26,17 @@
     if (!ray.ray.intersectPlane(pln, hit)) return null;
     const k = H.atK(hit.x, hit.z); return GD.S.z[GD.S.zone].tiles[k] !== undefined ? k : null;
   }
+  // 마우스가 올라간 칸에 테두리를 친다. 칸을 바꾸는 중이면 속을 고른 땅의 빛깔로 옅게 칠하고, 바꿀 수 없는 칸은 붉게 한다.
+  function mark(k) {
+    TD.hover = k; if (!k) { W3.showHover(null); return; }
+    const z = GD.zone(GD.S.zone), cur = GD.S.z[GD.S.zone].tiles[k], tl = TD.tool, paint = !!tl && tl.t === 'tile';
+    W3.showHover(k, !(paint && z.tile[cur] && z.tile[cur].fixed), paint && cur !== tl.id ? GD.vis.swatch(tl.id) : null);
+  }
   function use(key) {
     if (!TD.tool) return;
     const res = SIM.apply(GD.S.zone, key, TD.tool);
     if (res.msg) GD.emit('toast', { msg: res.msg, sub: res.sub });
-    if (res.ok) { if (GD.audio) GD.audio.tick(); GD.emit('ui'); }
+    if (res.ok) { if (GD.audio) GD.audio.tick(); GD.emit('ui'); if (TD.hover === key) mark(key); }
   }
   function traceAt() {            // 누른 자리 가까이에 흔적이 있는가
     const Z = GD.S.z[GD.S.zone]; let best = -1, bd = .3;
@@ -40,9 +47,9 @@
     const cv = W3.canvas;
     cv.addEventListener('pointermove', e => {
       TD.mouse = { x: e.clientX, y: e.clientY };
-      if (!active()) { W3.showHover(null); TD.hover = null; return; }
+      if (!active()) { mark(null); return; }
       if (rotDrag) { TD.az -= e.movementX * .006; return; }
-      const k = cellAt(e); TD.hover = k; W3.showHover(k);
+      const k = cellAt(e); mark(k);
       if (k && (e.buttons & 1) && TD.tool && (TD.tool.t === 'tile' || TD.tool.t === 'small') && k !== lastKey) { lastKey = k; use(k); }
     });
     cv.addEventListener('pointerdown', e => {
@@ -53,13 +60,15 @@
       lastKey = k; use(k);
     });
     window.addEventListener('pointerup', () => { rotDrag = false; lastKey = null; });
-    cv.addEventListener('pointerleave', () => { W3.showHover(null); TD.hover = null; TD.mouse = null; });
+    cv.addEventListener('pointerleave', () => { mark(null); TD.mouse = null; });
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => { if (!active()) return; e.preventDefault(); TD.zoom = U.clamp(TD.zoom * (e.deltaY > 0 ? 1.08 : .93), .45, 1.5); }, { passive: false });
   };
 
   // 한 장면: 카메라 돌리기와, 판 위에서 바라보기
   TD.update = function (dt) {
+    const want = GD.view.mode === 'tend' && TD.tool && TD.tool.t === 'tile' ? TD.tool.id : null;     // 고른 땅과 같은 종류인 칸들을 표시한다
+    if (want !== W3.markId) W3.markType(want);
     if (!active()) { if (TD.obs) { TD.obs = 0; TD.obsSp = null; GD.emit('obs'); } return; }
     const keys = GD.walk.keys;
     if (keys.KeyQ || keys.ArrowLeft) TD.az += dt * 1.1; if (keys.KeyE || keys.ArrowRight) TD.az -= dt * 1.1;
