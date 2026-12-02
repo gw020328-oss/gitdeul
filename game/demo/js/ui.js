@@ -233,8 +233,9 @@
     $('bSit').innerHTML = ic('eye') + (GD.walk.sit ? '일어서기<kbd>C</kbd>' : '앉기<kbd>C</kbd>');
     $('bSit').title = '앉아서 바라보면 시간이 빨리 가요';
     // 화면 아래 안내. 쌍안경(F)은 늘 보이는 줄에 둔다. 쌍안경을 들었거나 탐조대 안, 길 위이면 둘째 줄로 알려 준다.
-    const WK = GD.walk, st = WK.binoc ? '쌍안경으로 보는 중 · F 내리기 · 멀리 있는 이웃도 가만히 바라보면 도감에 적혀요' : WK.hide ? '탐조대 안 · 이웃이 알아채지 않아요 · 멀리까지 바라볼 수 있어요' : WK.path ? '길 위 · 이웃이 덜 놀라요' : '';
-    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : '');
+    const WK = GD.walk, L = GD.photo.cur(), st = WK.cam ? '사진기 · 누르거나 Space 찍기 · ' + (GD.photo.owned().length > 1 ? '휠 렌즈 · ' : '') + 'V 내리기' : WK.binoc ? '쌍안경으로 보는 중 · F 내리기 · 멀리 있는 이웃도 가만히 바라보면 도감에 적혀요' : WK.hide ? '탐조대 안 · 이웃이 알아채지 않아요 · 멀리까지 바라볼 수 있어요' : WK.path ? '길 위 · 이웃이 덜 놀라요' : '';
+    $('vfl').textContent = L.name + ' · ' + L.zoom + '배';
+    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · V 사진기 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · P 사진첩 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : '');
   }
   UI.refresh = function () {
     if (!S() || !S().today) return;
@@ -276,6 +277,8 @@
   GD.on('toast', o => UI.toast(o.msg, o.sub, o.ms));
   GD.on('ui', UI.dirty); GD.on('land', UI.dirty); GD.on('zone', UI.dirty); GD.on('look', UI.dirty); GD.on('sit', UI.dirty); GD.on('walkstate', UI.dirty);
   GD.on('binoc', on => { document.body.classList.toggle('binoc', !!on); UI.dirty(); });
+  GD.on('cam', on => { document.body.classList.toggle('cam', !!on); UI.dirty(); });
+  GD.on('lens', UI.dirty);
   GD.on('spooked', sp => UI.toast('너무 가까이 갔어요', U.josa(GD.SP[sp].name, '이/가') + ' 놀라 물러났어요. 오늘은 편안함이 깎여요. 천천히 다가가세요.'));
   GD.on('trace', o => {
     const sp = GD.SP[o.sp], what = GD.TRACE[o.trace.what] || '흔적';
@@ -325,11 +328,13 @@
   });
 
   /* ================= 도감 ================= */
-  let dexZone = null, dexSp = null;
+  let dexZone = null, dexSp = null, dexView = 'dex';
+  const viewTabs = () => '<div class="vtab"><span data-v="dex"' + (dexView === 'dex' ? ' class="on"' : '') + '>' + ic('book') + '도감</span><span data-v="album"' + (dexView === 'album' ? ' class="on"' : '') + '>' + ic('cam') + '사진첩</span></div>';
   function dexHtml() {
+    if (dexView === 'album') return albumHtml();
     const s = S(); dexZone = dexZone || s.zone; const z = GD.zone(dexZone), Z = s.z[dexZone];
     const total = GD.ALLSP.reduce((a, sp) => a + (s.rec[sp.id] || 0), 0);
-    let h = '<div class="dex-count">적은 기록 ' + total + ' / ' + GD.ALLSP.length * 3 + '</div><div class="ztab">' + GD.ZONES.map(o => '<span class="z-' + o.id + (o.id === dexZone ? ' on' : '') + (s.z[o.id] && s.z[o.id].open ? '' : ' lock') + '" data-z="' + o.id + '">' + ic(ZICON[o.id] || 'hex') + o.name + '</span>').join('') + '</div><div class="dex"><div class="list">';
+    let h = viewTabs() + '<div class="dex-count">적은 기록 ' + total + ' / ' + GD.ALLSP.length * 3 + '</div><div class="ztab">' + GD.ZONES.map(o => '<span class="z-' + o.id + (o.id === dexZone ? ' on' : '') + (s.z[o.id] && s.z[o.id].open ? '' : ' lock') + '" data-z="' + o.id + '">' + ic(ZICON[o.id] || 'hex') + o.name + '</span>').join('') + '</div><div class="dex"><div class="list">';
     z.species.forEach(sp => {
       const k = s.rec[sp.id] || 0, st = SIM.stage(sp.id), hw = Z ? hereWord(Z, sp.id) : null;
       h += '<div class="drow' + (k || s.met[sp.id] ? ' seen' : '') + (hw === HERE ? ' here' : '') + (dexSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><span class="stgs">' + [1, 2, 3].map(i => stg(i, stgState(sp.id, i), true)).join('') + '</span><span class="nm" title="' + GD.TIER[sp.tier] + (st ? ' · ' + GD.STG[st] : ' · 아직 못 만남') + '">' + esc(sp.name) + tierMark(sp) + '</span>' + hereTag(hw) + '</div>';
@@ -340,7 +345,7 @@
     else {
       const k = s.rec[sp.id] || 0, info = s.recInfo[sp.id] || [], nm = s.names[sp.id];
       // 왼쪽 단: 표지(이름, 학명, 발길, 표지 도장, 판단의 근거, 깃든 자리)
-      h += '<div class="dcard"><div class="cover"><h2>' + esc(sp.name) + '</h2>' + (sp.sci ? '<i class="sci">' + esc(sp.sci) + '</i>' : '') + '<p class="tierline">' + GD.TIER[sp.tier] + ' · ' + GD.TIER_LINE[sp.tier] + '</p>';
+      h += '<div class="dcard"><div class="cover">' + photoCover(sp.id) + '<h2>' + esc(sp.name) + '</h2>' + (sp.sci ? '<i class="sci">' + esc(sp.sci) + '</i>' : '') + '<p class="tierline">' + GD.TIER[sp.tier] + ' · ' + GD.TIER_LINE[sp.tier] + '</p>';
       h += '<div class="stamps">' + sp.badges.map(b => '<span class="stamp' + (sp.badgesChecked ? '' : ' q') + '">' + esc(b) + '</span>').join('') + '</div>' + (sp.badges.length && !sp.badgesChecked ? '<small class="in">표지는 확인 중이에요</small>' : '');
       h += FMon() && window.GD_FM.has(sp.id) && sp.zone === 'field'
         ? '<p class="basis-line"' + (sp.id === 'crane' ? ' title="잠잘 물가가 필요하다는 것은 문헌, 얼마나 깎는지는 게임 규칙이에요."' : '') + '>올 ' + comeBasis(sp.id) + '<br>머묾 ' + tag('model') + tag('literature') + '</p>'
@@ -372,15 +377,67 @@
     }
     return h + '</div></div>';
   }
-  UI.dex = function () {
+  UI.dex = function (view) {
     if (open) return;
+    dexView = view === 'album' ? 'album' : 'dex';      // B 는 도감, P 는 사진첩으로 연다. 창 안에서는 위의 탭으로 오간다
     UI.modal((S().park || '깃들 보호구역') + ' 도감' + (S().keeper ? ' · 지킴이 ' + S().keeper : ''), dexHtml(), [['닫기']], { wide: true });
     $('mb').onclick = e => {
-      const zt = e.target.closest('[data-z]'), r = e.target.closest('.drow');
-      if (zt) { dexZone = zt.dataset.z; dexSp = null; } else if (r) dexSp = r.dataset.sp; else return;
-      $('mb').innerHTML = dexHtml();
+      const zt = e.target.closest('[data-z]'), r = e.target.closest('.drow'), vt = e.target.closest('[data-v]'), buy = e.target.closest('[data-buy]'), ln = e.target.closest('[data-lens]'), ac = e.target.closest('[data-asp]');
+      if (vt) dexView = vt.dataset.v;
+      else if (zt) { dexZone = zt.dataset.z; dexSp = null; } else if (r) dexSp = r.dataset.sp;
+      else if (buy) { const o = GD.photo.buy(buy.dataset.buy); if (o.msg) UI.toast(o.msg, o.sub); }
+      else if (ln) GD.photo.use(ln.dataset.lens);
+      else if (ac) { dexSp = ac.dataset.asp; dexView = 'dex'; }
+      else return;
+      $('mb').innerHTML = dexHtml(); UI.dirty();
     };
   };
+
+  /* ================= 관찰 사진 =================
+     결과 카드(찍은 바로 뒤), 사진첩(도감 창의 둘째 탭), 도감 표지. 규칙은 photo.js 에 있다. */
+  const starRow = (n, sm) => '<span class="stars' + (sm ? ' sm' : '') + '" title="별 ' + n + ' / 3">' + [0, 1, 2].map(i => ic('star', i < n ? 'on' : 'off')).join('') + '</span>';
+  const when = r => r.y + '해째 ' + r.d + '일째';
+  const sceneName = (spId, k) => { const sc = GD.photo.scenes(spId)[k - 1]; return sc ? sc.name : ''; };
+  function photoCover(spId) {
+    const c = GD.photo.cover(spId); if (!c) return '';
+    const src = GD.photo.img(c.id);
+    return '<figure class="pcover">' + (src ? '<img src="' + src + '" alt="">' : '<i class="noimg">' + ic('cam') + '</i>') + '<figcaption>' + starRow(c.st, true) + (c.sc ? '<span>' + esc(sceneName(spId, c.sc)) + '</span>' : '') + '<span class="w">' + when(c) + '</span></figcaption></figure>';
+  }
+  function albumHtml() {
+    const s = S(), P = GD.photo; dexZone = dexZone || s.zone; const z = GD.zone(dexZone), Z = s.z[dexZone];
+    let h = viewTabs() + '<div class="dex-count">찍은 장면 ' + P.count() + ' / ' + P.total() + '</div>';
+    // 렌즈: 가진 것은 눌러서 끼우고, 없는 것은 돈으로 산다
+    h += '<div class="lensbar"><span class="k">' + ic('cam') + '렌즈</span>' + CFG.photo.lenses.map(l => {
+      const has = P.has(l.id), cur = P.cur().id === l.id;
+      return '<span class="lens' + (cur ? ' on' : '') + (has ? '' : ' no') + '"><b>' + esc(l.name) + '</b><i>' + l.zoom + '배</i>' + (has ? (cur ? '<em>끼움</em>' : '<button data-lens="' + l.id + '">끼우기</button>') : '<button data-buy="' + l.id + '"' + (s.money < l.cost ? ' class="poor" title="돈이 모자라요"' : '') + '>' + ic('coin') + l.cost + ' 사기</button>') + '</span>';
+    }).join('') + '</div>';
+    h += '<div class="ztab">' + GD.ZONES.map(o => '<span class="z-' + o.id + (o.id === dexZone ? ' on' : '') + (s.z[o.id] && s.z[o.id].open ? '' : ' lock') + '" data-z="' + o.id + '">' + ic(ZICON[o.id] || 'hex') + o.name + '</span>').join('') + '</div><div class="album">';
+    z.species.forEach(sp => {
+      const al = s.photo.alb[sp.id] || {}, st = SIM.stage(sp.id), met = st > 0 || s.met[sp.id], cov = P.cover(sp.id);
+      h += '<div class="acard' + (met ? '' : ' unmet') + '" data-asp="' + sp.id + '" title="눌러서 도감 보기"><h4>' + esc(sp.name) + tierMark(sp) + (cov ? starRow(cov.st, true) : '') + '</h4><div class="aslots' + (al[0] ? ' four' : '') + '">';
+      // 장면 없는 사진은 그 종의 가장 좋은 사진일 때만 남아 있다(표지). 그때만 넷째 칸으로 보인다
+      for (const k of al[0] ? [1, 2, 3, 0] : [1, 2, 3]) {
+        if (!k) { const r = al[0], src = P.img(r.id); h += '<div class="aslot on cov" title="장면 없는 사진 · ' + when(r) + '"><i class="ph">' + (src ? '<img src="' + src + '" alt="">' : ic('cam')) + '</i><span>그 밖</span>' + starRow(r.st, true) + '</div>'; continue; }
+        const r = al[k], src = r && P.img(r.id), state = r ? 'on' : st >= k ? 'due' : 'off';
+        h += '<div class="aslot ' + state + (cov && r && cov.id === r.id ? ' cov' : '') + '" title="' + GD.STG[k] + ' · ' + esc(sceneName(sp.id, k)) + (r ? ' · ' + when(r) : state === 'due' ? ' · 지금 찍을 수 있어요' : '') + '"><i class="ph">' + (src ? '<img src="' + src + '" alt="">' : r ? ic('cam') : '') + '</i><span>' + stg(k, r ? 'done' : state, true) + esc(sceneName(sp.id, k)) + '</span>' + (r ? starRow(r.st, true) : '') + '</div>';
+      }
+      h += '</div></div>';
+    });
+    h += '</div>' + fold('albumkey', '사진과 별', '<p>V로 사진기를 들고, 누르거나 Space로 찍어요. 별은 셋이에요. 알맞은 거리, 몸 전체가 담긴 구도, 그 단계에서만 보이는 몸짓.</p><p>이웃이 나를 알아채면 몸짓 별이 붙지 않아요. 놀라 달아나면 사진을 망쳐요. 종마다 가장 좋은 한 장이 도감 표지가 돼요.</p>', 'dexkey');
+    return h;
+  }
+  let shotT = 0;
+  GD.on('photo', o => {
+    const box = $('shot'); clearTimeout(shotT);
+    if (o.none) { box.classList.remove('on'); UI.toast('찍힌 이웃이 없어요', '이웃을 틀 안에 두고 찍어요.', 2600); return; }
+    const sp = GD.SP[o.sp], k = o.kept;
+    let line = o.ruined ? o.tip : !o.st ? (o.tip || '흐린 사진이에요') + '.' : k ? (k.first ? '사진첩에 넣었어요. 도감 표지가 됐어요.' : k.cover ? '도감 표지가 바뀌었어요.' : '사진첩에 넣었어요.') : '더 좋은 사진이 이미 있어요.';
+    if (!o.ruined && o.st && o.st < 3 && o.tip) line = o.tip + '. ' + line;
+    box.innerHTML = '<img src="' + o.big + '" alt=""><div class="cap"><b>' + esc(sp.name) + '</b>' + (o.scene ? '<span class="scn">' + stg(o.scene.stage, 'done', true) + esc(o.scene.name) + '</span>' : '') + starRow(o.ruined ? 0 : o.st) + '</div><small>' + esc(line) + '</small>';
+    box.classList.add('on'); box.onclick = () => box.classList.remove('on');
+    const fr = document.querySelector('#vf .fr'); if (fr) { fr.classList.remove('flash'); void fr.offsetWidth; fr.classList.add('flash'); }
+    shotT = setTimeout(() => box.classList.remove('on'), 5200);
+  });
 
   /* ================= 지도 ================= */
   function mapSvg() {
@@ -464,6 +521,10 @@
       else if (e.code === 'KeyZ') UI.sleep(false);
       else if (e.code === 'KeyC' && GD.view.mode === 'walk') GD.walk.setSit(!GD.walk.sit);
       else if (e.code === 'KeyF' && GD.view.mode === 'walk') GD.walk.setBinoc(!GD.walk.binoc);
+      else if (e.code === 'KeyV' && GD.view.mode === 'walk') GD.walk.setCam(!GD.walk.cam);
+      else if (e.code === 'Space' && GD.view.mode === 'walk' && GD.walk.cam) { e.preventDefault(); GD.photo.shoot(); }
+      else if (/^Digit[1-3]$/.test(e.code) && GD.walk.cam) { const l = CFG.photo.lenses[+e.code.slice(5) - 1]; if (l && !GD.photo.use(l.id)) UI.toast(U.josa(l.name, '은/는') + ' 아직 없어요', '사진첩(P)에서 살 수 있어요.'); }
+      else if (e.code === 'KeyP') UI.dex('album');
       else if (e.code === 'KeyN') { const s = S(); s.settings.sound = !s.settings.sound; if (GD.audio) GD.audio.setMute(!s.settings.sound); UI.toast(s.settings.sound ? '소리를 켰어요' : '소리를 껐어요'); }
     });
   };

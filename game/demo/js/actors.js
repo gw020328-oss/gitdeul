@@ -57,6 +57,14 @@
     crane: [2, 3, 3], stork: [1, 1, 3], swan: [2, 2, 3], wfgoose: [3, 4, 6], beangoose: [2, 3, 4], mallard: [2, 3, 4], kestrel: [1, 1, 1],
     fish: [3, 4, 6], crab: [2, 3, 5], plant: [3, 5, 8], mammal: [1, 1, 2], bird: [1, 2, 3]
   };
+  A.MOVE = MOVE; A.KIND_MOVE = KIND_MOVE; A.COUNT = COUNT;      // 관찰 사진(photo.js)이 장면을 정할 때 읽는다
+  /* 단계에 매인 몸짓 (12월 2일, 관찰 사진). 관찰 사진의 장면표(config.js 의 photo.scenes)에서 어떤 몸짓이 머묾이나 깃듦의 장면이면,
+     그 단계에 다다른 이웃만 그 몸짓을 한다. 장면표에 없는 몸짓은 전처럼 모든 단계에서 한다. 예: 황새는 머묾부터 걸으며 사냥하고, 큰고니는 머묾부터 고개를 물에 묻는다.
+     들름에서는 고개를 들고 살피는 일(scan)이 잦고, 머물면 줄어든다(흑두루미 2015년 연구: 방해가 많은 곳에서 경계 24.4%, 적은 곳 20.3%). */
+  const gates = {};
+  const gate = (a, t) => { const k = a.sp + ':' + t; if (gates[k] === undefined) { const sc = GD.photo ? GD.photo.scenes(a.sp).find(o => o.t === t) : null; gates[k] = sc ? sc.stage : 0; } return gates[k]; };
+  const may = (a, t) => a.stage >= gate(a, t);
+  const scanP = a => a.stage === 1 ? 1 : .35;           // 쉬는 틈에 고개를 들고 살필 확률. 들름은 늘, 머묾부터는 가끔
   const isWater = (x, z, depth) => W3.inZone(x, z) && W3.sample(x, z) < WL - (depth || .035);
   const isLand = (x, z, wade) => { if (!W3.inZone(x, z) || W3.sample(x, z) < WL - (wade || .02)) return false; const t = W3.tileAt(x, z); return t !== 'house' && t !== 'greenhouse' && t !== 'pavilion'; };
 
@@ -213,11 +221,12 @@
       if (a.t <= 0) {
         if (a.state === 'feed') {
           if (a.stage === 3 && a.sp === 'crane' && Math.random() < .35) { a.state = 'dance'; a.t = 4; }
-          else if (Math.random() < .5) { a.state = 'look'; a.t = (a.stage === 1 ? 2.5 : 1.5) + Math.random() * 2.5; }
+          else if (Math.random() < .5 || !may(a, 'stroll')) { a.state = Math.random() < scanP(a) ? 'scan' : 'look'; a.t = (a.stage === 1 ? 2.5 : 1.5) + Math.random() * 2.5; }     // 들름에서는 고개를 들고 살핀다(번갈아 경계)
           else { a.state = 'stroll'; a.t = 7; const ang = Math.random() * 6.283, rr = .25 + Math.random() * .45; a.tx = a.home.x + Math.cos(ang) * rr; a.tz = a.home.z + Math.sin(ang) * rr; }
         } else { a.state = 'feed'; a.t = (a.stage === 1 ? 3 : 5) + Math.random() * 6; }
       }
       if (a.state === 'feed') wantFeed = .9 + .1 * Math.sin(a.clock * 4.6);
+      if (a.state === 'scan') wantAlert = .85;
       if (a.state === 'dance') { wantAlert = .5 + .5 * Math.sin(a.clock * 5); a.alt = Math.abs(Math.sin(a.clock * 4.2)) * .05; a.yaw += dt * 1.4 * (a.i % 2 ? 1 : -1); }
       if (a.state === 'stroll') { const ex = a.tx - a.x, ez = a.tz - a.z, l = Math.hypot(ex, ez); if (l < .05) { a.state = 'feed'; a.t = 5 + Math.random() * 5; } else { move = [ex / l, ez / l]; speed = .15; } }
     }
@@ -238,14 +247,15 @@
     if (d < rA) { a.state = 'alert'; wantAlert = 1; if (d < rB) { move = [dx / (d || 1), dz / (d || 1)]; speed = .1; spook(a); } a.t = 2; }
     else {
       if (a.state === 'alert') { a.state = 'float'; a.t = 1.5; }
-      if (a.t <= 0) { if (a.state === 'dip') { a.state = 'float'; a.t = 5 + Math.random() * 6; const ang = Math.random() * 6.283, rr = .1 + Math.random() * .3; a.tx = a.home.x + Math.cos(ang) * rr; a.tz = a.home.z + Math.sin(ang) * rr; } else { a.state = 'dip'; a.t = 2.5 + Math.random() * 2.5; } }
+      if (a.t <= 0) { if (a.state === 'dip' || a.state === 'rest' || !may(a, 'feed')) { a.state = Math.random() < scanP(a) * .5 ? 'scan' : !a.meshy && may(a, 'rest') && gate(a, 'rest') && Math.random() < .35 ? 'rest' : 'float'; a.t = 5 + Math.random() * 6; const ang = Math.random() * 6.283, rr = .1 + Math.random() * .3; a.tx = a.home.x + Math.cos(ang) * rr; a.tz = a.home.z + Math.sin(ang) * rr; } else { a.state = 'dip'; a.t = 2.5 + Math.random() * 2.5; } }
       if (a.state === 'dip') wantFeed = .92 + .08 * Math.sin(a.clock * 3.1);
-      if (a.state !== 'dip') { const ex = a.tx - a.x, ez = a.tz - a.z, l = Math.hypot(ex, ez); if (l > .04) { move = [ex / l, ez / l]; speed = .035; } }
+      if (a.state === 'scan') wantAlert = .8;
+      if (a.state !== 'dip' && a.state !== 'rest') { const ex = a.tx - a.x, ez = a.tz - a.z, l = Math.hypot(ex, ez); if (l > .04) { move = [ex / l, ez / l]; speed = .035; } }
     }
     let moving = false; if (move) moving = step(a, move[0], move[1], speed, dt, (a.h || .15) * .8, 1.2);
     a.wf += (wantFeed - a.wf) * Math.min(1, dt * 1.4); a.wa += (wantAlert - a.wa) * Math.min(1, dt * 2.5);
     if (a.meshy) { const f = a.wf * (1 - a.wa), inf = a.obj.morphTargetInfluences; inf[1] = a.wa; if (inf.length > 4) { const t = q => Math.max(0, 1 - Math.abs(f - q) * 4); inf[0] = Math.max(0, 4 * f - 3); inf[3] = t(.25); inf[2] = t(.5); inf[4] = t(.75); } else { inf[0] = Math.max(0, 2 * f - 1); if (inf.length > 2) inf[2] = f < .5 ? 2 * f : 2 * (1 - f); } }
-    else a.mode = wantAlert > .5 ? 'alert' : wantFeed ? 'feed' : moving ? 'move' : 'idle';
+    else a.mode = wantAlert > .5 ? 'alert' : wantFeed ? 'feed' : a.state === 'rest' ? 'rest' : moving ? 'move' : 'idle';
   }
   function updGround(a, dt, P) {          // 기러기, 짐승, 게: 먹고, 살피고, 조금씩 옮겨 다닌다
     const Wk = CFG.walk, dx = a.x - P.x, dz = a.z - P.z, d = near(P) ? Math.hypot(dx, dz) / (a.wary * (P.k || 1)) : 99, quiet = P.still > 4;
@@ -256,14 +266,14 @@
     else {
       if (a.state === 'alert' || a.state === 'away') { a.state = 'idle'; a.t = 1.5; }
       if (a.t <= 0) {
-        if (a.state === 'feed') { if (Math.random() < .5) { a.state = 'idle'; a.t = (a.stage === 1 ? 2.5 : 1.2) + Math.random() * 2; } else { a.state = 'stroll'; a.t = 6; const ang = Math.random() * 6.283, rr = .15 + Math.random() * .4; a.tx = a.home.x + Math.cos(ang) * rr; a.tz = a.home.z + Math.sin(ang) * rr; } }
+        if (a.state === 'feed') { if (Math.random() < .5) { a.state = Math.random() < scanP(a) ? 'scan' : 'idle'; a.t = (a.stage === 1 ? 2.5 : 1.2) + Math.random() * 2; } else { a.state = 'stroll'; a.t = 6; const ang = Math.random() * 6.283, rr = .15 + Math.random() * .4; a.tx = a.home.x + Math.cos(ang) * rr; a.tz = a.home.z + Math.sin(ang) * rr; } }
         else if (a.state === 'rest') { a.state = 'feed'; a.t = 4 + Math.random() * 5; }
         else { a.state = a.stage >= 2 && Math.random() < .3 ? 'rest' : 'feed'; a.t = (a.stage === 1 ? 3 : 5) + Math.random() * 5; }
       }
       if (a.state === 'stroll') { const ex = a.tx - a.x, ez = a.tz - a.z, l = Math.hypot(ex, ez); if (l < .04) { a.state = 'feed'; a.t = 4 + Math.random() * 4; } else { move = [ex / l, ez / l]; speed = a.kind === 'crab' ? .1 : .13; } }
     }
     let moving = false; if (move) { moving = step(a, move[0], move[1], speed, dt, .08); if (!moving && a.state === 'stroll') { a.state = 'feed'; a.t = 3; } }
-    a.mode = moving ? 'move' : a.state === 'alert' || a.state === 'away' ? 'alert' : a.state === 'feed' ? 'feed' : a.state === 'rest' ? 'rest' : 'idle';
+    a.mode = moving ? 'move' : a.state === 'alert' || a.state === 'away' || a.state === 'scan' ? 'alert' : a.state === 'feed' ? 'feed' : a.state === 'rest' ? 'rest' : 'idle';
   }
   function updSwim(a, dt, P) {            // 물고기: 물속을 천천히 돈다. 뛰어서 다가오면 흩어진다.
     if (P && near(P) && P.fast) { const dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz); if (d < 1.1) { spook(a); a.tx = a.x + dx / (d || 1) * .6; a.tz = a.z + dz / (d || 1) * .6; a.t = 2; } }
@@ -281,7 +291,7 @@
     if (w) a.yaw = faceYaw(a, -Math.sin(a.orb), Math.cos(a.orb));
     a.mode = s === 1 ? 'idle' : 'fly';      // 떠 있을 때는 날갯짓을 한다
   }
-  function updStill(a, dt) { a.mode = a.kind === 'person' ? (Math.sin(a.clock * .4) > .3 ? 'alert' : 'idle') : (a.state === 'rest' ? 'rest' : 'idle'); if (a.t <= 0) { a.t = 6 + Math.random() * 6; a.state = a.state === 'rest' ? 'idle' : 'rest'; } }
+  function updStill(a, dt) { a.mode = a.kind === 'person' ? (Math.sin(a.clock * .4) > .3 ? 'alert' : 'idle') : (a.state === 'rest' ? 'rest' : 'idle'); if (a.t <= 0) { a.t = 6 + Math.random() * 6; a.state = a.state === 'rest' || (a.stage < 2 && a.kind !== 'person') ? 'idle' : 'rest'; } }     // 앉은 이웃은 머묾부터 쉰다
 
   A.update = function (dt, P, t) {
     for (const a of A.list) {

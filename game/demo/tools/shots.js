@@ -6,6 +6,9 @@
    넓은 들 node demo/tools/shots.js shoot <주소> <남길 폴더> --set=open [--snap=mid]
            구역마다 낮에 가꾸는 화면, 판 가장자리에서 바깥, 둘레에서 판, 쌍안경, 탐조대를 찍고(--snap 의 그래픽에서만),
            모든 그래픽에서 가꾸기, 걷기, 가장자리에서 바깥의 한 장 그리는 시간을 잰다. 예전 판에서도 돌아서 전과 뒤를 같은 자리에서 견준다.
+   관찰 사진 node demo/tools/shots.js shoot <주소> <남길 폴더> --set=photo [--q=mid]
+           겨울 들녘에서 찍는 순간, 별이 매겨진 결과, 사진첩, 도감 표지, 렌즈 사기를 화면 그대로(안내 카드까지) 찍고,
+           구역마다 걷는 화면을 사진기를 내린 채와 든 채(망원)로 한 장 그리는 시간을 잰다.
    견주기  node demo/tools/shots.js diff <폴더 A> <폴더 B> <남길 폴더>
 
    - 주소는 미리 띄워 둔 서버의 것이다. 예: http://localhost:8765/demo/index.html
@@ -93,7 +96,7 @@ const PRELUDE = `(() => {
 const HELPER = `(() => {
   const T = window.__gdT = {};
   const CFG = GD.CFG, W3 = GD.w3, A = GD.actors, WK = GD.walk, TD = GD.tend;
-  const css = document.createElement('style'); css.textContent = 'body>*:not(canvas){display:none !important}'; document.head.appendChild(css);
+  const css = document.createElement('style'); css.id = 'gdShotHide'; css.textContent = 'body>*:not(canvas){display:none !important}'; document.head.appendChild(css);
   const step0 = GD.step; GD.step = dt => { __tick(); step0(dt); };
   T.quiet = () => { let n = 40; while (GD.ui.modalOpen() && n--) GD.ui.close(); GD.sim.paused = false; };
   T.run = (sec, dt) => { dt = dt || .05; for (let t = 0; t < sec - 1e-6; t += dt) { GD.step(dt); T.quiet(); } };
@@ -142,6 +145,38 @@ const OPEN_HELPER = `(() => {
     if (on) { const c = document.createElement('style'); c.id = 'gdShotBinoc'; c.textContent = 'body>#binoc{display:block !important}'; document.head.appendChild(c); }
     return true;
   };
+})();`;
+
+// --set=photo 에서 더 쓰는 도우미. 안내 카드를 숨기지 않고 찍는다.
+const PHOTO_HELPER = `(() => {
+  const T = window.__gdT, W3 = GD.w3, WK = GD.walk, A = GD.actors, CFG = GD.CFG;
+  const hideCss = document.getElementById('gdShotHide'); if (hideCss) hideCss.remove();
+  const tutCss = document.createElement('style'); tutCss.textContent = '#dev,#fps,#tut{display:none !important}'; document.head.appendChild(tutCss);
+  const ray = new THREE.Raycaster();
+  const seen = (eye, b) => { const t = new THREE.Vector3(b.x, b.obj.position.y + (b.size || .3) * .5, b.z), d = t.clone().sub(eye), l = d.length(); ray.set(eye, d.normalize()); ray.far = l - .1; return !ray.intersectObjects([W3.OBJ, W3.LAND, W3.FBIG], true).some(h => h.object.renderOrder !== 2 && !h.object.isInstancedMesh); };
+  // 그 종의 무리를 거리 dist 에서 겨눈다. 가리는 것이 없는 쪽을 찾는다
+  T.aim = (sp, dist) => {
+    const ms = A.list.filter(a => a.sp === sp && !a.gone); if (!ms.length) return false;
+    const cx = ms.reduce((s, a) => s + a.x, 0) / ms.length, cz = ms.reduce((s, a) => s + a.z, 0) / ms.length;
+    GD.setMode('walk', true);
+    const a0 = ms[0], f = a0.meshy ? [Math.cos(a0.yaw), -Math.sin(a0.yaw)] : [Math.sin(a0.yaw), Math.cos(a0.yaw)], front = Math.atan2(f[0], f[1]) + .9;     // 앞에서 비스듬히부터 찾는다
+    for (let k = 0; k < 48; k++) {
+      const ang = front + (k % 16) * .392 * (k % 2 ? 1 : -1) / 2 + (k >= 16 ? .2 : 0), d = dist * (k >= 32 ? .8 : 1), x = cx + Math.sin(ang) * d, z = cz + Math.cos(ang) * d;
+      if (!WK.canStand(x, z) || !WK.clear(x, z)) continue;
+      WK.pos.x = x; WK.pos.z = z; WK.eyeY = Math.max(W3.sample(x, z), GD.vis.WL) + CFG.walk.eye;
+      const eye = new THREE.Vector3(x, WK.eyeY, z); if (!ms.every(a => seen(eye, a))) continue;
+      WK.yaw = Math.atan2(x - cx, z - cz); WK.pitch = Math.atan2(ms[0].obj.position.y + (ms[0].size || .4) * .4 - WK.eyeY, d);
+      GD.step(0); return true;
+    }
+    return false;
+  };
+  // 멀리 떨어져 가만히 서서 이웃들을 진정시킨다(놀람이 다음 장면으로 이어지지 않게)
+  T.away = () => { GD.setMode('walk', true); WK.setCam(false); const r = W3.zoneR + 3; for (let k = 0; k < 12; k++) { const x = Math.cos(k * .52) * r, z = Math.sin(k * .52) * r; if (WK.canStand(x, z) && WK.clear(x, z)) { WK.pos.x = x; WK.pos.z = z; break; } } T.run(4.5); };
+  T.clean = () => { document.getElementById('notes').innerHTML = ''; document.getElementById('shot').classList.remove('on'); return 1; };      // 앞 장면의 알림과 결과 카드를 치운다
+  T.stage = (sp, st) => { GD.S.met[sp] = true; GD.S.comfort[sp] = st === 3 ? 100 : st === 2 ? 60 : 10; };
+  T.place = (sp, tile) => { const Z = GD.S.z[GD.S.zone]; const ks = Object.keys(Z.tiles).filter(k => Z.tiles[k] === tile).sort((p, q) => { const a = GD.hex.centerK(p), b = GD.hex.centerK(q); return Math.hypot(b[0], b[1]) - Math.hypot(a[0], a[1]); }); if (!ks.length) return false; Z.here[sp] = { cell: ks[0] }; return true; };
+  T.sync = () => { A.sync(); T.run(1.5); };
+  T.shot = () => { GD.photo.cool = 0; GD.photo.shoot(); GD.step(.016); return GD.photo.last ? { sp: GD.photo.last.sp, st: GD.photo.last.st, scene: GD.photo.last.scene && GD.photo.last.scene.name, tip: GD.photo.last.tip, kept: GD.photo.last.kept, fill: GD.photo.last.fill && +GD.photo.last.fill.toFixed(2), ruined: !!GD.photo.last.ruined, none: !!GD.photo.last.none } : null; };
 })();`;
 
 function launch(size) {
@@ -199,6 +234,63 @@ async function shoot(url, out, opt) {
       await ev('GD.actors.ready().then(() => 1)', true);
       await ev(HELPER); await ev('__gdT.quiet(); GD.dev.openAll(); 1');
       const gpu = await ev('(() => { if (GD.w3.gpu) return "WebGPURenderer: " + GD.w3.backend; const g = GD.w3.R.getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?"; })()');
+      if (opt.set === 'photo') {       // 관찰 사진: 겨울 들녘에서 장면 다섯을 찍고, 구역마다 사진기를 든 채로 빠르기를 잰다
+        await ev(PHOTO_HELPER);
+        const pre = q + '_', results = [];
+        await ev('__gdT.zone("field"); __gdT.time(.36); GD.S.money += 300; 1');
+        // 1 렌즈 사기: 사진첩을 열고 망원 렌즈를 산다
+        await ev('__gdT.clean(); GD.ui.dex("album"); 1'); await snap(pre + '5렌즈_사기_전');
+        await ev('document.querySelector("[data-buy=tele]").click(); 1'); await ev('__gdT.run(.6); 1'); await snap(pre + '5렌즈_산_뒤');
+        await ev('__gdT.quiet(); 1');
+        // 2 두루미를 깃듦으로 올리고 무논에 둔다. 한 마리가 춤추게 하고 망원으로 겨눈다
+        await ev('__gdT.stage("crane", 3); __gdT.place("crane", "paddy"); __gdT.sync(); __gdT.away(); 1');
+        const ok = await ev('__gdT.aim("crane", 3.2)');
+        await ev('GD.walk.setCam(true); __gdT.run(1.2); GD.actors.list.filter(a => a.sp === "crane" && !a.gone).forEach((a, i) => { if (i === 0) { a.state = "dance"; a.t = 6; } }); __gdT.run(.6); __gdT.aim("crane", 3.2); GD.walk.setCam(true); for (let i = 0; i < 30; i++) GD.step(.03); 1');
+        await ev('__gdT.clean()'); await snap(pre + '1찍는_순간');
+        // 춤추는 두루미는 돌아서기도 한다. 몸이 이쪽을 볼 때를 기다려 다시 찍는다(사람이 하는 일과 같다). 여러 번 찍어도 좋은 것만 남는다
+        let best = null; for (let n = 0; n < 14; n++) { const r = await ev('__gdT.shot()'); best = !best || (r && r.st > best.st) ? r : best; if (r && r.st === 3) break; await ev('GD.actors.list.filter(a => a.sp === "crane" && !a.gone).forEach((a, i) => { if (i === 0 && a.state !== "dance") { a.state = "dance"; a.t = 6; } }); __gdT.run(.35); 1'); }
+        results.push(Object.assign({ what: '두루미 깃듦, 망원, 3.2 (몸이 이쪽을 볼 때까지 다시 찍음)', aimed: ok }, best));
+        await ev('__gdT.run(.4); 1'); await snap(pre + '2별_결과');
+        await ev('GD.photo.use("base"); __gdT.aim("crane", 3.2); GD.walk.setCam(true); for (let i = 0; i < 40; i++) GD.step(.03); 1');
+        results.push(Object.assign({ what: '두루미 깃듦, 기본 렌즈, 3.2' }, await ev('__gdT.shot()')));
+        // 3 황새를 들름으로 두고 기본 렌즈로 다가간다. 알아챌 거리 안이면 경계하고, 더 다가가면 물러난다
+        await ev('__gdT.stage("stork", 1); __gdT.place("stork", "paddy"); delete GD.S.z.field.here.crane; __gdT.sync(); __gdT.away(); 1');
+        await ev('__gdT.aim("stork", 3.0); GD.walk.setCam(true); for (let i = 0; i < 40; i++) GD.step(.03); 1');
+        results.push(Object.assign({ what: '황새 들름, 기본 렌즈, 3.0 (알아채지 않는 거리)' }, await ev('__gdT.shot()')));
+        await ev('__gdT.aim("stork", 1.6); GD.walk.setCam(true); for (let i = 0; i < 20; i++) { GD.walk.stillT = 0; GD.step(.03); } 1');
+        results.push(Object.assign({ what: '황새 들름, 1.6 (알아챔)' }, await ev('__gdT.shot()')));
+        await ev('__gdT.run(.3); document.getElementById("notes").innerHTML = ""; 1'); await snap(pre + '6가까이_경계');
+        await ev('__gdT.aim("stork", 0.95); GD.walk.setCam(true); for (let i = 0; i < 12; i++) { GD.walk.stillT = 0; GD.step(.03); } 1');
+        results.push(Object.assign({ what: '황새 들름, 0.95 (물러남)' }, await ev('__gdT.shot()')));
+        await ev('__gdT.run(.3); 1'); await snap(pre + '7너무_가까이');
+        // 3b 들름의 몸짓: 두루미 한 쌍이 번갈아 살피며 먹는다(한 마리는 고개를 들고, 한 마리는 반쯤 숙인다). 쇠기러기는 고개를 든다
+        await ev('__gdT.stage("crane", 1); __gdT.place("crane", "paddy"); delete GD.S.z.field.here.stork; __gdT.sync(); __gdT.away(); GD.photo.use("tele"); 1');
+        await ev('__gdT.aim("crane", 3.0); GD.walk.setCam(true); for (let i = 0; i < 30; i++) GD.step(.03); GD.actors.list.filter(a => a.sp === "crane" && !a.gone).forEach((a, i) => { a.state = i ? "feed" : "scan"; a.t = 8; }); for (let i = 0; i < 50; i++) GD.step(.03); 1');
+        await ev('__gdT.clean()'); await snap(pre + '8들름_번갈아_살피기');
+        results.push(Object.assign({ what: '두루미 들름, 망원, 3.0' }, await ev('__gdT.shot()')));
+        await ev('__gdT.stage("wfgoose", 1); __gdT.place("wfgoose", "grass"); delete GD.S.z.field.here.crane; __gdT.sync(); __gdT.away(); GD.photo.use("tele"); __gdT.aim("wfgoose", 2.6); GD.walk.setCam(true); for (let i = 0; i < 30; i++) GD.step(.03); GD.actors.list.filter(a => a.sp === "wfgoose" && !a.gone).forEach((a, i) => { a.state = i % 2 ? "feed" : "scan"; a.t = 8; }); for (let i = 0; i < 50; i++) GD.step(.03); 1');
+        await ev('__gdT.clean()'); await snap(pre + '9들름_쇠기러기');
+        results.push(Object.assign({ what: '쇠기러기 들름, 망원, 2.6' }, await ev('__gdT.shot()')));
+        // 4 사진첩과 도감 표지
+        await ev('GD.walk.setCam(false); __gdT.run(.3); GD.ui.dex("album"); 1'); await snap(pre + '3사진첩');
+        await ev('__gdT.quiet(); GD.ui.dex("dex"); document.querySelector(".drow[data-sp=crane]").click(); 1'); await snap(pre + '4도감_표지');
+        await ev('__gdT.quiet(); 1');
+        results.push({ what: '저장', photoKB: await ev('Math.round(((localStorage.getItem(GD.CFG.saveKey + "_photos") || "").length) / 1024)'), saveKB: await ev('(GD.state.saveNow(), Math.round(localStorage.getItem(GD.CFG.saveKey).length / 1024))'), album: await ev('JSON.stringify(GD.S.photo)') });
+        report.push({ quality: q, gpu, photo: results });
+        console.log('\n' + q + ' ' + JSON.stringify(results));
+        // 빠르기: 구역마다 낮의 걷는 화면, 사진기를 내린 채와 든 채(망원)
+        for (const z of zones) {
+          await ev('__gdT.zone("' + z + '"); __gdT.time(.36); 1');
+          const ms = {};
+          for (const [k, cam] of [['walk', 0], ['cam', 1]]) ms[k] = await ev('(async () => { __gdT.walk(); GD.photo.use("tele"); GD.walk.setCam(' + cam + '); for (let i = 0; i < 40; i++) GD.step(.03); await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
+          // 이 구역에서 보이는 이웃 하나를 찍어 본다(장면표가 없는 종은 움직임의 갈래로 장면을 정한다)
+          const zs = await ev('(() => { const out = []; const seen = {}; for (const a of GD.actors.list) { if (a.gone || a.guest || a.intruder || !a.obj.visible || seen[a.sp]) continue; seen[a.sp] = 1; __gdT.away(); if (!__gdT.aim(a.sp, 2.4)) continue; GD.walk.setCam(true); for (let i = 0; i < 30; i++) GD.step(.03); const r = __gdT.shot(); out.push(a.sp + " " + (r ? (r.none ? "없음" : r.sp + " 별" + r.st + (r.scene ? " " + r.scene : "") + (r.tip ? " (" + r.tip + ")" : "")) : "?")); if (out.length >= 3) break; } return out; })()');
+          report.push({ quality: q, zone: z, shots: zs }); console.log(q + ' ' + z + ' ' + zs.join(' / '));
+          await ev('GD.walk.setCam(false); 1');
+          bench.push(q + '\t' + z + '\t' + ms.walk.toFixed(2) + '\t' + ms.cam.toFixed(2));
+        }
+        continue;
+      }
       if (opt.set === 'open') {       // 넓은 들: 판 가장자리에서 바깥, 둘레에서 판, 가꾸는 화면, 탐조대, 쌍안경
         await ev(OPEN_HELPER);
         const snapQ = (opt.snap || 'mid').split(',').indexOf(q) >= 0;
@@ -251,7 +343,7 @@ async function shoot(url, out, opt) {
     c.close(); ch.proc.kill(); try { fs.rmSync(ch.dir, { recursive: true, force: true }); } catch (e) { }
   }
   const bad = logs.filter(l => !l.startsWith('---') && !/favicon/.test(l));
-  if (bench.length) console.log('\n한 장 그리는 시간(ms)\n그래픽\t구역\t가꾸기\t걷기' + (opt.set === 'open' ? '\t가장자리에서 바깥' : '') + '\n' + bench.join('\n'));
+  if (bench.length) console.log('\n한 장 그리는 시간(ms)\n그래픽\t구역\t' + (opt.set === 'photo' ? '걷기\t사진기(망원)' : '가꾸기\t걷기' + (opt.set === 'open' ? '\t가장자리에서 바깥' : '')) + '\n' + bench.join('\n'));
   console.log('\n찍은 곳:', out, '· 콘솔 경고와 오류', bad.length + '건'); bad.slice(0, 30).forEach(l => console.log('  ' + l));
 }
 

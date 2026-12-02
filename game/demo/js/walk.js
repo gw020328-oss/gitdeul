@@ -3,10 +3,11 @@
    마우스 잠금이 안 되는 환경이면, 누르지 않고 움직이기만 해도 시점이 돈다.
    가만히 서서 이웃을 바라보면 도감에 적힌다. 흔적과 폐비닐은 가까이 가면 줍는다. C 로 앉아서 바라보면 시간이 빨리 간다.
    F 로 쌍안경을 든다(다시 누르면 내린다). 든 동안은 아주 느리게 걷고, 멀리 있는 이웃도 바라봐서 도감에 적을 수 있다.
+   V 로 사진기를 든다(photo.js). 끼운 렌즈만큼 당겨 보이고, 망원이면 쌍안경처럼 멀리 있는 이웃도 바라볼 수 있다.
    판 둘레의 들(world3d.js 의 '넓은 들')까지 걸을 수 있다. 길 위에서는 이웃이 덜 놀라고, 탐조대 안에서는 알아채지 않는다. */
 (function () {
   const CFG = GD.CFG, H = GD.hex, V = GD.vis, WL = V.WL, W3 = GD.w3, SIM = GD.sim, Wk = CFG.walk;
-  const WK = GD.walk = { pos: { x: 0, z: 0 }, yaw: 0, pitch: -.04, eyeY: .5, bob: 0, stillT: 0, sit: false, sitK: 0, obs: 0, obsSp: null, lookT: {}, keys: {}, locked: false, freeLook: false, moving: false, fast: false, binoc: false, binK: 0, hide: null, path: false };
+  const WK = GD.walk = { pos: { x: 0, z: 0 }, yaw: 0, pitch: -.04, eyeY: .5, bob: 0, stillT: 0, sit: false, sitK: 0, obs: 0, obsSp: null, lookT: {}, keys: {}, locked: false, freeLook: false, moving: false, fast: false, binoc: false, binK: 0, cam: false, camK: 0, fov: 52, lensF: 52, hide: null, path: false };
   const keys = WK.keys;
   const active = () => GD.view && GD.view.mode === 'walk' && GD.view.tw >= 1 && !GD.ui.modalOpen() && GD.S.started;
 
@@ -32,7 +33,7 @@
   WK.ensure = function () { if (!canStand(WK.pos.x, WK.pos.z)) WK.toSpawn(); else if (!clear(WK.pos.x, WK.pos.z)) { const p = W3.pushOut(WK.pos.x, WK.pos.z, BODY); if (canStand(p[0], p[1])) { WK.pos.x = p[0]; WK.pos.z = p[1]; } else WK.toSpawn(); } };
 
   /* ---------- 시점 ---------- */
-  const look = (dx, dy) => { const k = .0026 * (GD.S.settings.look || 1) * (1 - .72 * WK.binK);      // 쌍안경으로 당겨 볼 때는 시점이 천천히 돈다
+  const look = (dx, dy) => { const k = .0026 * (GD.S.settings.look || 1) * Math.max(.27, WK.fov / 52);      // 쌍안경이나 망원으로 당겨 볼 때는 시점이 천천히 돈다
     WK.yaw -= dx * k; WK.pitch = Math.max(-1.1, Math.min(1.1, WK.pitch - dy * k)); };
   // 마우스 잠금을 건다. 안 되면(막힌 환경, Esc 직후 등) 잠금 없이 움직이기만 해도 도는 방식으로 바꾸고, 다음에 누를 때 다시 걸어 본다.
   WK.lock = function () {
@@ -54,12 +55,18 @@
 
   /* ---------- 앉아서 바라보기 ---------- */
   WK.setSit = function (on) {
-    if (WK.sit === on) return; if (on) WK.setBinoc(false); WK.sit = on; SIM.speed = on ? CFG.sitSpeed : 1; GD.emit('sit', on);
+    if (WK.sit === on) return; if (on) { WK.setBinoc(false); WK.setCam(false); } WK.sit = on; SIM.speed = on ? CFG.sitSpeed : 1; GD.emit('sit', on);
   };
   /* ---------- 쌍안경 ---------- */
   WK.setBinoc = function (on) {
-    on = !!on; if (WK.binoc === on) return; if (on) WK.setSit(false); WK.binoc = on; GD.emit('binoc', on);
+    on = !!on; if (WK.binoc === on) return; if (on) { WK.setSit(false); WK.setCam(false); } WK.binoc = on; GD.emit('binoc', on);
   };
+  /* ---------- 사진기 ---------- */
+  WK.setCam = function (on) {
+    on = !!on; if (WK.cam === on) return; if (on) { WK.setSit(false); WK.setBinoc(false); } WK.cam = on; GD.emit('cam', on);
+    if (on) tipOnce('cam', '사진기를 들었어요', '누르거나 Space 로 찍어요. 이웃이 알아채지 않게 떨어져서 찍어요.');
+  };
+  const zoom = () => GD.photo ? GD.photo.cur().zoom : 1;
 
   /* ---------- 한 장면 ---------- */
   WK.update = function (dt) {
@@ -67,16 +74,20 @@
     if (on) {
       if (keys.ArrowLeft || keys.KeyQ) WK.yaw += dt * 1.5; if (keys.ArrowRight || keys.KeyE) WK.yaw -= dt * 1.5;
       const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), sd = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-      WK.fast = !!(keys.ShiftLeft || keys.ShiftRight) && !WK.binoc;
+      WK.fast = !!(keys.ShiftLeft || keys.ShiftRight) && !WK.binoc && !WK.cam;
       if (f || sd) {
         if (WK.sit) WK.setSit(false);
-        const dx = -Math.sin(WK.yaw) * f + Math.cos(WK.yaw) * sd, dz = -Math.cos(WK.yaw) * f - Math.sin(WK.yaw) * sd, l = Math.hypot(dx, dz), sp = (WK.fast && !WK.binoc ? Wk.run : Wk.speed) * dt * pace(pos.x, pos.z) * (WK.binoc ? Wk.binocSpeed : 1);
+        const dx = -Math.sin(WK.yaw) * f + Math.cos(WK.yaw) * sd, dz = -Math.cos(WK.yaw) * f - Math.sin(WK.yaw) * sd, l = Math.hypot(dx, dz), sp = (WK.fast && !WK.binoc ? Wk.run : Wk.speed) * dt * pace(pos.x, pos.z) * (WK.binoc ? Wk.binocSpeed : 1) * (WK.cam ? (zoom() > 1 ? Wk.binocSpeed : CFG.photo.walkSpeed) : 1);
         const tryMove = (nx, nz) => { const q = W3.pushOut(nx, nz, BODY); nx = q[0]; nz = q[1]; if (!canStand(nx, nz) || Math.hypot(nx - pos.x, nz - pos.z) < sp * .05) return false; for (const a of GD.actors.list) { if (a.gone || a.move === 'hover' || a.move === 'swim' || a.move === 'plant' || a.state === 'fly' || a.state === 'land') continue; const d1 = Math.hypot(a.x - nx, a.z - nz); if (d1 < .34 && d1 < Math.hypot(a.x - pos.x, a.z - pos.z)) return false; } pos.x = nx; pos.z = nz; return true; };
         if (tryMove(pos.x + dx / l * sp, pos.z + dz / l * sp) || tryMove(pos.x + dx / l * sp, pos.z) || tryMove(pos.x, pos.z + dz / l * sp)) { mv = true; WK.bob += dt * (WK.fast ? 11 : 7); }
       }
     }
     WK.moving = mv; WK.stillT = mv ? 0 : WK.stillT + dt;
     WK.binK += ((WK.binoc && on ? 1 : 0) - WK.binK) * Math.min(1, dt * 7);
+    WK.camK += ((WK.cam && on ? 1 : 0) - WK.camK) * Math.min(1, dt * 7);
+    // 걷는 화면의 시야(도). 쌍안경과 사진기는 같이 들 수 없다. main.js 가 카메라에 쓴다
+    WK.lensF += ((GD.photo ? GD.photo.fov() : 52) - WK.lensF) * Math.min(1, dt * 6);        // 렌즈를 바꾸면 천천히 당겨진다
+    WK.fov = 52 + ((Wk.binocFov || 14) - 52) * WK.binK + (WK.lensF - 52) * WK.camK;
     // 탐조대 안인가, 길 위인가. 바뀌면 화면 아래 안내를 고친다.
     const hide = on ? W3.hideAt(pos.x, pos.z) : null, path = on && !hide && W3.onPath(pos.x, pos.z);
     if (hide !== WK.hide || path !== WK.path) { WK.hide = hide; WK.path = path; GD.emit('walkstate'); if (hide) tipOnce('hide', '탐조대에 들어왔어요', '여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요.'); else if (path) tipOnce('path', '길 위를 걷고 있어요', '늘 다니는 길 위에서는 이웃이 덜 놀라요.'); }
@@ -96,7 +107,7 @@
     let tgt = null, any = null;
     if (WK.stillT > .4) {
       // 쌍안경을 들었거나 탐조대 안이면 더 멀리까지 바라본다. 쌍안경은 시야가 좁아서 이웃을 화면 가운데 가까이 두어야 한다.
-      const fx = -Math.sin(WK.yaw), fz = -Math.cos(WK.yaw), bin = WK.binK > .8, far = Math.max(bin ? Wk.binocRange : 1, WK.hide ? Wk.hideRange : 1), cone = bin ? .975 : .86; let bd = 99;
+      const fx = -Math.sin(WK.yaw), fz = -Math.cos(WK.yaw), bin = WK.binK > .8 || (WK.camK > .8 && zoom() >= 2), far = Math.max(bin ? Wk.binocRange : 1, WK.hide ? Wk.hideRange : 1), cone = bin ? .975 : .86; let bd = 99;
       for (const a of GD.actors.list) {
         if (a.gone || a.intruder || a.guest || a.state === 'away' || a.state === 'fly') continue;
         const dx = a.x - pos.x, dz = a.z - pos.z, d = Math.hypot(dx, dz), range = Wk.watchRange * (a.move === 'floater' || a.move === 'hover' ? 1.25 : 1) * far;
@@ -111,8 +122,8 @@
     }
     if (before !== WK.obs || beforeSp !== WK.obsSp) GD.emit('obs');
   };
-  GD.on('morning', () => { WK.lookT = {}; WK.obs = 0; WK.obsSp = null; WK.setSit(false); WK.setBinoc(false); GD.emit('obs'); });
-  GD.on('zone', () => { WK.obs = 0; WK.obsSp = null; WK.setBinoc(false); GD.emit('obs'); });
+  GD.on('morning', () => { WK.lookT = {}; WK.obs = 0; WK.obsSp = null; WK.setSit(false); WK.setBinoc(false); WK.setCam(false); GD.emit('obs'); });
+  GD.on('zone', () => { WK.obs = 0; WK.obsSp = null; WK.setBinoc(false); WK.setCam(false); GD.emit('obs'); });
   // 처음 한 번만 알려 준다 (창을 새로 열면 다시)
   const told = {};
   function tipOnce(id, msg, sub) { if (told[id]) return; told[id] = 1; GD.emit('toast', { msg, sub }); }
