@@ -1,59 +1,6 @@
 [gd_scene format=3]
 
-[sub_resource type="Environment" id="Environment_g0"]
-background_mode = 1
-background_color = Color(0.945, 0.847, 0.753, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.49, 0.447, 0.627, 1)
-ambient_light_energy = 0.9
-fog_enabled = true
-fog_light_color = Color(0.898, 0.835, 0.776, 1)
-fog_density = 0.006
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_g0"]
-size = Vector2(120, 120)
-
-[sub_resource type="StandardMaterial3D" id="Mat_ground_g0"]
-albedo_color = Color(0.804, 0.655, 0.412, 1)
-
-[sub_resource type="CylinderMesh" id="Board_g0"]
-top_radius = 10.0
-bottom_radius = 10.4
-height = 0.4
-radial_segments = 6
-rings = 1
-
-[sub_resource type="StandardMaterial3D" id="Mat_board_g0"]
-albedo_color = Color(0.725, 0.6, 0.4, 1)
-
-[sub_resource type="BoxMesh" id="Post_g0"]
-size = Vector3(0.4, 2.4, 0.4)
-
-[sub_resource type="StandardMaterial3D" id="Mat_post_g0"]
-albedo_color = Color(0.36, 0.42, 0.36, 1)
+[ext_resource type="Script" path="res://world/world.gd" id="1_world"]
 
 [node name="World" type="Node3D"]
-
-[node name="Env" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_g0")
-
-[node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(-0.5, 0.75, -0.433, 0, 0.5, 0.866, 0.866, 0.433, -0.25, 0, 10, 0)
-light_color = Color(1, 0.89, 0.757, 1)
-light_energy = 1.3
-shadow_enabled = true
-directional_shadow_max_distance = 30.0
-
-[node name="Ground" type="MeshInstance3D" parent="."]
-mesh = SubResource("PlaneMesh_g0")
-surface_material_override/0 = SubResource("Mat_ground_g0")
-
-[node name="Board" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
-mesh = SubResource("Board_g0")
-surface_material_override/0 = SubResource("Mat_board_g0")
-
-[node name="Post" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 1.6, -1)
-mesh = SubResource("Post_g0")
-surface_material_override/0 = SubResource("Mat_post_g0")
+script = ExtResource("1_world")
