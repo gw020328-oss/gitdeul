@@ -69,7 +69,7 @@ func _fill(b: VBoxContainer) -> void:
 		close()
 		ui.credits.open())
 	b.add_child(cb)
-	# 개인정보 처리방침: 주소가 정해지기 전(비어 있음)에는 줄이 안 나옴
+	# 개인정보 처리방침과 지원: 주소가 정해지기 전(비어 있음)에는 줄이 안 나옴
 	var url := privacy_url()
 	if url != "":
 		var pb := UiKit.button("개인정보 처리방침", "", m)
@@ -78,6 +78,14 @@ func _fill(b: VBoxContainer) -> void:
 		pb.tooltip_text = url
 		pb.pressed.connect(func(): OS.shell_open(url))
 		b.add_child(pb)
+	var surl := support_url()
+	if surl != "":
+		var sb := UiKit.button("도움말과 문의", "", m)
+		sb.name = "Support"
+		sb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		sb.tooltip_text = surl
+		sb.pressed.connect(func(): OS.shell_open(surl))
+		b.add_child(sb)
 	_head(b, "저장")
 	b.add_child(UiKit.para("이 기기에 저절로 저장돼요. 앱을 지우면 함께 지워져요.", "Small"))
 	var rb := UiKit.button("처음부터 다시", "", m)
@@ -97,13 +105,13 @@ func _fill(b: VBoxContainer) -> void:
 	b.add_child(rb)
 
 
-## 처리방침 주소. 첫 판 설정(G1의 data/release.json)에 privacy_url 이 있으면 그것, 없으면 credits.json
+## 처리방침과 지원 주소(G1의 Game.release). 비면 그 줄을 숨김
 static func privacy_url() -> String:
-	if FileAccess.file_exists("res://data/release.json"):
-		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/release.json"))
-		if d is Dictionary and str(d.get("privacy_url", "")) != "":
-			return str(d.privacy_url)
-	return str(UiCredits.data().get("privacy_url", ""))
+	return str(Game.release.privacy_url) if Game.release != null else ""
+
+
+static func support_url() -> String:
+	return str(Game.release.support_url) if Game.release != null else ""
 
 
 func _head(b: VBoxContainer, text: String) -> void:

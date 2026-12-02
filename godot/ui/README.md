@@ -30,7 +30,7 @@
 | `dialogs/dex/dex.gd` | 도감. 첫 판은 들녘 일곱 종만, 구역 탭과 사진첩 탭 없음 |
 | `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 처음부터 다시 |
 | `dialogs/year_end/year_end.gd` | 한 해의 끝(`Bus.year_end`가 오면 엶) |
-| `dialogs/credits/credits.gd`, `credits.json` | 만든 사람과 출처. 줄은 자료 파일에서(모형의 줄은 그 파일만 고침). 처리방침 주소 `privacy_url`(G1의 `data/release.json`에 있으면 그것) |
+| `dialogs/credits/credits.gd`, `credits.json` | 만든 사람과 출처. 줄은 자료 파일에서(모형의 줄은 그 파일만 고침). 이웃 이야기의 출처는 `Game.visible_species()`에서 |
 | `dialogs/ending/ending.gd` | 구역 완성의 맺음(솟대, 맺는 글, 계속 가꾸기) |
 | `dialogs/name_spot/name_spot.gd` | 깃든 자리에 이름 짓기 |
 | `ui_hit.gd` (`UiHit`) | 화면의 한 점 위에 누르는 UI가 있는지(손가락이 땅으로 가지 않게) |
@@ -67,7 +67,8 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 
 - 창(결산 등)은 그룹 `ui_modal`에 넣음. 열린 동안 화면 바꾸기가 막힘(G4의 `WalkSwitch`)
 - 패널은 바탕까지 `MOUSE_FILTER_STOP`이라 마우스는 패널에서 멈춤. 손가락은 고도가 3D 쪽까지 내려보내므로 땅을 쓰는 쪽이 `UiHit`으로 거름
-- 화면은 `GameUi.release_zones()`의 구역만 말함(첫 판 설정 `data/release.json`의 `zones`, 없으면 들녘). 규칙이 다음 구역을 열어도 알리지 않음
+- 이 판에 든 것은 G1의 `Game` 한 곳에서만 읽음: 구역 `Game.visible_zones()`(화면 쪽 줄임 `GameUi.shown_zone_ids()`), 이웃 `Game.visible_species()`(`GameUi.shown_species(구역)`), 지도 `Game.has_map()`, 처리방침과 지원 주소 `Game.release.privacy_url`, `support_url`(비면 설정에 줄이 안 나옴). `Game.content.zones`, `allsp`, `state.z`를 바로 돌지 않음
+- 맺음: `Game.zone_completed(구역)`이 오면 `Game.ending_shown`이 거짓일 때만 띄움. "계속 가꾸기"로 닫으면 `Game.ending_seen`. 이어 하기에서 완성됐는데 안 본 맺음이 있으면 다시 띄움. 글은 `Game.release.ending_title`, `ending_text`가 채워져 있으면 그것, 비면 웹 판 글("겨울 들녘을 완성했어요", "어려운 발길의 이웃이 모두 깃들었어요. …")
 - 시작 화면, 한 해의 끝, 맺음, 이름 짓기는 내용만큼의 작은 창(`UiSheet.compact`)이라 뒤의 들녘이 보임
 - 창이 열려 있으면 다음 창은 그 뒤에 뜸(`GameUi.queue_sheet`)
 - 첫 판에서 뺀 것: 지도, 사진첩, 다른 구역의 탭과 이름, "준비 중". 웹 판의 설정에 있던 파일 내보내기와 "이 데모에 대하여"도 뺌

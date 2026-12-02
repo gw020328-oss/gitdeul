@@ -127,7 +127,7 @@ func refresh() -> void:
 			var z: Dictionary = Game.content.zone(zid)
 			var Z: Dictionary = s.z[zid]
 			var due := false
-			for sp in z.species:
+			for sp in GameUi.shown_species(zid):
 				if Z.here.has(sp.id) and Game.sim.stage(sp.id) == k and float(s.rec.get(sp.id, 0)) < k:
 					due = true
 			var st := UiKit.Stage.new(k, "due" if due else "done", float(m.stg))

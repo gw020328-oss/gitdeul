@@ -141,7 +141,7 @@ func refresh() -> void:
 	var Z: Dictionary = s.z[zid]
 	var ph: Dictionary = Game.sim.phase()
 	var keeper := ""
-	if Num.truthy(Z.get("done")):
+	if Game.is_zone_done(zid):
 		keeper = " · " + str(z.get("keeper", "")) + (" " + str(s.keeper) if Num.truthy(s.get("keeper")) else "")
 	ttl.text = str(z.name) + keeper
 	day.text = Num.js_str(s.day) + "일째"
