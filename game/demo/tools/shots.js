@@ -186,9 +186,12 @@ const HOUSE_HELPER = `(() => {
   const T = window.__gdT, WK = GD.walk, RM = GD.room, CFG = GD.CFG;
   T.door = () => { if (RM.on) RM.exitNow(); GD.setMode('walk', true); const d = RM.doorSpot(), back = .4; WK.pos.x = d.x + Math.sin(d.yaw) * back; WK.pos.z = d.z + Math.cos(d.yaw) * back; WK.yaw = d.yaw; WK.pitch = .03; WK.eyeY = Math.max(GD.w3.sample(d.x, d.z), GD.vis.WL) + CFG.walk.eye; for (let i = 0; i < 20; i++) GD.step(.03); return RM.near; };
   T.enter = () => { T.door(); return RM.enter(); };
+  // 집을 비스듬히 바라보는 자리: ang 은 문 쪽에서 돈 각(라디안), dist 는 집 가운데에서의 거리(땅 단위)
+  T.houseView = (ang, dist, pitch) => { if (RM.on) RM.exitNow(); GD.setMode('walk', true); const d = RM.doorSpot(), a = d.yaw + ang; let x = d.hx + Math.sin(a) * dist, z = d.hz + Math.cos(a) * dist; WK.pos.x = x; WK.pos.z = z; WK.yaw = Math.atan2(x - d.hx, z - d.hz); WK.pitch = pitch || .06; WK.eyeY = Math.max(GD.w3.sample(x, z), GD.vis.WL) + CFG.walk.eye; for (let i = 0; i < 20; i++) GD.step(.03); return 1; };
   T.out = () => { if (RM.on) RM.exitNow(); GD.step(0); return 1; };
 })();`;
 
+const GD_SLEEP = 3.2;        // config.js 의 house.sleepScene 과 같다
 function launch(size) {
   const bin = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-shots-'));
@@ -309,12 +312,43 @@ async function shoot(url, out, opt) {
           await ev('__gdT.out(); __gdT.time(' + frac + '); 1');
           const near = await ev('__gdT.door()');
           if (tn === '2낮' || tn === '3해질녘') { await ev('__gdT.clean(); __gdT.run(.3); 1'); await snap(pre + '0문앞_' + tn); }
+          if (tn !== '1새벽') { await ev('__gdT.houseView(.75, 1.9); __gdT.clean(); 1'); await snap(pre + '0집_비스듬히_' + tn); }
+          if (tn === '2낮' || tn === '4밤') { await ev('__gdT.out(); __gdT.tend(); __gdT.clean(); 1'); await snap(pre + '0가꾸기_' + tn); }
           res['near_' + tn] = near;
           await ev('__gdT.enter()'); await wait(800); await ev('__gdT.quiet(); __gdT.run(1.5); __gdT.clean(); 1'); await wait(700);
           await snap(pre + '방_' + tn);
           if (tn === '2낮') res.ms.room = await ev('(async () => { await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
           if (tn === '4밤') res.ms.roomNight = await ev('(async () => { await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
           res['stats_' + tn] = await ev('(GD.w3.bench(1), GD.w3.stats())');
+        }
+        // 집에서 하는 일: 사진 고르기, 벽에 걸기(여러 날), 쉬기, 잠자리와 결산, 잠드는 장면, 집 안에서 깬 아침
+        if (opt.acts !== '0') {
+          await ev('__gdT.out(); __gdT.time(.36); GD.S.money += 300; GD.photo.buy("tele"); 1');
+          const shots = [];
+          for (const [sp, st, tile, dist] of [['crane', 3, 'paddy', 3.2], ['wfgoose', 1, 'grass', 2.6], ['swan', 2, 'water', 3.0], ['crane', 1, 'paddy', 3.0], ['stork', 2, 'paddy', 3.0], ['mallard', 2, 'water', 2.4]]) {
+            shots.push(await ev('(() => { __gdT.stage("' + sp + '", ' + st + '); for (const k in GD.S.z.field.here) delete GD.S.z.field.here[k]; __gdT.place("' + sp + '", "' + tile + '") || __gdT.place("' + sp + '", "paddy"); __gdT.sync(); __gdT.away(); GD.photo.use("tele"); if (!__gdT.aim("' + sp + '", ' + dist + ')) return "' + sp + ' 못 겨눔"; GD.walk.setCam(true); for (let i = 0; i < 40; i++) GD.step(.03); if ("' + sp + '" === "crane" && ' + st + ' === 3) GD.actors.list.filter(a => a.sp === "crane" && !a.gone).forEach((a, i) => { if (!i) { a.state = "dance"; a.t = 6; } }); for (let i = 0; i < 10; i++) GD.step(.03); let r = null; for (let n = 0; n < 6; n++) { const q = __gdT.shot(); if (!r || (q && q.st > r.st)) r = q; if (r && r.st >= 2) break; for (let i = 0; i < 20; i++) GD.step(.03); } GD.walk.setCam(false); return "' + sp + ' " + (r ? r.st : "-"); })()'));
+          }
+          res.shots = shots; res.today = await ev('GD.photo.today().length');
+          await ev('__gdT.clean(); __gdT.time(.42); __gdT.enter()'); await wait(800); await ev('__gdT.quiet(); __gdT.run(1); __gdT.clean(); 1'); await wait(700);
+          const steps = n => 'for (let i = 0; i < ' + n + '; i++) GD.step(.05);';      // 창을 닫지 않고 장면을 넘긴다(__gdT.run 은 창을 닫는다)
+          await ev('GD.room.wallOpen(); ' + steps(30) + ' 1'); await snap(pre + '방_사진_고르기');
+          res.picked = await ev('(() => { const b = document.querySelector("[data-pick]"); if (!b) return false; b.click(); return true; })()'); await wait(400);
+          await ev(steps(50) + ' __gdT.clean(); 1'); await wait(300); await ev(steps(4) + ' 1'); await snap(pre + '방_사진_한장_걸림');
+          // 날이 지나며 벽이 차는 모습: 오늘의 후보를 하루에 한 장씩 건다(날짜만 넘긴다)
+          res.wall = await ev('(() => { const d0 = GD.S.day, td = GD.photo.today().slice(); for (let i = 1; i < 9; i++) { GD.S.day = d0 + i; GD.room.hang(td[i % td.length]); } GD.S.day = d0; GD.photo.today(); __gdT.run(3); return GD.S.house.wall.length; })()');
+          await wait(400); await ev('__gdT.run(.2); __gdT.clean(); 1'); await snap(pre + '방_사진이_걸린_벽');
+          await ev('GD.room.setView("main"); __gdT.run(3); __gdT.clean(); 1'); await snap(pre + '방_사진이_걸린_방');
+          // 쉬기: 낮에 흔들의자를 누르면 해 질 녘까지 빨리 흐른다
+          res.rest = await ev('(() => { GD.S.clock = .45 * GD.CFG.dayLen; GD.sim.resetPhase(); const c0 = GD.S.clock; GD.room.act("rest"); __gdT.run(1.6); return { on: GD.room.resting, speed: GD.sim.speed, adv: +((GD.S.clock - c0) / 1.6).toFixed(2) }; })()');
+          await ev('__gdT.clean(); 1'); await snap(pre + '방_쉬는_모습');
+          res.restEnd = await ev('(() => { let n = 0; while (GD.room.resting && n++ < 2000) GD.step(.05); return { steps: n, phase: GD.sim.phase().id, clock: +(GD.S.clock / GD.CFG.dayLen).toFixed(3), speed: GD.sim.speed }; })()');
+          // 잠자리: 해 질 녘에 침대를 누르면 결산, 잠들면 장면, 아침은 집 안에서
+          await ev('GD.S.clock = .74 * GD.CFG.dayLen; GD.sim.resetPhase(); __gdT.run(1); __gdT.quiet(); GD.room.act("bed"); 1'); await snap(pre + '방_잠자리_결산');
+          await ev('document.querySelector("#mbtn button").click(); ' + steps(10) + ' 1'); await wait(2500); await ev(steps(30) + ' 1'); await snap(pre + '방_잠드는_장면');
+          await wait(Math.round(GD_SLEEP * 1000) - 900);
+          await ev('__gdT.quiet(); __gdT.run(.6); __gdT.clean(); 1'); await snap(pre + '방_집에서_깬_아침');
+          res.woke = await ev('({ on: GD.room.on, day: GD.S.day, view: GD.room.view })');
+          await ev('__gdT.run(3.5); __gdT.clean(); 1'); await snap(pre + '방_아침');
         }
         await ev('__gdT.out(); __gdT.time(.36); 1');
         res.ms.walk = await ev('(async () => { __gdT.walk(); await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
