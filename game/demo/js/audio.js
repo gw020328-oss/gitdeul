@@ -17,6 +17,7 @@
   }
   AU.footstep = function (wet, snow) { if (!AC) return; if (wet) { burst(520, .8, .34, .5); burst(2600, .9, .2, .14, 'highpass'); } else if (snow > .5) { burst(1500, 1.1, .15, .42); burst(4200, 1.4, .07, .13); } else { burst(700, .9, .1, .3); burst(2600, 1.5, .05, .07); } };
   AU.tick = function () { if (!AC) return; burst(900, 1.2, .08, .18); };
+  AU.shutter = function () { if (!AC) return; burst(3200, 1.4, .035, .22, 'highpass'); setTimeout(() => { if (AC) burst(1700, 1.2, .06, .2); }, 75); };     // 찰칵
   // 두루미 울음: 녹음이 아니라 합성한 임시 소리
   AU.craneCall = function (x, z, vol) {
     if (!AC || AC.currentTime - AU.lastCall < 5) return; AU.lastCall = AC.currentTime; const t = AC.currentTime + .05;

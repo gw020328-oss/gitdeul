@@ -39,6 +39,7 @@
       settings: { quality: CFG.defaultQuality, sound: true, autoChecked: false, look: 1 },
       flags: { careOpen: false, allOpen: false },
       comfort: {}, met: {}, rec: {}, recInfo: {}, traceRec: {}, names: {}, settledOn: {}, firstDay: {},
+      photo: { lens: ['base'], use: 'base', n: 0, alb: {} },   // 관찰 사진: 가진 렌즈, 끼운 렌즈, 찍은 수, 사진첩(종 -> 칸 -> 별과 장면). 그림은 따로 저장한다(photo.js)
       z: {},
       today: null,
       annals: []           // 연보: 해마다의 결산
@@ -94,6 +95,8 @@
     const raw = JSON.stringify(GD.S);
     let ok = false;
     if (testStorage()) { try { localStorage.setItem(CFG.saveKey, raw); ok = true; } catch (e) { ok = false; } }
+    // 자리가 모자라면 사진 그림을 비우고 한 번 더 해 본다. 게임 저장이 사진보다 먼저다(photo.js)
+    if (!ok && GD.photo && GD.photo.free && GD.photo.free()) { try { localStorage.setItem(CFG.saveKey, raw); ok = true; } catch (e) { ok = false; } }
     if (!ok) { try { window.name = 'GDSAVE:' + raw; } catch (e) { } }
     ST.lastSaved = Date.now(); ST.lastOk = ok;
     return ok;
@@ -102,7 +105,8 @@
   ST.save = function () { dirty = true; if (!timer) timer = setTimeout(() => { timer = 0; if (dirty) ST.saveNow(); }, 800); };
 
   ST.reset = function () {
-    if (testStorage()) { try { localStorage.removeItem(CFG.saveKey); } catch (e) { } }
+    if (testStorage()) { try { localStorage.removeItem(CFG.saveKey); localStorage.removeItem(CFG.saveKey + '_photos'); } catch (e) { } }
+    if (GD.photo && GD.photo.forget) GD.photo.forget();
     try { if (typeof window.name === 'string' && window.name.indexOf('GDSAVE:') === 0) window.name = ''; } catch (e) { }
     const keep = GD.S ? GD.S.settings : null;
     GD.S = ST.fresh();

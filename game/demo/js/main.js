@@ -11,7 +11,7 @@
   function setMode(mode, instant) {
     const z = GD.zone(GD.S.zone); if (mode === 'walk' && !z.hasWalk) mode = 'tend';
     view.mode = mode; GD.S.mode = mode;
-    if (mode === 'walk') { WK.ensure(); W3.setMode('walk'); } else { WK.unlock(); WK.setSit(false); WK.setBinoc(false); W3.showHover(null); }
+    if (mode === 'walk') { WK.ensure(); W3.setMode('walk'); } else { WK.unlock(); WK.setSit(false); WK.setBinoc(false); WK.setCam(false); W3.showHover(null); }
     if (instant) { view.tw = 1; W3.setMode(mode); } else { view.tw = 0; from.pos.copy(W3.cam.position); from.q.copy(W3.cam.quaternion); from.fov = W3.cam.fov; }
     setBody(); UI.dirty();
   }
@@ -38,6 +38,9 @@
   GD.on('zone', zoneId => { W3.build(zoneId); TD.defaultTool(); TD.az = .677; TD.zoom = 1; WK.toSpawn(); setMode('tend', true); refreshWorld(); UI.toast(GD.zone(zoneId).name + '에 왔어요', GD.zone(zoneId).hasWalk ? '' : '이 구역은 가꾸는 화면에서 이웃을 만나요.'); });
   W3.canvas = $('c');
   $('c').addEventListener('click', () => { if (view.mode === 'walk' && view.tw >= 1 && !UI.modalOpen()) WK.lock(); });
+  // 사진기를 든 채로 누르면 찍는다(마우스 잠금이 걸린 뒤의 누름도 캔버스로 온다)
+  $('c').addEventListener('mousedown', e => { if (e.button === 0 && view.mode === 'walk' && WK.cam && !UI.modalOpen()) GD.photo.shoot(); });
+  $('c').addEventListener('wheel', e => { if (view.mode === 'walk' && WK.cam && !UI.modalOpen()) { e.preventDefault(); GD.photo.cycle(e.deltaY > 0 ? -1 : 1); } }, { passive: false });
 
   /* ---------- 초당 장면 수 ---------- */
   const fps = GD.fps = { now: 0, n: 0, t: 0, worst: 0, log: [], show: /fps|dev/.test(hash) };
@@ -75,13 +78,13 @@
     if (started) SIM.tick(dt);
     const P = WK.update(dt);
     A.update(dt, P, W3.uTime.value);
-    if (started) { WK.interact(dt); TD.update(dt); GD.tut.frame(dt); }
+    if (started) { WK.interact(dt); TD.update(dt); GD.tut.frame(dt); GD.photo.update(dt); }
     W3.shadowAt = WK.pos;         // 걷는 화면의 그림자는 걷는 사람 둘레를 덮는다
     W3.setTime(S.clock / CFG.dayLen);
     // 카메라
     const walk = view.mode === 'walk';
     if (walk) { fpE.set(WK.pitch, WK.yaw, 0, 'YXZ'); toQ.setFromEuler(fpE); toP.set(WK.pos.x, WK.eyeY, WK.pos.z); } else TD.camPose(toP, toQ);
-    const toF = walk ? 52 + ((CFG.walk.binocFov || 14) - 52) * WK.binK : 29, cam = W3.cam;      // 쌍안경을 들면 시야가 좁아진다(당겨 보인다)
+    const toF = walk ? WK.fov : 29, cam = W3.cam;      // 쌍안경이나 사진기(렌즈)를 들면 시야가 좁아진다(당겨 보인다). walk.js 가 정한다
     if (view.tw < 1) {
       view.tw = Math.min(1, view.tw + dt / 1.4); const e = view.tw * view.tw * (3 - 2 * view.tw);
       cam.position.lerpVectors(from.pos, toP, e); cam.quaternion.copy(from.q).slerp(toQ, e); cam.fov = from.fov + (toF - from.fov) * e; cam.updateProjectionMatrix();
@@ -94,6 +97,7 @@
     W3.objectsFrame(W3.uTime.value, WK.pos.x, WK.pos.z, walk || !z.hasWalk);
     if (GD.audio) GD.audio.frame(dt, walk && view.tw >= 1, WK.moving, WK.bob, WK.pos, WK.yaw, WK.eyeY);
     W3.render(dt);
+    GD.photo.afterRender();       // 찍기를 눌렀으면 방금 그린 화면에서 사진을 자른다(그린 바로 뒤라야 그림이 남아 있다)
     if (started) { UI.frame(); saveT += dt; if (saveT > 10) { saveT = 0; GD.state.save(); } }
   }
   GD.step = step;

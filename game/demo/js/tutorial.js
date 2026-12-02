@@ -126,7 +126,8 @@
     ['watergate', (s, Z) => TU.careTab && s.zone === 'field', '물꼬를 논에 놓으면 얕은 물이 고여요.'],
     ['stay', (s, Z) => GD.zone(s.zone).species.some(sp => Z.here[sp.id] && SIM.stage(sp.id) === 2 && s.rec[sp.id] < 2), '머무는 이웃이 있어요. 바라보면 \'머묾\'이 적혀요.'],
     ['settled', (s, Z) => GD.zone(s.zone).species.some(sp => Z.here[sp.id] && SIM.stage(sp.id) === 3 && s.rec[sp.id] < 3), '깃든 이웃이 있어요. 바라보면 자리에 이름을 지어요.'],
-    ['zone', (s, Z) => s.zone !== 'field', '구역마다 이웃이 달라요. 날과 돈은 함께 써요.']
+    ['zone', (s, Z) => s.zone !== 'field', '구역마다 이웃이 달라요. 날과 돈은 함께 써요.'],
+    ['photo', (s, Z) => GD.view.mode === 'walk' && (s.day > 2 || s.year > 1) && !GD.walk.cam && GD.actors.list.some(a => !a.gone && !a.guest && !a.intruder), 'V로 사진기를 들어요. 찍은 사진은 사진첩(P)에 모여요.']
   ];
   GD.on('palTab', tab => { if (tab === 'care') TU.careTab = true; });
   function tips(dt) {
