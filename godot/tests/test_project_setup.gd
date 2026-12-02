@@ -74,7 +74,7 @@ func test_입력_지도() -> bool:
 func test_메인_장면_틀() -> bool:
 	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	add_node(main)
-	for p in ["World", "Modes", "Modes/Tend", "Modes/Walk", "Room", "UI"]:
+	for p in ["World", "Actors", "Modes", "Modes/Tend", "Modes/Walk", "Room", "UI"]:
 		ok(main.has_node(p), "Main/" + p)
 	ok(main.get_node("World") is Node3D, "World는 Node3D")
 	ok(main.get_node("Room") is Node3D and not main.get_node("Room").visible, "Room은 숨긴 Node3D")
