@@ -17,7 +17,17 @@
 | `docs` | 기획서와 읽을거리 |
 | `data` | 자료 목록과 자료를 받는 스크립트. 원본은 올리지 않습니다 |
 | `model` | 이웃이 오는지, 머무는지를 판단하는 모델 |
-| `game` | 게임 화면과 규칙 |
+| `game` | 웹 판(three.js). 12월 2일부터 얼려 두고 발표의 뒷받침으로 씀 |
+| `godot` | 고도 판. 출시할 판 |
+
+## 고도 판
+
+12월 2일부터 게임을 고도 4.7.2로 옮기고 있습니다. 프로젝트는 `godot/`에 있고, 설계는 [엔진 옮기기](docs/엔진_옮기기/설계.md)에 있습니다. 고도 4.7.2를 깔고(맥은 `brew install --cask godot`) 아래처럼 처음 한 번 가져오기를 한 뒤 띄웁니다. 고친 뒤에는 `godot/tools/check.sh`로 시험 전부를 돌립니다. 자세한 규칙은 [godot/README.md](godot/README.md)에 있습니다.
+
+```bash
+godot --headless --path godot --import
+godot --path godot
+```
 
 ## 자료 받기
 

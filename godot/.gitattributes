@@ -1,0 +1,7 @@
+# 고도의 글 파일은 줄 끝을 LF로
+* text=auto eol=lf
+*.glb binary
+*.png binary
+*.webp binary
+*.ttf binary
+*.otf binary

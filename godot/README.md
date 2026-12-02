@@ -1,0 +1,227 @@
+# 깃들 고도 판
+
+깃들을 고도 4.7.2로 옮기는 프로젝트임. 설계는 `docs/엔진_옮기기/`에 있음(`설계.md`가 본문, `일_나누기.md`가 일 G0~G14). 웹 판(`game/`)은 얼려 두고 발표의 뒷받침과 규칙 옮기기의 기준으로만 씀.
+
+## 처음 한 번
+
+고도 4.7.2가 있어야 함(맥은 `brew install --cask godot`, 명령은 `godot`). 다른 판이면 `.import`와 `.uid`가 다르게 다시 쓰여 다른 세션과 부딪힘.
+
+작업 사본마다 처음 한 번 가져오기를 돌림. 가져오기 캐시(`godot/.godot/`)는 저장소에 없어서, 이것을 하지 않으면 `class_name`이 안 보이고 glb가 안 열림.
+
+```bash
+godot --headless --path godot --import
+```
+
+## 확인 명령
+
+고친 뒤, 커밋 전에 늘 이것 하나를 돌림. 가져오기와 시험 전부를 돌리고 하나라도 걸리면 1로 끝남.
+
+```bash
+godot/tools/check.sh
+```
+
+- 걸리는 것: 가져오기나 시험의 종료 코드가 0이 아님, 출력에 `SCRIPT ERROR`, `Parse Error`, `ERROR:` 줄이 있음, 달리개의 마지막 줄(`결과:`)이 없음
+- 마지막 조건이 있는 까닭: 구문 오류로 시험 달리개가 아예 돌지 못하면 고도는 0으로 끝남(G0이 실제로 봄). `godot --headless --path godot --script res://tests/run.gd`만 돌리면 이것을 놓침
+- 시험 일부만: `godot/tools/check.sh --only=core`(파일 이름에 core가 든 것)
+- 출력 전체는 `godot/.godot/check.log`
+- 시험이 없는 스크립트도 구문 오류가 걸리게, `tests/test_project_scripts.gd`가 프로젝트의 모든 `.gd`를 읽어 봄
+- 끝날 때 남은 노드나 자원이 있다는 `ERROR:`(leaked, still in use)도 걸림. 시험에서 만든 것은 지움
+
+## 돌려 보기와 화면 찍기
+
+```bash
+godot --path godot
+```
+
+창 크기를 정해 띄우기(폰 크기 창은 1200x540, 20:9)
+
+```bash
+godot --path godot --resolution 1200x540 -- --touch
+```
+
+`-- --touch`는 마우스 왼쪽 단추를 손가락 하나로 바꾸는 개발 스위치임. 돌리는 중에는 F2로 켜고 끔.
+
+그림 한 장 찍기(G8의 `tools/shots/`가 서기 전까지 쓰는 간단한 것)
+
+```bash
+godot --path godot --resolution 1920x1080 --fixed-fps 30 --disable-vsync --script res://tools/snap.gd -- --out=/tmp/a.png --mode=walk
+```
+
+- `--headless`로는 그림이 찍히지 않음(빈 렌더러). 창을 띄워 찍음
+- 같은 장면이면 바이트까지 같은 그림이 나옴(G0이 두 번 찍어 봄)
+- 이 컴퓨터에서 창을 잇달아 띄우면 열에 한 번쯤 창이 그리기를 멈춤. `snap.gd`는 30초가 넘으면 2로 끝나니 다시 돌림
+- 빈 장면이 오류 없이 도는지: `godot --path godot --disable-vsync --quit-after 120 > run.log 2>&1` 뒤에 `grep -E "SCRIPT ERROR|^ERROR:" run.log`가 아무것도 내지 않음
+
+## 폴더와 주인
+
+폴더가 곧 주인임. 남의 폴더는 고치지 않음. 꼭 고쳐야 하면 바라는 것을 보고에 적어 총괄에 알림.
+
+| 폴더 | 무엇 | 주인 |
+|---|---|---|
+| `core/` | 규칙, 자동 로드 둘(`Game`, `Bus`), 기기 설정 | G1 (`bus.gd`는 함께 쓰는 파일, `settings.gd`는 G0) |
+| `data/` | 복사한 JSON | G1 |
+| `world/` | 땅, 물, 하늘, 빛, 흩뿌리기 | G2 (구역별 `world/zones/<구역>/`은 G12, G14) |
+| `modes/tend/` | 가꾸는 화면 | G3 |
+| `modes/walk/` | 걷는 화면 | G4 |
+| `input/` | 손가락 몸짓 읽개 | G3 (G4는 씀) |
+| `actors/` | 이웃의 움직임 | G6 (`actors/fish/`는 G12) |
+| `photo/` | 관찰 사진 | G10 |
+| `room/` | 집 안 | G13 |
+| `ui/` | 화면 | G7, G10, G11 (`ui/README.md`) |
+| `assets/` | 물건, 모형, 글꼴, 기호, 빛깔표 | `assets/README.md` |
+| `tools/` | 도구 | `tools/README.md` |
+| `tests/` | 시험 | 파일마다 그 영역의 주인 |
+
+폴더마다 `README.md`에 그 폴더의 약속이 있음.
+
+## 함께 쓰는 파일 셋
+
+`project.godot`, `main.tscn`, `core/bus.gd`는 G0과 통합 차례에서만 고침. 다른 세션은 바라는 줄(새 알림, 새 입력, 프로젝트 설정)을 보고에 적고, 총괄이 합칠 때 한 번에 넣음.
+
+- 고도 편집기를 열면 이 파일들이 저절로 다시 쓰일 수 있음(편집기 설정, 창 크기, uid 등). 커밋 전에 `git diff godot/project.godot godot/main.tscn`을 보고, 내가 바라지 않은 줄은 되돌림
+- `tools/import/glb_import.gd`(glb 가져오기 기본)도 통합 차례에서만 고침. 고쳐도 이미 들인 glb는 다시 들이지 않으므로, 고친 뒤에는 `godot/.godot/imported`를 지우고 `--import`를 다시 돌림
+
+## 장면의 틀
+
+```text
+Main (Node)                main.tscn
+  World (Node3D)           world/world.tscn   땅, 하늘, 해. 지금은 G0의 임시 판과 말뚝
+  Modes (Node)
+    Tend (Node3D)          modes/tend/tend.tscn   카메라 하나
+    Walk (Node3D)          modes/walk/walk.tscn   카메라 하나
+  Room (Node3D, 숨김)      room/room.tscn
+  UI (CanvasLayer)         ui/ui.tscn
+```
+
+- 큰 장면은 작은 장면을 놓기만 함. 세션은 자기 자리 장면 안만 고침
+- 화면 오가기: `Game.set_mode(Game.MODE_WALK)` 한 줄. `Bus.mode`를 받아 Tend와 Walk 가운데 하나만 켜지고 카메라를 가짐(`modes/README.md`)
+- 자동 로드는 `Bus`(알림 목록)와 `Game`(지금 판, 설정, 화면, 입력 갈래) 둘뿐. 더 늘리지 않음. 규칙 클래스는 자동 로드 없이 직접 만들어 씀
+
+## 알림 (Bus)
+
+웹 판의 `GD.emit('이름', ...)` 하나가 `Bus`의 signal 하나임. 이름은 웹 판의 것을 밑줄 소문자로 바꿈(`walkstate`는 `walk_state`, `aiPick`은 `ai_pick`). 목록과 받는 값은 `core/bus.gd`.
+
+```gdscript
+Bus.land.emit("field", keys, false)
+Bus.land.connect(_on_land)
+```
+
+고도 판에서 새로 생긴 것: `mode`(화면 오가기), `input_kind`(마지막 입력이 손가락인지 PC인지), `settings_changed`(기기 설정).
+
+## 입력
+
+조작 이름 하나에 손가락, 마우스, 키를 다는 꼴임(설계 5장). 게임 코드는 이름만 봄(`Input.is_action_pressed("binoculars")`). 키와 마우스는 `project.godot`의 입력 지도에 웹 판과 같게 달려 있고, 손가락 몸짓은 `input/`의 몸짓 읽개(G3)가 같은 이름으로 넘김.
+
+| 이름 | 키와 마우스 |
+|---|---|
+| `cell_use` | 왼쪽 단추 |
+| `view_drag` | 오른쪽, 가운데 단추 |
+| `turn_left`, `turn_right` | Q, 왼쪽 화살표 / E, 오른쪽 화살표 |
+| `zoom_in`, `zoom_out` | 휠 위, 아래 (사진기를 들면 렌즈 바꾸기로도 씀) |
+| `undo` | Ctrl+Z (맥 Cmd+Z) |
+| `move_forward`, `move_back`, `move_left`, `move_right` | W와 위 화살표, S와 아래 화살표, A, D |
+| `run` | Shift |
+| `sit`, `binoculars`, `camera` | C, F, V |
+| `shoot` | Space, 왼쪽 단추 |
+| `lens_1`, `lens_2`, `lens_3` | 1, 2, 3 |
+| `door` | R |
+| `back` | Esc (방에서 나오기, 창 닫기) |
+| `toggle_mode` | M |
+| `open_dex`, `open_album`, `open_map`, `sleep`, `toggle_sound` | B, P, T, Z, N |
+| `dev_panel`, `dev_touch`, `dev_fps`, `dev_screenshot` | F1, F2, F3, F12 (개발용. 디버그 판에서만 씀) |
+
+손가락과 마우스를 따로 받는 약속
+
+- 손가락은 `InputEventScreenTouch`, `InputEventScreenDrag`로 받음. 손가락이 닿으면 고도는 UI 단추를 위해 흉내 낸 마우스 사건도 냄. 이것은 `event.device == InputEvent.DEVICE_ID_EMULATION`이라 3D 쪽에서는 버림(`tests/test_project_input.gd`)
+- 마우스는 손가락을 흉내 내지 않음(`emulate_touch_from_mouse` 끔). 개발 스위치(F2, `-- --touch`)를 켠 동안만 마우스 왼쪽 단추가 손가락이 되고, 그동안 3D 쪽은 마우스 사건을 버림(`Input.emulate_touch_from_mouse`가 참인지 봄)
+- 마지막 입력이 손가락인지 PC인지는 `Game.input_kind`(`"touch"` 또는 `"pc"`). 바뀌면 `Bus.input_kind`가 감. 화면은 이것으로 큰 단추와 키 안내를 바꿈
+
+## 기기 설정
+
+게임 판(저장, `user://save.json`)과 따로, 이 기기만의 값을 `user://settings.cfg`에 둠(`core/settings.gd`).
+
+| 열쇠 | 값 | 처음 |
+|---|---|---|
+| `controls/walk_mode` | `"tap"` 누른 곳으로 걷기, `"sticks"` 왼손 막대와 오른손 끌기 | `"tap"` |
+| `ui/layout` | `"auto"`, `"pc"`, `"phone"` | `"auto"` |
+| `graphics/quality` | `"auto"` 등. 단계 이름은 G7, G9가 정함 | `"auto"` |
+| `graphics/fps` | 폰에서 지킬 초당 장면 수 | 30 |
+| `graphics/scale_3d` | 3D 배율. 0이면 프로젝트 설정을 따름 | 0 |
+
+```gdscript
+Game.settings.walk_mode()                                         # "tap" 또는 "sticks"
+Game.settings.set_value("controls/walk_mode", Settings.WALK_STICKS)  # 곧바로 저장되고 Bus.settings_changed
+```
+
+새 열쇠는 `Settings.DEFAULTS`에 한 줄 더하고 `tests/test_project_settings.gd`에 그 기본값을 적음.
+
+## 화면 크기와 렌더러
+
+- 기준 크기 1920x1080, 늘이기 `canvas_items`, 비율 `expand`. 폰의 20:9와 넓은 모니터에서는 옆이 넓어짐. 가장자리에 붙일 것은 앵커로 붙임
+- 폰은 가로만(두 가로 방향을 다 받음, `sensor_landscape`). PC는 창 크기를 바꿀 수 있고, 내보낸 판에서는 가장 작은 창이 1280x720. 개발 중(디버그)에는 폰 크기 창을 띄워야 해서 막지 않음
+- 3D 배율: PC 1.0, 폰 0.75(`rendering/scaling_3d/scale.mobile`). 설정 `graphics/scale_3d`가 0보다 크면 그 값
+- 렌더러: PC와 폰은 Mobile, 웹은 Compatibility. 까닭은 아래
+
+### 렌더러를 Mobile로 둔 까닭 (G0, 12월 2일)
+
+설계 글의 잠정값은 모두 Compatibility였음. G0의 시험으로 PC와 폰은 Mobile로 바꿈. 한 줄(`project.godot`의 `renderer/rendering_method`와 `.mobile`)이라 폰에서 재 본 뒤 다시 바꿀 수 있음.
+
+1. 빛이 맞지 않음. Compatibility는 그림자를 켠 빛을 따로 여러 번 그리며 선형이 아니라 sRGB 공간에서 셈함(고도 문서 "3D lights and shadows"). 평평한 판(바탕빛 cda769, 해 1.3, 보랏빛 바닥 빛 0.9)을 그림자 없이 그리면 두 렌더러가 bb8857로 같지만, 해의 그림자를 켜면 Compatibility만 ffbd7c로 거의 두 배 밝아짐. 바닥 빛을 끄면 다시 같음. 우리 그림 방향은 보랏빛 바닥 빛과 해 그림자가 바탕이라 바로 걸리고, 품질 단계가 그림자를 끄고 켜면 Compatibility에서는 장면의 밝기까지 바뀜. 들녘 맛보기 그림에서 땅이 하얗게 날아감(`docs/엔진_옮기기/G0_렌더러_견줌.jpg`)
+2. 빠르기는 가르지 못함. 이 컴퓨터(M5)에서 판 37칸, 둘레 2만 8천 세모, 물건 일곱, 풀 2천 포기, 그림자 하나를 1920x1080, 수직 동기 끔으로 300장면씩 두 번 잼. 한 장면 시간은 Mobile 1.9~6.5ms(들쭉날쭉), Compatibility 1.3~1.8ms. 둘 다 30장면(33ms)에 한참 남음. 그리기 Mobile 19번, Compatibility 22~23번, 세모 약 10만 9천. 폰에서는 다를 수 있어 폰에서 다시 잼
+3. 꼭짓점 빛깔은 이제 같음. Compatibility는 꼭짓점 빛깔을 늘 sRGB로 읽어서, 선형 값을 넣으면 짙고 어둡게 나옴. 아래 빛깔 약속을 지키면 두 렌더러가 같음
+
+남는 것: 웹 내보내기는 Compatibility뿐이라 웹 판은 그림이 다름(밝음). 웹은 뒷받침이니 웹에서만 바닥 빛을 낮추거나 그림자를 끄는 것으로 맞출 수 있음(G2, G9가 볼 일). Vulkan이 없는 오래된 안드로이드 폰은 고도가 저절로 Compatibility로 내려감.
+
+### 꼭짓점 빛깔 약속
+
+- 꼭짓점 빛깔은 sRGB 값으로 넣고, 재질의 `vertex_color_use_as_albedo`와 `vertex_color_is_srgb`를 켬. 그러면 Mobile과 Compatibility가 같은 빛깔을 냄(G0이 두 렌더러에서 화소 값으로 확인)
+- glb는 가져오기 기본 스크립트(`tools/import/glb_import.gd`)가 이렇게 해 줌. glTF의 빛깔은 선형이라 들일 때 sRGB로 바꿔 넣고 두 표시를 켬. 그물의 첫 조각 재질이 꼭짓점 빛깔을 쓰지 않는 고도 4.7.2의 버릇도 여기서 고침. 멀리서 쓸 낮은 판(LOD)과 압축 표시는 그대로 남김
+- 코드로 짓는 그물(땅, 둘레)도 같은 약속을 지킴. `Color("cda769")`처럼 빛깔표의 값을 그대로 넣으면 됨
+
+## 이름 규칙
+
+- 파일과 폴더: 영어 소문자와 밑줄(`field_ring.gd`, `field_ring.tscn`)
+- 클래스: `class_name FieldRing`(PascalCase). 노드 이름도 PascalCase
+- 함수와 변수: 밑줄 소문자. 안에서만 쓰는 것은 앞에 밑줄
+- 종과 칸의 id는 웹 판 그대로(`crane`, `paddy`)
+- 입력 이름: 밑줄 소문자, 개발용은 `dev_`로 시작
+- 화면의 글은 한국말이고 내용 JSON에서 옴. 코드 안의 주석도 한국말
+- 타입을 적음. 고도 4.7은 `:=`로 타입을 알 수 없는 값(Dictionary에서 꺼낸 값 등)에 구문 오류를 냄. 그럴 때는 `var x: float = d["x"]`처럼 적음
+
+## 시험 쓰는 법
+
+`tests/` 아래 `test_<영역>_<무엇>.gd`를 두면 달리개(`tests/run.gd`)가 저절로 찾아 돎. 영역은 자기 폴더 이름(core, world, tend, walk, actors, ui, photo, room, tools).
+
+```gdscript
+extends TestCase
+
+func test_칸_바꾸기() -> bool:
+	eq(1 + 1, 2, "하나 더하기 하나")
+	ok(true, "참")
+	near(0.1 + 0.2, 0.3, 1e-9, "실수")
+	var n := add_node(Node3D.new())   # 함수가 끝나면 달리개가 지움
+	await frames(2)                    # 장면을 기다릴 때
+	return true                        # 끝까지 왔다는 표시. 빠지면 실패
+```
+
+- `test_`로 시작하는 함수만, 적힌 차례대로 돎
+- 마지막 줄은 `return true`. 실행 오류가 나면 고도가 함수를 멈추고 true가 아닌 값을 돌려주므로 실패로 셈
+- `assert()`는 쓰지 않음. 실패하면 달리개가 멈춰 끝나지 않음
+- 파일을 쓰는 시험은 `user://test_*` 자리를 쓰고 끝에 지움
+- 시험이 읽는 작은 파일은 `tests/fixtures/`. 이 폴더 아래의 `test_*.gd`는 돌지 않음
+- 남의 시험 파일은 고치지 않음
+
+## 저장소에 넣는 것
+
+넣음: `.tscn`, `.tres`, `.gd`, `.gd.uid`, `.gdshader`, `.import`, 자산 원본(glb, svg, png, 글꼴), `project.godot`, `export_presets.cfg`(G9)
+
+넣지 않음: `.godot/`(가져오기 캐시와 확인 기록), 내보낸 판(`build/`, APK, 웹 판). `godot/.gitignore`에 적혀 있음
+
+- `.uid` 파일은 스크립트와 함께 커밋함. 지우면 다른 세션의 장면이 그 스크립트를 못 찾을 수 있음
+- 파일을 옮기거나 이름을 바꾸면 그것을 부르는 장면(`.tscn`의 경로)도 함께 고침. 확인 명령이 못 찾는 경로를 `ERROR:`로 잡음
+
+## G0이 해 둔 것과 남긴 것
+
+- 렌더러 시험: `tools/renderer_check/renderer_check.gd`. 다시 돌리는 법은 파일 머리말. G8의 `bench.gd`가 서면 지워도 됨
+- `world.tscn`의 판과 말뚝, `ui.tscn`의 글 두 줄은 임시 자리임. 주인 세션이 바꾸거나 지움
+- 시험용 glb 셋(`tests/fixtures/glb/`)은 그림 방향 가지(d342b65)의 들녘 물건을 복사한 것. 물건 전체는 G2와 그림 방향 가지가 합쳐진 뒤 `assets/props/`로 들어옴

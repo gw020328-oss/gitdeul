@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/world.tscn" id="1_world"]
+[ext_resource type="PackedScene" path="res://modes/tend/tend.tscn" id="2_tend"]
+[ext_resource type="PackedScene" path="res://modes/walk/walk.tscn" id="3_walk"]
+[ext_resource type="PackedScene" path="res://room/room.tscn" id="4_room"]
+[ext_resource type="PackedScene" path="res://ui/ui.tscn" id="5_ui"]
+
+[node name="Main" type="Node"]
+
+[node name="World" parent="." instance=ExtResource("1_world")]
+
+[node name="Modes" type="Node" parent="."]
+
+[node name="Tend" parent="Modes" instance=ExtResource("2_tend")]
+
+[node name="Walk" parent="Modes" instance=ExtResource("3_walk")]
+
+[node name="Room" parent="." instance=ExtResource("4_room")]
+visible = false
+
+[node name="UI" parent="." instance=ExtResource("5_ui")]

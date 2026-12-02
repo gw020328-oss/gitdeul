@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modes/walk/walk.gd" id="1_walk"]
+
+[node name="Walk" type="Node3D"]
+script = ExtResource("1_walk")
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 8)
+fov = 60.0
