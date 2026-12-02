@@ -131,7 +131,7 @@
   ];
   GD.on('palTab', tab => { if (tab === 'care') TU.careTab = true; });
   function tips(dt) {
-    const s = S(); if (!s.today || GD.ui.modalOpen()) return;
+    const s = S(); if (!s.today || GD.ui.modalOpen() || (GD.room && GD.room.on)) return;      // 집 안에서는 바깥 일의 한 줄 알림을 미룬다
     if (tipUntil > 0) { tipUntil -= dt; if (tipUntil <= 0) say(''); return; }
     pollT += dt; if (pollT < .5) return; pollT = 0;
     s.seen = s.seen || {}; const Z = s.z[s.zone];

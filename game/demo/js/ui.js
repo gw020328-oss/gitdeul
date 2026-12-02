@@ -235,7 +235,9 @@
     // 화면 아래 안내. 쌍안경(F)은 늘 보이는 줄에 둔다. 쌍안경을 들었거나 탐조대 안, 길 위이면 둘째 줄로 알려 준다.
     const WK = GD.walk, L = GD.photo.cur(), st = WK.cam ? '사진기 · 누르거나 Space 찍기 · ' + (GD.photo.owned().length > 1 ? '휠 렌즈 · ' : '') + 'V 내리기' : WK.binoc ? '쌍안경으로 보는 중 · F 내리기 · 멀리 있는 이웃도 가만히 바라보면 도감에 적혀요' : WK.hide ? '탐조대 안 · 이웃이 알아채지 않아요 · 멀리까지 바라볼 수 있어요' : WK.path ? '길 위 · 이웃이 덜 놀라요' : '';
     $('vfl').textContent = L.name + ' · ' + L.zoom + '배';
-    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · V 사진기 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · P 사진첩 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : '');
+    const RM = GD.room;
+    if (RM.on) { $('tag').innerHTML = '<span>R 나가기</span><span class="more"> · M 가꾸기 · Z 잠자리 · B 도감 · P 사진첩 · T 지도 · N 소리</span>'; return; }
+    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · V 사진기 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · P 사진첩 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : RM.near ? '<br><span class="st">집 문 앞 · R 들어가기</span>' : '');
   }
   UI.refresh = function () {
     if (!S() || !S().today) return;
@@ -276,6 +278,7 @@
   });
   GD.on('toast', o => UI.toast(o.msg, o.sub, o.ms));
   GD.on('ui', UI.dirty); GD.on('land', UI.dirty); GD.on('zone', UI.dirty); GD.on('look', UI.dirty); GD.on('sit', UI.dirty); GD.on('walkstate', UI.dirty);
+  GD.on('room', UI.dirty);
   GD.on('binoc', on => { document.body.classList.toggle('binoc', !!on); UI.dirty(); });
   GD.on('cam', on => { document.body.classList.toggle('cam', !!on); UI.dirty(); });
   GD.on('lens', UI.dirty);
@@ -515,6 +518,8 @@
       if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter' && open) { const b = $('mbtn').firstElementChild; if (b) b.click(); } return; }
       if ($('intro').style.display !== 'none') return;
       if (open) { if (e.code === 'Escape') { const bs = $('mbtn').children; if (bs.length === 1 && bs[0].textContent === '닫기') UI.close(); } return; }
+      if ((e.code === 'KeyR' || e.code === 'Escape') && GD.room.key(e.code)) return;      // 집에 들어가고 나오기(room.js)
+      if (GD.room.on && /^Key[CFV]$|^Space$|^Digit/.test(e.code)) return;                 // 집 안에서는 앉기, 쌍안경, 사진기를 쓰지 않는다
       if (e.code === 'KeyM') GD.toggleMode();
       else if (e.code === 'KeyB') UI.dex();
       else if (e.code === 'KeyT') UI.map();

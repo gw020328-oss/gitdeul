@@ -291,14 +291,16 @@
      three.js 가 XR 용 그림판에만 켜 주는 길(isXRRenderTarget)을 빌린다. 공식으로 열어 둔 설정이 아니므로 판을 올릴 때 다시 확인한다. */
   function legacyTarget(rt) { rt.isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace; }
   // 높음 설정의 후처리를 노드로 옮긴 것. 차례는 WebGL 쪽과 같다: 톤 매핑한 그림 위에 번짐을 더하고 색을 보정한다.
-  function buildPostNode() {
+  function buildPostNode() { pipe = makePipe(S); }
+  function makePipe(scene) {      // 집 안(room.js)처럼 다른 장면도 같은 후처리로 그린다
     const { pass, renderOutput, Fn, vec2, vec3, vec4, float, min, mix, dot, distance, smoothstep, screenUV } = N;
-    pipe = new THREE.RenderPipeline(R); pipe.outputColorTransform = false;
-    const seen = renderOutput(pass(S, cam)), glow = THREE.bloom(seen, .0768, .7, .9);      // 번짐의 세기는 r128 의 .16 x .48 과 같다
-    pipe.outputNode = Fn(() => {
+    const p = new THREE.RenderPipeline(R); p.outputColorTransform = false;
+    const seen = renderOutput(pass(scene, cam)), glow = THREE.bloom(seen, .0768, .7, .9);      // 번짐의 세기는 r128 의 .16 x .48 과 같다
+    p.outputNode = Fn(() => {
       const c = min(seen.rgb.add(glow.rgb), vec3(1)).mul(vec3(1.035, 1, .95)).mul(.95).add(.035), l = dot(c, vec3(.3, .59, .11));
       return vec4(mix(vec3(l), c, 1.08).mul(mix(float(1), float(.87), smoothstep(.4, .9, distance(screenUV, vec2(.5, .48))))), 1);
     })();
+    return p;
   }
   function buildPost() {
     if (GPU) { if (Q.post) buildPostNode(); return; }
@@ -306,7 +308,7 @@
     const w = window.innerWidth * W3.dpr, h = window.innerHeight * W3.dpr;
     comp = new THREE.EffectComposer(R, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
     legacyTarget(comp.renderTarget1); legacyTarget(comp.renderTarget2);
-    comp.addPass(new THREE.RenderPass(S, cam));
+    comp.addPass(W3.rpass = new THREE.RenderPass(S, cam));
     // 번짐의 세기: r128 의 .16 과 같은 밝기가 r187 에서는 .0256 이다. 예전에는 세기가 두 번 곱해졌고(.16 x .48), 지금은 한 번 곱하고 3 을 더 곱한다.
     comp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .0256, .7, .9));
     // 색 보정. r128 의 그림판은 8비트라 1 을 넘는 밝기가 잘렸다. 지금 그림판은 넘는 값도 담으므로 여기서 잘라 준다.
@@ -1048,13 +1050,23 @@
     S.fog.density = walk ? .028 : .007;
   };
 
+  /* 다른 장면 그리기: 집 안(room.js)에 들어가 있는 동안에는 바깥 땅 대신 방(W3.alt.scene)만 그린다.
+     같은 카메라와 같은 후처리(높음 설정의 번짐과 색 보정)를 쓴다. WebGPU 쪽은 장면마다 후처리 판을 따로 만든다. */
+  W3.alt = null;
+  function draw() {
+    const A = W3.alt;
+    if (!A) { if (comp) comp.render(); else if (pipe) pipe.render(); else R.render(S, cam); return; }
+    if (comp) { W3.rpass.scene = A.scene; comp.render(); W3.rpass.scene = S; }
+    else if (pipe) (A.pipe || (A.pipe = makePipe(A.scene))).render();
+    else R.render(A.scene, cam);
+  }
   W3.render = function (dt) {
     uTime.value += dt; if (tN) { tN.value = uTime.value; fogD.value = S.fog.density; }
     if (NM) { NM.offset.x += dt * .004; NM.offset.y += dt * .0025; }
-    if (SNOW.pts.visible) snowFrame(uTime.value, cam.position.x, Math.max(cam.position.y, 1.2), cam.position.z);
+    if (SNOW.pts.visible && !W3.alt) snowFrame(uTime.value, cam.position.x, Math.max(cam.position.y, 1.2), cam.position.z);
     dome.position.copy(cam.position);
     R.info.reset();              // 그리기 횟수를 한 장면 단위로 센다(그림자, 반사, 후처리까지 더해서)
-    if (comp) comp.render(); else if (pipe) pipe.render(); else R.render(S, cam);
+    draw();
   };
   W3.stats = function () { const i = R.info.render, m = R.info.memory || {}; return { calls: GPU ? i.drawCalls : i.calls, tris: i.triangles, geoms: m.geometries || 0, tex: m.textures || 0, dpr: W3.dpr, quality: Q.id, renderer: GPU ? W3.backend : 'webgl' }; };
   // 초당 장면 수를 재는 데 쓴다: 장면을 n번 그리고 한 장에 걸린 시간(ms)을 돌려준다
@@ -1062,12 +1074,12 @@
   W3.bench = function (n) {
     if (GPU && W3.backend === 'webgpu') return (async () => {
       // 그림자와 빛은 장면 번호가 바뀔 때만 새로 고쳐진다. 재는 동안에도 실제 한 장면처럼 새로 고치게 번호를 넘긴다.
-      const one = async () => { R._nodes.nodeFrame.update(); if (pipe) pipe.render(); else R.render(S, cam); await R.backend.device.queue.onSubmittedWorkDone(); };
+      const one = async () => { R._nodes.nodeFrame.update(); draw(); await R.backend.device.queue.onSubmittedWorkDone(); };
       for (let i = 0; i < 3; i++) await one();
       const t0 = performance.now(); for (let i = 0; i < n; i++) await one();
       const ms = (performance.now() - t0) / n; R.info.reset(); await one(); return ms;
     })();
-    const gl = GPU ? R.backend.gl : R.getContext(), px = new Uint8Array(4), one = () => { if (GPU) R._nodes.nodeFrame.update(); if (comp) comp.render(); else if (pipe) pipe.render(); else R.render(S, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    const gl = GPU ? R.backend.gl : R.getContext(), px = new Uint8Array(4), one = () => { if (GPU) R._nodes.nodeFrame.update(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     for (let i = 0; i < 3; i++) one();
     const t0 = performance.now(); for (let i = 0; i < n; i++) one();
     const ms = (performance.now() - t0) / n; R.info.reset(); one();     // 숫자 판에는 마지막 한 장면만 남긴다

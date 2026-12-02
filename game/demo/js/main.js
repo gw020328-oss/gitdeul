@@ -18,6 +18,7 @@
   GD.setMode = setMode;
   GD.toggleMode = function () {
     if (view.tw < 1 || UI.modalOpen() || !GD.S.started) return;
+    if (GD.room.on) { GD.room.leave('tend'); return; }          // 집 안이면 문 앞으로 나와서 가꾸는 화면으로 간다
     const z = GD.zone(GD.S.zone);
     if (view.mode === 'tend' && !z.hasWalk) { UI.toast('이 구역의 걷는 화면은 준비 중이에요', '가꾸는 화면에서 이웃을 바라보고 흔적을 찾을 수 있어요.'); return; }
     setMode(view.mode === 'walk' ? 'tend' : 'walk'); if (view.mode === 'walk') WK.lock();
@@ -31,13 +32,14 @@
   GD.on('actors', () => A.sync());
   GD.on('phase', () => A.sync('arrive'));
   GD.on('morning', () => {
+    if (GD.room.on) GD.room.exitNow();
     refreshWorld('arrive');
     const z = GD.zone(GD.S.zone);
     if (z.hasWalk && GD.S.day + GD.S.year > 2) { WK.toSpawn(); setMode('walk', true); } else if (!z.hasWalk) setMode('tend', true);
   });
-  GD.on('zone', zoneId => { W3.build(zoneId); TD.defaultTool(); TD.az = .677; TD.zoom = 1; WK.toSpawn(); setMode('tend', true); refreshWorld(); UI.toast(GD.zone(zoneId).name + '에 왔어요', GD.zone(zoneId).hasWalk ? '' : '이 구역은 가꾸는 화면에서 이웃을 만나요.'); });
+  GD.on('zone', zoneId => { if (GD.room.on) GD.room.exitNow(); W3.build(zoneId); TD.defaultTool(); TD.az = .677; TD.zoom = 1; WK.toSpawn(); setMode('tend', true); refreshWorld(); UI.toast(GD.zone(zoneId).name + '에 왔어요', GD.zone(zoneId).hasWalk ? '' : '이 구역은 가꾸는 화면에서 이웃을 만나요.'); });
   W3.canvas = $('c');
-  $('c').addEventListener('click', () => { if (view.mode === 'walk' && view.tw >= 1 && !UI.modalOpen()) WK.lock(); });
+  $('c').addEventListener('click', () => { if (view.mode === 'walk' && view.tw >= 1 && !UI.modalOpen() && !GD.room.on) WK.lock(); });
   // 사진기를 든 채로 누르면 찍는다(마우스 잠금이 걸린 뒤의 누름도 캔버스로 온다)
   $('c').addEventListener('mousedown', e => { if (e.button === 0 && view.mode === 'walk' && WK.cam && !UI.modalOpen()) GD.photo.shoot(); });
   $('c').addEventListener('wheel', e => { if (view.mode === 'walk' && WK.cam && !UI.modalOpen()) { e.preventDefault(); GD.photo.cycle(e.deltaY > 0 ? -1 : 1); } }, { passive: false });
@@ -81,10 +83,13 @@
     if (started) { WK.interact(dt); TD.update(dt); GD.tut.frame(dt); GD.photo.update(dt); }
     W3.shadowAt = WK.pos;         // 걷는 화면의 그림자는 걷는 사람 둘레를 덮는다
     W3.setTime(S.clock / CFG.dayLen);
+    GD.room.update(dt);           // 집 문 앞인가. 집 안이면 방의 빛을 바깥의 때에 맞춘다(노출도 방의 것으로)
     // 카메라
-    const walk = view.mode === 'walk';
-    if (walk) { fpE.set(WK.pitch, WK.yaw, 0, 'YXZ'); toQ.setFromEuler(fpE); toP.set(WK.pos.x, WK.eyeY, WK.pos.z); } else TD.camPose(toP, toQ);
-    const toF = walk ? WK.fov : 29, cam = W3.cam;      // 쌍안경이나 사진기(렌즈)를 들면 시야가 좁아진다(당겨 보인다). walk.js 가 정한다
+    const walk = view.mode === 'walk', room = GD.room.on;
+    let roomF = 0;
+    if (room) roomF = GD.room.camPose(toP, toQ);
+    else if (walk) { fpE.set(WK.pitch, WK.yaw, 0, 'YXZ'); toQ.setFromEuler(fpE); toP.set(WK.pos.x, WK.eyeY, WK.pos.z); } else TD.camPose(toP, toQ);
+    const toF = room ? roomF : walk ? WK.fov : 29, cam = W3.cam;      // 쌍안경이나 사진기(렌즈)를 들면 시야가 좁아진다(당겨 보인다). walk.js 가 정한다
     if (view.tw < 1) {
       view.tw = Math.min(1, view.tw + dt / 1.4); const e = view.tw * view.tw * (3 - 2 * view.tw);
       cam.position.lerpVectors(from.pos, toP, e); cam.quaternion.copy(from.q).slerp(toQ, e); cam.fov = from.fov + (toF - from.fov) * e; cam.updateProjectionMatrix();
@@ -95,7 +100,7 @@
     const z = GD.zone(S.zone);
     W3.ACT.visible = !z.hasWalk || walk || view.tw < 1;
     W3.objectsFrame(W3.uTime.value, WK.pos.x, WK.pos.z, walk || !z.hasWalk);
-    if (GD.audio) GD.audio.frame(dt, walk && view.tw >= 1, WK.moving, WK.bob, WK.pos, WK.yaw, WK.eyeY);
+    if (GD.audio) GD.audio.frame(dt, walk && !room && view.tw >= 1, WK.moving, WK.bob, WK.pos, WK.yaw, WK.eyeY);
     W3.render(dt);
     GD.photo.afterRender();       // 찍기를 눌렀으면 방금 그린 화면에서 사진을 자른다(그린 바로 뒤라야 그림이 남아 있다)
     if (started) { UI.frame(); saveT += dt; if (saveT > 10) { saveT = 0; GD.state.save(); } }

@@ -17,7 +17,8 @@
       house: mat(C(.96, .97, .95), { roughness: .32, transparent: true, opacity: .9, envMapIntensity: .9 }), rib: mat(C(.6, .64, .61), { roughness: .6 }),
       trash: mat(C(.17, .18, .2), { roughness: .5, flatShading: true }), print: mat(C(.25, .2, .16), { roughness: 1 }), white: mat(C(.95, .95, .93), { roughness: .8 }),
       pot: mat(C(.26, .17, .12), { roughness: .35, envMapIntensity: .9 }), green: mat(C(.4, .5, .3), { roughness: 1 }), net: mat(C(.42, .5, .55), { roughness: .8 }),
-      glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.35, .5) }),
+      glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.35, .5) }),     // 창. 집 안(room.js)이 때에 맞춰 빛깔을 바꾼다: 낮에는 어두운 유리, 해 질 녘부터 불빛
+      brass: mat(C(.72, .55, .3), { roughness: .35, metalness: .8 }),
       hint: new THREE.MeshBasicMaterial({ color: W3.LIN(0xfff2c4), transparent: true, opacity: .0, depthWrite: false, fog: false }),
       ring: new THREE.MeshBasicMaterial({ color: W3.LIN(0xfff6d8), transparent: true, opacity: .75, depthWrite: false, fog: false, side: THREE.DoubleSide })
     };
@@ -49,12 +50,13 @@
   /* 크기는 실제 치수(m)로 적고 1/2.7 을 곱해 땅의 단위로 바꾼다(config.js: 1 은 약 2.7m, 두루미 1.5m 가 0.56).
      한 칸의 폭이 2.9m 라서 여느 집(8~10m)은 들어가지 않는다. 한 칸에 들어가는 가장 큰 실제 건물인 농막과 소형 비닐하우스의 치수를 쓴다. */
   const MU = 1 / 2.7;
+  W3.houseRot = .42;         // 집이 돌아 있는 각. 문(앞, +z)의 자리를 room.js 가 같은 값으로 찾는다
   function house(key) {      // 농막: 벽 2.4 x 1.8m, 처마 2.25m, 용마루 3.1m
-    const c = H.centerK(key), g = groupAt(c[0], c[1], .42);
+    const c = H.centerK(key), g = groupAt(c[0], c[1], W3.houseRot);
     const b = (w, h, d, m, x, y, z) => box(w * MU, h * MU, d * MU, m, x * MU, y * MU, z * MU, g);
     b(2.7, .15, 2.1, M.stone, 0, .075, 0); b(2.4, 2.1, 1.8, M.wall, 0, 1.2, 0);
     [-1.2, -.4, .4, 1.2].forEach(x => { b(.1, 2.1, .1, M.dark, x, 1.2, .9); b(.1, 2.1, .1, M.dark, x, 1.2, -.9); }); b(2.5, .1, .1, M.dark, 0, 2.2, .9);
-    b(.8, 1.8, .06, M.dark, 0, 1.05, .91);
+    b(.8, 1.8, .06, M.dark, 0, 1.05, .91); [.5, 1.6].forEach(y => b(.74, .08, .03, M.wood, 0, y, .95)); { const k = add(G.sph, M.brass || M.wood, .28 * MU, 1.05 * MU, .96 * MU, g, false); k.scale.setScalar(.035 * MU); }      // 문의 띠장과 손잡이
     [-.82, .82].forEach(x => { const w = new THREE.Mesh(G.box, M.glow); w.scale.set(.62 * MU, .55 * MU, .05 * MU); w.position.set(x * MU, 1.18 * MU, .91 * MU); g.add(w); b(.72, .06, .07, M.dark, x, 1.45, .92); b(.06, .62, .07, M.dark, x, 1.45, .92); });
     const prism = (hw, hgt, len, m, y) => { const sh = new THREE.Shape(); sh.moveTo(-hw * MU, 0); sh.lineTo(hw * MU, 0); sh.lineTo(0, hgt * MU); sh.closePath(); const ge = new THREE.ExtrudeGeometry(sh, { depth: len * MU, bevelEnabled: false }); ge.translate(0, 0, -len * MU / 2); ge.rotateY(Math.PI / 2); own.push(ge); return add(ge, m, 0, y * MU, 0, g); };
     prism(1.25, .85, 2.9, M.tile, 2.25); if (GD.zone(W3.T.zone).cfg.snow) prism(1.08, .8, 2.76, M.snow, 2.37);
@@ -199,4 +201,5 @@
     ch[1].material.color.set(tint && ok !== false ? tint : 0xffffff); ch[1].material.opacity = tint && ok !== false ? .42 : .14;
   };
   W3.initObjects = init;
+  W3.houseGlow = () => M && M.glow;
 })();

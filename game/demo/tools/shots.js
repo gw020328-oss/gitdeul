@@ -9,6 +9,8 @@
    관찰 사진 node demo/tools/shots.js shoot <주소> <남길 폴더> --set=photo [--q=mid]
            겨울 들녘에서 찍는 순간, 별이 매겨진 결과, 사진첩, 도감 표지, 렌즈 사기를 화면 그대로(안내 카드까지) 찍고,
            구역마다 걷는 화면을 사진기를 내린 채와 든 채(망원)로 한 장 그리는 시간을 잰다.
+   집 안   node demo/tools/shots.js shoot <주소> <남길 폴더> --set=house [--q=mid]
+           겨울 들녘에서 새벽, 낮, 해 질 녘, 밤마다 집 문 앞에 서서 들어가 방을 찍고, 걷기, 문 앞, 방의 한 장 그리는 시간을 잰다.
    견주기  node demo/tools/shots.js diff <폴더 A> <폴더 B> <남길 폴더>
 
    - 주소는 미리 띄워 둔 서버의 것이다. 예: http://localhost:8765/demo/index.html
@@ -179,6 +181,14 @@ const PHOTO_HELPER = `(() => {
   T.shot = () => { GD.photo.cool = 0; GD.photo.shoot(); GD.step(.016); return GD.photo.last ? { sp: GD.photo.last.sp, st: GD.photo.last.st, scene: GD.photo.last.scene && GD.photo.last.scene.name, tip: GD.photo.last.tip, kept: GD.photo.last.kept, fill: GD.photo.last.fill && +GD.photo.last.fill.toFixed(2), ruined: !!GD.photo.last.ruined, none: !!GD.photo.last.none } : null; };
 })();`;
 
+// --set=house 에서 더 쓰는 도우미. 겨울 들녘의 집 문 앞에 서고, 들어가고, 나온다
+const HOUSE_HELPER = `(() => {
+  const T = window.__gdT, WK = GD.walk, RM = GD.room, CFG = GD.CFG;
+  T.door = () => { if (RM.on) RM.exitNow(); GD.setMode('walk', true); const d = RM.doorSpot(), back = .4; WK.pos.x = d.x + Math.sin(d.yaw) * back; WK.pos.z = d.z + Math.cos(d.yaw) * back; WK.yaw = d.yaw; WK.pitch = .03; WK.eyeY = Math.max(GD.w3.sample(d.x, d.z), GD.vis.WL) + CFG.walk.eye; for (let i = 0; i < 20; i++) GD.step(.03); return RM.near; };
+  T.enter = () => { T.door(); return RM.enter(); };
+  T.out = () => { if (RM.on) RM.exitNow(); GD.step(0); return 1; };
+})();`;
+
 function launch(size) {
   const bin = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-shots-'));
@@ -291,6 +301,28 @@ async function shoot(url, out, opt) {
         }
         continue;
       }
+      if (opt.set === 'house') {       // 집 안: 문 앞, 때마다의 방, 그리는 시간
+        await ev(PHOTO_HELPER); await ev(HOUSE_HELPER);
+        const pre = (opt.pre || '') + q + '_', wait = ms => new Promise(r => setTimeout(r, ms)), res = { quality: q, gpu, ms: {} };
+        await ev('__gdT.zone("field"); 1');
+        for (const [tn, frac] of [['1새벽', .06], ['2낮', .36], ['3해질녘', .71], ['4밤', .9]]) {
+          await ev('__gdT.out(); __gdT.time(' + frac + '); 1');
+          const near = await ev('__gdT.door()');
+          if (tn === '2낮' || tn === '3해질녘') { await ev('__gdT.clean(); __gdT.run(.3); 1'); await snap(pre + '0문앞_' + tn); }
+          res['near_' + tn] = near;
+          await ev('__gdT.enter()'); await wait(800); await ev('__gdT.quiet(); __gdT.run(1.5); __gdT.clean(); 1'); await wait(700);
+          await snap(pre + '방_' + tn);
+          if (tn === '2낮') res.ms.room = await ev('(async () => { await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
+          if (tn === '4밤') res.ms.roomNight = await ev('(async () => { await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
+          res['stats_' + tn] = await ev('(GD.w3.bench(1), GD.w3.stats())');
+        }
+        await ev('__gdT.out(); __gdT.time(.36); 1');
+        res.ms.walk = await ev('(async () => { __gdT.walk(); await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
+        res.ms.door = await ev('(async () => { __gdT.door(); await GD.w3.bench(20); return Math.min(await GD.w3.bench(80), await GD.w3.bench(80), await GD.w3.bench(80)); })()', true);
+        report.push(res); console.log('\n' + q + ' ' + JSON.stringify(res.ms));
+        bench.push(q + '\t' + ['walk', 'door', 'room', 'roomNight'].map(k => (res.ms[k] || 0).toFixed(2)).join('\t'));
+        continue;
+      }
       if (opt.set === 'open') {       // 넓은 들: 판 가장자리에서 바깥, 둘레에서 판, 가꾸는 화면, 탐조대, 쌍안경
         await ev(OPEN_HELPER);
         const snapQ = (opt.snap || 'mid').split(',').indexOf(q) >= 0;
@@ -343,7 +375,7 @@ async function shoot(url, out, opt) {
     c.close(); ch.proc.kill(); try { fs.rmSync(ch.dir, { recursive: true, force: true }); } catch (e) { }
   }
   const bad = logs.filter(l => !l.startsWith('---') && !/favicon/.test(l));
-  if (bench.length) console.log('\n한 장 그리는 시간(ms)\n그래픽\t구역\t' + (opt.set === 'photo' ? '걷기\t사진기(망원)' : '가꾸기\t걷기' + (opt.set === 'open' ? '\t가장자리에서 바깥' : '')) + '\n' + bench.join('\n'));
+  if (bench.length) console.log('\n한 장 그리는 시간(ms)\n그래픽\t구역\t' + (opt.set === 'house' ? '걷기\t문 앞\t방(낮)\t방(밤)' : opt.set === 'photo' ? '걷기\t사진기(망원)' : '가꾸기\t걷기' + (opt.set === 'open' ? '\t가장자리에서 바깥' : '')) + '\n' + bench.join('\n'));
   console.log('\n찍은 곳:', out, '· 콘솔 경고와 오류', bad.length + '건'); bad.slice(0, 30).forEach(l => console.log('  ' + l));
 }
 
