@@ -211,4 +211,3 @@ renderer/rendering_method.mobile="mobile"
 renderer/rendering_method.web="gl_compatibility"
 scaling_3d/mode=0
 scaling_3d/scale=1.0
-scaling_3d/scale.mobile=0.75

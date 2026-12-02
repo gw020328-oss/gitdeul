@@ -1,6 +1,8 @@
 # 깃들 고도 판
 
-깃들을 고도 4.7.2로 옮기는 프로젝트임. 설계는 `docs/엔진_옮기기/`에 있음(`설계.md`가 본문, `일_나누기.md`가 일 G0~G14). 웹 판(`game/`)은 얼려 두고 발표의 뒷받침과 규칙 옮기기의 기준으로만 씀.
+깃들을 고도 4.7.2로 옮기는 프로젝트임. 내는 자리는 PC(맥, 윈도우)와 폰(아이폰, 안드로이드) 둘이고, 한 프로젝트에서 둘 다 나감. 설계는 `docs/엔진_옮기기/`에 있음(`설계.md`가 본문, `일_나누기.md`가 일 G0~G14). 웹 판(`game/`)은 얼려 두고 발표의 뒷받침과 규칙 옮기기의 기준으로만 씀.
+
+날마다 확인하는 곳은 이 컴퓨터의 PC 판임. 화면 없는 시험, PC 창(1920x1080), 폰 크기 창(1200x540)의 셋으로 봄. 실제 폰 확인은 폰 길이 열린 뒤에 함.
 
 ## 처음 한 번
 
@@ -29,17 +31,23 @@ godot/tools/check.sh
 
 ## 돌려 보기와 화면 찍기
 
+PC 판(기본). 창은 1280x720으로 뜨고 크기를 바꿀 수 있음. 마우스와 키보드로 함
+
 ```bash
 godot --path godot
 ```
 
-창 크기를 정해 띄우기(폰 크기 창은 1200x540, 20:9)
+PC의 큰 창이나 넓은 모니터처럼
+
+```bash
+godot --path godot --resolution 1920x1080
+```
+
+폰 크기 창(1200x540, 20:9). `-- --touch`를 붙이면 마우스 왼쪽 단추가 손가락 하나가 됨(개발 스위치. 돌리는 중에는 F2로 켜고 끔). 화면 배치를 폰으로 보려면 설정 `ui/layout`을 `phone`으로 둠(G7의 배치가 선 뒤)
 
 ```bash
 godot --path godot --resolution 1200x540 -- --touch
 ```
-
-`-- --touch`는 마우스 왼쪽 단추를 손가락 하나로 바꾸는 개발 스위치임. 돌리는 중에는 F2로 켜고 끔.
 
 그림 한 장 찍기(G8의 `tools/shots/`가 서기 전까지 쓰는 간단한 것)
 
@@ -142,11 +150,11 @@ Bus.land.connect(_on_land)
 
 | 열쇠 | 값 | 처음 |
 |---|---|---|
-| `controls/walk_mode` | `"tap"` 누른 곳으로 걷기, `"sticks"` 왼손 막대와 오른손 끌기 | `"tap"` |
-| `ui/layout` | `"auto"`, `"pc"`, `"phone"` | `"auto"` |
-| `graphics/quality` | `"auto"` 등. 단계 이름은 G7, G9가 정함 | `"auto"` |
-| `graphics/fps` | 폰에서 지킬 초당 장면 수 | 30 |
-| `graphics/scale_3d` | 3D 배율. 0이면 프로젝트 설정을 따름 | 0 |
+| `controls/walk_mode` | `"tap"` 누른 곳으로 걷기, `"sticks"` 왼손 막대와 오른손 끌기(손가락일 때) | `"tap"` |
+| `ui/layout` | `"auto"`, `"pc"`, `"phone"`. 읽을 때는 `Game.ui_layout()`(auto를 풀어 줌) | `"auto"` |
+| `ui/scale` | 글자와 단추에 더 곱하는 배율. 읽을 때는 `Game.ui_scale()` | 1.0 |
+| `graphics/quality` | `"auto"` 또는 품질 단계 이름. 읽을 때는 `Game.quality_tier()` | `"auto"` |
+| `graphics/fps` | 초당 장면 수를 단계 값 대신 고를 때(30, 60). 0이면 단계 값 | 0 |
 
 ```gdscript
 Game.settings.walk_mode()                                         # "tap" 또는 "sticks"
@@ -155,22 +163,58 @@ Game.settings.set_value("controls/walk_mode", Settings.WALK_STICKS)  # 곧바로
 
 새 열쇠는 `Settings.DEFAULTS`에 한 줄 더하고 `tests/test_project_settings.gd`에 그 기본값을 적음.
 
-## 화면 크기와 렌더러
+## 화면 크기, 배치, 품질
 
-- 기준 크기 1920x1080, 늘이기 `canvas_items`, 비율 `expand`. 폰의 20:9와 넓은 모니터에서는 옆이 넓어짐. 가장자리에 붙일 것은 앵커로 붙임
+화면 크기
+
+- 기준 크기 1920x1080, 늘이기 `canvas_items`, 비율 `expand`. 창이 넓으면 옆이, 높으면 아래가 넓어지고 기준 판은 늘 다 보임. 창 1280x720은 1920x1080, 넓은 모니터 2560x1080은 2560x1080, 폰 크기 창 1200x540은 2400x1080, 16:10 노트북 1600x1000은 1920x1200만큼 보임(`tests/test_project_setup.gd`가 지킴). 가장자리에 붙일 것은 앵커로 붙임
 - 폰은 가로만(두 가로 방향을 다 받음, `sensor_landscape`). PC는 창 크기를 바꿀 수 있고, 내보낸 판에서는 가장 작은 창이 1280x720. 개발 중(디버그)에는 폰 크기 창을 띄워야 해서 막지 않음
-- 3D 배율: PC 1.0, 폰 0.75(`rendering/scaling_3d/scale.mobile`). 설정 `graphics/scale_3d`가 0보다 크면 그 값
-- 렌더러: PC와 폰은 Mobile, 웹은 Compatibility. 까닭은 아래
+
+배치와 글자 크기
+
+- 화면은 한 벌이고 배치만 둘(PC, 폰)임(설계 6장). 어느 배치인지는 `Game.ui_layout()`(`"pc"` 또는 `"phone"`)
+- 배치마다의 글자, 단추 크기와 패널의 자리는 `ui/layout.gd`(G7)가 정함. 사람이 더 곱하는 배율은 `Game.ui_scale()`(기준 1.0)
+- 어느 입력으로 하는지(`Game.input_kind`)와 배치는 따로임. 폰 배치여도 마우스로 할 수 있고, 화면이 닿는 노트북은 PC 배치에 손가락으로 할 수 있음
+
+품질 단계 (`core/quality.gd`, 설계 7장)
+
+| 단계 | 그림자 | 3D 배율 | 안티에일리어싱 | 흩뿌림 | 먼 것(m) | 초당 장면 |
+|---|---|---|---|---|---|---|
+| `phone_low` | 없음 | 0.67 | 없음 | 0.3 | 60 | 30 |
+| `phone_mid` (폰의 처음) | 2048, 갈래 둘 | 0.75 | 없음 | 0.6 | 120 | 30 |
+| `pc_low` | 2048, 갈래 하나 | 1.0 | 없음 | 0.6 | 120 | 60 |
+| `pc_mid` (PC의 처음) | 2048, 갈래 둘 | 1.0 | 없음 | 1.0 | 200 | 60 |
+| `pc_high` | 4096, 갈래 둘 | 1.0 | 4x | 1.0 | 300 | 60 |
+
+- `Game.apply_graphics()`가 3D 배율, 그림자 크기, 안티에일리어싱, 초당 장면 수를 창에 씀. 초당 장면 수는 폰과 내보낸 판에서만 걺(개발 중에 재는 일을 막지 않게)
+- 그림자를 켤지, 흩뿌림 밀도, 먼 것의 거리는 그리는 쪽(G2)이 `Quality.values(Game.quality_tier())`로 읽어 씀
+- 먼 것의 미터 값은 G0의 어림임. 처음 켤 때 재서 단계를 권하는 일은 G7, G9
+
+렌더러
+
+- PC와 폰은 Mobile, 웹은 Compatibility. 까닭은 아래
 
 ### 렌더러를 Mobile로 둔 까닭 (G0, 12월 2일)
 
-설계 글의 잠정값은 모두 Compatibility였음. G0의 시험으로 PC와 폰은 Mobile로 바꿈. 한 줄(`project.godot`의 `renderer/rendering_method`와 `.mobile`)이라 폰에서 재 본 뒤 다시 바꿀 수 있음.
+설계 글의 잠정값은 PC, 폰, 웹 모두 Compatibility였음. G0의 시험으로 PC와 폰은 Mobile로 바꿈. PC 높음 단계도 렌더러는 Mobile이고, 그림자 4096과 안티에일리어싱 4x로만 가름. 한 줄(`project.godot`의 `renderer/rendering_method`와 `.mobile`)이라 폰에서 재 본 뒤 다시 바꿀 수 있음.
 
-1. 빛이 맞지 않음. Compatibility는 그림자를 켠 빛을 따로 여러 번 그리며 선형이 아니라 sRGB 공간에서 셈함(고도 문서 "3D lights and shadows"). 평평한 판(바탕빛 cda769, 해 1.3, 보랏빛 바닥 빛 0.9)을 그림자 없이 그리면 두 렌더러가 bb8857로 같지만, 해의 그림자를 켜면 Compatibility만 ffbd7c로 거의 두 배 밝아짐. 바닥 빛을 끄면 다시 같음. 우리 그림 방향은 보랏빛 바닥 빛과 해 그림자가 바탕이라 바로 걸리고, 품질 단계가 그림자를 끄고 켜면 Compatibility에서는 장면의 밝기까지 바뀜. 들녘 맛보기 그림에서 땅이 하얗게 날아감(`docs/엔진_옮기기/G0_렌더러_견줌.jpg`)
-2. 빠르기는 가르지 못함. 이 컴퓨터(M5)에서 판 37칸, 둘레 2만 8천 세모, 물건 일곱, 풀 2천 포기, 그림자 하나를 1920x1080, 수직 동기 끔으로 300장면씩 두 번 잼. 한 장면 시간은 Mobile 1.9~6.5ms(들쭉날쭉), Compatibility 1.3~1.8ms. 둘 다 30장면(33ms)에 한참 남음. 그리기 Mobile 19번, Compatibility 22~23번, 세모 약 10만 9천. 폰에서는 다를 수 있어 폰에서 다시 잼
-3. 꼭짓점 빛깔은 이제 같음. Compatibility는 꼭짓점 빛깔을 늘 sRGB로 읽어서, 선형 값을 넣으면 짙고 어둡게 나옴. 아래 빛깔 약속을 지키면 두 렌더러가 같음
+1. Compatibility는 빛이 맞지 않음. 그림자를 켠 빛을 따로 여러 번 그리며 선형이 아니라 sRGB 공간에서 셈함(고도 문서 "3D lights and shadows"). 평평한 판(바탕빛 cda769, 해 1.3, 보랏빛 바닥 빛 0.9)을 그림자 없이 그리면 두 렌더러가 bb8857로 같지만, 해의 그림자를 켜면 Compatibility만 ffbd7c로 거의 두 배 밝아짐. 바닥 빛을 끄면 다시 같음. 우리 그림 방향은 보랏빛 바닥 빛과 해 그림자가 바탕이라 바로 걸리고, 품질 단계가 그림자를 끄고 켜면 장면의 밝기까지 바뀜. 들녘 맛보기에서 땅이 하얗게 날아감(`docs/엔진_옮기기/G0_렌더러_견줌.jpg`)
+2. PC에서 Forward+를 쓸 까닭이 없음. 같은 단계에서 Forward+와 Mobile의 그림은 화소 차이가 평균 0.4~0.6(255 가운데)이고 16 넘게 다른 화소가 없음(`docs/엔진_옮기기/G0_렌더러_PC_견줌.jpg`). 우리 그림(무광, 꼭짓점 빛깔, 무늬 그림 없음, 해 하나)에는 Forward+만의 것(많은 빛, SDFGI, 부피 안개)이 쓰이지 않음. Mobile 하나면 PC와 폰이 같은 그림이고, 내장 그래픽 노트북에서도 가벼움
+3. 빠르기는 가르지 못함. 이 컴퓨터(M5)에서 판 37칸, 둘레 2만 8천 세모, 물건 일곱, 풀 2천 포기, 그림자 하나(세모 약 10만 9천)를 1920x1080, 수직 동기 끔으로 300장면씩 재면 모든 조합이 한 장면 9ms 아래임(30장면이면 33ms, 60장면이면 16.7ms가 한도). 값이 들쭉날쭉해서 차례를 매기기 어려움
 
-남는 것: 웹 내보내기는 Compatibility뿐이라 웹 판은 그림이 다름(밝음). 웹은 뒷받침이니 웹에서만 바닥 빛을 낮추거나 그림자를 끄는 것으로 맞출 수 있음(G2, G9가 볼 일). Vulkan이 없는 오래된 안드로이드 폰은 고도가 저절로 Compatibility로 내려감.
+| 렌더러, 단계 | 한 장면(ms, 가꾸기와 걷기, 두 번) | 그리기 횟수 |
+|---|---|---|
+| Forward+, PC 보통 | 3.2~6.8 | 14~15 |
+| Forward+, PC 높음 | 4.1~7.4 | 14~15 |
+| Mobile, PC 보통 | 2.4~7.9 | 19 |
+| Mobile, PC 높음 | 2.5~8.3 | 19 |
+| Mobile, 폰 보통(3D 0.75) | 3.3~8.3 | 19 |
+| Compatibility, PC 보통 | 1.8~2.0 | 22~23 |
+| Compatibility, 폰 보통 | 1.8~2.2 | 22~23 |
+
+4. 꼭짓점 빛깔은 이제 같음. Compatibility는 꼭짓점 빛깔을 늘 sRGB로 읽어서, 선형 값을 넣으면 짙고 어둡게 나옴. 아래 빛깔 약속을 지키면 두 렌더러가 같음
+
+남는 것: 웹 내보내기는 Compatibility뿐이라 웹 판은 그림이 다름(밝음). 웹은 뒷받침이니 웹에서만 바닥 빛을 낮추거나 그림자를 끄는 것으로 맞출 수 있음(G2, G9가 볼 일). Vulkan이 없는 오래된 안드로이드 폰도 고도가 저절로 Compatibility로 내려가 같은 일이 생김. 이 컴퓨터(Metal)에서는 GPU 시간 재기 값이 0으로 나와 벽시계 시간만 씀. 폰의 빠르기는 폰 길이 열린 뒤 다시 잼.
 
 ### 꼭짓점 빛깔 약속
 
@@ -211,6 +255,14 @@ func test_칸_바꾸기() -> bool:
 - 시험이 읽는 작은 파일은 `tests/fixtures/`. 이 폴더 아래의 `test_*.gd`는 돌지 않음
 - 남의 시험 파일은 고치지 않음
 
+## 물건(glb)을 들이는 규칙
+
+- 고도 판의 물건 원본 자리는 `godot/assets/props/<구역>/`(glb와 `manifest.json`)임. 블렌더 틀(`game/demo/tools/blender/`)이 이 자리로 바로 뽑게 바꿈(그림 방향 세션의 일)
+- 바뀌기 전까지는 처음 한 번만 `game/demo_models/props/<구역>/`에서 이름 그대로 복사해 옴(들녘은 G2). 복사하는 스크립트는 두지 않음. 원본이 두 곳이 되지 않게 하려는 것임
+- `game/demo_models/props/`는 웹 판과 함께 얼림. 고도 판의 물건은 `godot/assets/props/`에서만 고침
+- 가져오기 스크립트는 `tools/import/glb_import.gd` 하나임. 블렌더 틀에 딸린 `game/demo/tools/blender/godot/gd_props_import.gd`는 이것의 앞선 판이라 고도 프로젝트에 넣지 않음(빛깔을 선형 그대로 둬서 Compatibility에서 짙게 나옴)
+- 이름이 `-colonly`로 끝나는 그물은 충돌 모양(StaticBody3D)이 됨. 걸어서 막혀야 하는 것에만
+
 ## 저장소에 넣는 것
 
 넣음: `.tscn`, `.tres`, `.gd`, `.gd.uid`, `.gdshader`, `.import`, 자산 원본(glb, svg, png, 글꼴), `project.godot`, `export_presets.cfg`(G9)
@@ -222,6 +274,6 @@ func test_칸_바꾸기() -> bool:
 
 ## G0이 해 둔 것과 남긴 것
 
-- 렌더러 시험: `tools/renderer_check/renderer_check.gd`. 다시 돌리는 법은 파일 머리말. G8의 `bench.gd`가 서면 지워도 됨
+- 렌더러 시험: `tools/renderer_check/renderer_check.gd`(`--tier=pc_high`처럼 품질 단계를 줌). 다시 돌리는 법은 파일 머리말. G8의 `bench.gd`가 서면 지워도 됨. 이 스크립트처럼 `--script`로 도는 도구도 자동 로드 Game이 `_ready`에서 품질 단계를 창에 쓰므로, 창의 값은 한 장면 기다린 뒤에 정함
 - `world.tscn`의 판과 말뚝, `ui.tscn`의 글 두 줄은 임시 자리임. 주인 세션이 바꾸거나 지움
-- 시험용 glb 셋(`tests/fixtures/glb/`)은 그림 방향 가지(d342b65)의 들녘 물건을 복사한 것. 물건 전체는 G2와 그림 방향 가지가 합쳐진 뒤 `assets/props/`로 들어옴
+- 시험용 glb 셋(`tests/fixtures/glb/`)은 저장소의 `game/demo_models/props/field/`(main 136bb3b)에서 복사한 것. 물건 전체를 `assets/props/`로 들이는 것은 G2의 일

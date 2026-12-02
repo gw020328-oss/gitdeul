@@ -1,6 +1,6 @@
 extends TestCase
 ## glb 가져오기 기본값(tools/import/glb_import.gd). 시험용 물건 셋(tests/fixtures/glb)으로 봄.
-## 물건은 그림 방향 가지(gitdeul_art d342b65)의 들녘 물건에서 복사함.
+## 물건은 저장소의 game/demo_models/props/field/(main 136bb3b)에서 복사함. 물건이 바뀌어도 이 시험이 흔들리지 않게 따로 둠.
 
 const FILES := ["bush", "farm_hut", "grass_tuft"]
 

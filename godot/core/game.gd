@@ -11,6 +11,8 @@ const MODE_TEND := "tend"
 const MODE_WALK := "walk"
 const INPUT_TOUCH := "touch"
 const INPUT_PC := "pc"
+const LAYOUT_PC := "pc"
+const LAYOUT_PHONE := "phone"
 ## PC 창의 가장 작은 크기(설계 3장). 내보낸 판(release)에서만 걺. 개발 중에는 폰 크기 창(1200x540)을 띄워야 해서 걸지 않음
 const MIN_WINDOW := Vector2i(1280, 720)
 
@@ -48,13 +50,33 @@ func set_mode(mode_id: String) -> void:
 	Bus.mode.emit(mode_id)
 
 
-## 설정의 그래픽 값을 지금 창에 씀. 초당 장면 수 제한은 폰에서만 걺(이 컴퓨터에서 재는 일을 막지 않게)
+## 지금의 품질 단계 이름(Quality의 상수). 그리는 쪽은 Quality.values(Game.quality_tier())로 값을 읽음
+func quality_tier() -> String:
+	return Quality.resolve(settings.get_value("graphics/quality"))
+
+
+## 품질 단계를 지금 창에 씀. 설정이 바뀌면 다시 부름(Bus.settings_changed를 받는 쪽이 부르거나 설정 창이 부름).
+## 초당 장면 수 제한은 폰과 내보낸 판에서만 걺. 개발 중에 이 컴퓨터에서 빠르기를 재는 일을 막지 않게
 func apply_graphics() -> void:
-	var s: float = settings.get_value("graphics/scale_3d")
-	if s > 0.0:
-		get_tree().root.scaling_3d_scale = s
-	if OS.has_feature("mobile"):
-		Engine.max_fps = int(settings.get_value("graphics/fps"))
+	var cap := OS.has_feature("mobile") or not OS.is_debug_build()
+	Quality.apply(quality_tier(), get_tree().root, cap)
+	var fps: int = settings.get_value("graphics/fps")
+	if cap and fps > 0:
+		Engine.max_fps = fps
+
+
+## 화면 배치: "pc" 또는 "phone". 설정 ui/layout이 auto면 폰에서 phone, 그 밖에는 pc(설계 6장).
+## 배치에 따른 글자와 단추의 크기는 ui/layout.gd(G7)가 정함. 사람이 더 곱하는 배율은 ui_scale()
+func ui_layout() -> String:
+	var l: String = settings.get_value("ui/layout")
+	if l == LAYOUT_PC or l == LAYOUT_PHONE:
+		return l
+	return LAYOUT_PHONE if OS.has_feature("mobile") else LAYOUT_PC
+
+
+## 글자와 단추에 더 곱하는 배율(기준 1.0)
+func ui_scale() -> float:
+	return float(settings.get_value("ui/scale"))
 
 
 ## 개발 스위치: 마우스 왼쪽 단추를 손가락 하나로 바꿈(폰 크기 창에서 손가락 조작을 해 볼 때).

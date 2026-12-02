@@ -5,7 +5,7 @@ extends RefCounted
 ## 쓰는 곳: Game.settings.get_value("controls/walk_mode"), Game.settings.set_value("controls/walk_mode", Settings.WALK_STICKS)
 ## 값을 바꾸면 곧바로 파일에 쓰고 Bus.settings_changed를 보냄(자동 로드가 없을 때는 보내지 않음).
 ##
-## 새 열쇠는 DEFAULTS에 한 줄 더하고 시험(tests/test_core_settings.gd)에 그 기본값을 적음.
+## 새 열쇠는 DEFAULTS에 한 줄 더하고 시험(tests/test_project_settings.gd)에 그 기본값을 적음.
 
 const PATH := "user://settings.cfg"
 
@@ -17,10 +17,10 @@ const WALK_MODES := [WALK_TAP, WALK_STICKS]
 ## 열쇠는 "갈래/이름". ConfigFile의 [갈래] 이름=값 으로 저장됨
 const DEFAULTS := {
 	"controls/walk_mode": WALK_TAP,
-	"ui/layout": "auto",          # auto, pc, phone. auto면 폰에서 phone, 그 밖에는 pc(설계 6장, G7)
-	"graphics/quality": "auto",   # auto, low, mid, high. auto면 처음 켤 때 재서 정함(G9, G7)
-	"graphics/fps": 30,           # 폰에서 지킬 초당 장면 수. 30 또는 60
-	"graphics/scale_3d": 0.0,     # 3D를 그리는 배율. 0이면 프로젝트 설정(rendering/scaling_3d/scale)을 따름
+	"ui/layout": "auto",          # auto, pc, phone. auto면 폰에서 phone, 그 밖에는 pc(설계 6장). 고르는 것은 Game.ui_layout()
+	"ui/scale": 1.0,              # 글자와 단추에 더 곱하는 배율. 1.0이 기준(사람이 바꾸는 설정은 발표 뒤, 설계 6장)
+	"graphics/quality": "auto",   # auto 또는 Quality의 단계 이름(phone_low, phone_mid, pc_low, pc_mid, pc_high)
+	"graphics/fps": 0,            # 초당 장면 수를 단계 값 대신 고를 때(30 또는 60). 0이면 단계 값
 }
 
 var path := PATH

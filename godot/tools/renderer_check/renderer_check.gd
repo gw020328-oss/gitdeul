@@ -3,7 +3,8 @@ extends SceneTree
 ## 한 장면의 시간(수직 동기 끔), 그리기 횟수, 세모 수를 재고 가꾸는 높이와 걷는 높이에서 그림을 찍음.
 ## 창을 띄워야 함(--headless는 그림을 그리지 않음).
 ##   godot --path godot --resolution 1920x1080 --rendering-method mobile --script res://tools/renderer_check/renderer_check.gd -- --out=/어디/폴더 --scale=1.0
-## --rendering-method는 mobile 또는 gl_compatibility. 결과 한 줄(RESULT ...)을 출력하고, 그림 둘을 --out에 남김.
+## --rendering-method는 forward_plus, mobile, gl_compatibility. 결과 한 줄(RESULT ...)을 출력하고, 그림 둘을 --out에 남김.
+## --tier=pc_high처럼 품질 단계(core/quality.gd)를 주면 그 단계의 3D 배율, 그림자, 안티에일리어싱으로 잼(--scale은 무시).
 ## 판과 풀의 모양은 맛보기임(G2가 진짜 땅을 만듦). 판의 꼭짓점 빛깔은 sRGB로 넣고 vertex_color_is_srgb를 켬(README의 빛깔 약속).
 
 const CELL_W := 2.9          # 칸의 폭(마주 보는 변 사이), 웹 판과 같음
@@ -15,6 +16,7 @@ const PALETTE := ["cda769", "b59a62", "a8875a", "8fa9b8", "eee6dc", "c9b28a"]
 
 var out_dir := "user://renderer_check"
 var scale := 1.0
+var tier := ""
 var board_tris := 0
 
 
@@ -24,11 +26,19 @@ func _initialize() -> void:
 			out_dir = a.substr(6)
 		elif a.begins_with("--scale="):
 			scale = float(a.substr(8))
+		elif a.begins_with("--tier="):
+			tier = a.substr(7)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	# 창이 가려져 그리기가 멈추는 때를 대비해 90초가 넘으면 2로 끝냄
 	create_timer(90.0).timeout.connect(func(): printerr("시간 넘음"); quit(2))
+	# 자동 로드 Game이 _ready에서 설정의 품질 단계를 창에 쓰므로, 한 장면 기다린 뒤에 정함
+	await process_frame
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	root.scaling_3d_scale = scale
+	root.msaa_3d = Viewport.MSAA_DISABLED
+	if tier != "":
+		Quality.apply(tier, root, false)
+		scale = Quality.values(tier)["scale_3d"]
 	var w := Node3D.new()
 	root.add_child(w)
 	_env(w)
@@ -55,13 +65,13 @@ func _initialize() -> void:
 		var wall := (Time.get_ticks_usec() - t0) / 1000.0 / FRAMES
 		await RenderingServer.frame_post_draw
 		var img := root.get_texture().get_image()
-		var name := "%s_%s_x%s.png" % [v, rm, str(scale)]
+		var name := "%s_%s_%s.png" % [v, rm, tier if tier != "" else "x" + str(scale)]
 		img.save_png(out_dir.path_join(name))
 		var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 		# 수직 동기를 끄고 300장면의 벽시계 시간을 나눔. 이 컴퓨터(Metal)에서는 GPU 시간 재기 값이 0으로 나와 쓰지 않음
-		print("RESULT renderer=%s view=%s scale=%s size=%dx%d frame_ms=%.2f fps=%.0f draws=%d prims=%d device=%s" % [
-			rm, v, str(scale), img.get_width(), img.get_height(), wall, 1000.0 / wall, draws, prims,
+		print("RESULT tier=%s renderer=%s view=%s scale=%s size=%dx%d frame_ms=%.2f fps=%.0f draws=%d prims=%d device=%s" % [
+			tier if tier != "" else "-", rm, v, str(scale), img.get_width(), img.get_height(), wall, 1000.0 / wall, draws, prims,
 			RenderingServer.get_video_adapter_name()])
 	w.free()
 	quit(0)
@@ -94,6 +104,9 @@ func _env(w: Node3D) -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	if tier != "":
+		sun.shadow_enabled = Quality.values(tier)["shadows"]
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Quality.values(tier)["shadow_splits"] == 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	w.add_child(sun)
 	sun.basis = Basis.looking_at(Vector3(0.55, -0.45, -0.7).normalized(), Vector3.UP)
 

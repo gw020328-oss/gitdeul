@@ -15,7 +15,6 @@ func test_렌더러_설정() -> bool:
 	eq(ProjectSettings.get_setting("rendering/renderer/rendering_method.web"), "gl_compatibility", "웹은 Compatibility")
 	eq(ProjectSettings.get_setting("rendering/renderer/rendering_method"), "mobile", "PC는 Mobile(README의 렌더러)")
 	eq(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile"), "mobile", "폰은 Mobile")
-	eq(ProjectSettings.get_setting("rendering/scaling_3d/scale.mobile"), 0.75, "폰의 3D 배율 자리")
 	eq(ProjectSettings.get_setting("importer_defaults/scene")["import_script/path"], "res://tools/import/glb_import.gd", "glb 가져오기 스크립트")
 	return true
 
@@ -98,4 +97,25 @@ func test_화면_오가기() -> bool:
 	eq(tend.process_mode, Node.PROCESS_MODE_DISABLED, "가꾸는 화면은 멈춤")
 	game.set_mode("tend")
 	ok(tend.get_node("Camera").current, "다시 가꾸는 화면")
+	return true
+
+
+## 창 크기를 바꿔도 기준 판 1920x1080이 늘 보이고, 넓거나 긴 화면에서는 그만큼 더 보임(늘이기 canvas_items, 비율 expand)
+func test_창_크기와_보이는_판() -> bool:
+	ok(ProjectSettings.get_setting("display/window/size/resizable"), "PC 창 크기를 바꿀 수 있음")
+	var before := tree.root.size
+	var cases := {
+		Vector2i(1280, 720): Vector2(1920, 1080),    # 작은 PC 창
+		Vector2i(2560, 1080): Vector2(2560, 1080),   # 넓은 모니터
+		Vector2i(1200, 540): Vector2(2400, 1080),    # 폰 크기 창(20:9)
+		Vector2i(1600, 1000): Vector2(1920, 1200),   # 16:10 노트북
+	}
+	for s in cases:
+		tree.root.size = s
+		await frames(2)
+		var v := tree.root.get_visible_rect().size
+		near(v.x, cases[s].x, 0.5, "%s 창의 보이는 너비" % s)
+		near(v.y, cases[s].y, 0.5, "%s 창의 보이는 높이" % s)
+	tree.root.size = before
+	await frames(1)
 	return true
