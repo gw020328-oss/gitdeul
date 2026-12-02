@@ -24,6 +24,12 @@
 | `hud/toasts.gd` | 잠깐 뜨는 알림 |
 | `ai_panel/ai_panel.gd` | AI 패널 |
 | `dialogs/settlement/settlement.gd` | 오늘의 결산 창 |
+| `dialogs/sheet.gd` (`UiSheet`) | 창 하나의 틀(뒤 흐림, 종이, 제목, 굴림 몸, 단추 줄). PC는 가운데, 폰은 화면을 덮는 한 장. 열린 동안 시간이 멈춤 |
+| `dialogs/intro/intro.gd` | 시작 화면과 이름 짓기. 앱을 켜면 뜸(시험과 도구에서는 안 뜸). 새 판이면 쇠기러기가 반드시 오고 첫 아침을 엶 |
+| `tutorial/tutorial.gd` | 첫 아침 여덟 차례(웹 판 tutorial.js)와 처음 한 번 뜨는 한 줄. 손가락이면 손가락의 말 |
+| `dialogs/dex/dex.gd` | 도감. 첫 판은 들녘 일곱 종만, 구역 탭과 사진첩 탭 없음 |
+| `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 처음부터 다시 |
+| `dialogs/year_end/year_end.gd` | 한 해의 끝(`Bus.year_end`가 오면 엶) |
 | `ui_hit.gd` (`UiHit`) | 화면의 한 점 위에 누르는 UI가 있는지(손가락이 땅으로 가지 않게) |
 | `dev/ui_shots.gd` | 그림 찍기 차림(`tools/shots/sets.json`의 `ui` 묶음) |
 
@@ -58,7 +64,9 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 
 - 창(결산 등)은 그룹 `ui_modal`에 넣음. 열린 동안 화면 바꾸기가 막힘(G4의 `WalkSwitch`)
 - 패널은 바탕까지 `MOUSE_FILTER_STOP`이라 마우스는 패널에서 멈춤. 손가락은 고도가 3D 쪽까지 내려보내므로 땅을 쓰는 쪽이 `UiHit`으로 거름
-- 한 해의 끝 창(G11)이 `register_screen("year_end", ...)`로 올라오기 전까지는 결산 뒤 바로 새 해로 넘어가고 알림만 띄움
+- 첫 판에서 뺀 것: 지도, 사진첩, 다른 구역의 탭과 이름, "준비 중". 웹 판의 설정에 있던 파일 내보내기와 "이 데모에 대하여"도 뺌
+- 첫 아침의 여덟째 차례는 웹 판이 지도(T)를 열게 했지만 지도가 없어 18초 뒤 끝남. 글은 "둘째 아침이에요. 이제 마음껏 가꿔요."
+- 첫 아침의 글은 PC면 웹 판 그대로, 손가락이면 같은 뜻의 손가락 말(끌어, 눌러, 왼쪽 위 '걷기'). AI 패널이 오른쪽이라 "왼쪽 AI"를 "오른쪽 AI"로, 소식이 왼쪽 위라 한 줄 알림의 자리 말을 바꿈
 - 글꼴은 `tools/fonts/README.md`. 파일이 없으면 시스템 글꼴
 
 ## 임시로 해 둔 것
@@ -77,4 +85,5 @@ python3 godot/tools/shots/run.py --set=ui --out=/절대/자리
 ```
 
 - `tests/test_ui_layout.gd`: 폰 1200x540, 1280x720(노치 흉내), PC 1920x1080, 1280x720에서 조각이 안전 영역 안이고 서로 겹치지 않음, 가장 작은 글자와 단추 높이, 잘린 글 없음, 손가락과 PC로 바꾸면 단추와 안내가 바뀜
+- `tests/test_ui_first_path.gd`: 처음 온 사람이 밟는 길 여덟 차례를 폰 배치(1200x540, 노치 흉내)에서. 건너뛰기, 처음 한 번 한 줄, 도감 일곱 종, 설정의 걷는 방식, 한 해의 끝, 다른 구역과 "준비 중"이 안 보임, 화면 글자 수(첫 아침 66, 결산 340, 도감 421 안)
 - `tests/test_ui_panels.gd`: 결산 줄이 `Game.sim.settlement()`와 같고 덧붙이는 말이 웹 판 `ui.js`에 있음, AI 패널의 단계와 까닭이 규칙과 같음, 살펴보는 중, 귀띔 칩, 도구 칸과 되돌리기, 알림
