@@ -45,5 +45,37 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			await tree.process_frame
 	if "settlement" in opens:
 		ui.open_settlement(true)
-	Bus.toast.emit("2일째 아침 · 큰고니가 새로 왔어요", "", 60000)
+	# 남은 창(G11): screen 은 intro, names, dex, settings, year_end. tut 는 첫 아침의 차례
+	var scr := str(a.get("screen", ""))
+	if int(a.get("tut", 0)) > 0:
+		game.state.tut = {"done": false, "step": int(a.tut), "day0": game.state.day, "year0": game.state.year, "t0": 0.0, "straw": "", "ai": false}
+		ui.tutorial._enter(int(a.tut))
+		ui.tutorial.frame(0.1)
+	else:
+		game.state.tut.done = true
+		ui.tutorial.say("")
+	match scr:
+		"intro":
+			ui.intro.show_intro()
+		"names":
+			ui.intro.step = "names"
+			ui.intro.open()
+		"dex":
+			_rec_to(game, 2)
+			ui.dex.open_dex("wfgoose")
+		"settings":
+			ui.settings.open()
+		"year_end":
+			_rec_to(game, 1)
+			ui.year_end.show_summary(game.sim.year_summary())
+	if scr == "" and int(a.get("tut", 0)) == 0:
+		Bus.toast.emit("2일째 아침 · 큰고니가 새로 왔어요", "", 60000)
 	await tree.process_frame
+	if ui.tutorial.visible:
+		ui.tutorial._place()
+
+
+## 쇠기러기를 도감에 k단계까지 적음(장면마다 같은 그림이 나오게, 이미 적었으면 더 적지 않음)
+func _rec_to(game: Node, k: int) -> void:
+	while float(game.state.rec.get("wfgoose", 0)) < k:
+		game.sim.record("wfgoose")
