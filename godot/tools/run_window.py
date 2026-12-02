@@ -22,6 +22,7 @@
 
 끝나는 값: 도구가 낸 값(0, 1, 2), 시간 넘김 124, 미뤘음 75, 끝 표시가 없으면 1.
 """
+import contextlib
 import os
 import re
 import shutil
@@ -32,7 +33,40 @@ import tempfile
 import threading
 import time
 import uuid
+
+try:
+    import fcntl
+except ImportError:  # 윈도우에는 없음. 잠금 없이 돎
+    fcntl = None
 from pathlib import Path
+
+LOCK_PATH = Path(os.environ.get("TMPDIR", "/tmp")) / "gitdeul_godot_window.lock"
+
+
+@contextlib.contextmanager
+def window_lock(what: str = ""):
+    """창을 띄우는 일은 한 번에 하나만. 여러 세션이 함께 부르면 차례를 서서 기다림(잠금 파일 $TMPDIR/gitdeul_godot_window.lock의 flock).
+    run()이 늘 이것을 거치므로 shots, bench, snap 모두 한 문을 지남. 잠금은 프로세스가 죽으면 저절로 풀림"""
+    if fcntl is None:
+        yield
+        return
+    f = open(LOCK_PATH, "a+")
+    waited = False
+    try:
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if not waited:
+                    sys.stderr.write("다른 찍기나 재기가 창을 쓰는 중이라 기다림(%s)\n" % what)
+                    waited = True
+                time.sleep(1.0)
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            fcntl.flock(f, fcntl.LOCK_UN)
+        f.close()
 
 DEFERRED = 75  # 사용자의 손이 닿는 중이라 띄우지 않고 미룸(EX_TEMPFAIL)
 IDLE_RE = re.compile(r'"HIDIdleTime"\s*=\s*(\d+)')
@@ -155,14 +189,15 @@ def run(godot_args, timeout: float = 60.0, visible: bool = False):
     사용자의 손이 닿는 중이면 기다리고, 끝내 못 띄우면 (75, 설명)"""
     min_idle = float(os.environ.get("GD_IDLE_MIN", "300"))
     max_wait = float(os.environ.get("GD_IDLE_WAIT", "3600"))
-    if not wait_idle(min_idle, max_wait):
-        return DEFERRED, "미뤘음: %d초를 기다렸으나 사용자가 계속 컴퓨터를 씀(손을 안 댄 지 %d초 넘어야 창을 띄움). 아무것도 띄우지 않았음\n" % (max_wait, min_idle)
-    guard = FrontGuard()
-    guard.start()
-    try:
-        code, out = _run(godot_args, timeout, visible)
-    finally:
-        guard.stop()
+    with window_lock(" ".join(a for a in godot_args if a.startswith("--scene=") or a.startswith("--set="))):
+        if not wait_idle(min_idle, max_wait):
+            return DEFERRED, "미뤘음: %d초를 기다렸으나 사용자가 계속 컴퓨터를 씀(손을 안 댄 지 %d초 넘어야 창을 띄움). 아무것도 띄우지 않았음\n" % (max_wait, min_idle)
+        guard = FrontGuard()
+        guard.start()
+        try:
+            code, out = _run(godot_args, timeout, visible)
+        finally:
+            guard.stop()
     return code, out + "FRONT_RESTORED=%d\n" % guard.restores + ("FRONT_LOG=%s\n" % " | ".join(guard.log) if os.environ.get("GD_FRONT_DEBUG") else "")
 
 

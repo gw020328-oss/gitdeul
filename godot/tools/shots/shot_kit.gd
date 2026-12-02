@@ -19,7 +19,8 @@ extends RefCounted
 static var force_draw := false
 
 const CATALOG := "res://tools/shots/sets.json"
-const TEMP_SETTINGS := "user://shot_settings.cfg"
+## 프로세스마다 따로(user://는 작업 사본끼리 함께 쓰므로)
+static var TEMP_SETTINGS := "user://shot_settings_%d.cfg" % OS.get_process_id()
 const MODES := ["tend", "walk"]
 const SETUP_BUILTIN := ["empty"]
 const SCENE_KEYS := ["set", "setup", "mode", "time", "tier", "size", "zone", "screen", "camera", "frames", "args"]
