@@ -85,12 +85,7 @@ func _ready() -> void:
 	gestures.name = "Gestures"
 	add_child(gestures)
 	_wire_gestures()
-	bar = TendDevBar.new()
-	bar.name = "DevBar"
-	add_child(bar)
-	bar.build(_paint_tiles(), func(id): return swatch(id))
-	bar.tool_picked.connect(func(id): set_tool("" if id == tool_id else id))
-	bar.undo_pressed.connect(undo_last)
+	_make_bar()
 	Bus.mode.connect(_apply)
 	Bus.land.connect(func(_z, _k, _a): _refresh_marks())
 	Bus.morning.connect(func(): undo.clear(); _refresh_bar())
@@ -126,6 +121,21 @@ func _dev_start() -> void:
 			Game.continue_game()
 		else:
 			Game.new_game()
+
+
+## 개발용 띠를 지금 배치(PC, 폰)에 맞춰 다시 만듦
+func _make_bar() -> void:
+	if bar != null:
+		bar.free()
+	bar = TendDevBar.new()
+	bar.name = "DevBar"
+	add_child(bar)
+	bar.build(_paint_tiles(), func(id): return swatch(id))
+	bar.tool_picked.connect(func(id): set_tool("" if id == tool_id else id))
+	bar.undo_pressed.connect(undo_last)
+	bar.show_tool(tool_id)
+	bar.visible = _on
+	_refresh_bar()
 
 
 func _on_input_kind(k: String) -> void:

@@ -73,12 +73,14 @@ godot/tools/check.sh --only=tend
 godot/tools/check.sh --only=input
 ```
 
-그림 찍기
+그림 찍기(창을 띄우는 일은 `tools/README.md` 맨 위의 길로만. 사용자가 손을 안 댈 때만 뜸)
 
 ```bash
-godot --path godot --resolution 1920x1080 --script res://modes/tend/dev/tend_shots.gd -- --out=/어디/폴더 --kind=pc
-godot --path godot --resolution 1200x540 --script res://modes/tend/dev/tend_shots.gd -- --out=/어디/폴더 --kind=phone
+python3 godot/tools/shots/run.py --set=tend --out=/절대/자리
 ```
+
+- `sets.json`의 `tend_pc_1_start` ~ `tend_phone_4_fixed` 여덟 장면. 차리는 것은 `dev/tend_shot_setup.gd`(`args.step` 1 처음, 2 물을 고르고 칸에 닿음, 3 끌어 칠하는 중, 4 집 칸과 풀이)
+- `dev/tend_shots.gd`는 앞서 쓰던 직접 띄우는 도구라 쓰지 않음
 
 - 찍기 도구가 넣는 마우스 사건은 device 7이고, 그동안 가꾸는 화면은 그것만 받음(`only_mouse_device`). 창 위의 진짜 마우스가 끼어들지 않게
 
