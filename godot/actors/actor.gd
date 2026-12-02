@@ -53,6 +53,7 @@ var model: Node3D = null
 var anim: ActorAnim = null
 var pending := {}  # 세우기 전에 정한 모형과 배율({info, scale}). build_model 이 씀
 var acc := 0.0  # 덜 자주 셈할 때 쌓아 둔 시간
+var ticks := 0  # 지금까지 셈한 횟수(덜 자주 셈하는지 시험이 봄)
 
 # --- 날기와 내려앉기
 var leaving := false
@@ -219,6 +220,7 @@ func place() -> void:
 
 ## 한 번 셈. 움직임 갈래의 상태 기계를 돌리고 몸을 놓고 몸짓을 부름. P 는 사람(걷는 화면의 observer())
 func tick(dt: float, P: Dictionary) -> void:
+	ticks += 1
 	clock += dt
 	t -= dt
 	if gone:
