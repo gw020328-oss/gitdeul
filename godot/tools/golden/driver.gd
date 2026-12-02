@@ -16,13 +16,16 @@ var sim: Sim
 var CFG: Dictionary
 
 
-func _init() -> void:
+## release: 구역 열림 스위치(Release). 없으면 모두 열림(웹 판과 같음)
+func _init(release: Release = null) -> void:
 	CFG = Cfg.d()
 	content = Content.new()
 	store = Store.new(content)
 	store.disabled = true
 	rules = Rules.new(content, store, FieldModel.shared())
 	sim = Sim.new(content, store, rules)
+	if release != null:
+		sim.release = release
 
 
 static func _max0(a: Array) -> float:
@@ -33,7 +36,8 @@ static func _max0(a: Array) -> float:
 
 
 ## policy: "diligent"(꾸준히), "light"(이틀에 한 번), "idle"(아무것도 안 함). on_day(d, 다음 아침의 답)은 하루가 끝날 때마다
-func run(zid: String, policy: String, seed: int, max_days: int, stop_early: bool, on_day: Callable = Callable()) -> Dictionary:
+## until(d)가 참이면 그날 뒤에 멈춤(첫 판의 균형 모의)
+func run(zid: String, policy: String, seed: int, max_days: int, stop_early: bool, on_day: Callable = Callable(), until: Callable = Callable()) -> Dictionary:
 	sim.hash_suffix = "#" + str(seed)  # 판마다 다른 운
 	store.reset()
 	var S := store.S
@@ -124,6 +128,8 @@ func run(zid: String, policy: String, seed: int, max_days: int, stop_early: bool
 			sim.new_year()
 		if on_day.is_valid():
 			on_day.call(d, res, st)
+		if until.is_valid() and until.call(d):
+			break
 	out.money = store.S.money
 	sim.hash_suffix = ""
 	return out
