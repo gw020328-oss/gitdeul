@@ -5,8 +5,8 @@ extends RefCounted
 ## 길 위인가(on_path)와 나무 위 자리(perches)는 있으면 씀.
 
 var world: Object
-## 물낯의 높이(m). 웹 판 WL 은 땅 단위
-var water_y := Terrain.WL * Terrain.U
+## 물낯의 높이(m). 규칙(Content)의 값(웹 판 GD.vis.WL, 땅 단위)에 2.7 을 곱함
+var water_y := Game.content.vis_wl() * ActorCfg.U
 
 
 func _init(w: Object = null) -> void:
