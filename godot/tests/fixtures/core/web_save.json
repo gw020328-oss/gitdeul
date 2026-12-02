@@ -1,0 +1,989 @@
+{
+ "v": 1,
+ "zone": "field",
+ "mode": "tend",
+ "year": 2,
+ "day": 7,
+ "clock": 0,
+ "money": 310,
+ "started": true,
+ "keeper": "규원",
+ "park": "깃들 들녘",
+ "tut": {
+  "done": true,
+  "step": 0
+ },
+ "seen": {},
+ "settings": {
+  "quality": "mid",
+  "sound": true,
+  "autoChecked": false,
+  "look": 1
+ },
+ "flags": {
+  "careOpen": true,
+  "allOpen": false,
+  "opened_stream": true
+ },
+ "comfort": {
+  "crane": 100,
+  "stork": 100,
+  "swan": 100,
+  "kestrel": 96,
+  "beangoose": 15,
+  "wfgoose": 55,
+  "mallard": 8,
+  "eoreumchi": 0,
+  "gamdol": 0,
+  "otter": 0,
+  "mandarin": 0,
+  "ssogari": 36,
+  "ayu": 0,
+  "pirami": 36,
+  "galgyeoni": 81,
+  "beodeulchi": 36,
+  "goral": 0,
+  "flyingsquirrel": 0,
+  "scopsowl": 0,
+  "hawkowl": 0,
+  "badger": 0,
+  "roedeer": 0,
+  "chipmunk": 0,
+  "redsquirrel": 0,
+  "hare": 0,
+  "ghostcrab": 0,
+  "spoonbillsandpiper": 0,
+  "seal": 0,
+  "rugosa": 0,
+  "fiddler": 0,
+  "sandbubbler": 0,
+  "spoonbill": 0,
+  "reed": 0,
+  "suaeda": 0,
+  "mudcrab": 0,
+  "heron": 0
+ },
+ "met": {
+  "kestrel": true,
+  "beangoose": true,
+  "wfgoose": true,
+  "crane": true,
+  "stork": true,
+  "swan": true,
+  "ayu": true,
+  "galgyeoni": true,
+  "mallard": true,
+  "ssogari": true,
+  "pirami": true,
+  "beodeulchi": true,
+  "mandarin": true
+ },
+ "rec": {
+  "crane": 3,
+  "stork": 3,
+  "swan": 3,
+  "kestrel": 3,
+  "beangoose": 3,
+  "wfgoose": 3,
+  "mallard": 1,
+  "eoreumchi": 0,
+  "gamdol": 0,
+  "otter": 0,
+  "mandarin": 0,
+  "ssogari": 0,
+  "ayu": 0,
+  "pirami": 0,
+  "galgyeoni": 0,
+  "beodeulchi": 0,
+  "goral": 0,
+  "flyingsquirrel": 0,
+  "scopsowl": 0,
+  "hawkowl": 0,
+  "badger": 0,
+  "roedeer": 0,
+  "chipmunk": 0,
+  "redsquirrel": 0,
+  "hare": 0,
+  "ghostcrab": 0,
+  "spoonbillsandpiper": 0,
+  "seal": 0,
+  "rugosa": 0,
+  "fiddler": 0,
+  "sandbubbler": 0,
+  "spoonbill": 0,
+  "reed": 0,
+  "suaeda": 0,
+  "mudcrab": 0,
+  "heron": 0
+ },
+ "recInfo": {
+  "beangoose": [
+   {
+    "k": 1,
+    "year": 1,
+    "day": 1,
+    "why": "습지가 더 있으면 좋아요. 숲이 많아 꺼려요.",
+    "land": "논 14, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 2,
+    "year": 1,
+    "day": 9,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 16, 숲 7"
+   },
+   {
+    "k": 3,
+    "year": 1,
+    "day": 12,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 40, 숲 7",
+    "days": 12,
+    "did": "칸 6번 바꿈, 아이템 4개 놓음, 조용히 바라본 날 29번, 폐비닐 24개 주움"
+   }
+  ],
+  "kestrel": [
+   {
+    "k": 1,
+    "year": 1,
+    "day": 1,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요.",
+    "land": "논 14, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 2,
+    "year": 1,
+    "day": 6,
+    "why": "습지가 더 있으면 좋아요.",
+    "land": "논 11, 습지 1, 물 1, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 3,
+    "year": 1,
+    "day": 8,
+    "why": "논이 더 있으면 좋아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 16, 숲 7",
+    "days": 8,
+    "did": "칸 6번 바꿈, 아이템 4개 놓음, 조용히 바라본 날 16번, 폐비닐 16개 주움"
+   }
+  ],
+  "wfgoose": [
+   {
+    "k": 1,
+    "year": 1,
+    "day": 3,
+    "why": "논이 더 있으면 좋아요.",
+    "land": "논 14, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 2,
+    "year": 1,
+    "day": 6,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요.",
+    "land": "논 11, 습지 1, 물 1, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 3,
+    "year": 1,
+    "day": 9,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 16, 숲 7",
+    "days": 8,
+    "did": "칸 6번 바꿈, 아이템 4개 놓음, 조용히 바라본 날 19번, 폐비닐 14개 주움"
+   }
+  ],
+  "crane": [
+   {
+    "k": 1,
+    "year": 1,
+    "day": 4,
+    "why": "습지가 더 있으면 좋아요.",
+    "land": "논 12, 습지 1, 물 1, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 2,
+    "year": 1,
+    "day": 12,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 40, 숲 7"
+   },
+   {
+    "k": 3,
+    "year": 2,
+    "day": 6,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요.",
+    "land": "논 7, 습지 1, 물 3, 갈대밭 1, 풀밭 41, 숲 6",
+    "days": 17,
+    "did": "칸 8번 바꿈, 아이템 4개 놓음, 조용히 바라본 날 61번, 폐비닐 34개 주움"
+   }
+  ],
+  "stork": [
+   {
+    "k": 1,
+    "year": 1,
+    "day": 4,
+    "why": "지금 땅에서 더 바랄 것이 뚜렷하지 않아요. 숲이 많아 꺼려요.",
+    "land": "논 12, 습지 1, 물 1, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 2,
+    "year": 1,
+    "day": 7,
+    "why": "논이 더 있으면 좋아요. 숲이 많아 꺼려요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 16, 숲 7"
+   },
+   {
+    "k": 3,
+    "year": 1,
+    "day": 10,
+    "why": "논이 더 있으면 좋아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 40, 숲 7",
+    "days": 7,
+    "did": "칸 4번 바꿈, 아이템 4개 놓음, 조용히 바라본 날 20번, 폐비닐 14개 주움"
+   }
+  ],
+  "swan": [
+   {
+    "k": 1,
+    "year": 1,
+    "day": 4,
+    "why": "물이 더 있으면 좋아요.",
+    "land": "논 12, 습지 1, 물 1, 풀밭 15, 숲 7"
+   },
+   {
+    "k": 2,
+    "year": 1,
+    "day": 8,
+    "why": "물이 더 있으면 좋아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 16, 숲 7"
+   },
+   {
+    "k": 3,
+    "year": 1,
+    "day": 10,
+    "why": "물이 더 있으면 좋아요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 40, 숲 7",
+    "days": 7,
+    "did": "칸 4번 바꿈, 아이템 4개 놓음, 조용히 바라본 날 21번, 폐비닐 14개 주움"
+   }
+  ],
+  "mallard": [
+   {
+    "k": 1,
+    "year": 1,
+    "day": 11,
+    "why": "숲이 더 있으면 좋아요. 숲이 많아 꺼려요.",
+    "land": "논 8, 습지 1, 물 2, 갈대밭 1, 풀밭 40, 숲 7"
+   }
+  ]
+ },
+ "traceRec": {
+  "wfgoose": 1,
+  "beangoose": 1,
+  "crane": 2,
+  "swan": 1,
+  "kestrel": 1
+ },
+ "names": {
+  "kestrel": {
+   "zone": "field",
+   "cell": "-2,2",
+   "name": "터8",
+   "y": 1,
+   "d": 8
+  },
+  "wfgoose": {
+   "zone": "field",
+   "cell": "2,1",
+   "name": "터9",
+   "y": 1,
+   "d": 9
+  },
+  "stork": {
+   "zone": "field",
+   "cell": "0,0",
+   "name": "터10",
+   "y": 1,
+   "d": 10
+  },
+  "swan": {
+   "zone": "field",
+   "cell": "1,0",
+   "name": "터10",
+   "y": 1,
+   "d": 10
+  },
+  "beangoose": {
+   "zone": "field",
+   "cell": "0,-1",
+   "name": "터12",
+   "y": 1,
+   "d": 12
+  },
+  "crane": {
+   "zone": "field",
+   "cell": "2,1",
+   "name": "터20",
+   "y": 2,
+   "d": 6
+  }
+ },
+ "settledOn": {
+  "kestrel": {
+   "y": 1,
+   "d": 8
+  },
+  "wfgoose": {
+   "y": 1,
+   "d": 9
+  },
+  "stork": {
+   "y": 1,
+   "d": 10
+  },
+  "swan": {
+   "y": 1,
+   "d": 10
+  },
+  "beangoose": {
+   "y": 1,
+   "d": 12
+  },
+  "crane": {
+   "y": 2,
+   "d": 6
+  }
+ },
+ "firstDay": {
+  "kestrel": {
+   "y": 1,
+   "d": 1,
+   "t": {}
+  },
+  "beangoose": {
+   "y": 1,
+   "d": 1,
+   "t": {}
+  },
+  "wfgoose": {
+   "y": 1,
+   "d": 2,
+   "t": {
+    "trash": 4,
+    "trace": 1,
+    "watch": 1
+   }
+  },
+  "crane": {
+   "y": 1,
+   "d": 4,
+   "t": {
+    "trash": 6,
+    "trace": 1,
+    "watch": 1,
+    "tiles": 2
+   }
+  },
+  "stork": {
+   "y": 1,
+   "d": 4,
+   "t": {
+    "trash": 6,
+    "trace": 1,
+    "watch": 1,
+    "tiles": 2
+   }
+  },
+  "swan": {
+   "y": 1,
+   "d": 4,
+   "t": {
+    "trash": 6,
+    "trace": 1,
+    "watch": 1,
+    "tiles": 2
+   }
+  },
+  "ayu": {
+   "y": 1,
+   "d": 10,
+   "t": {
+    "trash": 20,
+    "trace": 4,
+    "watch": 21,
+    "tiles": 6,
+    "items": 4
+   }
+  },
+  "galgyeoni": {
+   "y": 1,
+   "d": 10,
+   "t": {
+    "trash": 20,
+    "trace": 4,
+    "watch": 21,
+    "tiles": 6,
+    "items": 4
+   }
+  },
+  "mallard": {
+   "y": 1,
+   "d": 11,
+   "t": {
+    "trash": 20,
+    "trace": 4,
+    "watch": 23,
+    "tiles": 6,
+    "items": 4
+   }
+  },
+  "ssogari": {
+   "y": 1,
+   "d": 11,
+   "t": {
+    "trash": 20,
+    "trace": 4,
+    "watch": 23,
+    "tiles": 6,
+    "items": 4
+   }
+  },
+  "pirami": {
+   "y": 1,
+   "d": 11,
+   "t": {
+    "trash": 20,
+    "trace": 4,
+    "watch": 23,
+    "tiles": 6,
+    "items": 4
+   }
+  },
+  "beodeulchi": {
+   "y": 1,
+   "d": 11,
+   "t": {
+    "trash": 20,
+    "trace": 4,
+    "watch": 23,
+    "tiles": 6,
+    "items": 4
+   }
+  },
+  "mandarin": {
+   "y": 2,
+   "d": 2,
+   "t": {
+    "trash": 30,
+    "trace": 4,
+    "watch": 42,
+    "tiles": 10,
+    "items": 4
+   }
+  }
+ },
+ "photo": {
+  "lens": [
+   "base"
+  ],
+  "use": "base",
+  "n": 0,
+  "alb": {}
+ },
+ "house": {
+  "wall": []
+ },
+ "z": {
+  "field": {
+   "open": true,
+   "done": true,
+   "rings": 4,
+   "tiles": {
+    "0,0": "marsh",
+    "-1,1": "path",
+    "0,1": "grass",
+    "1,0": "water",
+    "1,-1": "paddy",
+    "0,-1": "paddy",
+    "-1,0": "reedbed",
+    "-2,2": "grass",
+    "-1,2": "grass",
+    "0,2": "water",
+    "1,1": "paddy",
+    "2,0": "water",
+    "2,-1": "paddy",
+    "2,-2": "paddy",
+    "1,-2": "grass",
+    "0,-2": "grass",
+    "-1,-1": "grass",
+    "-2,0": "grass",
+    "-2,1": "wood",
+    "-3,3": "wood",
+    "-2,3": "grass",
+    "-1,3": "grass",
+    "0,3": "grass",
+    "1,2": "grass",
+    "2,1": "paddy",
+    "3,0": "grass",
+    "3,-1": "paddy",
+    "3,-2": "grass",
+    "3,-3": "house",
+    "2,-3": "grass",
+    "1,-3": "grass",
+    "0,-3": "grass",
+    "-1,-2": "grass",
+    "-2,-1": "wood",
+    "-3,0": "wood",
+    "-3,1": "wood",
+    "-3,2": "wood",
+    "-4,4": "grass",
+    "-3,4": "grass",
+    "-2,4": "grass",
+    "-1,4": "grass",
+    "0,4": "grass",
+    "1,3": "grass",
+    "2,2": "grass",
+    "3,1": "grass",
+    "4,0": "grass",
+    "4,-1": "grass",
+    "4,-2": "grass",
+    "4,-3": "grass",
+    "4,-4": "grass",
+    "3,-4": "grass",
+    "2,-4": "grass",
+    "1,-4": "grass",
+    "0,-4": "grass",
+    "-1,-3": "grass",
+    "-2,-2": "grass",
+    "-3,-1": "grass",
+    "-4,0": "grass",
+    "-4,1": "grass",
+    "-4,2": "grass",
+    "-4,3": "grass"
+   },
+   "items": {
+    "0,-1": {
+     "sign": 1
+    },
+    "2,1": {
+     "rest": 1
+    }
+   },
+   "stock": {
+    "watergate": 1
+   },
+   "sold": {},
+   "decor": {},
+   "here": {
+    "crane": {
+     "cell": "2,1"
+    },
+    "stork": {
+     "cell": "0,0"
+    },
+    "swan": {
+     "cell": "1,0"
+    },
+    "kestrel": {
+     "cell": "-2,2"
+    }
+   },
+   "traces": [],
+   "trash": [
+    {
+     "cell": "4,-3",
+     "x": 2.7440305067965904,
+     "z": -2.5400593352670997,
+     "got": false
+    },
+    {
+     "cell": "-2,4",
+     "x": -0.20087305309601772,
+     "z": 3.7704857138416905,
+     "got": false
+    },
+    {
+     "cell": "-2,0",
+     "x": -1.9616133981123423,
+     "z": -0.2149883414392751,
+     "got": false
+    }
+   ],
+   "guest": {
+    "state": "waiting"
+   },
+   "intruder": null,
+   "hardCame": true,
+   "cleaned": 40
+  },
+  "stream": {
+   "open": true,
+   "done": false,
+   "rings": 3,
+   "tiles": {
+    "0,0": "pool",
+    "-1,1": "bank",
+    "0,1": "bank",
+    "1,0": "bank",
+    "1,-1": "bank",
+    "0,-1": "bankwood",
+    "-1,0": "riffle",
+    "-2,2": "bank",
+    "-1,2": "bank",
+    "0,2": "bank",
+    "1,1": "bank",
+    "2,0": "bank",
+    "2,-1": "farm",
+    "2,-2": "bank",
+    "1,-2": "bank",
+    "0,-2": "bank",
+    "-1,-1": "bank",
+    "-2,0": "riffle",
+    "-2,1": "bank",
+    "-3,3": "bank",
+    "-2,3": "bank",
+    "-1,3": "bank",
+    "0,3": "bank",
+    "1,2": "bank",
+    "2,1": "farm",
+    "3,0": "bank",
+    "3,-1": "village",
+    "3,-2": "village",
+    "3,-3": "bank",
+    "2,-3": "bank",
+    "1,-3": "bank",
+    "0,-3": "bank",
+    "-1,-2": "bank",
+    "-2,-1": "bankwood",
+    "-3,0": "bank",
+    "-3,1": "bank",
+    "-3,2": "village"
+   },
+   "items": {},
+   "stock": {},
+   "sold": {},
+   "decor": {},
+   "here": {
+    "ssogari": {
+     "cell": "0,0"
+    },
+    "ayu": {
+     "cell": "-2,0"
+    },
+    "galgyeoni": {
+     "cell": "-1,0"
+    },
+    "beodeulchi": {
+     "cell": "0,0"
+    }
+   },
+   "traces": [],
+   "trash": [],
+   "guest": null,
+   "intruder": null,
+   "hardCame": false,
+   "cleaned": 0
+  },
+  "forest": {
+   "open": false,
+   "done": false,
+   "rings": 3,
+   "tiles": {
+    "0,0": "valley",
+    "-1,1": "valley",
+    "0,1": "broadleaf",
+    "1,0": "broadleaf",
+    "1,-1": "valley",
+    "0,-1": "broadleaf",
+    "-1,0": "broadleaf",
+    "-2,2": "valley",
+    "-1,2": "broadleaf",
+    "0,2": "broadleaf",
+    "1,1": "broadleaf",
+    "2,0": "broadleaf",
+    "2,-1": "broadleaf",
+    "2,-2": "valley",
+    "1,-2": "broadleaf",
+    "0,-2": "broadleaf",
+    "-1,-1": "broadleaf",
+    "-2,0": "conifer",
+    "-2,1": "broadleaf",
+    "-3,3": "broadleaf",
+    "-2,3": "broadleaf",
+    "-1,3": "broadleaf",
+    "0,3": "broadleaf",
+    "1,2": "clearing",
+    "2,1": "rock",
+    "3,0": "broadleaf",
+    "3,-1": "broadleaf",
+    "3,-2": "clearing",
+    "3,-3": "clearing",
+    "2,-3": "broadleaf",
+    "1,-3": "broadleaf",
+    "0,-3": "broadleaf",
+    "-1,-2": "broadleaf",
+    "-2,-1": "broadleaf",
+    "-3,0": "broadleaf",
+    "-3,1": "broadleaf",
+    "-3,2": "broadleaf"
+   },
+   "items": {},
+   "stock": {},
+   "sold": {},
+   "decor": {},
+   "here": {},
+   "traces": [],
+   "trash": [],
+   "guest": null,
+   "intruder": null,
+   "hardCame": false,
+   "cleaned": 0
+  },
+  "coast": {
+   "open": false,
+   "done": false,
+   "rings": 3,
+   "tiles": {
+    "0,0": "channel",
+    "-1,1": "mixed",
+    "0,1": "mixed",
+    "1,0": "mixed",
+    "1,-1": "mixed",
+    "0,-1": "mixed",
+    "-1,0": "channel",
+    "-2,2": "mixed",
+    "-1,2": "mixed",
+    "0,2": "mixed",
+    "1,1": "mixed",
+    "2,0": "mixed",
+    "2,-1": "mixed",
+    "2,-2": "mixed",
+    "1,-2": "mixed",
+    "0,-2": "mixed",
+    "-1,-1": "mud",
+    "-2,0": "channel",
+    "-2,1": "mud",
+    "-3,3": "farmflat",
+    "-2,3": "farmflat",
+    "-1,3": "farmflat",
+    "0,3": "mixed",
+    "1,2": "mixed",
+    "2,1": "mixed",
+    "3,0": "mixed",
+    "3,-1": "mixed",
+    "3,-2": "sand",
+    "3,-3": "dune",
+    "2,-3": "mixed",
+    "1,-3": "mixed",
+    "0,-3": "mixed",
+    "-1,-2": "mixed",
+    "-2,-1": "mixed",
+    "-3,0": "channel",
+    "-3,1": "farmflat",
+    "-3,2": "farmflat"
+   },
+   "items": {},
+   "stock": {},
+   "sold": {},
+   "decor": {},
+   "here": {},
+   "traces": [],
+   "trash": [],
+   "guest": null,
+   "intruder": null,
+   "hardCame": false,
+   "cleaned": 0
+  }
+ },
+ "today": {
+  "lv0": {
+   "field": {
+    "crane": 1,
+    "stork": 2,
+    "swan": 2,
+    "kestrel": 2,
+    "beangoose": 0,
+    "wfgoose": 0,
+    "mallard": 0
+   },
+   "stream": {
+    "eoreumchi": 0,
+    "gamdol": 0,
+    "otter": 0,
+    "mandarin": 0,
+    "ssogari": 1,
+    "ayu": 1,
+    "pirami": 1,
+    "galgyeoni": 1,
+    "beodeulchi": 1
+   }
+  },
+  "paint": {},
+  "item": {},
+  "sold": 0,
+  "soldMoney": 0,
+  "trash": 0,
+  "traces": [],
+  "recs": [],
+  "watched": {},
+  "spooked": {},
+  "dug": {},
+  "recToday": {},
+  "guest": {},
+  "guestHit": {},
+  "fixed": [],
+  "expand": [],
+  "decor": 0,
+  "news": [
+   {
+    "id": "visitors_coming",
+    "text": "구경꾼이 온대요"
+   },
+   {
+    "id": "vinyl",
+    "text": "폐비닐이 날려 왔어요"
+   },
+   {
+    "id": "straw_choice",
+    "text": "볏짚을 팔지 남길지 정할 때예요"
+   }
+  ],
+  "came": {
+   "field": [
+    "crane",
+    "stork",
+    "swan",
+    "kestrel"
+   ],
+   "stream": [
+    "ssogari",
+    "ayu",
+    "galgyeoni",
+    "beodeulchi"
+   ]
+  },
+  "income": {
+   "base": 3,
+   "big": 6,
+   "stay": 12,
+   "crop": 0,
+   "sum": 21
+  },
+  "back": [
+   "crane",
+   "stork",
+   "swan",
+   "kestrel"
+  ],
+  "money0": 310
+ },
+ "annals": [
+  {
+   "year": 1,
+   "rows": [
+    {
+     "zone": "field",
+     "sp": "crane",
+     "stage": 2,
+     "rec": 2
+    },
+    {
+     "zone": "field",
+     "sp": "stork",
+     "stage": 3,
+     "rec": 3
+    },
+    {
+     "zone": "field",
+     "sp": "swan",
+     "stage": 3,
+     "rec": 3
+    },
+    {
+     "zone": "field",
+     "sp": "kestrel",
+     "stage": 3,
+     "rec": 3
+    },
+    {
+     "zone": "field",
+     "sp": "beangoose",
+     "stage": 1,
+     "rec": 3
+    },
+    {
+     "zone": "field",
+     "sp": "wfgoose",
+     "stage": 1,
+     "rec": 3
+    },
+    {
+     "zone": "field",
+     "sp": "mallard",
+     "stage": 1,
+     "rec": 1
+    },
+    {
+     "zone": "stream",
+     "sp": "ssogari",
+     "stage": 1,
+     "rec": 0
+    },
+    {
+     "zone": "stream",
+     "sp": "ayu",
+     "stage": 1,
+     "rec": 0
+    },
+    {
+     "zone": "stream",
+     "sp": "pirami",
+     "stage": 1,
+     "rec": 0
+    },
+    {
+     "zone": "stream",
+     "sp": "galgyeoni",
+     "stage": 2,
+     "rec": 0
+    },
+    {
+     "zone": "stream",
+     "sp": "beodeulchi",
+     "stage": 1,
+     "rec": 0
+    }
+   ],
+   "names": [
+    {
+     "sp": "kestrel",
+     "name": "터8"
+    },
+    {
+     "sp": "wfgoose",
+     "name": "터9"
+    },
+    {
+     "sp": "stork",
+     "name": "터10"
+    },
+    {
+     "sp": "swan",
+     "name": "터10"
+    },
+    {
+     "sp": "beangoose",
+     "name": "터12"
+    }
+   ]
+  }
+ ],
+ "tally": {
+  "trash": 40,
+  "trace": 6,
+  "watch": 66,
+  "tiles": 10,
+  "items": 4
+ },
+ "watchedYesterday": true
+}

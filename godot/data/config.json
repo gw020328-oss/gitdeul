@@ -1,0 +1,378 @@
+{
+ "saveKey": "gitdeul_demo_v1",
+ "dayLen": 420,
+ "phases": [
+  {
+   "id": "dawn",
+   "name": "새벽",
+   "until": 0.12
+  },
+  {
+   "id": "day",
+   "name": "낮",
+   "until": 0.62
+  },
+  {
+   "id": "dusk",
+   "name": "해 질 녘",
+   "until": 0.8
+  },
+  {
+   "id": "night",
+   "name": "밤",
+   "until": 1
+  }
+ ],
+ "sleepFrom": "dusk",
+ "sitSpeed": 12,
+ "yearDays": 14,
+ "hexR": 0.62,
+ "startRings": 3,
+ "maxRings": 5,
+ "expandCost": {
+  "4": 60,
+  "5": 110
+ },
+ "startMoney": 30,
+ "cost": {
+  "조금": 3,
+  "보통": 6,
+  "많이": 10,
+  "아주 많이": 16
+ },
+ "bigRefund": 0.5,
+ "income": {
+  "base": 3,
+  "big": 3,
+  "small": 4,
+  "stay": 2,
+  "settle": 4,
+  "guest": 8,
+  "trash": 1,
+  "record": [
+   2,
+   3,
+   5
+  ],
+  "crop": 3
+ },
+ "decorCost": {
+  "wall": 3,
+  "path": 3,
+  "pavilion": 12
+ },
+ "levelCut": [
+  0.4,
+  0.7
+ ],
+ "arriveP": {
+  "often": [
+   0.25,
+   0.75,
+   0.97
+  ],
+  "seldom": [
+   0.08,
+   0.45,
+   0.8
+  ],
+  "hard": [
+   0.04,
+   0.38,
+   0.8
+  ]
+ },
+ "returnP": 0.92,
+ "comfort": {
+  "stayGain": [
+   4,
+   9,
+   13
+  ],
+  "watched": 4,
+  "food": 2,
+  "rest": 3,
+  "sign": 2,
+  "blind": 2,
+  "careMax": 7,
+  "trash": 1,
+  "spooked": 8,
+  "dug": 10,
+  "guestHit": 10,
+  "guestHitGuarded": 4,
+  "intruderLeft": 6,
+  "awayDrop": 4,
+  "stay": 50,
+  "settle": 100,
+  "nextYear": {
+   "settle": 60,
+   "stay": 30
+  }
+ },
+ "trace": {
+  "passedP": 0.55,
+  "max": 4
+ },
+ "guestP": 0.45,
+ "intruderP": 0.35,
+ "intruderFixCost": 8,
+ "trashPerDay": 3,
+ "walk": {
+  "speed": 0.8,
+  "run": 1.7,
+  "eye": 0.5,
+  "watchTime": 3.5,
+  "watchRange": 2.8,
+  "alert": 1.35,
+  "alertRun": 2.3,
+  "flee": 0.85,
+  "fleeRun": 1.5,
+  "pick": 0.45,
+  "returnAfter": 14,
+  "heavyFly": true,
+  "pathWary": 0.6,
+  "hideRange": 3,
+  "hideR": 0.3,
+  "binocRange": 3.5,
+  "binocFov": 14,
+  "binocSpeed": 0.15
+ },
+ "field": {
+  "on": true,
+  "radius": 11.5,
+  "rim": "blend",
+  "fade0": 1.15,
+  "fade1": 1.9,
+  "rimLine": 0.28
+ },
+ "wary": [
+  1.45,
+  1.45,
+  1,
+  0.7
+ ],
+ "photo": {
+  "frameH": 0.76,
+  "fill": [
+   0.3,
+   0.95
+  ],
+  "edge": 0.015,
+  "back": -0.5,
+  "cool": 0.6,
+  "walkSpeed": 0.5,
+  "thumb": [
+   216,
+   144
+  ],
+  "big": [
+   384,
+   256
+  ],
+  "jpegQ": 0.62,
+  "storeMax": 1200000,
+  "lenses": [
+   {
+    "id": "base",
+    "name": "기본 렌즈",
+    "zoom": 1,
+    "cost": 0
+   },
+   {
+    "id": "tele",
+    "name": "망원 렌즈",
+    "zoom": 2.2,
+    "cost": 40
+   },
+   {
+    "id": "super",
+    "name": "큰 망원 렌즈",
+    "zoom": 4,
+    "cost": 100
+   }
+  ],
+  "scenes": {
+   "crane": [
+    {
+     "t": "scan",
+     "name": "번갈아 살피기"
+    },
+    {
+     "t": "group",
+     "n": 3,
+     "name": "가족"
+    },
+    {
+     "t": "dance",
+     "name": "춤"
+    }
+   ],
+   "stork": [
+    {
+     "t": "scan",
+     "name": "홀로 살피기"
+    },
+    {
+     "t": "stroll",
+     "name": "걸으며 사냥"
+    },
+    {
+     "t": "group",
+     "n": 3,
+     "name": "무리"
+    }
+   ],
+   "swan": [
+    {
+     "t": "scan",
+     "name": "떠서 살피기"
+    },
+    {
+     "t": "feed",
+     "name": "물속에 고개 묻기"
+    },
+    {
+     "t": "group",
+     "n": 3,
+     "name": "가족"
+    }
+   ],
+   "kestrel": [
+    {
+     "t": "perch",
+     "name": "앉아 살피기"
+    },
+    {
+     "t": "hover",
+     "name": "낮게 날기"
+    },
+    {
+     "t": "dive",
+     "name": "내리꽂기"
+    }
+   ],
+   "beangoose": [
+    {
+     "t": "scan",
+     "name": "고개 들기"
+    },
+    {
+     "t": "rest",
+     "name": "쉬기"
+    },
+    {
+     "t": "group",
+     "n": 4,
+     "name": "큰 무리"
+    }
+   ],
+   "wfgoose": [
+    {
+     "t": "scan",
+     "name": "고개 들기"
+    },
+    {
+     "t": "rest",
+     "name": "쉬기"
+    },
+    {
+     "t": "group",
+     "n": 5,
+     "name": "큰 무리"
+    }
+   ],
+   "mallard": [
+    {
+     "t": "scan",
+     "name": "고개 들기"
+    },
+    {
+     "t": "group",
+     "n": 3,
+     "name": "함께 떠 있기"
+    },
+    {
+     "t": "rest",
+     "name": "물에서 쉬기"
+    }
+   ]
+  }
+ },
+ "house": {
+  "zones": [
+   "field"
+  ],
+  "door": 1.12,
+  "doorR": 0.62,
+  "room": {
+   "w": 3.2,
+   "d": 2.7,
+   "eave": 2.05,
+   "ridge": 2.9
+  },
+  "cam": {
+   "pos": [
+    0.24,
+    1.8,
+    2.5
+   ],
+   "at": [
+    0,
+    0.78,
+    -0.95
+   ],
+   "fov": 50,
+   "hfov": 78
+  },
+  "perRow": 5,
+  "today": 6,
+  "restSpeed": 12,
+  "sleepScene": 3.2,
+  "fireI": 1,
+  "fillI": 1,
+  "lampI": 3
+ },
+ "quality": {
+  "low": {
+   "name": "낮음",
+   "dpr": 1,
+   "aa": false,
+   "shadow": 0,
+   "post": false,
+   "mirror": false,
+   "veg": 0.3,
+   "sub": 4,
+   "snow": 250,
+   "far": 30,
+   "simple": true
+  },
+  "mid": {
+   "name": "보통",
+   "dpr": 1.25,
+   "aa": true,
+   "shadow": 1024,
+   "post": false,
+   "mirror": false,
+   "veg": 0.6,
+   "sub": 5,
+   "snow": 600,
+   "far": 60,
+   "simple": false
+  },
+  "high": {
+   "name": "높음",
+   "dpr": 1.5,
+   "aa": true,
+   "shadow": 2048,
+   "post": true,
+   "mirror": true,
+   "veg": 1,
+   "sub": 6,
+   "snow": 950,
+   "far": 90,
+   "simple": false
+  }
+ },
+ "defaultQuality": "mid",
+ "autoLowerFps": 26
+}
