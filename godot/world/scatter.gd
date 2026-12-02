@@ -180,7 +180,7 @@ func _h(p: Vector2) -> float:
 ## 마른 풀 포기 하나. kind: "dry" 둑과 풀밭, "stub" 논의 그루터기, "marsh" 습지
 func _tuft(list: Array, p: Vector2, r: WorldNoise.NoiseRng, kind: String, s := 1.0) -> void:
 	var h := _h(p)
-	if h < Terrain.WL + 0.012:
+	if h < terrain.wl + 0.012:
 		return
 	var sc: float
 	var col: Color
@@ -206,7 +206,7 @@ func _stone(list: Array, p: Vector2, r: WorldNoise.NoiseRng, s := 1.0) -> void:
 func _gen_board_cell(key: String) -> Array:
 	var list := []
 	var tile: String = terrain.tiles.get(key, "grass")
-	var look := WorldContentStub.look(tile)
+	var look := TileLooks.look(terrain.content, tile)
 	var veg: String = look.get("veg", "")
 	var r := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 31 + 5)
 	var d := density
@@ -225,7 +225,7 @@ func _gen_board_cell(key: String) -> Array:
 			# 볏단 세움: 웹 판의 작은 볏짚 더미 넷을 두 무더기로
 			for i in 2:
 				var p := _rnd_in(key, r, 0.3)
-				_put(list, "straw_sheaves", p.x, maxf(_h(p), Terrain.WL) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.15))
+				_put(list, "straw_sheaves", p.x, maxf(_h(p), terrain.wl) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.15))
 			if terrain.items.has(key) and terrain.items[key].get("watergate", false):
 				_put(list, "water_gate", c.x + 0.3, _h(Vector2(c.x + 0.3, c.y)), c.y, PI / 2, Vector3.ONE)
 		"grass", "yard":
@@ -242,11 +242,11 @@ func _gen_board_cell(key: String) -> Array:
 				_tuft(list, _rnd_in(key, r), r, "marsh")
 			for i in 3:
 				var p := _rnd_in(key, r, 0.1)
-				_put(list, "reed_clump", p.x, maxf(_h(p), Terrain.WL) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.35))
+				_put(list, "reed_clump", p.x, maxf(_h(p), terrain.wl) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.35))
 		"reed":
 			for i in roundi(9 * maxf(d, 0.6)):
 				var p := _rnd_in(key, r, 0.04)
-				_put(list, "reed_clump", p.x, maxf(_h(p), Terrain.WL) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.75 + r.next() * 0.4), Color(1.0 + r.next() * 0.05, 1.0, 0.95))
+				_put(list, "reed_clump", p.x, maxf(_h(p), terrain.wl) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.75 + r.next() * 0.4), Color(1.0 + r.next() * 0.05, 1.0, 0.95))
 		"pine":
 			for i in 3:
 				var p := _rnd_in(key, r, 0.22)
@@ -389,7 +389,7 @@ func _gen_field_cell(key: String, bag: Dictionary) -> void:
 		var p := _rnd_in(key, r)
 		terrain.field_at(p.x, p.y)
 		if terrain.fo_kind == "ditch":
-			_put(tmp, "reed_clump", p.x, maxf(_h(p), Terrain.WL) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.55 + r.next() * 0.3))
+			_put(tmp, "reed_clump", p.x, maxf(_h(p), terrain.wl) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.55 + r.next() * 0.3))
 	if r.next() < 0.35 * dens:
 		var p := _rnd_in(key, r)
 		terrain.field_at(p.x, p.y)
@@ -494,7 +494,7 @@ func _gen_extras(bag: Dictionary) -> void:
 		var x := cos(a) * d
 		var z := sin(a) * d
 		t.field_at(x, z)
-		if t.fo_kind == "road" or t.fo_kind == "ditch" or t.fo_h < Terrain.WL + 0.02:
+		if t.fo_kind == "road" or t.fo_kind == "ditch" or t.fo_h < terrain.wl + 0.02:
 			continue
 		var nm := "farm_hut" if i % 2 == 0 else "greenhouse"
 		_bag_put(bag, nm, x, _h(Vector2(x, z)) - 0.02, z, atan2(-x, -z) + (rr2.next() - 0.5) * 0.4, Vector3.ONE * 0.9)

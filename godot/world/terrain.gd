@@ -10,8 +10,10 @@ extends Node3D
 
 const U := 2.7  # 웹 판 땅 단위 하나 = 2.7m
 const SQ3 := 1.7320508075688772
-const WL := WorldContentStub.WL
-const OUT_H := WorldContentStub.OUT_H
+## 물의 높이(땅 단위). 땅 안에서는 build 때 Content.vis_wl()에서 읽은 wl 을 씀.
+## 이 상수는 다른 폴더(걷기, 이웃)가 아직 Terrain.WL 로 읽어서 남긴 거울 값이고, 시험이 Content 의 값과 같은지 지킴
+const WL := -0.05
+const OUT_H := TileLooks.OUT_H
 const BUND_H := 0.062
 const OUT := 2
 const RING_SECTORS := 8
@@ -28,6 +30,8 @@ const C_RUT := Color("8c7a60")
 const C_FAR := Color("c6ae78")
 
 var zone_id := "field"
+var content: Content
+var wl := WL  # 물의 높이(땅 단위). Content.vis_wl()
 var tiles := {}  # "q,r" -> 칸 id
 var items := {}  # "q,r" -> {"watergate": true}
 var snowy := true
@@ -114,14 +118,16 @@ func _init() -> void:
 # ---------------------------------------------------------------- 짓기
 
 ## 구역의 땅을 처음부터 지음. t는 칸 열쇠에서 칸 id, it는 칸 열쇠에서 아이템 묶음
-func build(zid: String, t: Dictionary, it: Dictionary, sub_k: int) -> void:
+func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int) -> void:
 	var t0 := Time.get_ticks_usec()
+	content = c
+	wl = c.vis_wl()
 	zone_id = zid
 	tiles = t.duplicate()
 	items = it.duplicate(true)
 	sub = sub_k
-	var z := WorldContentStub.zone(zid)
-	snowy = bool(z.get("snow", false))
+	var z: Dictionary = c.zone(zid)
+	snowy = bool(z.cfg.get("snow", false))
 	rings = 0
 	for k in tiles:
 		rings = maxi(rings, WorldHex.dist_k(k))
@@ -149,7 +155,7 @@ func _layout_field(z: Dictionary) -> void:
 	view_a = -0.6
 	ca = cos(view_a)
 	sa = sin(view_a)
-	var bt := WorldContentStub.look(z["base"])
+	var bt := TileLooks.look(content, z.base)
 	base_h = bt["h"]
 	base_c = Color(bt["c"])
 	base_snow = bt["snow"]
@@ -331,8 +337,8 @@ func _look_of(ci: int) -> Dictionary:
 	var k := cell_keys[ci]
 	var t: String = tiles.get(k, "grass")
 	if t == "paddy" and items.has(k) and items[k].get("watergate", false):
-		return WorldContentStub.look("paddy+watergate")
-	return WorldContentStub.look(t)
+		return TileLooks.look(content, "paddy+watergate")
+	return TileLooks.look(content, t)
 
 
 func _cell_height(v: Dictionary, x: float, z: float) -> float:
@@ -401,7 +407,7 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 		# 빛깔(c)은 눈 없는 흙빛 그대로. 높이와 묻기(snow_at)에는 웹 판과 같은 셈을 씀
 		var raw := -1.0
 		var sn := 0.0
-		if snowy and h >= WL + 0.014:
+		if snowy and h >= wl + 0.014:
 			raw = WorldNoise.fbm(x * 0.9 + 3.0, z * 0.9 + 7.0) + sb
 			sn = WorldNoise.sstep(0.5, 0.6, raw)
 		h += sn * 0.014
@@ -464,7 +470,7 @@ func field_at(x: float, z: float) -> void:
 	var away := WorldNoise.sstep(zr + 0.5, zr + 3.2, r)
 	var fade := WorldNoise.sstep(field_r + 1.9, field_r + 0.3, r)
 	var lift := _und(x, z, r)
-	var ground := maxf(base_h + lift, WL + 0.03)
+	var ground := maxf(base_h + lift, wl + 0.03)
 	var h := ground
 	var c := base_c * jit
 	var sn := base_snow
@@ -488,17 +494,17 @@ func field_at(x: float, z: float) -> void:
 	var cv := (iv + 0.5) * PV - 0.2
 	var pcx := cu * ca - cv * sa
 	var pcz := cu * sa + cv * ca
-	var floor_h := maxf(base_h + _und(pcx, pcz, sqrt(pcx * pcx + pcz * pcz)) - 0.012, WL + 0.025)
+	var floor_h := maxf(base_h + _und(pcx, pcz, sqrt(pcx * pcx + pcz * pcz)) - 0.012, wl + 0.025)
 	# 배미마다 아주 조금 다른 볏짚 빛 (줄무늬 대신 넓은 빛깔 차이)
 	var tone := 0.96 + 0.08 * WorldNoise.hash2(iu + 11.0, iv + 3.0)
 	kind = "paddy"
 	h = lerpf(h, floor_h, away)
 	c = c.lerp(C_PADDY * Color(tone * jit, tone * jit, tone * jit), away)
 	sn = lerpf(sn, -0.06, away)
-	var frozen := WorldNoise.hash2(iu, iv) < 0.16 and floor_h < WL + 0.09
+	var frozen := WorldNoise.hash2(iu, iv) < 0.16 and floor_h < wl + 0.09
 	if frozen:
 		var t := WorldNoise.sstep(0.07, 0.16, bd) * away * fade
-		h = lerpf(h, WL - 0.022, t)
+		h = lerpf(h, wl - 0.022, t)
 		c = c.lerp(C_FLOOD, t)
 		sn = lerpf(sn, -1.0, t)
 		if t > 0.5:
@@ -513,7 +519,7 @@ func field_at(x: float, z: float) -> void:
 	var dc := absf(u - road_u(v) - 0.9 - 0.28 * sin(v * 0.43))
 	var ct := (1.0 - WorldNoise.sstep(0.09, 0.19, dc)) * away * fade
 	if ct > 0.0:
-		h = lerpf(h, WL - 0.06, ct)
+		h = lerpf(h, wl - 0.06, ct)
 		c = c.lerp(C_DITCH, ct)
 		sn = lerpf(sn, -1.0, ct)
 		if ct > 0.5:
@@ -677,8 +683,8 @@ func _build_rim() -> void:
 		var l := maxf(sqrt(dx * dx + dz * dz), 1e-6)
 		var nx := -dz / l
 		var nz := dx / l
-		var ya := maxf(vh[a], WL) + 0.012
-		var yb := maxf(vh[b], WL) + 0.012
+		var ya := maxf(vh[a], wl) + 0.012
+		var yb := maxf(vh[b], wl) + 0.012
 		var p1 := Vector3(ax - nx * wd, ya, az - nz * wd) * U
 		var p2 := Vector3(bx - nx * wd, yb, bz - nz * wd) * U
 		var p3 := Vector3(bx + nx * wd, yb, bz + nz * wd) * U
@@ -697,7 +703,7 @@ func _build_rim() -> void:
 
 ## 물: 물 높이보다 낮은 꼭짓점이 있는 세모만 평평한 물로. 판의 물은 칸을 바꿀 때마다, 둘레의 물(얼음)은 처음 한 번
 func _build_water(first: bool) -> void:
-	var wl := WL * U
+	var wl_m := wl * U
 	if board_water:
 		board_water.free()
 		board_water = null
@@ -716,7 +722,7 @@ func _build_water(first: bool) -> void:
 		board_water.position.y = 0.0
 	if ring_water:
 		ring_water.position.y = 0.0
-	stats["water_level_m"] = wl
+	stats["water_level_m"] = wl_m
 
 
 func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInstance3D:
@@ -725,10 +731,10 @@ func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInsta
 		var a := tris[i]
 		var b := tris[i + 1]
 		var c := tris[i + 2]
-		if minf(vh[a], minf(vh[b], vh[c])) < WL + 0.004:
-			pos.append(Vector3(vx[a], WL, vz[a]) * U)
-			pos.append(Vector3(vx[c], WL, vz[c]) * U)
-			pos.append(Vector3(vx[b], WL, vz[b]) * U)
+		if minf(vh[a], minf(vh[b], vh[c])) < wl + 0.004:
+			pos.append(Vector3(vx[a], wl, vz[a]) * U)
+			pos.append(Vector3(vx[c], wl, vz[c]) * U)
+			pos.append(Vector3(vx[b], wl, vz[b]) * U)
 	if pos.is_empty():
 		return null
 	var nor := PackedVector3Array()

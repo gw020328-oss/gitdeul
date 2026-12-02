@@ -12,7 +12,7 @@ extends Node3D
 ##   zone_radius(), field_radius(), board_extent()
 ## 알림: 다 지으면 Bus.built(zone_id). Bus.land 를 받아 칸을 다시 그림.
 
-const DAY_LEN := 420.0  # 웹 판 config.js dayLen (초)
+
 ## 품질 단계마다 칸 반지름을 몇 조각으로 나누나(땅 그물의 촘촘함)
 const SUB := {"phone_low": 3, "phone_mid": 4, "pc_low": 4, "pc_mid": 5, "pc_high": 6}
 
@@ -52,7 +52,7 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	if follow_clock and Game.state.has("clock"):
-		var t := fmod(float(Game.state["clock"]) / DAY_LEN, 1.0)
+		var t := fmod(float(Game.state["clock"]) / Cfg.num("dayLen"), 1.0)
 		if absf(t - time_of_day) > 0.0005:
 			set_time(t)
 
@@ -131,11 +131,23 @@ func set_time(t: float) -> void:
 
 # ---------------------------------------------------------------- 짓기
 
+## 구역과 칸의 내용(G1). Game 이 만든 것을 씀. 없으면(땅만 띄운 시험) 새로 만듦
+func content() -> Content:
+	if Game.content == null:
+		if _own_content == null:
+			_own_content = Content.new()
+		return _own_content
+	return Game.content
+
+
+var _own_content: Content = null
+
+
 func _tiles_from_state() -> Array:
 	var z: Dictionary = Game.state.get("z", {}).get(zone_id, {}) if Game.state.has("z") else {}
 	var tiles: Dictionary = z.get("tiles", {})
 	if tiles.is_empty():
-		tiles = WorldContentStub.start_tiles(zone_id)
+		tiles = TileLooks.start_tiles(content(), zone_id)
 	var items: Dictionary = z.get("items", {})
 	return [tiles, items]
 
@@ -151,7 +163,7 @@ func build(zid: String) -> void:
 	terrain.name = "Terrain"
 	add_child(terrain)
 	var ti := _tiles_from_state()
-	terrain.build(zid, ti[0], ti[1], int(SUB.get(tier, 5)))
+	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)))
 	scatter = Scatter.new()
 	scatter.name = "Scatter"
 	add_child(scatter)

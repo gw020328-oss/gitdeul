@@ -6,7 +6,8 @@ const U := Terrain.U
 
 func _terrain(sub: int) -> Terrain:
 	var t: Terrain = add_node(Terrain.new())
-	t.build("field", WorldContentStub.start_tiles("field"), {}, sub)
+	var c := Content.new()
+	t.build(c, "field", TileLooks.start_tiles(c, "field"), {}, sub)
 	return t
 
 
@@ -39,7 +40,7 @@ func test_칸_바꾸기() -> bool:
 	var c := WorldHex.center_k("0,0") * U
 	var ms := t.update_cells({"0,0": "water"})
 	ok(ms < 16.0, "칸 하나 바꾸기가 16ms 안 (%.2fms)" % ms)
-	ok(t.height_at(c.x, c.y) < Terrain.WL * U, "물 칸은 물 높이 아래로 파임")
+	ok(t.height_at(c.x, c.y) < t.wl * U, "물 칸은 물 높이 아래로 파임")
 	ok(t.board_water != null, "판의 물이 생김")
 	var same := true
 	for i in t.ring_chunks.size():

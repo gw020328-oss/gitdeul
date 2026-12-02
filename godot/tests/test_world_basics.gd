@@ -32,13 +32,32 @@ func test_육각() -> bool:
 	return true
 
 
-func test_대역의_처음_땅() -> bool:
-	var t := WorldContentStub.start_tiles("field")
+func test_처음_땅과_생김새() -> bool:
+	var c := Content.new()
+	var t := TileLooks.start_tiles(c, "field")
 	eq(t.size(), 37, "37칸")
 	eq(t["3,-3"], "house", "집")
 	eq(t["0,0"], "paddy", "가운데 논")
 	eq(t["3,0"], "grass", "나머지는 바탕(풀밭)")
-	ok(WorldContentStub.look("없는칸").has("h"), "모르는 칸도 생김새가 있음")
+	var l := TileLooks.look(c, "water")
+	eq(l["h"], c.vis_h("water"), "칸의 높이는 Content 에서")
+	ok(l.has("c") and l.has("veg"), "생김새는 땅 쪽 표에서")
+	ok(TileLooks.look(c, "없는칸").has("h"), "모르는 칸도 높이와 생김새가 있음")
+	for id in TileLooks.LOOKS:
+		ok(not TileLooks.LOOKS[id].has("h"), "땅 쪽 표에는 높이를 두지 않음 %s" % id)
+	return true
+
+
+func test_규칙과_같은_값() -> bool:
+	# 땅이 따로 둔 거울 값이 규칙(G1)의 값과 같은지 지킴
+	var c := Content.new()
+	eq(Terrain.WL, c.vis_wl(), "물의 높이: Terrain.WL 과 Content.vis_wl()")
+	near(WorldHex.R, Cfg.num("hexR"), 1e-12, "칸의 크기: WorldHex.R 과 config hexR")
+	for k in Hex.disk(5):
+		var p := WorldHex.parse(k)
+		var cc := WorldHex.center(p.x, p.y)
+		eq(WorldHex.at_k(cc.x, cc.y), k, "육각 셈이 같은 칸 %s" % k)
+	eq(Array(WorldHex.disk(4).map(func(v): return WorldHex.key(v.x, v.y))), Array(Hex.disk(4)), "칸의 차례가 Hex 와 같음")
 	return true
 
 
