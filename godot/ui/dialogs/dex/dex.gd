@@ -20,8 +20,11 @@ func title() -> String:
 	return park + " 도감" + (" · 지킴이 " + str(s.keeper) if Num.truthy(s.get("keeper")) else "")
 
 
+## 지금 구역(첫 판은 들녘). 자료가 없는 종(stub)은 빼고
 func _zone() -> Dictionary:
-	return Game.content.zone(ui.zone_id())
+	var z: Dictionary = Game.content.zone(ui.zone_id()).duplicate()
+	z.species = (z.species as Array).filter(func(sp): return not Num.truthy(sp.get("stub")))
+	return z
 
 
 func _fill(b: VBoxContainer) -> void:

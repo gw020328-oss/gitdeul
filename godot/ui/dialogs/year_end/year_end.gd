@@ -8,6 +8,8 @@ var summary: Dictionary = {}
 
 func _init() -> void:
 	closable = false
+	compact = true
+	compact_w = 0.5
 
 
 func title() -> String:
@@ -27,7 +29,8 @@ func _fill(b: VBoxContainer) -> void:
 	g.add_theme_constant_override("h_separation", int(m.gap) * 2)
 	g.add_theme_constant_override("v_separation", int(m.gap) / 2)
 	b.add_child(g)
-	var rows: Array = summary.get("rows", [])
+	var shown := GameUi.release_zones()
+	var rows: Array = (summary.get("rows", []) as Array).filter(func(r): return str(r.get("zone", "field")) in shown)
 	if rows.is_empty():
 		g.add_child(UiKit.label("아직 만난 이웃이 없어요", ""))
 		g.add_child(Control.new())

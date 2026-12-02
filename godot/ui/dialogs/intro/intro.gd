@@ -15,6 +15,10 @@ var park_edit: LineEdit
 
 func _init() -> void:
 	closable = false
+	# 뒤의 들녘이 보이게 왼쪽에 내용만큼의 창
+	compact = true
+	compact_side = "left"
+	compact_w = 0.4
 
 
 func title() -> String:

@@ -65,6 +65,12 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.dex.open_dex("wfgoose")
 		"settings":
 			ui.settings.open()
+		"credits":
+			ui.credits.open()
+		"ending":
+			ui.ending.show_done("field")
+		"name":
+			ui.name_spot.ask({"sp": "crane", "name": {"suggest": "두루미 쉼터"}})
 		"year_end":
 			_rec_to(game, 1)
 			ui.year_end.show_summary(game.sim.year_summary())

@@ -128,7 +128,8 @@ func _build() -> void:
 		tg.add_child(UiKit.label(chg, "Small"))
 
 	# 다른 구역(첫 판은 한 구역이라 보통 없음)
-	var others: Array = Game.sim.open_zones().filter(func(o): return o.id != zid)
+	var shown := GameUi.release_zones()
+	var others: Array = Game.sim.open_zones().filter(func(o): return o.id != zid and o.id in shown)
 	if others.size() > 0:
 		var hi := 0
 		for o in others:

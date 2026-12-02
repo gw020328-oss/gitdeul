@@ -61,6 +61,23 @@ func _fill(b: VBoxContainer) -> void:
 		if ui.tutorial != null:
 			ui.tutorial.start(true))
 	b.add_child(tb)
+	_head(b, "알림")
+	var cb := UiKit.button("만든 사람과 출처", "", m)
+	cb.name = "Credits"
+	cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cb.pressed.connect(func():
+		close()
+		ui.credits.open())
+	b.add_child(cb)
+	# 개인정보 처리방침: 주소가 정해지기 전(비어 있음)에는 줄이 안 나옴
+	var url := privacy_url()
+	if url != "":
+		var pb := UiKit.button("개인정보 처리방침", "", m)
+		pb.name = "Privacy"
+		pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		pb.tooltip_text = url
+		pb.pressed.connect(func(): OS.shell_open(url))
+		b.add_child(pb)
 	_head(b, "저장")
 	b.add_child(UiKit.para("이 기기에 저절로 저장돼요. 앱을 지우면 함께 지워져요.", "Small"))
 	var rb := UiKit.button("처음부터 다시", "", m)
@@ -78,6 +95,15 @@ func _fill(b: VBoxContainer) -> void:
 		confirm_reset = true
 		rb.text = "지금까지의 땅, 도감, 돈이 모두 지워져요. 한 번 더 누르면 지워요")
 	b.add_child(rb)
+
+
+## 처리방침 주소. 첫 판 설정(G1의 data/release.json)에 privacy_url 이 있으면 그것, 없으면 credits.json
+static func privacy_url() -> String:
+	if FileAccess.file_exists("res://data/release.json"):
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/release.json"))
+		if d is Dictionary and str(d.get("privacy_url", "")) != "":
+			return str(d.privacy_url)
+	return str(UiCredits.data().get("privacy_url", ""))
 
 
 func _head(b: VBoxContainer, text: String) -> void:

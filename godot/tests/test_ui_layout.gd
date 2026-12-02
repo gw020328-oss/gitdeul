@@ -223,3 +223,29 @@ func test_배치_값의_기준() -> bool:
 	ok(int(m.body) >= 20 and int(m.small) >= 16 and int(m.btn) >= 48, "PC: 본문 20, 작은 글 16, 단추 48 이상")
 	UiLayout.override_kind = ""
 	return true
+
+
+func test_작은_창은_내용만큼이고_화면_안() -> bool:
+	await _boot()
+	for cs in CASES:
+		await _cfg(cs[0], cs[1], cs[2], Game.INPUT_TOUCH if cs[0] == UiLayout.PHONE else Game.INPUT_PC, Game.MODE_TEND)
+		var tag := "%s %dx%d" % [cs[0], cs[1].x, cs[1].y]
+		var vp := tree.root.get_visible_rect().size
+		var ins: Rect2 = PHONE_INSETS if cs[2] else Rect2()
+		var safe := Rect2(ins.position.x, ins.position.y, vp.x - ins.position.x - ins.size.x, vp.y - ins.position.y - ins.size.y)
+		for which in ["intro", "year_end", "ending"]:
+			var sh: UiSheet = ui.get(which)
+			match which:
+				"intro": sh.show_intro()
+				"year_end": sh.show_summary(game.sim.year_summary())
+				"ending": sh.show_done("field")
+			await frames(3)
+			var r := sh.sheet.get_global_rect()
+			ok(safe.grow(0.5).encloses(r), tag + " " + which + ": 창이 화면 안 " + str(r))
+			ok(r.size.y < vp.y * 0.9, tag + " " + which + ": 내용만큼(뒤의 들녘이 보임) " + str(r.size.y))
+			for b in sh.btn_row.get_children():
+				ok(r.grow(0.5).encloses((b as Control).get_global_rect()), tag + " " + which + ": 단추가 창 안")
+			sh.visible = false
+			game.sim.paused = false
+	_done()
+	return true

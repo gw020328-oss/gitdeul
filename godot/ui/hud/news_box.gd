@@ -156,11 +156,19 @@ func _guest() -> void:
 		var gd: Dictionary = z.get("earn", {}).get("guest", {"name": "손님"})
 		var hit = Game.sim.guest_hit_preview(zid)
 		var n: Dictionary = Game.rules.counts(zid)
-		# 규칙(sim.gd)과 같은 이름으로 봄. 들녘의 아이템 이름(signpost, screen)과 어긋남은 보고에 적음
-		var guarded: bool = Rules.g(n, "@sign") + Rules.g(n, "@blind") > 0
+		# 아이템 id 는 내용을 읽을 때 sign(푯말), blind(가림막)로 바뀜(core/content.gd). 규칙(sim.gd)도 이 이름으로 봄
+		var has_sign := Rules.g(n, "@sign") > 0
+		var has_blind := Rules.g(n, "@blind") > 0
 		v.add_child(UiKit.label(Text.josa(str(gd.name), "이/가") + " 왔어요", "Title"))
 		if zid == "field":
-			v.add_child(UiKit.para("푯말 덕에 덜 깎여요." if guarded else "푯말이나 가림막이 있으면 덜 깎여요.", "Small"))
+			var said := "푯말이나 가림막이 있으면 덜 깎여요."
+			if has_sign and has_blind:
+				said = "푯말과 가림막 덕에 덜 깎여요."
+			elif has_sign:
+				said = "푯말 덕에 덜 깎여요."
+			elif has_blind:
+				said = "가림막 덕에 덜 깎여요."
+			v.add_child(UiKit.para(said, "Small"))
 		else:
 			v.add_child(UiKit.para("내버려 둬도 편안함이 깎여요.", "Small"))
 		var row := UiKit.hbox(m.gap)
