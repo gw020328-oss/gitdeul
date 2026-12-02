@@ -52,9 +52,6 @@ func _ready() -> void:
 		add_child(root)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for c in root.get_children():
-		if c.name in ["Placeholder", "Corner"]:
-			c.queue_free()
 	get_viewport().size_changed.connect(relayout)
 	Bus.input_kind.connect(func(_k): relayout())
 	Bus.settings_changed.connect(_on_settings)
@@ -435,21 +432,13 @@ func name_list(ids: Array, mx: int) -> String:
 
 # ---------------------------------------------------------------- 개발용 띠 잠재우기(임시)
 
-## 가꾸는 화면(G3)과 걷는 화면(G4)의 개발용 단추가 이 화면과 겹치지 않게 숨김.
-## 그 세션들이 끄는 스위치를 두면 이 함수를 지움(보고에 적음). 파일은 건드리지 않고 장면 안의 노드만 숨김
+## 걷는 화면(G4)의 개발용 단추가 이 화면과 겹치지 않게 숨김. 가꾸는 화면(G3)의 개발용 띠는 처음부터 꺼져 있어 빠짐.
+## G4가 끄는 스위치를 두면 이 함수를 지움(보고에 적음). 파일은 건드리지 않고 장면 안의 노드만 숨김
 ## 시험 달리개(tests/run.gd) 아래에서는 하지 않음: 그 세션들의 시험이 자기 개발용 단추를 누르며 확인하기 때문
 func _quiet_dev_bars() -> void:
 	var ml := Engine.get_main_loop()
 	if ml != null and ml.get_script() != null and str(ml.get_script().resource_path) == "res://tests/run.gd" and not quiet_in_tests:
 		return
-	var t = tend_node()
-	if t != null and t.get("bar") != null:
-		var box: Control = t.bar.get_node_or_null("Box")
-		if box != null:
-			box.visible = false
-			# 개발용 띠의 hit()이 이 자리를 막지 않게 화면 밖으로
-			box.offset_top = -100000.0
-			box.offset_bottom = -99000.0
 	var w = walk_node()
 	if w != null:
 		var hud = w.get("hud")

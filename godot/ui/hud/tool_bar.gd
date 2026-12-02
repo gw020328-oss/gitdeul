@@ -42,14 +42,8 @@ func pick(tool: Dictionary) -> void:
 		return
 	var cur := _tool()
 	var same: bool = cur.get("t") == tool.get("t") and cur.get("id") == tool.get("id")
-	if same:
-		t.set_tool("")
-	elif tool.t == "tile":
-		t.set_tool(str(tool.id))
-	else:
-		# 아이템과 작은 벌이는 가꾸는 화면이 tool 사전을 그대로 씀(modes/tend/README.md)
-		t.set_tool("")
-		t.tool = tool.duplicate()
+	# 가꾸는 화면(G3)의 set_tool_dict 하나로 듦. 무리 테두리와 손끝 칸이 따라옴
+	t.set_tool_dict({} if same else tool.duplicate())
 	if tool.t == "item":
 		ui.state.tab = "care"
 	elif tool.t == "small" or _is_money(str(tool.get("id", ""))):
