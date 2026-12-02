@@ -168,7 +168,7 @@
   function glowOut(t) {
     const X = W3.houseGlow && W3.houseGlow(); if (!X) return;
     const k = t < .1 ? .8 : t < .16 ? .8 - (t - .1) / .06 * .7 : t < .6 ? .1 : t < .72 ? .1 + (t - .6) / .12 * .9 : 1;
-    X.glass.emissiveIntensity = k * 1.6; X.lamp.emissiveIntensity = k > .5 ? (k - .5) * 4 : 0;
+    X.glass.emissiveIntensity = k * .85; X.glass.color.setRGB(.11 * (1 - k) + .02, .14 * (1 - k) + .02, .25 * (1 - k) + .03);      // 불을 켜면 유리의 바탕빛을 어둡게 해서 커튼과 불빛이 보이게 X.lamp.emissiveIntensity = k > .5 ? (k - .5) * 4 : 0;
   }
 
   /* ================= 그림(캔버스) ================= */
@@ -435,38 +435,15 @@
     return ctex(k, false);
   }
 
-  /* ---------- 바깥 농막의 그림(objects3d.js 의 house 가 쓴다). 방과 같은 나무와 회벽 ---------- */
+  /* ---------- 바깥 농막의 창에 비치는 불빛(objects3d.js 의 house 가 쓴다). 그 밖의 겉은 무늬 없이 빛깔만 쓴다 ---------- */
   let EXT = null;
   RM.extTex = function () {
     if (EXT) return EXT;
-    const P2 = 320;
-    // 벽: 아래는 세로 널판(방의 징두리와 같은 빛깔, 바깥이라 조금 바랬다), 위는 회벽
-    const wk = canvas(2.4 * P2, 2.1 * P2), g = wk.getContext('2d'), rnd = U.rng(201), cw = wk.width, ch = wk.height, top = ch - .82 * P2;
-    g.fillStyle = css([.9, .86, .78]); g.fillRect(0, 0, cw, ch);
-    mottle(g, cw, ch, rnd, 140, 20, 110, [[.95, .92, .86], [.8, .75, .66], [.86, .8, .7]], .06, .18); speck(g, cw, ch, rnd, 2200, [[.58, .54, .48], [1, 1, .96]], .05, .18, 1.2);
-    for (let x = -rnd() * 40; x < cw; x += .12 * P2) board(g, x, top, .12 * P2, ch - top, [.5, .36, .24], rnd, true, { vary: .18, knot: .15, gap: .6 });
-    g.fillStyle = css([.42, .29, .19]); g.fillRect(0, top - .045 * P2, cw, .045 * P2); soft(g, 0, top, cw, 4, 8, .45);
-    const dirt = g.createLinearGradient(0, ch - .3 * P2, 0, ch); dirt.addColorStop(0, 'rgba(60,44,30,0)'); dirt.addColorStop(1, 'rgba(60,44,30,.35)'); g.fillStyle = dirt; g.fillRect(0, ch - .3 * P2, cw, .3 * P2);
-    edge(g, 0, 0, cw, ch, 't', .22 * P2, .3);
-    // 문: 세로 널 넷과 Z 자 띠장
-    const dk = canvas(256, 576), d = dk.getContext('2d'), r2 = U.rng(203);
-    for (let x = 0; x < 256; x += 64) board(d, x, 0, 64, 576, [.5, .34, .21], r2, true, { vary: .14, knot: .25, gap: .7 });
-    d.fillStyle = css([.42, .28, .17]); [70, 470].forEach(y => { soft(d, 8, y + 4, 240, 46, 10, .5); d.fillRect(8, y, 240, 46); });
-    d.save(); d.translate(128, 293); d.rotate(-.9); soft(d, -225, -20, 450, 42, 10, .45); d.fillRect(-225, -23, 450, 42); d.restore();
-    // 지붕: 검푸른 기와 줄
-    const rk = canvas(512, 512), q = rk.getContext('2d'), r3 = U.rng(205);
-    q.fillStyle = css([.25, .27, .3]); q.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 32) { const gr = q.createLinearGradient(0, y, 0, y + 32); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(.7, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); q.fillStyle = gr; q.fillRect(0, y, 512, 32); for (let x = (y / 32 % 2) * 21; x < 512; x += 42) { q.fillStyle = 'rgba(0,0,0,.25)'; q.fillRect(x, y, 2, 32); } }
-    speck(q, 512, 512, r3, 3000, [[.4, .42, .46], [.15, .16, .18]], .1, .3, 1.2);
-    // 창: 안에서 비치는 불빛과 양옆의 커튼(바깥에서 본 방)
+    // 창: 안에서 비치는 불빛과 양옆의 커튼(바깥에서 본 방). 가장자리 없이 부드럽게 번지는 덩어리만
     const gk = canvas(256, 224), w2 = gk.getContext('2d');
-    const gl = w2.createRadialGradient(128, 130, 10, 128, 120, 170); gl.addColorStop(0, '#fff1c8'); gl.addColorStop(.5, '#f2b768'); gl.addColorStop(1, '#8a4a22'); w2.fillStyle = gl; w2.fillRect(0, 0, 256, 224);
-    w2.fillStyle = 'rgba(250,236,210,.9)'; for (const s of [0, 1]) { w2.beginPath(); const x0 = s ? 256 : 0, k = s ? -1 : 1; w2.moveTo(x0, 0); w2.lineTo(x0 + k * 62, 0); w2.quadraticCurveTo(x0 + k * 30, 120, x0 + k * 40, 224); w2.lineTo(x0, 224); w2.fill(); }
-    w2.fillStyle = 'rgba(70,40,22,.55)'; w2.fillRect(0, 178, 256, 46);       // 창턱 그늘
-    // 연기
-    const sk = canvas(128, 128), m2 = sk.getContext('2d'), sg = m2.createRadialGradient(64, 64, 0, 64, 64, 64); sg.addColorStop(0, 'rgba(255,255,255,.55)'); sg.addColorStop(.5, 'rgba(255,255,255,.22)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); m2.fillStyle = sg; m2.fillRect(0, 0, 128, 128);
-    EXT = { wall: ctex(wk), door: ctex(dk), roof: ctex(rk), glow: ctex(gk), smoke: ctex(sk), bark: barkTex(), ring: ringTex() };
-    EXT.roof.repeat.set(1.6, 1);
+    const gl = w2.createRadialGradient(128, 130, 10, 128, 120, 170); gl.addColorStop(0, '#fff1c8'); gl.addColorStop(.5, '#f2b768'); gl.addColorStop(1, '#9a5a2e'); w2.fillStyle = gl; w2.fillRect(0, 0, 256, 224);
+    w2.fillStyle = 'rgba(250,236,210,.85)'; for (const s of [0, 1]) { w2.beginPath(); const x0 = s ? 256 : 0, k = s ? -1 : 1; w2.moveTo(x0, 0); w2.lineTo(x0 + k * 62, 0); w2.quadraticCurveTo(x0 + k * 30, 120, x0 + k * 40, 224); w2.lineTo(x0, 224); w2.fill(); }
+    EXT = { glow: ctex(gk) };
     return EXT;
   };
   RM.rbox = (w, h, d, r, seg) => rbox(w, h, d, r, seg);
