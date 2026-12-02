@@ -1,0 +1,231 @@
+class_name WalkHud
+extends Node
+## 걷는 화면의 개발용 화면. G7(화면)의 단추와 안내가 서기 전까지 쓰는 작은 것.
+##   - 손가락이면 오른쪽 아래에 단추(앉기, 쌍안경, 사진기 자리), PC면 아래에 키 안내 한 줄
+##   - 막대 방식이면 손가락을 댄 자리에 막대
+##   - 바라보는 동안 화면 가운데에 작은 진행 고리
+##   - 누른 곳으로 걸을 때 가려는 땅에 둥근 표시(3D)
+##   - 개발 판에서만: 걷는 방식 바꾸기, 대역 이웃 부르기
+## G7 이 같은 일을 하는 화면을 세우면 show_dev_ui 를 거짓으로 두거나 이 파일의 단추 몫을 지움(보고에 적음)
+
+const BTN_H_PHONE := 110.0
+const BTN_H_PC := 52.0
+## 쌍안경 테: 둥근 두 구멍 밖을 어둡게(가장자리는 부드럽게)
+const BINOC_SHADER := """
+shader_type canvas_item;
+uniform float k = 0.0;
+uniform vec2 size = vec2(1920.0, 1080.0);
+void fragment() {
+	vec2 p = UV * size;
+	vec2 c = size * 0.5;
+	float r = size.y * 0.46;
+	float off = r * 0.62;
+	float d = min(length(p - c + vec2(off, 0.0)), length(p - c - vec2(off, 0.0)));
+	float a = smoothstep(r - 10.0, r + 4.0, d);
+	COLOR = vec4(0.04, 0.04, 0.05, a * k);
+}
+"""
+
+var walk  # WalkMode
+var show_dev_ui := true
+var layer: CanvasLayer
+var root: Control
+var buttons: VBoxContainer
+var hint: Label
+var dev_box: HBoxContainer
+var overlay: Control
+var marker: MeshInstance3D
+var binoc_mask: ColorRect
+var _marker_t := 0.0
+var _btn := {}
+
+
+func _ready() -> void:
+	layer = CanvasLayer.new()
+	layer.name = "WalkHud"
+	layer.layer = 5
+	add_child(layer)
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	binoc_mask = ColorRect.new()
+	binoc_mask.set_anchors_preset(Control.PRESET_FULL_RECT)
+	binoc_mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = BINOC_SHADER
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	binoc_mask.material = sm
+	binoc_mask.visible = false
+	root.add_child(binoc_mask)
+	overlay = _Overlay.new()
+	overlay.hud = self
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(overlay)
+
+	buttons = VBoxContainer.new()
+	buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	buttons.add_theme_constant_override("separation", 18)
+	root.add_child(buttons)
+	_btn.sit = _button(buttons, "앉기", func(): walk.set_sit(not walk.sit))
+	_btn.binoc = _button(buttons, "쌍안경", func(): walk.set_binoc(not walk.binoc))
+	_btn.cam = _button(buttons, "사진기", func(): walk.set_cam(not walk.cam_on))
+
+	hint = Label.new()
+	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.92))
+	hint.add_theme_color_override("font_outline_color", Color(0.15, 0.12, 0.1, 0.7))
+	hint.add_theme_constant_override("outline_size", 6)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hint)
+
+	dev_box = HBoxContainer.new()
+	dev_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dev_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	dev_box.add_theme_constant_override("separation", 14)
+	root.add_child(dev_box)
+	_btn.mode = _button(dev_box, "걷는 방식", _toggle_walk_mode)
+	_btn.standin = _button(dev_box, "대역 이웃", func(): WalkStandIns.summon(walk))
+	dev_box.visible = OS.is_debug_build()
+
+	marker = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.22
+	tm.outer_radius = 0.3
+	tm.rings = 24
+	tm.ring_segments = 6
+	marker.mesh = tm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.97, 0.88, 0.85)
+	mat.no_depth_test = false
+	marker.material_override = mat
+	marker.scale = Vector3(1, 0.25, 1)
+	marker.visible = false
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(marker)
+
+	Bus.input_kind.connect(func(_k): _layout())
+	Bus.settings_changed.connect(func(_k, _v): _layout())
+	Bus.sit.connect(func(_o): _refresh())
+	Bus.binoc.connect(func(_o): _refresh())
+	Bus.cam.connect(func(_o): _refresh())
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func _button(parent: Control, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = false
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+func _toggle_walk_mode() -> void:
+	var m := Settings.WALK_STICKS if Game.settings.walk_mode() == Settings.WALK_TAP else Settings.WALK_TAP
+	Game.settings.set_value("controls/walk_mode", m)
+
+
+func set_on(on: bool) -> void:
+	if layer:
+		layer.visible = on and show_dev_ui
+	if not on:
+		hide_goal()
+
+
+func _layout() -> void:
+	if root == null:
+		return
+	var touch := Game.input_kind == Game.INPUT_TOUCH
+	var phone := Game.ui_layout() == Game.LAYOUT_PHONE or touch
+	var h := BTN_H_PHONE if phone else BTN_H_PC
+	var fs := 36 if phone else 20
+	for b: Button in [_btn.sit, _btn.binoc, _btn.cam, _btn.mode, _btn.standin]:
+		b.custom_minimum_size = Vector2(h * 2.1, h)
+		b.add_theme_font_size_override("font_size", fs)
+	_btn.mode.custom_minimum_size = Vector2(h * 2.6, h * 0.8)
+	_btn.standin.custom_minimum_size = Vector2(h * 2.6, h * 0.8)
+	buttons.visible = touch
+	buttons.offset_right = -48
+	buttons.offset_bottom = -48
+	dev_box.offset_right = -36
+	dev_box.offset_top = 36
+	hint.visible = not touch
+	hint.add_theme_font_size_override("font_size", 22)
+	hint.offset_bottom = -22
+	hint.text = "W A S D 걷기 · Shift 뛰기 · 누르면 둘러보기(Esc 풂) · C 앉기 · F 쌍안경 · M 가꾸는 화면"
+	_btn.mode.text = "걷는 방식: " + ("막대" if Game.settings.walk_mode() == Settings.WALK_STICKS else "누른 곳")
+	_refresh()
+
+
+func _refresh() -> void:
+	if _btn.is_empty():
+		return
+	_btn.sit.text = "일어서기" if walk.sit else "앉기"
+	_btn.binoc.text = "쌍안경 내리기" if walk.binoc else "쌍안경"
+	_btn.cam.disabled = not walk.cam_ready
+	_btn.cam.visible = walk.cam_ready
+
+
+func show_goal(p: Vector2, run: bool) -> void:
+	marker.visible = true
+	marker.global_position = Vector3(p.x, walk.body.ground(p.x, p.y) + 0.03, p.y)
+	(marker.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.86, 0.7, 0.9) if run else Color(1.0, 0.97, 0.88, 0.85)
+	_marker_t = 0.0
+
+
+func hide_goal() -> void:
+	if marker:
+		marker.visible = false
+
+
+func _process(dt: float) -> void:
+	if marker.visible:
+		_marker_t += dt
+		var s := 1.0 + 0.12 * sin(_marker_t * 5.0)
+		marker.scale = Vector3(s, 0.25, s)
+	overlay.queue_redraw()
+	var bk: float = walk.bin_k
+	binoc_mask.visible = bk > 0.02
+	if binoc_mask.visible:
+		var sm := binoc_mask.material as ShaderMaterial
+		sm.set_shader_parameter("k", bk * 0.92)
+		sm.set_shader_parameter("size", binoc_mask.size)
+
+
+## 막대와 바라보기 고리를 그림
+class _Overlay:
+	extends Control
+	var hud: WalkHud
+
+	func _draw() -> void:
+		var w = hud.walk
+		if w == null:
+			return
+		var sz := get_viewport_rect().size
+		var t: WalkTouch = w.touch
+		if t.mode == Settings.WALK_STICKS and t.stick_on:
+			var r := WalkTouch.STICK_R * sz.y
+			draw_circle(t.stick_origin, r, Color(1, 1, 1, 0.14))
+			draw_arc(t.stick_origin, r, 0, TAU, 48, Color(1, 1, 1, 0.55), 4.0, true)
+			var knob: Vector2 = t.stick_origin + t.stick * r
+			draw_circle(knob, r * 0.38, Color(1, 0.96, 0.88, 0.75 if t.stick_run else 0.5))
+		elif t.mode == Settings.WALK_STICKS and Game.input_kind == Game.INPUT_TOUCH and w.active():
+			# 막대 자리를 옅게 알려 줌
+			var r2 := WalkTouch.STICK_R * sz.y
+			draw_arc(Vector2(sz.x * 0.16, sz.y * 0.72), r2, 0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
+		if w.obs > 0.0:
+			var c2 := sz * 0.5
+			draw_arc(c2, 34.0, 0, TAU, 40, Color(1, 1, 1, 0.3), 5.0, true)
+			draw_arc(c2, 34.0, -PI / 2, -PI / 2 + TAU * float(w.obs), 40, Color(1, 0.95, 0.8, 0.95), 6.0, true)
