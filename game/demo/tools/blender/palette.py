@@ -1,0 +1,67 @@
+"""깃들 네 구역의 빛깔표. docs/그림_방향.md 의 표와 같은 값이다. 한쪽을 고치면 다른 쪽도 고친다.
+
+값은 눈에 보이는 색(sRGB)이다. 구역마다 몇 가지로 좁혔다.
+- 물건: 물건을 칠하는 빛깔. 한 물건은 이 가운데 두세 가지만 쓴다.
+- 땅: 넓은 땅의 바탕과 그 변화.
+- 하늘, 안개, 그늘: 게임의 빛(world3d.js 의 KEYS)을 맞출 때 쓴다. 그늘은 반구 빛의 아래쪽 빛깔이자 그림자에 스미는 빛깔이다.
+- 먼 산: 가까운 겹에서 먼 겹 차례.
+"""
+
+FIELD = {        # 겨울 들녘: 볏짚 빛 들, 따뜻한 흰 눈, 보랏빛 그늘, 연보라 먼 산
+    # 땅
+    'ground': '#CDA769', 'ground_dark': '#A9834D', 'ground_light': '#E2C891', 'soil': '#8C6C57',
+    'snow': '#F2EDE4', 'snow_shade': '#C3BBD5', 'ice': '#B9C9D3',
+    # 물건
+    'bark': '#6C5548', 'bark_dark': '#4E3F38', 'wood': '#9C7759', 'wood_dark': '#6F5243',
+    'pine': '#4D6E5B', 'pine_dark': '#3A5449',
+    'straw': '#D7B36D', 'straw_dark': '#B48E52', 'reed': '#D3B784', 'plume': '#EEDDBD',
+    'shrub': '#86705A', 'shrub_dark': '#6C5A4B',
+    'stone': '#9B939C', 'stone_dark': '#7B7283', 'concrete': '#9F978F', 'wrap': '#E9E2D6',
+    'roof': '#6E6371', 'accent': '#B4553F',
+    # 하늘과 빛
+    'sky_top': '#A9BDD8', 'sky_low': '#F1D8C0', 'sun_day': '#FFE3C1', 'sun_dusk': '#FFAE78',
+    'fog_day': '#E5D5C6', 'fog_dusk': '#E2B39B', 'shade': '#7D72A0',
+    'far1': '#BBA2AE', 'far2': '#A08DAA', 'far3': '#C8BBCC',
+}
+
+STREAM = {       # 봄 냇가: 새 풀빛, 맑은 청록 물, 흰 자갈, 연분홍 꽃, 푸른 그늘
+    'ground': '#A7C06E', 'ground_dark': '#7F9B55', 'ground_light': '#C9D98F', 'soil': '#9A8064',
+    'water': '#5FA2A3', 'water_deep': '#3C7682', 'pebble': '#C9BFAE', 'pebble_dark': '#9E9384',
+    'leaf': '#7FAE5A', 'leaf_dark': '#557F45', 'willow': '#A9C46A', 'bark': '#6F5A4A',
+    'flower': '#F1C3CB', 'flower2': '#F4E3A1', 'wood': '#A07B5C', 'roof': '#6F7A8C', 'accent': '#C46A4E',
+    'sky_top': '#A7CBE3', 'sky_low': '#EEF0DC', 'sun_day': '#FFF1D6', 'sun_dusk': '#FFC48E',
+    'fog_day': '#E6ECD9', 'fog_dusk': '#EBC9A6', 'shade': '#6F82A8',
+    'far1': '#9DB89C', 'far2': '#86A39A', 'far3': '#B5C7C0',
+}
+
+FOREST = {       # 여름 숲: 짙고 옅은 두 초록, 이끼, 회갈색 바위, 청록 그늘
+    'ground': '#6E9A4E', 'ground_dark': '#4E7540', 'ground_light': '#9DBE64', 'soil': '#7A6550',
+    'leaf': '#4F8A4A', 'leaf_dark': '#2F5E3F', 'leaf_light': '#86B45C', 'moss': '#8AAE58',
+    'bark': '#5E4B40', 'rock': '#8F8C86', 'rock_dark': '#6C6B6E', 'water': '#4F9A98',
+    'flower': '#E9D27A', 'wood': '#8D6B50', 'accent': '#C0573F',
+    'sky_top': '#9CC6E2', 'sky_low': '#E3EED8', 'sun_day': '#FFF4DA', 'sun_dusk': '#FFC690',
+    'fog_day': '#D5E3D0', 'fog_dusk': '#E2C7A2', 'shade': '#3F5E70',
+    'far1': '#6F947F', 'far2': '#5E8380', 'far3': '#97B2AA',
+}
+
+COAST = {        # 가을 바닷가: 잿빛 갯벌, 밝은 모래, 붉은 칠면초, 황금 갈대, 보랏빛 그늘
+    'ground': '#8B7768', 'ground_dark': '#6E5F57', 'ground_light': '#E2C99B', 'sand': '#E5CD9E',
+    'water': '#6C97A2', 'water_deep': '#4D7586', 'saltwort': '#B4544A', 'reed': '#D8B67A',
+    'pine': '#4C6A57', 'bark': '#6A5446', 'rock': '#9A8F8E', 'wood': '#9B7759', 'roof': '#6B6F82', 'accent': '#C9663F',
+    'sky_top': '#A9B9D2', 'sky_low': '#F2CFA6', 'sun_day': '#FFE6C2', 'sun_dusk': '#FFA66E',
+    'fog_day': '#EAD3B9', 'fog_dusk': '#E6AD8E', 'shade': '#6E6489',
+    'far1': '#B19A9F', 'far2': '#958AA3', 'far3': '#C6BCC8',
+}
+
+ROOM = {         # 농막의 방: 집 세션(gitdeul_house 의 room.js, objects3d.js)이 고른 빛깔을 따른다. 무늬 그림 대신 큰 빛깔 덩이로
+    'oak': '#9E7249', 'oak_dark': '#6B4A2E', 'iron': '#2F2C30', 'iron_edge': '#3C383A', 'brass': '#B88E52', 'enamel': '#4A7C76',
+    'cushion': '#A3573A', 'sheet': '#EDE7DB', 'pillow': '#E8DDC8', 'quilt': '#4A68A0', 'quilt_light': '#E9DEC4',
+    'blanket': '#C7B28A', 'blanket_red': '#8F4330', 'blanket_blue': '#505A6B', 'slate': '#5E5A62', 'curtain': '#F1E8D6',
+    'glass': '#8FA3BA', 'fire': '#F2A257', 'ember': '#C9542C', 'pot': '#A8603E', 'leaf': '#5E8A55', 'cream': '#EFE6D2',
+    'rug1': '#8F5C47', 'rug2': '#D6CAB0', 'rug3': '#85898F', 'rug4': '#B39A70', 'rug5': '#7A5242', 'rug6': '#CCC2A8', 'rug7': '#807F6B', 'rug8': '#A88F7A',
+    # 바깥 농막 (objects3d.js 의 house)
+    'plaster': '#F5E3C4', 'board': '#B3734A', 'post': '#804F33', 'trim': '#9E6640', 'roof': '#756B8C', 'stone': '#B3A8B3',
+    'door': '#A86E45', 'door2': '#9A613B', 'jar': '#784229', 'log': '#855739', 'log_end': '#E6B375', 'vinyl': '#E2E7E4', 'rib': '#9C9A94',
+}
+
+ZONES = {'field': FIELD, 'stream': STREAM, 'forest': FOREST, 'coast': COAST, 'room': ROOM}
