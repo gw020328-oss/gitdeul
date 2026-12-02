@@ -117,7 +117,7 @@ func _run() -> void:
 				var cy := clampi(int(p.y) - crop / 2, 0, img.get_height() - crop)
 				strips.append(img.get_region(Rect2i(cx, cy, crop, crop)))
 	if not dry:
-		var sheet := Image.create(crop * strips.size(), crop, false, Image.FORMAT_RGBA8)
+		var sheet := Image.create(crop * strips.size(), crop, false, strips[0].get_format())
 		for i in strips.size():
 			sheet.blit_rect(strips[i], Rect2i(0, 0, crop, crop), Vector2i(i * crop, 0))
 		DirAccess.make_dir_recursive_absolute(out_dir)
