@@ -39,7 +39,8 @@
       settings: { quality: CFG.defaultQuality, sound: true, autoChecked: false, look: 1 },
       flags: { careOpen: false, allOpen: false },
       comfort: {}, met: {}, rec: {}, recInfo: {}, traceRec: {}, names: {}, settledOn: {}, firstDay: {},
-      photo: { lens: ['base'], use: 'base', n: 0, alb: {} },   // 관찰 사진: 가진 렌즈, 끼운 렌즈, 찍은 수, 사진첩(종 -> 칸 -> 별과 장면). 그림은 따로 저장한다(photo.js)
+      photo: { lens: ['base'], use: 'base', n: 0, alb: {} },
+      house: { wall: [] },                  // 집 안(room.js): 벽에 건 사진. 칸마다 { id, sp, sc, st, y, d }(찍은 날). 그림은 사진 그림 저장을 같이 쓴다   // 관찰 사진: 가진 렌즈, 끼운 렌즈, 찍은 수, 사진첩(종 -> 칸 -> 별과 장면). 그림은 따로 저장한다(photo.js)
       z: {},
       today: null,
       annals: []           // 연보: 해마다의 결산

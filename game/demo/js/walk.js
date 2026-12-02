@@ -9,7 +9,7 @@
   const CFG = GD.CFG, H = GD.hex, V = GD.vis, WL = V.WL, W3 = GD.w3, SIM = GD.sim, Wk = CFG.walk;
   const WK = GD.walk = { pos: { x: 0, z: 0 }, yaw: 0, pitch: -.04, eyeY: .5, bob: 0, stillT: 0, sit: false, sitK: 0, obs: 0, obsSp: null, lookT: {}, keys: {}, locked: false, freeLook: false, moving: false, fast: false, binoc: false, binK: 0, cam: false, camK: 0, fov: 52, lensF: 52, hide: null, path: false };
   const keys = WK.keys;
-  const active = () => GD.view && GD.view.mode === 'walk' && GD.view.tw >= 1 && !GD.ui.modalOpen() && GD.S.started;
+  const active = () => GD.view && GD.view.mode === 'walk' && GD.view.tw >= 1 && !GD.ui.modalOpen() && GD.S.started && !(GD.room && GD.room.on);     // 집 안에서는 걷지 않는다
 
   /* ---------- 서는 자리 ---------- */
   /* 구역 밖과 깊은 물(무릎 위, 0.45m 넘게)에는 서지 못한다. 연못, 냇가의 깊은 물, 바다가 그렇다.

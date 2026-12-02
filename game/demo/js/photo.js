@@ -37,6 +37,8 @@
     saveT = setTimeout(() => {
       // 사진첩에서 쓰지 않는 그림은 지운다
       const used = {}, alb = P().alb; for (const sp in alb) for (const k in alb[sp]) used[alb[sp][k].id] = 1;
+      (P().today && P().today.list || []).forEach(r => { used[r.id] = 1; });                  // 오늘 찍은 사진(집의 벽에 걸 후보)
+      ((S().house && S().house.wall) || []).forEach(r => { if (r) used[r.id] = 1; });          // 집의 벽에 건 사진
       for (const id in IMG) if (!used[id]) delete IMG[id];
       const raw = JSON.stringify(IMG);
       let ok = raw.length <= PC.storeMax;
@@ -184,7 +186,20 @@
     if (slot && al[0] && !better(al[0], rec)) delete al[0];
     saveImgs(); GD.state.save();
     const cov = PH.cover(res.sp);
-    return { slot, first: !coverBefore, cover: cov && cov.id === rec.id && !!coverBefore };
+    return { slot, rec, first: !coverBefore, cover: cov && cov.id === rec.id && !!coverBefore };
+  }
+
+  /* 오늘 찍은 사진: 집의 벽에 걸 후보(room.js). 별이 하나라도 붙은 사진 가운데 좋은 것 몇 장(CFG.house.today)을 그날만 남긴다.
+     사진첩에 들어간 사진은 같은 그림을 쓰고, 들어가지 못한 사진만 그림을 하나 더 둔다. 크기는 사진첩 그림과 같다(216 x 144). */
+  function today() { const p = P(), s = S(); if (!p.today || p.today.y !== s.year || p.today.d !== s.day) p.today = { y: s.year, d: s.day, list: [] }; return p.today; }
+  PH.today = () => today().list.filter(r => imgs()[r.id]);
+  function keepToday(res, small, kept) {
+    const T = today(), n = (GD.CFG.house && GD.CFG.house.today) || 6;
+    const id = kept && kept.id || 'p' + (++P().n);
+    const rec = { id, sp: res.sp, sc: res.scene ? res.scene.stage : 0, st: res.st, q: +res.q.toFixed(3), ph: SIM.phase().id };
+    T.list.push(rec); if (!kept) imgs()[id] = small;
+    T.list.sort((a, b) => b.st - a.st || b.q - a.q); T.list.length = Math.min(T.list.length, n);
+    saveImgs(); GD.state.save();
   }
 
   // main.js 가 그린 바로 뒤에 부른다
@@ -193,7 +208,7 @@
     const res = judge();
     const out = Object.assign({ big: null }, res);
     if (!res.none) out.big = grab(PC.big[0], PC.big[1], .82);
-    if (!res.none && !res.ruined && res.st > 0) { out.kept = keep(res, grab(PC.thumb[0], PC.thumb[1], PC.jpegQ)); }
+    if (!res.none && !res.ruined && res.st > 0) { const small = grab(PC.thumb[0], PC.thumb[1], PC.jpegQ); out.kept = keep(res, small); keepToday(res, small, out.kept && out.kept.rec); }
     PH.last = out; GD.emit('photo', out);
     if (GD.audio && GD.audio.shutter) GD.audio.shutter();
   };
@@ -201,5 +216,5 @@
   /* ---------- 사진첩에 보일 것 ---------- */
   PH.count = function () { let n = 0; const al = P().alb; for (const sp in al) for (const k of [1, 2, 3]) if (al[sp][k]) n++; return n; };
   PH.total = () => GD.ALLSP.length * 3;
-  GD.on('morning', () => { PH.want = false; });
+  GD.on('morning', () => { PH.want = false; if (P().today) { today(); saveImgs(); } });     // 어제의 후보는 벽에 걸지 않았으면 지운다
 })();
