@@ -145,7 +145,14 @@ func hint_visible() -> bool:
 	return _hint.visible
 
 
-## 이 자리가 띠 위인가(띠 위의 손가락은 판에 닿지 않게)
+## 띠(아래 가운데의 단추 줄)를 보이고 숨김. 칸의 풀이는 따로 늘 됨
+func show_strip(on: bool) -> void:
+	var box: Control = get_node_or_null("Box")
+	if box != null:
+		box.visible = on
+
+
+## 이 자리가 보이는 띠 위인가(띠 위의 손가락은 판에 닿지 않게)
 func hit(pos: Vector2) -> bool:
-	var box: Control = get_node("Box")
-	return box.get_global_rect().has_point(pos)
+	var box: Control = get_node_or_null("Box")
+	return box != null and box.is_visible_in_tree() and box.get_global_rect().has_point(pos)

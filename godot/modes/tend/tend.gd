@@ -8,7 +8,8 @@ extends Node3D
 ##     두 손가락 벌리기 당기고 밀기, 비틀기 판 돌리기, 두 손가락 끌기 판 옮기기, 길게 누르기 칸의 풀이
 ##   마우스와 키(웹 판과 같음): 왼쪽 누르기와 끌기 칸 바꾸기, 오른쪽과 가운데 끌기 판 돌리기, 휠 당기고 밀기,
 ##     Q와 E 판 돌리기, 마우스를 올리면 칸의 풀이, Ctrl+Z(맥 Cmd+Z) 되돌리기
-## 밖에서 부르는 것(G7의 도구 칸이 씀): set_tool(id), tool_id, undo_last(), can_undo(), stroke_info()
+## 밖에서 부르는 것(G7의 도구 칸이 씀): set_tool(id), set_item(id), set_small(), set_tool_dict(t), tool, tool_id, tool_kind(),
+##   undo_last(), can_undo(), stroke_info(), set_dev_bar(on). 자세한 것은 README.md
 
 const MODE_ID := "tend"
 const U := 2.7
@@ -70,6 +71,9 @@ var _on := false
 var _touch_zoom_set := false
 ## 찍기 도구가 쓰는 개발용: 0보다 크면 이 device의 마우스 사건만 받음(창 위의 진짜 마우스가 끼어들지 않게)
 var only_mouse_device := 0
+## 개발용 띠(땅 고르기 단추와 되돌리기)를 보이는가. 진짜 도구 칸은 ui/(G7)의 것이라 처음에는 끔.
+## 켜는 법: set_dev_bar(true), 또는 실행할 때 -- --tend-dev-bar
+var dev_bar_on := false
 
 
 func _ready() -> void:
@@ -94,6 +98,8 @@ func _ready() -> void:
 	Bus.input_kind.connect(_on_input_kind)
 	get_viewport().size_changed.connect(_place_cam)
 	_dev_start()
+	if OS.is_debug_build() and "--tend-dev-bar" in OS.get_cmdline_user_args():
+		dev_bar_on = true
 	_apply(Game.mode)
 	set_tool("")
 	if Game.input_kind == Game.INPUT_TOUCH:
@@ -106,6 +112,7 @@ func _apply(mode_id: String) -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT if _on else Node.PROCESS_MODE_DISABLED
 	cam.current = _on
 	bar.visible = _on
+	bar.show_strip(dev_bar_on)
 	gestures.reset()
 	_end_stroke()
 	if _on:
@@ -133,9 +140,17 @@ func _make_bar() -> void:
 	bar.build(_paint_tiles(), func(id): return swatch(id))
 	bar.tool_picked.connect(func(id): set_tool("" if id == tool_id else id))
 	bar.undo_pressed.connect(undo_last)
-	bar.show_tool(tool_id)
+	bar.show_tool(tool_id if tool_kind() == "tile" else "")
 	bar.visible = _on
+	bar.show_strip(dev_bar_on)
 	_refresh_bar()
+
+
+## 개발용 띠를 켜고 끔. 칸의 풀이(길게 누르기, 마우스 올리기)는 띠와 상관없이 늘 됨
+func set_dev_bar(on: bool) -> void:
+	dev_bar_on = on
+	if bar != null:
+		bar.show_strip(on)
 
 
 func _on_input_kind(k: String) -> void:
@@ -278,11 +293,42 @@ func cell_screen_pos(k: String) -> Vector2:
 
 ## 땅 고르기. id가 비면 손(도구 없음). 다시 고르면 내려놓는 것은 부르는 쪽이 정함
 func set_tool(id: String) -> void:
-	tool_id = id
-	tool = {} if id == "" else {"t": "tile", "id": id}
+	set_tool_dict({} if id == "" else {"t": "tile", "id": id})
+
+
+## 아이템(돌봄: 물꼬, 푯말 등) 들기. 칸을 누르면 놓고, 이미 놓인 칸을 누르면 거둠(Sim.apply의 item)
+func set_item(id: String) -> void:
+	set_tool_dict({} if id == "" else {"t": "item", "id": id})
+
+
+## 작은 벌이(들녘은 볏짚 거두기) 들기. 끌면 이어서 함
+func set_small() -> void:
+	set_tool_dict({"t": "small"})
+
+
+## 도구를 사전으로 듦. {} 손, {t: "tile", id}, {t: "item", id}, {t: "small"}, {t: "decor", id}. 웹 판 TD.tool과 같은 꼴
+func set_tool_dict(t: Dictionary) -> void:
+	var kind: String = str(t.get("t", ""))
+	if not kind in ["", "tile", "item", "small", "decor"]:
+		push_warning("모르는 도구: %s" % t)
+		t = {}
+		kind = ""
+	tool = t.duplicate()
+	tool_id = "small" if kind == "small" else str(t.get("id", ""))
 	if bar != null:
-		bar.show_tool(id)
+		bar.show_tool(tool_id if kind == "tile" else "")
 	_refresh_marks()
+	Bus.ui.emit()  # 화면 틀(G7)의 도구 칸이 든 것을 다시 그리게
+
+
+## 든 도구의 갈래: "", "tile", "item", "small", "decor"
+func tool_kind() -> String:
+	return str(tool.get("t", ""))
+
+
+## 끌어서 이어 칠하는 도구인가(웹 판과 같이 땅과 작은 벌이만). 아이템과 꾸밈은 누를 때마다 놓고 거두므로 끌면 판을 돌림
+func _drag_paints() -> bool:
+	return tool_kind() in ["tile", "small"]
 
 
 func stroke_info() -> Dictionary:
@@ -353,17 +399,35 @@ func undo_last() -> bool:
 func _refresh_marks() -> void:
 	if marks == null or not marks.is_inside_tree() or Game.content == null:
 		return
-	if tool_id == "":
-		marks.set_group([])
-	else:
-		var keys := []
-		var tiles: Dictionary = _zone_state().tiles
-		for k in tiles:
-			if tiles[k] == tool_id:
-				keys.append(k)
-		marks.set_group(keys)
+	marks.set_group(group_keys())
 	_refresh_cursor()
 	_refresh_bar()
+
+
+## 든 도구와 같은 것이 있는 칸들(무리 테두리): 땅이면 그 땅인 칸, 아이템이면 그것이 놓인 칸,
+## 작은 벌이면 아직 거둘 수 있는 칸, 꾸밈이면 그 꾸밈이 놓인 칸
+func group_keys() -> Array:
+	var keys := []
+	var Z := _zone_state()
+	var kind := tool_kind()
+	if kind == "":
+		return keys
+	var z: Dictionary = Game.content.zone(zone_id())
+	for k in Z.tiles:
+		match kind:
+			"tile":
+				if Z.tiles[k] == tool_id:
+					keys.append(k)
+			"item":
+				if Num.truthy(Z.items.get(k, {}).get(tool_id)):
+					keys.append(k)
+			"small":
+				if Z.tiles[k] in z.smallOn and not Num.truthy(Z.sold.get(k)):
+					keys.append(k)
+			"decor":
+				if Z.decor.get(k) == tool_id:
+					keys.append(k)
+	return keys
 
 
 func _refresh_bar() -> void:
@@ -377,18 +441,57 @@ func _refresh_cursor() -> void:
 	if k == "" or not _zone_state().tiles.has(k):
 		marks.set_cursor("", "")
 		return
-	marks.set_cursor(k, cursor_style(k), swatch(tool_id))
+	marks.set_cursor(k, cursor_style(k), _tool_color())
 
 
-## "ok" 바꿀 수 있음, "same" 이미 그 땅이거나 도구 없음, "block" 바꿀 수 없음
+const C_ITEM := Color("e2c77e")
+const C_SMALL := Color("d9bf6a")
+
+
+func _tool_color() -> Color:
+	match tool_kind():
+		"tile":
+			return swatch(tool_id)
+		"item", "decor":
+			return C_ITEM
+		"small":
+			return C_SMALL
+	return Color(0, 0, 0, 0)
+
+
+## "ok" 바꿀(놓을, 거둘) 수 있음, "same" 이미 그 땅이거나 도구 없음, "block" 할 수 없음.
+## 판단은 Sim.apply의 거절 조건과 같게 함(돈이 모자란 것은 치지 않음)
 func cursor_style(k: String) -> String:
-	var cur: String = _zone_state().tiles.get(k, "")
+	var Z := _zone_state()
+	var cur: String = Z.tiles.get(k, "")
 	if tool.is_empty():
 		return "same"
 	var z: Dictionary = Game.content.zone(zone_id())
-	if z.tile.has(cur) and z.tile[cur].fixed:
-		return "block"
-	return "same" if cur == tool_id else "ok"
+	var curT: Dictionary = z.tile.get(cur, {})
+	var fixed: bool = Num.truthy(curT.get("fixed"))
+	match tool_kind():
+		"tile":
+			if fixed:
+				return "block"
+			return "same" if cur == tool_id else "ok"
+		"item":
+			if Num.truthy(Z.items.get(k, {}).get(tool_id)):
+				return "ok"  # 거둘 수 있음
+			var def = z.item.get(tool_id)
+			if def == null or fixed or Num.truthy(curT.get("money")):
+				return "block"
+			if not "*" in def.placeOn and not cur in def.placeOn:
+				return "block"
+			if not Game.sim.item_open(zone_id(), tool_id):
+				return "block"
+			return "ok"
+		"small":
+			if not cur in z.smallOn or Num.truthy(Z.sold.get(k)):
+				return "block"
+			return "ok"
+		"decor":
+			return "block" if fixed else "ok"
+	return "same"
 
 
 ## 칸의 풀이 한두 줄
@@ -445,7 +548,7 @@ func _mouse(e: InputEvent) -> void:
 		var b := e as InputEventMouseButton
 		if b.button_index == MOUSE_BUTTON_LEFT:
 			if b.pressed:
-				if bar.hit(b.position):
+				if _blocked(b.position):
 					return
 				_mouse_paint = true
 				bar.show_hint("", b.position, false)
@@ -470,7 +573,7 @@ func _mouse(e: InputEvent) -> void:
 			turn(-m.relative.x * ROT_PER_PX)
 			return
 		_hover(m.position)
-		if _mouse_paint and _painting:
+		if _mouse_paint and _painting and _drag_paints():
 			_paint_line(_last_pos, m.position)
 			_last_pos = m.position
 
@@ -504,7 +607,12 @@ func _wire_gestures() -> void:
 
 
 func _touch_ok(pos: Vector2) -> bool:
-	return not bar.hit(pos)
+	return not _blocked(pos)
+
+
+## 이 점 위에 누르는 UI(화면 틀 G7의 단추, 패널, 창, 또는 개발용 띠)가 있는가. 있으면 땅에 쓰지 않음
+func _blocked(pos: Vector2) -> bool:
+	return bar.hit(pos) or UiHit.blocks(get_tree(), pos)
 
 
 func _show_touch(k: String) -> void:
@@ -535,7 +643,7 @@ func _on_drag_start(pos: Vector2, start: Vector2) -> void:
 	if not _touch_ok(start):
 		return
 	var k0 := cell_at(start)
-	if not tool.is_empty() and k0 != "":
+	if _drag_paints() and k0 != "":
 		_begin_stroke()
 		use_cell(k0)
 		_paint_line(start, pos)
