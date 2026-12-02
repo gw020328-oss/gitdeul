@@ -6,7 +6,7 @@ extends TestCase
 func test_난수와_글자_해시() -> bool:
 	eq(WorldNoise.hash_str("3,-2"), 8027717, "hashStr 3,-2")
 	eq(WorldNoise.hash_str("-1,0"), 7853743, "hashStr -1,0")
-	var r := WorldNoise.Rng.new(WorldNoise.hash_str("3,-2") * 31 + 5)
+	var r := WorldNoise.NoiseRng.new(WorldNoise.hash_str("3,-2") * 31 + 5)
 	near(r.next(), 0.998903932050, 1e-11, "첫째")
 	near(r.next(), 0.841673518997, 1e-11, "둘째")
 	near(r.next(), 0.316393356537, 1e-11, "셋째")

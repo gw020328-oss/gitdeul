@@ -162,7 +162,7 @@ func _put(list: Array, nm: String, x: float, y: float, z: float, yaw: float, sc:
 
 
 ## 칸 안의 아무 곳 (웹 판 rndIn)
-func _rnd_in(key: String, r: WorldNoise.Rng, margin := 0.06) -> Vector2:
+func _rnd_in(key: String, r: WorldNoise.NoiseRng, margin := 0.06) -> Vector2:
 	var c := WorldHex.center_k(key)
 	var k := 1.0 - margin
 	for i in 12:
@@ -178,7 +178,7 @@ func _h(p: Vector2) -> float:
 
 
 ## 마른 풀 포기 하나. kind: "dry" 둑과 풀밭, "stub" 논의 그루터기, "marsh" 습지
-func _tuft(list: Array, p: Vector2, r: WorldNoise.Rng, kind: String, s := 1.0) -> void:
+func _tuft(list: Array, p: Vector2, r: WorldNoise.NoiseRng, kind: String, s := 1.0) -> void:
 	var h := _h(p)
 	if h < Terrain.WL + 0.012:
 		return
@@ -197,7 +197,7 @@ func _tuft(list: Array, p: Vector2, r: WorldNoise.Rng, kind: String, s := 1.0) -
 	_put(list, "grass_tuft", p.x, h - 0.004, p.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.45), sc), col, Vector2((r.next() - 0.5) * 0.25, (r.next() - 0.5) * 0.25))
 
 
-func _stone(list: Array, p: Vector2, r: WorldNoise.Rng, s := 1.0) -> void:
+func _stone(list: Array, p: Vector2, r: WorldNoise.NoiseRng, s := 1.0) -> void:
 	var sc := (0.5 + r.next() * 0.9) * s
 	var t := 0.9 + r.next() * 0.2
 	_put(list, "stone_small", p.x, _h(p) - 0.01, p.y, r.next() * TAU, Vector3(sc, sc * (0.7 + r.next() * 0.5), sc), Color(t, t, t * 1.02))
@@ -208,7 +208,7 @@ func _gen_board_cell(key: String) -> Array:
 	var tile: String = terrain.tiles.get(key, "grass")
 	var look := WorldContentStub.look(tile)
 	var veg: String = look.get("veg", "")
-	var r := WorldNoise.Rng.new(WorldNoise.hash_str(key) * 31 + 5)
+	var r := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 31 + 5)
 	var d := density
 	var c := WorldHex.center_k(key)
 	var solids: Array[Vector3] = []
@@ -369,7 +369,7 @@ func _gen_field_cell(key: String, bag: Dictionary) -> void:
 	var rc := c.length()
 	if rc > terrain.field_r + 1.4:
 		return
-	var r := WorldNoise.Rng.new(WorldNoise.hash_str(key) * 17 + 3)
+	var r := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 17 + 3)
 	var zr := terrain.zone_r
 	var far := rc > terrain.field_r - 0.5
 	var dens := density * (1.0 - 0.6 * WorldNoise.sstep(zr + 2.0, terrain.field_r, rc))
@@ -485,7 +485,7 @@ func _gen_extras(bag: Dictionary) -> void:
 					bag[k] = []
 				bag[k].append(["wire", Transform3D(bs, m), Color(1, 1, 1)])
 	# 먼 마을: 판을 바라보는 쪽 들 끝에 농막과 비닐하우스 몇 채
-	var rr2 := WorldNoise.Rng.new(77 + 5)
+	var rr2 := WorldNoise.NoiseRng.new(77 + 5)
 	var va := t.view_a + 0.5
 	var vr := t.field_r - 1.4
 	for i in 5:
@@ -513,7 +513,7 @@ func _gen_extras(bag: Dictionary) -> void:
 		var f2 := _uv(uu + 0.74, t.road_v(uu + 0.74) - 0.5)
 		_bag_put(bag, "fence", f.x, _h(f) - 0.01, f.y, atan2(f2.x - f.x, f2.y - f.y) + PI / 2, Vector3.ONE)
 	# 길가의 볏단 몇 무더기
-	var rs := WorldNoise.Rng.new(4242)
+	var rs := WorldNoise.NoiseRng.new(4242)
 	for i in 6:
 		var uu := zr + 5.5 + rs.next() * (t.field_r - zr - 6.0)
 		var p := _uv(uu, t.road_v(uu) + (1.15 if rs.next() < 0.5 else -1.15) + (rs.next() - 0.5) * 0.3)
@@ -526,7 +526,7 @@ func _gen_extras(bag: Dictionary) -> void:
 ## 들 너머의 먼 숲 (웹 판 buildFar 의 소나무 몫). 덩어리로 모이게 각도에 잡음을 씀
 func _gen_far(bag: Dictionary) -> void:
 	var t := terrain
-	var r := WorldNoise.Rng.new(123)
+	var r := WorldNoise.NoiseRng.new(123)
 	var n := roundi(lerpf(60.0, 220.0, clampf(density, 0.0, 1.0)))
 	var placed := 0
 	var tries := 0
