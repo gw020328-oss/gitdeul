@@ -68,8 +68,9 @@ func _setup_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	# 그늘의 보랏빛은 바닥 빛(한 빛깔)으로 냄. 하늘 비침은 쓰지 않음(무광이라 필요 없고, 밤에 낮 하늘이 비치는 일도 없음)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# 그늘의 보랏빛은 바닥 빛으로 냄. 바닥 빛은 sky.gdshader 의 빛 셈용 하늘(위 밝고 아래 어두운 보랏빛)에서 받아, 그늘에서도 덩이의 꼴이 읽힘. 하늘 비침은 쓰지 않음(무광이라 필요 없고, 밤에 낮 하늘이 비치는 일도 없음)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	# 해가 낮아 땅에 닿는 빛이 적으므로 해를 세게 하고 필믹으로 밝은 곳을 눌러 담음. 필믹이 빼는 빛깔은 채도로 조금 돌려줌
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -104,7 +105,11 @@ func set_time(t: float) -> void:
 	sun.transform = Transform3D(Basis.looking_at(-sd, Vector3.UP if absf(sd.y) < 0.99 else Vector3.FORWARD), Vector3.ZERO)
 	sun.light_color = k["sun"]
 	sun.light_energy = k["sun_energy"]
-	env.ambient_light_color = k["amb"]
+	var amb: Color = k["amb"]
+	env.ambient_light_color = amb
+	sky_mat.set_shader_parameter("amb_top", amb.lerp(k["top"], 0.2) * 1.12)
+	sky_mat.set_shader_parameter("amb_side", amb * 0.88)
+	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("b08a5c"), 0.3) * 0.5)
 	env.ambient_light_energy = k["ae"]
 	env.tonemap_exposure = k["ex"]
 	var fog: Color = k["fog"]
