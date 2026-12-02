@@ -34,6 +34,10 @@
     const hov = new THREE.Group(), hm = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, fog: false });
     const a = new THREE.Mesh(G.hexRing, hm(0xfffaf0, .96)), b = new THREE.Mesh(G.hexFill, hm(0xffffff, .14)), e = new THREE.Mesh(G.hexEdge, hm(0x2c2823, .9));
     e.renderOrder = 999; a.renderOrder = 999; b.renderOrder = 998; hov.add(a, b, e); hov.visible = false; W3.scene.add(hov); W3.hover = hov;
+    /* 가꾸는 화면에서 고른 땅과 같은 종류인 칸들의 표시. 속(아주 옅게), 밝은 띠, 먹빛 띠 세 겹이고, 모양은 W3.markType 이 그때그때 만든다 */
+    const mk = new THREE.Group(), mm = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    [mm(0xfffaf0, .16), mm(0xfffaf0, .92), mm(0x2c2823, .85)].forEach((m, i) => { const o = new THREE.Mesh(new THREE.BufferGeometry(), m); o.renderOrder = 995 + i; o.frustumCulled = false; o.visible = false; mk.add(o); });
+    mk.visible = false; W3.scene.add(mk); W3.mark = mk;
   }
   const add = (geo, m, x, y, z, parent, shadow) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = shadow !== false; o.receiveShadow = true; parent.add(o); return o; };
   const box = (w, h, d, m, x, y, z, parent) => { const o = add(G.box, m, x, y - h / 2, z, parent); o.scale.set(w, h, d); return o; };
@@ -150,6 +154,33 @@
     if (Z.done) sotdae(zoneId);
     Z.traces.forEach((t, i) => { if (!t.found) trace(t, i, !z.hasWalk); });
     Z.trash.forEach((t, i) => { if (!t.got) trash(t, i); });
+    W3.markType(W3.markId);      // 칸이 바뀌었으니 표시도 다시 두른다
+  };
+  /* 고른 땅(id)과 같은 종류인 칸들을 표시한다. id 가 없으면 지운다.
+     같은 종류가 붙어 있으면 한 무리로 보고, 무리의 바깥 가장자리에만 두 겹 테두리(바깥 먹빛, 안쪽 밝은 빛)를 두른다. */
+  W3.markId = null;
+  W3.markType = function (id) {
+    W3.markId = id || null; if (!M) init();
+    const mk = W3.mark; if (!W3.markId) { mk.visible = false; return; }
+    const Z = GD.S.z[W3.T.zone], R = H.R, D = Math.sqrt(3) * R, arr = [[], [], []], cs = [], sn = [];
+    for (let i = 0; i < 6; i++) { const t = Math.PI / 6 + i * Math.PI / 3; cs.push(Math.cos(t)); sn.push(Math.sin(t)); }
+    const put = (o, x, z) => o.push(x, ground(x, z) + .04, z);
+    for (const key in Z.tiles) {
+      if (Z.tiles[key] !== id) continue;
+      const c = H.centerK(key), cx = c[0], cz = c[1];
+      for (let i = 0; i < 6; i++) {
+        const j = (i + 1) % 6, th = (i + 1) * Math.PI / 3;      // 꼭짓점 i 와 j 를 잇는 변. 그 너머 이웃은 th 쪽에 있다
+        put(arr[0], cx, cz); put(arr[0], cx + R * cs[i], cz + R * sn[i]); put(arr[0], cx + R * cs[j], cz + R * sn[j]);
+        if (Z.tiles[H.atK(cx + D * Math.cos(th), cz + D * Math.sin(th))] === id) continue;
+        for (let b = 0; b < 2; b++) {
+          const o = arr[2 - b], s0 = R * (b ? .92 : 1), s1 = R * (b ? .84 : .92);
+          const ax = cx + s0 * cs[i], az = cz + s0 * sn[i], bx = cx + s0 * cs[j], bz = cz + s0 * sn[j], ex = cx + s1 * cs[j], ez = cz + s1 * sn[j], dx = cx + s1 * cs[i], dz = cz + s1 * sn[i];
+          put(o, ax, az); put(o, bx, bz); put(o, ex, ez); put(o, ax, az); put(o, ex, ez); put(o, dx, dz);
+        }
+      }
+    }
+    mk.children.forEach((o, i) => { o.geometry.dispose(); o.geometry = new THREE.BufferGeometry(); o.visible = arr[i].length > 0; if (o.visible) o.geometry.setAttribute('position', new THREE.Float32BufferAttribute(arr[i], 3)); });
+    mk.visible = true;
   };
   // 흔적의 반짝임: 가까울수록 또렷하다
   W3.objectsFrame = function (t, px, pz, walking) {

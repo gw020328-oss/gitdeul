@@ -1,5 +1,6 @@
 /* 깃들 데모: 가꾸는 화면 (위에서 봄)
    구역이 큰 육각형으로 보인다. 칸을 눌러 바꾸고, 아이템과 꾸밈을 놓는다.
+   땅을 고르면 지금 그 땅인 칸들에 테두리가 둘린다. 마우스가 올라간 칸에는 더 굵은 테두리가 쳐진다.
    걷는 화면이 아직 없는 구역(냇가, 숲, 바닷가)은 이 화면에서 이웃을 바라보고 흔적을 찾는다:
    이웃에 마우스를 가만히 올려 두면 바라보는 것이고, 옅은 고리(흔적)를 누르면 찾은 것이다. */
 (function () {
@@ -66,6 +67,8 @@
 
   // 한 장면: 카메라 돌리기와, 판 위에서 바라보기
   TD.update = function (dt) {
+    const want = GD.view.mode === 'tend' && TD.tool && TD.tool.t === 'tile' ? TD.tool.id : null;     // 고른 땅과 같은 종류인 칸들을 표시한다
+    if (want !== W3.markId) W3.markType(want);
     if (!active()) { if (TD.obs) { TD.obs = 0; TD.obsSp = null; GD.emit('obs'); } return; }
     const keys = GD.walk.keys;
     if (keys.KeyQ || keys.ArrowLeft) TD.az += dt * 1.1; if (keys.KeyE || keys.ArrowRight) TD.az -= dt * 1.1;
