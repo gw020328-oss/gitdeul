@@ -30,7 +30,7 @@ const VALUES := {
 	PHONE: {
 		"body": 32, "small": 26, "title": 36, "note": 42, "big": 40,
 		"btn": 96, "icon": 44, "pad": 28, "gap": 14, "radius": 10, "border": 2,
-		"top_h": 104, "ai_w": 860, "news_w": 820, "toast_w": 1040, "toasts": 2,
+		"top_h": 104, "ai_w": 860, "news_w": 820, "toast_w": 1040, "toasts": 1,
 		"tool_chip_w": 0, "walk_btn": 132, "stg": 40, "meter": 30,
 	},
 }

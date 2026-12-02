@@ -250,13 +250,13 @@ func test_개발용_띠를_잠재움() -> bool:
 	return true
 
 
-func test_알림은_폰에서_둘까지() -> bool:
+func test_알림은_폰에서_하나만() -> bool:
 	await _boot(UiLayout.PHONE)
 	for i in 4:
 		Bus.toast.emit("알림 " + str(i), "둘째 줄", 0)
 	await frames(1)
 	var live := ui.toasts.get_children().filter(func(c): return not c.is_queued_for_deletion())
-	eq(live.size(), 2, "폰은 둘까지")
+	eq(live.size(), 1, "폰은 하나만")
 	var sub: Label = live[0].find_child("Sub", true, false)
 	ok(sub != null and not sub.visible, "폰은 둘째 줄을 접어 둠")
 	_done()

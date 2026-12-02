@@ -94,6 +94,27 @@ func _check_case(kind: String, win: Vector2i, notch: bool, input: String, mode: 
 			var hit := a.grow(-0.5).intersects(bb.grow(-0.5))
 			ok(not hit, tag + ": " + names[i] + "와 " + names[j] + " 겹치지 않음 " + str(a) + " " + str(bb))
 	_check_text(tag, kind)
+	# 알림은 다른 조각과 겹치지 않음(폰은 위 띠 줄의 빈자리)
+	Bus.toast.emit("2일째 아침 · 큰고니와 쇠기러기가 새로 왔어요", "둘째 줄", 0)
+	await frames(2)
+	var live: Array = ui.toasts.get_children().filter(func(c): return not c.is_queued_for_deletion())
+	if live.size() > 0:
+		var tr: Rect2 = (live[-1] as Control).get_global_rect()
+		ok(safe.grow(0.5).encloses(tr), tag + ": 알림이 화면 안 " + str(tr))
+		for n in names:
+			if n in ["소식", "손님"] and kind == UiLayout.PC:
+				continue
+			ok(not tr.grow(-0.5).intersects((boxes[n] as Control).get_global_rect().grow(-0.5)), tag + ": 알림과 " + n + " 겹치지 않음")
+	# 결산 창과 그 단추가 화면 안
+	if mode == Game.MODE_TEND:
+		ui.open_settlement(true)
+		await frames(2)
+		var sh: Control = ui.settlement.get_node("Sheet")
+		ok(safe.grow(0.5).encloses(sh.get_global_rect()), tag + ": 결산 창이 화면 안 " + str(sh.get_global_rect()))
+		var sl: Control = ui.settlement.find_child("Sleep", true, false)
+		ok(safe.grow(0.5).encloses(sl.get_global_rect()), tag + ": 잠자리에 들기 단추가 화면 안 " + str(sl.get_global_rect()))
+		ui.settlement.close()
+		await frames(1)
 
 
 ## 글자의 크기, 잘림, 누르는 것의 높이

@@ -1,6 +1,6 @@
 class_name UiToasts
 extends VBoxContainer
-## 잠깐 뜨는 알림(웹 판 #notes). 위 가운데, 위 띠 아래. PC는 셋, 폰은 둘까지 쌓음.
+## 잠깐 뜨는 알림(웹 판 #notes). PC는 위 띠 아래 가운데에 셋까지, 폰은 위 띠 줄의 빈자리에 하나만.
 ## 폰은 글을 줄여 첫 줄만 보이고, 누르면 둘째 줄(sub)이 펼쳐짐. 다시 누르면 닫힘.
 ## Bus.toast(msg, sub, ms) 를 GameUi 가 받아 push 를 부름. ms 가 0 이면 5.2초(웹 판과 같음)
 
@@ -21,13 +21,28 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
 	custom_minimum_size.x = float(m.toast_w)
-	_place()
+	_place.call_deferred()
 
 
+## PC: 위 띠 아래 가운데. 폰: 위 띠의 줄에서 정보 종이 오른쪽 빈자리(아래의 서랍과 겹치지 않게)
 func _place() -> void:
+	if not is_inside_tree():
+		return
 	var vp := get_viewport_rect().size
-	size.x = float(m.toast_w)
-	position = Vector2((vp.x - float(m.toast_w)) * 0.5, _mg.position.y + float(m.top_h) + float(m.gap) * 1.5)
+	var w := float(m.toast_w)
+	var x := (vp.x - w) * 0.5
+	var y := _mg.position.y + float(m.top_h) + float(m.gap) * 1.5
+	if ui.is_phone() and ui.top != null and ui.top.info != null:
+		var left := ui.top.info.get_global_rect().end.x + float(m.gap) * 2.0
+		var right := vp.x - _mg.size.x
+		if ui.top.right != null and ui.top.right.get_global_rect().size.x > 1.0:
+			right = ui.top.right.get_global_rect().position.x - float(m.gap) * 2.0
+		w = maxf(float(m.btn) * 4.0, minf(w, right - left))
+		x = left
+		y = _mg.position.y
+	custom_minimum_size.x = w
+	size.x = w
+	position = Vector2(x, y)
 
 
 ## 알림 하나. kind: "", "morning", "rec". stage: 도감에 적은 단계(rec)
@@ -82,7 +97,7 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 		c.queue_free()
 	card.modulate.a = 0.0
 	create_tween().tween_property(card, "modulate:a", 1.0, 0.3)
-	_place()
+	_place.call_deferred()
 	return card
 
 

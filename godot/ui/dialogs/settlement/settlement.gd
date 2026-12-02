@@ -20,7 +20,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	_mg = mg
 	name = "Settlement"
 	add_to_group("ui_modal")
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var scrim := ColorRect.new()
@@ -173,23 +173,23 @@ func _sleep() -> void:
 
 
 func _place(scroll: ScrollContainer, body: Control) -> void:
+	# 줄바꿈하는 글은 너비가 정해진 뒤에야 높이가 정해져서, 창의 틀은 자리(앵커)로 정하고 굴림 칸이 남는 높이를 가짐
 	var vp := get_viewport_rect().size
 	var phone := ui.is_phone()
-	var w: float
-	var hmax: float
-	if phone:
-		w = vp.x - _mg.position.x - _mg.size.x
-		hmax = vp.y - _mg.position.y - _mg.size.y
-	else:
-		w = minf(vp.x * 0.7, maxf(vp.x * 0.45, body.get_combined_minimum_size().x + float(m.pad) * 2.0))
-		hmax = vp.y * 0.82
 	scroll.custom_minimum_size.y = 0
-	var chrome := sheet.get_combined_minimum_size().y
-	var want := body.get_combined_minimum_size().y
-	var h := minf(hmax, chrome + want)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if phone:
-		h = hmax
-	scroll.custom_minimum_size.y = maxf(0.0, h - chrome)
+		sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sheet.offset_left = _mg.position.x
+		sheet.offset_top = _mg.position.y
+		sheet.offset_right = -_mg.size.x
+		sheet.offset_bottom = -_mg.size.y
+		return
+	var w := minf(vp.x * 0.7, maxf(vp.x * 0.45, body.get_combined_minimum_size().x + float(m.pad) * 2.0))
+	var want := body.get_combined_minimum_size().y + float(m.btn) * 2.0 + float(m.title) + float(m.small) * 3.0 + float(m.pad) * 2.0
+	var h := minf(vp.y * 0.82, want)
 	sheet.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	sheet.size = Vector2(w, h)
-	sheet.position = Vector2((vp.x - w) * 0.5, (vp.y - h) * 0.5) if not phone else Vector2(_mg.position.x, _mg.position.y)
+	sheet.offset_left = (vp.x - w) * 0.5
+	sheet.offset_right = (vp.x + w) * 0.5
+	sheet.offset_top = (vp.y - h) * 0.5
+	sheet.offset_bottom = (vp.y + h) * 0.5

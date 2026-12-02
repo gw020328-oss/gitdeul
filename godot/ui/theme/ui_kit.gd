@@ -68,7 +68,7 @@ static func button(text: String, icon_name: String, m: Dictionary, variation: St
 	b.text = text
 	if icon_name != "":
 		b.icon = tex(icon_name)
-		b.expand_icon = true
+		# 기호는 96화소 그림. 테마의 icon_max_width(배치의 icon)로 줄여 그림
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(float(m.btn), float(m.btn))
 	if variation != "":
