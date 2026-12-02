@@ -29,12 +29,14 @@ var stick_pos := Vector2.ZERO
 var _stick_i := -1
 var _look_i := -1
 var _look_moved := 0.0
+var _on_ui := {}  # UI 위에 닿은 손가락
 
 
 func _ready() -> void:
 	gestures = Gestures.new()
 	gestures.name = "Gestures"
 	add_child(gestures)
+	gestures.set_process_unhandled_input(false)  # 손가락은 이 노드가 먼저 보고 넘김(_unhandled_input)
 	gestures.tap.connect(_on_tap)
 	gestures.double_tap.connect(_on_double_tap)
 	gestures.drag.connect(_on_drag)
@@ -61,11 +63,51 @@ func reset() -> void:
 	stick_on = false
 	_stick_i = -1
 	_look_i = -1
+	_on_ui.clear()
 
 
 ## 시험과 개발용: 가짜 사건을 곧바로 넣음
 func feed(event: InputEvent) -> void:
 	gestures.feed(event)
+
+
+## 손가락이 화면의 단추(UI) 위에 닿으면 그 손가락은 걷기와 둘러보기에 쓰지 않음.
+## 고도는 손가락을 UI 에 흉내 낸 마우스로도 주지만, 손가락 사건 자체는 3D 쪽(_unhandled_input)까지 내려오기 때문
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.pressed and ui_at(t.position) != null:
+			_on_ui[t.index] = true
+			return
+		if _on_ui.has(t.index):
+			if not t.pressed:
+				_on_ui.erase(t.index)
+			return
+	elif event is InputEventScreenDrag:
+		if _on_ui.has((event as InputEventScreenDrag).index):
+			return
+	else:
+		return
+	gestures.feed(event)
+	get_viewport().set_input_as_handled()
+
+
+## 화면의 한 점 위에 있는, 누르는 것을 받는 UI(보임, mouse_filter 가 STOP). 화면을 거의 다 덮는 바탕 판은 치지 않음
+func ui_at(pos: Vector2) -> Control:
+	var vp := get_viewport().get_visible_rect().size
+	for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if not (layer as CanvasLayer).visible:
+			continue
+		for c in layer.find_children("*", "Control", true, false):
+			var ctl := c as Control
+			if ctl.mouse_filter != Control.MOUSE_FILTER_STOP or not ctl.is_visible_in_tree():
+				continue
+			var r := ctl.get_global_rect()
+			if r.size.x * r.size.y > vp.x * vp.y * 0.6:
+				continue
+			if r.has_point(pos):
+				return ctl
+	return null
 
 
 func _vh() -> float:

@@ -70,7 +70,8 @@ func _begin() -> void:
 	target = get_viewport().get_camera_3d()
 	if target == cam or target == null:
 		return
-	if not _has_last:
+	# 두 화면의 제 카메라 사이에서만 옮김. 찍기 도구처럼 다른 카메라를 세운 쪽이 있으면 손대지 않음
+	if not _mode_cam(target) or not _has_last:
 		_settle()
 		return
 	_from = _last
@@ -80,6 +81,13 @@ func _begin() -> void:
 	cam.fov = _from_fov
 	cam.global_transform = _from
 	cam.current = true
+
+
+func _mode_cam(c: Camera3D) -> bool:
+	if c == walk.cam:
+		return true
+	var tend: Node = walk.get_parent().get_node_or_null("Tend") if walk.get_parent() else null
+	return tend != null and tend.is_ancestor_of(c)
 
 
 ## 옮기기를 곧바로 끝냄(시험, 첫 화면)
@@ -102,6 +110,11 @@ func _process(dt: float) -> void:
 			_last = c.global_transform
 			_last_fov = c.fov
 			_has_last = true
+		return
+	if get_viewport().get_camera_3d() != cam:
+		# 다른 쪽이 카메라를 가져감(찍기 도구 등): 옮기기를 그만두고 그 카메라를 둠
+		tw = 1.0
+		walk.settled = true
 		return
 	tw = minf(1.0, tw + dt / DUR)
 	var e := tw * tw * (3.0 - 2.0 * tw)

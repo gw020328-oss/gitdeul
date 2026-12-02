@@ -296,9 +296,12 @@ func test_단추를_누르면_땅으로_걷지_않음() -> bool:
 		e.index = 0
 		e.position = c
 		e.pressed = pressed
-		w.get_viewport().push_input(e)
+		w.get_viewport().push_input(e, true)
 		await frames(1)
+	ok(w.touch.ui_at(c) == b, "단추 자리에서 단추를 찾음")
 	ok(not w.routing(), "단추 아래 땅으로 걷지 않음")
+	ok(w.sit, "단추가 눌려 앉음")
+	w.set_sit(false)
 	# 땅을 누르면 걸음(같은 길로 넣어 봄)
 	var g := w.pos + Vector2(-sin(w.yaw), -cos(w.yaw)) * 6.0
 	var sp := w.cam.unproject_position(Vector3(g.x, w.body.ground(g.x, g.y), g.y))
@@ -307,7 +310,7 @@ func test_단추를_누르면_땅으로_걷지_않음() -> bool:
 		e.index = 0
 		e.position = sp
 		e.pressed = pressed
-		w.get_viewport().push_input(e)
+		w.get_viewport().push_input(e, true)
 		await frames(1)
 	ok(w.routing() or w.pos.distance_to(g) < 1.0, "땅을 누르면 걸음")
 	Game._set_input_kind(Game.INPUT_PC)
