@@ -12,18 +12,20 @@ godot/tools/bake/bake.sh
 - 일부만: `godot/tools/bake/bake.sh crane,swan` (간단한 모형과 Meshy 모형의 id)
 - 구운 뒤 `godot/tools/check.sh`를 돌림
 - 필요한 것: node 22 이상, Chrome(`/Applications/Google Chrome.app`, 다르면 `CHROME` 환경 변수), python3와 numpy와 Pillow, 고도 4.7.2, 인터넷. 인터넷은 Chrome이 three.js r187을 CDN(cdn.jsdelivr.net)에서 불러오는 데 씀(웹 판 데모와 같은 길, 새로 받아 두는 파일 없음)
-- 그림 찍기(규원이 보는 그림): `godot/tools/bake/shots.sh <내보낼 폴더>`
+- 그림 찍기(규원이 보는 그림): `godot/tools/bake/shots.sh <내보낼 폴더>`. 창은 `godot/tools/run_window.sh`로만 띄움(숨긴 창, 사람이 5분 넘게 손을 안 댔을 때만. 아니면 종료 코드 75)
+- 면 묶음, 뼈, 세모 세기(화면 없이): `godot --headless --path godot --script res://tools/bake/measure.gd`. 그리기 횟수 재기(창 필요): `draws.gd`(머리말에 명령)
 
 ## 무엇이 어떻게 도는가
 
 | 단계 | 파일 | 하는 일 |
 |---|---|---|
 | 1 | `bake_simple.js`, `bake_page.js` | 화면 없는 Chrome에서 웹 판의 `game/demo_models/simple_models.js`와 `src/stream_fish.js`를 그대로 돌려, 마디(자리, 돌림, 크기)와 그물과 몸짓 토막을 받아 적어 JSON으로 냄(`godot/.godot/bake_work/`, 저장소에 안 올림) |
-| 2 | `json_to_glb.py` | JSON을 glb로 씀. 간단한 모형은 마디 묶음과 마디 애니메이션, 물고기는 그물 하나와 모양 키 둘 |
+| 2 | `json_to_glb.py` | JSON을 glb로 씀. 간단한 모형은 뼈대 하나와 그물 하나(마디가 뼈, 몸짓은 뼈의 열쇠), 물고기는 그물 하나와 모양 키 둘 |
 | 3 | `meshy_to_glb.py` | 두루미, 황새, 큰고니의 자세 js(`game/demo/models/*.js`)를 모양 키가 든 glb로. 종마다 무늬 그림이 있는 것과 빛깔 덩이 둘 |
 | 4 | `make_table.py` | `manifest.json`에서 세모 수와 크기의 표(`assets/animals/표.md`)를 만듦 |
 | 5 | `glb_lib.py`, `manifest.py` | glb 쓰기와 manifest 고치기(numpy만 씀) |
-| 그림 | `view.gd`, `shots.sh` | 구운 모형을 고도 화면에서 찍음(늘어놓기, 나란히, 몸짓 띠) |
+| 그림 | `view.gd`, `shots.sh` | 구운 모형을 고도 화면에서 찍음(늘어놓기, 나란히, 몸짓 띠). 한 번 띄운 창에서 여러 장 찍음(`--batch=`) |
+| 재기 | `measure.gd`, `draws.gd` | 모형마다 면 묶음, 뼈, 세모, 그리기 횟수 |
 
 ### 간단한 모형: 몸짓을 받아 적는 법
 
@@ -37,6 +39,20 @@ godot/tools/bake/bake.sh
 6. 어느 몸짓에서든 쉬는 모습과 다른 마디의 갈래는 모든 몸짓에 열쇠를 둠. AnimationTree로 섞을 때 어긋나지 않게
 
 날기(`fly`)는 새 13종(간단한 모형)만 있음. 쉬는 모습은 idle의 첫 장면임.
+
+### 그리기 줄이기: 뼈대 하나에 그물 하나
+
+웹 판의 간단한 모형은 마디마다 그물이 따로라 한 마리가 9~15개의 그물(그리기 9~15번, 그림자까지 두 배)이었음. 첫 굽기에서 이 마디를 그대로 노드로 옮겼더니 폰 보통의 걷는 화면에서 두루미 둘레의 그리기가 280번까지 올랐음(G6이 잼). 지금은 모든 그물을 하나로 합치고 마디를 뼈로 바꿔(`Skeleton3D`), 꼭짓점이 제 마디의 뼈에 무게 1로 붙음. 몸짓은 같은 열쇠가 뼈의 자리, 돌림, 크기를 움직임. 쉬는 자세와 움직임이 같다는 것은 시험(`test_animals_clips.gd`)과 그림으로 봄. 그 결과 한 마리가 그리기 두 번(그림 한 번, 그림자 갈래 하나에 한 번)임. 재질은 처음부터 하나였음.
+
+노드 `model`은 뼈가 아니라 그대로 있고(메타 `extras`), 뼈는 그 아래 `Skeleton3D`에 들어감.
+
+### 웹 판과 다르게 한 것(몸짓)
+
+웹 판의 `simple_models.js`는 고치지 않고, 굽을 때만 `bake_simple.js`의 `PATCHES`로 글자를 바꿈(한 번만 나오는지 확인하고 아니면 멈춤).
+
+- 쇠기러기와 큰기러기의 `feed`: 웹 판은 목이 몸과 같은 높이로 곧게 뻗어 부리가 땅에 닿지 않고 몸이 말려 보였음. 몸을 조금 낮추고 앞을 숙이고 목의 둘째 마디를 더 꺾어 부리가 땅에 닿게 함(`a1 1.5, a2 1.1, hd 1.3, pitch 0.4, crouch 0.3`)
+- 큰고니(간단한 모형)의 `feed`: 목이 앞으로 곧게 뻗어 몸과 겹쳤음. 목이 앞으로 내려가 물에 닿게 함
+- 큰고니(Meshy 두 판)의 `feed`: `meshy_to_glb.py`의 `tilt_deg`. 고개를 묻는 자세(feed와 사이 자세)에서 몸을 앞으로 기울여 꼬리가 물 위로 올라오게 하고(축은 몸 옆, 물 높이에 둠), 먹기 무게의 범위를 .84~1.0에서 .45~1.0으로 넓혀 목의 굽이와 머리가 보이는 얕은 때를 섞음
 
 ### 물고기
 

@@ -67,7 +67,10 @@ SPECIES = {
         "js": "swan_meshy.js", "scale": 0.273, "walker": False,
         # 큰고니는 걷지 않아 stepA, stepB 가 비어 있다. 웹 판도 다섯 개만 쓴다
         "targets": ["feed", "alert", "feedHalf", "feedQ1", "feedQ3"],
-        "feed_hz": 3.1, "feed_lo": 0.84, "feed_hi": 1.0,
+        "feed_hz": 3.1, "feed_lo": 0.45, "feed_hi": 1.0,       # 웹 판은 .84~1.0(늘 깊이 묻음). 목의 굽이가 보이는 얕은 때를 섞음
+        # 고개를 물에 묻는 자세(feed 와 사이 자세)에서 몸을 앞으로 기울여 꼬리가 물 위로 올라오게 한다(G6가 본 것: 목이 물 밑으로 들어가 흰 덩어리로만 보임).
+        # 도(degree). 기울임 축은 몸 옆(x), 축의 자리는 [높이, 앞뒤] m. 물 높이(모형 원점에서 7.3 cm 위)에 둠
+        "tilt_deg": {"feed": 18.0, "feedQ3": 13.0, "feedHalf": 8.0, "feedQ1": 4.0}, "tilt_pivot": [0.073, 0.05],
         "smooth_iters": 12, "smooth_self": 1.0,       # 부리의 잔 검은 점이 남지 않게 더 세게 다듬음
         "rough": 0.72,
         "blobs": [("흰 몸", "#F0EBE2"), ("먹빛(부리 끝, 다리)", "#2F2C33"), ("노란 부리 밑동", "#E2B93B")],
@@ -225,8 +228,19 @@ def build(species, which, d, sp):
     ia = g.accessor(idx, USHORT, "SCALAR", ELEMENT_ARRAY_BUFFER)
     targets = []
     for name in sp["targets"]:
-        dp = (face_z(P[name]) * k) - base
-        dn = face_z(N[name]) - face_z(N["stand"])
+        tp = face_z(P[name]) * k
+        tn = face_z(N[name])
+        deg = sp.get("tilt_deg", {}).get(name, 0.0)
+        if deg:                                           # 앞이 내려가고 꼬리가 올라가는 기울임(축은 x)
+            a = math.radians(deg)
+            c, s_ = math.cos(a), math.sin(a)
+            py, pz = sp["tilt_pivot"]
+            y, z = tp[:, 1] - py, tp[:, 2] - pz
+            tp = np.stack([tp[:, 0], py + y * c - z * s_, pz + y * s_ + z * c], axis=1)
+            ny, nz = tn[:, 1], tn[:, 2]
+            tn = np.stack([tn[:, 0], ny * c - nz * s_, ny * s_ + nz * c], axis=1)
+        dp = tp - base
+        dn = tn - face_z(N["stand"])
         targets.append({"POSITION": g.sparse_accessor(dp.astype(np.float32)), "NORMAL": g.sparse_accessor(dn.astype(np.float32))})
     # 움직이지 않는 모양 키는 빼지 않는다(이름을 맞춰 두기 위해). 모두 0이면 접근자가 None 이라 키 자체를 뺀다
     keep = [i for i, t in enumerate(targets) if t["POSITION"] is not None]
@@ -261,7 +275,7 @@ def main():
                 f.write(data)
             clips = {a["name"][:-len(LOOP)]: round(max(g.accessors[s["input"]]["max"][0] for s in a["samplers"]), 4) for a in g.animations}
             entries[fname] = {"id": species, "role": "meshy_" + which, "kind": "bird", "stage": None, "tris": count_tris(g), "bytes": len(data),
-                              "height": round(float(size[1]), 4), "length": round(float(size[2]), 4), "width": round(float(size[0]), 4), "ground": 0.0,
+                              "height": round(float(size[1]), 4), "length": round(float(size[2]), 4), "width": round(float(size[0]), 4), "ground": 0.0, "surfaces": 1, "bones": 0,
                               "clips": clips, "forward": "+Z", "texture_bytes": texb or None,
                               "blobs": [{"name": n, "color": h, "share": s} for (n, h), s in zip(sp["blobs"], share)] if share else None}
             print("%-24s 세모 %6d  %8.1f KB  그림 %5.0f KB  몸짓 %s" % (fname, entries[fname]["tris"], len(data) / 1024, texb / 1024, ",".join(clips)))

@@ -22,6 +22,7 @@ class GLB:
         self.materials = []
         self.animations = []
         self.images = []
+        self.skins = []
         self.textures = []
         self.samplers = []
         self.extensions_used = []
@@ -111,6 +112,8 @@ class GLB:
             j["asset"]["extras"] = extras
         if self.animations:
             j["animations"] = self.animations
+        if self.skins:
+            j["skins"] = self.skins
         if self.images:
             j["images"], j["textures"], j["samplers"] = self.images, self.textures, self.samplers
         if self.extensions_used:

@@ -98,6 +98,30 @@ func test_세모_수가_manifest와_같음() -> bool:
 	return true
 
 
+## 한 마리가 그리기 한두 번이 되게 면 묶음(surface)은 모형마다 하나(설계 7장의 폰 예산: 그리기 150). 간단한 모형은 뼈대 하나에 그물 하나
+func test_면_묶음은_하나() -> bool:
+	var M := _manifest()
+	for f in M.keys():
+		var scene: Node = (load(DIR + f) as PackedScene).instantiate()
+		var meshes := scene.find_children("*", "MeshInstance3D", true, false)
+		eq(meshes.size(), 1, "%s: 그물 하나" % f)
+		var surfs := 0
+		var mats := {}
+		for mi in meshes:
+			var m: Mesh = (mi as MeshInstance3D).mesh
+			surfs += m.get_surface_count()
+			for s in m.get_surface_count():
+				mats[m.surface_get_material(s)] = true
+		eq(surfs, int(M[f]["surfaces"]), "%s: 면 묶음" % f)
+		eq(mats.size(), 1, "%s: 재질 하나" % f)
+		var bones := 0
+		for sk in scene.find_children("*", "Skeleton3D", true, false):
+			bones += (sk as Skeleton3D).get_bone_count()
+		eq(bones, int(M[f]["bones"]), "%s: 뼈 수" % f)
+		scene.free()
+	return true
+
+
 ## 크기는 미터(manifest 의 height, length, width). 그물의 처음 모습(모양 키가 0인 때)의 꼭짓점으로 잼.
 ## 고도의 그물 상자(get_aabb)는 모양 키가 움직이는 범위까지 넓혀 잡으므로 쓰지 않음
 func test_크기와_자리() -> bool:
@@ -149,6 +173,11 @@ func test_몸짓이_자세를_바꿈() -> bool:
 
 func _pose(scene: Node) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
+	for sk in scene.find_children("*", "Skeleton3D", true, false):
+		var skel := sk as Skeleton3D
+		for b in skel.get_bone_count():
+			var bp := skel.get_bone_pose(b)
+			out.append_array([bp.origin.x, bp.origin.y, bp.origin.z, bp.basis.x.x, bp.basis.x.y, bp.basis.y.y, bp.basis.z.z, bp.basis.z.x, bp.basis.z.y])
 	for n in scene.find_children("*", "Node3D", true, false):
 		var t := (n as Node3D).transform
 		out.append_array([t.origin.x, t.origin.y, t.origin.z, t.basis.x.x, t.basis.x.y, t.basis.y.y, t.basis.z.z, t.basis.z.x, t.basis.z.y])
