@@ -92,7 +92,7 @@ def _front_asn():
 
 def _bundle_of(asn: str):
     out = subprocess.run(["lsappinfo", "info", "-only", "bundleid", asn], capture_output=True, text=True).stdout
-    m = re.search(r'"CFBundleIdentifier"\s*=\s*"([^"]+)"', out)
+    m = re.search(r'bundleID="([^"]+)"', out)
     return m.group(1) if m else None
 
 
@@ -101,6 +101,7 @@ class FrontGuard:
 
     def __init__(self):
         self.restores = 0
+        self.log = []
         self._stop = threading.Event()
         self._thread = None
         self._asn = None
@@ -125,8 +126,12 @@ class FrontGuard:
                 now = _front_asn()
                 if now and now != self._asn:
                     b = _bundle_of(now) or ""
+                    if len(self.log) < 40:
+                        self.log.append("%s" % b)
                     if b.startswith("org.godotengine.godot"):
-                        subprocess.run(["open", "-b", self._bundle], capture_output=True)
+                        r = subprocess.run(["open", "-b", self._bundle], capture_output=True, text=True)
+                        if len(self.log) < 40:
+                            self.log.append("open -b %s rc=%d %s" % (self._bundle, r.returncode, r.stderr.strip()[:80]))
                         self.restores += 1
             except OSError:
                 pass
@@ -158,7 +163,7 @@ def run(godot_args, timeout: float = 60.0, visible: bool = False):
         code, out = _run(godot_args, timeout, visible)
     finally:
         guard.stop()
-    return code, out + "FRONT_RESTORED=%d\n" % guard.restores
+    return code, out + "FRONT_RESTORED=%d\n" % guard.restores + ("FRONT_LOG=%s\n" % " | ".join(guard.log) if os.environ.get("GD_FRONT_DEBUG") else "")
 
 
 def _run(godot_args, timeout: float, visible: bool):
