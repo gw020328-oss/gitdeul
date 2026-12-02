@@ -1,0 +1,217 @@
+class_name UiKit
+extends RefCounted
+## 화면 조각을 만드는 작은 도움들. 기호(웹 판의 SVG 26개), 세 단계 표시, 가능성 막대, 근거 도장, 칸 견본.
+
+const ICON_DIR := "res://ui/theme/icons/"
+## 구역 기호(웹 판 ZICON)
+const ZONE_ICON := {"field": "snow", "stream": "drop", "forest": "leaf", "coast": "wave"}
+## 세 단계의 기호(웹 판 STI)와 빛깔 이름
+const STAGE_ICON := ["", "track", "nest", "feather"]
+const STAGE_COLOR := ["", "stg_visit", "stg_stay", "stg_settle"]
+
+static var _tex := {}
+
+
+static func tex(name: String) -> Texture2D:
+	if not _tex.has(name):
+		_tex[name] = load(ICON_DIR + name + ".svg")
+	return _tex[name]
+
+
+## 기호 하나. 흰 선 그림을 color 빛으로 물들임
+static func icon(name: String, size: float, color: Color = NotebookTheme.C.ink) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex(name)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(size, size)
+	r.self_modulate = color
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+static func label(text: String, variation: String = "", color: Variant = null) -> Label:
+	var l := Label.new()
+	l.text = text
+	if variation != "":
+		l.theme_type_variation = variation
+	if color != null:
+		l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## 줄바꿈하는 글
+static func para(text: String, variation: String = "") -> Label:
+	var l := label(text, variation)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+static func hbox(gap: float) -> HBoxContainer:
+	var b := HBoxContainer.new()
+	b.add_theme_constant_override("separation", int(gap))
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+static func vbox(gap: float) -> VBoxContainer:
+	var b := VBoxContainer.new()
+	b.add_theme_constant_override("separation", int(gap))
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+## 단추. 높이는 배치의 btn 이상. 기호가 있으면 앞에
+static func button(text: String, icon_name: String, m: Dictionary, variation: String = "") -> Button:
+	var b := Button.new()
+	b.text = text
+	if icon_name != "":
+		b.icon = tex(icon_name)
+		b.expand_icon = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(float(m.btn), float(m.btn))
+	if variation != "":
+		b.theme_type_variation = variation
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	return b
+
+
+## 근거 도장(웹 판 .tag): 기운 네모. kind 는 model, literature, temp, game
+static func stamp(kind: String, m: Dictionary) -> Control:
+	var words: Dictionary = {}
+	var g = Engine.get_main_loop().root.get_node_or_null("Game") if Engine.get_main_loop() is SceneTree else null
+	if g != null and g.content != null:
+		words = g.content.words.get("BASIS", {})
+	var col: Color = {"model": NotebookTheme.C.b_model, "literature": NotebookTheme.C.b_lit, "temp": NotebookTheme.C.b_temp, "game": NotebookTheme.C.b_game}.get(kind, NotebookTheme.C.ink_2)
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.35)
+	sb.border_color = col
+	sb.set_border_width_all(maxi(1, int(m.border)))
+	sb.set_corner_radius_all(2)
+	sb.content_margin_left = float(m.gap) * 0.5
+	sb.content_margin_right = float(m.gap) * 0.5
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := label(str(words.get(kind, kind)), "Small", col)
+	pc.add_child(l)
+	pc.rotation_degrees = NotebookTheme.TILT
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return pc
+
+
+## 칸 견본(웹 판 .chip i): 육각형
+class Swatch:
+	extends Control
+	var color := Color.GRAY
+
+	func _init(c: Color = Color.GRAY, s: float = 18.0) -> void:
+		color = c
+		custom_minimum_size = Vector2(s * 0.9, s)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var pts := PackedVector2Array([Vector2(w * 0.5, 0), Vector2(w, h * 0.25), Vector2(w, h * 0.75), Vector2(w * 0.5, h), Vector2(0, h * 0.75), Vector2(0, h * 0.25)])
+		draw_colored_polygon(pts, color)
+
+
+## 가능성 막대(웹 판 .lvm): 낮음 하나, 보통 둘, 높음 셋. silent 면 점선 동그라미 물음표
+class Meter:
+	extends Control
+	var lv := 0
+	var silent := false
+
+	func _init(level: int = 0, is_silent: bool = false, s: float = 18.0) -> void:
+		lv = level
+		silent = is_silent
+		custom_minimum_size = Vector2(s * 1.05, s)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func set_level(level: int, is_silent: bool) -> void:
+		lv = level
+		silent = is_silent
+		queue_redraw()
+
+	func _draw() -> void:
+		var C := NotebookTheme.C
+		var h := size.y
+		if silent:
+			var r := h * 0.46
+			var c := size * 0.5
+			var n := 14
+			for i in n:
+				if i % 2 == 0:
+					draw_arc(c, r, TAU * i / n, TAU * (i + 1) / n, 4, C.lv_unk, maxf(1.0, h / 14.0), true)
+			var f := get_theme_default_font()
+			var fs := int(h * 0.62)
+			draw_string(f, Vector2(c.x - fs * 0.28, c.y + fs * 0.36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C.lv_unk)
+			return
+		var bw := size.x / 3.6
+		var col: Color = [C.lvm_low, C.lvm_mid, C.lvm_high][clampi(lv, 0, 2)]
+		var hs := [h * 0.375, h * 0.69, h]
+		for i in 3:
+			var on := i <= lv
+			var x := i * (bw + bw * 0.3)
+			var c2: Color = col if on else Color(C.line, 0.55)
+			draw_rect(Rect2(x, h - hs[i], bw, hs[i]), c2)
+
+
+## 세 단계 표시(웹 판 .stg): 동그라미 안의 기호. state 는 done(채움), due(점선), off(흐림)
+class Stage:
+	extends Control
+	var i := 1
+	var state := "done"
+
+	func _init(stage_i: int = 1, st: String = "done", s: float = 24.0) -> void:
+		i = stage_i
+		state = st
+		var k: float = [0.0, 0.75, 0.86, 1.0][clampi(stage_i, 0, 3)]
+		custom_minimum_size = Vector2(s, s) * k
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if stage_i == 3:
+			rotation_degrees = NotebookTheme.STG_TILT
+			pivot_offset = custom_minimum_size * 0.5
+
+	func _draw() -> void:
+		if i <= 0:
+			return
+		var C := NotebookTheme.C
+		var col: Color = C[UiKit.STAGE_COLOR[i]]
+		if state == "off":
+			col = Color(C.stg_off, 0.6)
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 1.0
+		var w := maxf(1.5, r / 8.0)
+		if state == "done":
+			draw_circle(c, r, col)
+			if i == 3:
+				draw_arc(c, r + w * 1.4, 0, TAU, 32, col, w * 0.8, true)
+		elif state == "due":
+			var n := 16
+			for k in n:
+				if k % 2 == 0:
+					draw_arc(c, r - w * 0.5, TAU * k / n, TAU * (k + 1) / n, 4, col, w, true)
+		else:
+			draw_arc(c, r - w * 0.5, 0, TAU, 32, col, w, true)
+		var tx := UiKit.tex(UiKit.STAGE_ICON[i])
+		var s := r * 1.32
+		var ic: Color = C.stg_on if state == "done" else col
+		draw_texture_rect(tx, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, ic)
+
+
+## 단계 기호의 상태(웹 판 stgState): 도감에 적었으면 done, 다다랐지만 안 적었으면 due, 아직이면 off
+static func stage_state(sp_id: String, i: int) -> String:
+	var g = Engine.get_main_loop().root.get_node_or_null("Game")
+	var rec := float(g.state.get("rec", {}).get(sp_id, 0))
+	if rec >= i:
+		return "done"
+	if g.sim.stage(sp_id) >= i:
+		return "due"
+	return "off"

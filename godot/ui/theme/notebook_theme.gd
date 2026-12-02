@@ -1,0 +1,240 @@
+class_name NotebookTheme
+extends RefCounted
+## 관찰 수첩(UI 방향 A)을 고도 테마로 옮긴 것. 웹 판 game/demo/css/style.css 맨 위의 :root 변수와 같은 값.
+## 테마는 배치(PC, 폰)마다 글자 크기가 달라 코드로 지음: NotebookTheme.build(UiLayout.metrics())
+## 다른 방향(B, C)으로 바꾸려면 아래 C의 색과 FONT_*의 자리만 바꾸면 됨(웹 판의 :root 와 같은 이름).
+
+## 빛깔(웹 판 변수 이름의 -를 _로)
+const C := {
+	"page_bg": Color("e9dcc6"),
+	"paper": Color("f7f1e3"), "paper_2": Color("ede3cc"), "paper_hi": Color("fffaf0"),
+	"ink": Color("2c2823"), "ink_2": Color("574e41"), "line": Color("c9b994"),
+	"accent": Color("3b6a4b"), "accent_ink": Color("fffdf6"), "accent_edge": Color("24462f"),
+	"stamp": Color("a23f29"), "link": Color("2d4c6c"),
+	# 구역 색
+	"zone_field": Color("46678a"), "zone_stream": Color("2c7670"), "zone_forest": Color("477131"), "zone_coast": Color("a45a26"),
+	# 가능성 단계
+	"lv_low_bg": Color("e9dfca"), "lv_low": Color("574a33"), "lv_mid_bg": Color("f2e0a6"), "lv_mid": Color("5a430e"),
+	"lv_high_bg": Color("cfe1c4"), "lv_high": Color("2a5032"), "lv_unk": Color("3f4a5a"),
+	# 판단의 근거 도장
+	"b_model": Color("2a5032"), "b_lit": Color("2d4c6c"), "b_temp": Color("57437a"), "b_game": Color("6b4f15"),
+	# 하루의 때
+	"t_dawn": Color("e7c9a8"), "t_day": Color("efe2b8"), "t_dusk": Color("d9a47c"), "t_night": Color("6f7a8f"),
+	# 세 단계: 들름 흙빛, 머묾 숲빛, 깃듦 인주빛. 빨강은 깃듦에만
+	"stg_visit": Color("73603f"), "stg_stay": Color("3b6a4b"), "stg_settle": Color("a23f29"), "stg_on": Color("fffaf0"), "stg_off": Color("b3a689"),
+	# 가능성 막대
+	"lvm_low": Color("9c8a66"), "lvm_mid": Color("b88a1e"), "lvm_high": Color("3b6a4b"),
+	# 동전
+	"coin": Color("8a6a2a"),
+	# 그림자와 뒤 흐림(웹 판 --shadow, --scrim)
+	"shadow": Color(70 / 255.0, 50 / 255.0, 25 / 255.0, 0.18),
+	"scrim": Color(44 / 255.0, 40 / 255.0, 35 / 255.0, 0.42),
+	"tape": Color(214 / 255.0, 196 / 255.0, 150 / 255.0, 0.6),
+}
+
+## 근거 도장이 기운 정도(웹 판 --tilt -1.5deg), 깃듦 도장(--stg-tilt -8deg)
+const TILT := -1.5
+const STG_TILT := -8.0
+
+## 글꼴의 자리(설계 6장). 파일이 들어오면 이 자리에 두면 됨(godot/tools/fonts/README.md).
+## 파일이 없으면 시스템 글꼴로 넘어감(맥은 애플 명조와 애플 산돌고딕, 윈도는 바탕과 맑은 고딕)
+const FONT_BODY := "res://assets/fonts/GowunDodum-Regular.ttf"
+const FONT_TITLE := "res://assets/fonts/GowunBatang-Bold.ttf"
+const FONT_NOTE := "res://assets/fonts/NanumPenScript-Regular.ttf"
+const SYS_BODY := ["Gowun Dodum", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "sans-serif"]
+const SYS_TITLE := ["Gowun Batang", "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Batang", "serif"]
+const SYS_NOTE := ["Nanum Pen Script", "Gowun Dodum", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "sans-serif"]
+
+static var _fonts := {}
+
+
+static func zone_color(zone_id: String) -> Color:
+	return C.get("zone_" + zone_id, C.zone_field)
+
+
+## 글꼴 셋: "body", "title", "note"
+static func font(which: String) -> Font:
+	if _fonts.has(which):
+		return _fonts[which]
+	var path: String = {"body": FONT_BODY, "title": FONT_TITLE, "note": FONT_NOTE}[which]
+	var f: Font = null
+	if ResourceLoader.exists(path):
+		f = load(path)
+	if f == null:
+		var sf := SystemFont.new()
+		sf.font_names = PackedStringArray({"body": SYS_BODY, "title": SYS_TITLE, "note": SYS_NOTE}[which])
+		sf.font_weight = 700 if which == "title" else 400
+		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		f = sf
+	_fonts[which] = f
+	return f
+
+
+## 종이 판(웹 판 .card): 종이빛 바탕, 줄 빛 테두리, 둥근 모서리, 옅은 그림자
+static func card(m: Dictionary, bg: Color = C.paper, edge: Color = C.line) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_border_width_all(int(m.border))
+	sb.set_corner_radius_all(int(m.radius))
+	sb.shadow_color = C.shadow
+	sb.shadow_size = int(m.radius) + 4
+	sb.shadow_offset = Vector2(0, 3)
+	var p := float(m.gap)
+	sb.content_margin_left = p * 1.4
+	sb.content_margin_right = p * 1.4
+	sb.content_margin_top = p
+	sb.content_margin_bottom = p
+	sb.anti_aliasing = true
+	return sb
+
+
+static func _box(m: Dictionary, bg: Color, edge: Color, bw: int, shadow: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(int(m.radius))
+	var p := float(m.gap)
+	sb.content_margin_left = p
+	sb.content_margin_right = p
+	sb.content_margin_top = p * 0.4
+	sb.content_margin_bottom = p * 0.4
+	if shadow:
+		sb.shadow_color = C.line
+		sb.shadow_size = 0
+		sb.shadow_offset = Vector2(2, 2) * (2.0 if m.kind == UiLayout.PHONE else 1.0)
+	return sb
+
+
+static func build(m: Dictionary) -> Theme:
+	var t := Theme.new()
+	var body := font("body")
+	t.default_font = body
+	t.default_font_size = int(m.body)
+	var bw := int(m.border)
+
+	t.set_color("font_color", "Label", C.ink)
+
+	# 단추(웹 판 .btn, .chip)
+	for st in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		var sb: StyleBox
+		match st:
+			"normal": sb = _box(m, C.paper, C.line, bw)
+			"hover": sb = _box(m, C.paper_hi, C.ink_2, bw)
+			"pressed", "hover_pressed": sb = _box(m, C.paper_hi, C.ink, bw + 1, true)
+			"disabled": sb = _box(m, C.paper_2, C.line, bw)
+			"focus": sb = StyleBoxEmpty.new()
+		t.set_stylebox(st, "Button", sb)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		t.set_color(k, "Button", C.ink)
+	t.set_color("font_disabled_color", "Button", C.ink_2.lerp(C.paper, 0.35))
+	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		t.set_color(k, "Button", C.ink)
+	t.set_color("icon_disabled_color", "Button", C.ink_2.lerp(C.paper, 0.45))
+	t.set_constant("h_separation", "Button", int(m.gap * 0.7))
+	t.set_constant("icon_max_width", "Button", int(m.icon))
+
+	# 강조 단추(결산의 "잠자리에 들기")
+	t.add_type("Primary")
+	t.set_type_variation("Primary", "Button")
+	t.set_stylebox("normal", "Primary", _box(m, C.accent, C.accent_edge, bw))
+	t.set_stylebox("hover", "Primary", _box(m, C.accent.lightened(0.08), C.accent_edge, bw))
+	t.set_stylebox("pressed", "Primary", _box(m, C.accent_edge, C.accent_edge, bw))
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+		t.set_color(k, "Primary", C.accent_ink)
+
+	# 고른 칩(웹 판 .chip.sel): 먹빛 굵은 테와 옆 그림자
+	t.add_type("ChipOn")
+	t.set_type_variation("ChipOn", "Button")
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		t.set_stylebox(st, "ChipOn", _box(m, C.paper_hi, C.ink, bw + 1, true))
+
+	# 기호만 있는 단추(위 띠)
+	t.add_type("Flat")
+	t.set_type_variation("Flat", "Button")
+	t.set_stylebox("normal", "Flat", StyleBoxEmpty.new())
+	t.set_stylebox("hover", "Flat", _box(m, C.paper_hi, C.paper_2, bw))
+	t.set_stylebox("pressed", "Flat", _box(m, C.paper_2, C.line, bw))
+	t.set_stylebox("disabled", "Flat", StyleBoxEmpty.new())
+
+	# 종이 판
+	t.set_stylebox("panel", "PanelContainer", card(m))
+	t.add_type("Card")
+	t.set_type_variation("Card", "PanelContainer")
+	t.set_stylebox("panel", "Card", card(m))
+	t.add_type("Sheet")
+	t.set_type_variation("Sheet", "PanelContainer")
+	var sheet := card(m, C.paper, C.line)
+	sheet.content_margin_left = float(m.pad)
+	sheet.content_margin_right = float(m.pad)
+	sheet.content_margin_top = float(m.pad) * 0.7
+	sheet.content_margin_bottom = float(m.pad) * 0.7
+	t.set_stylebox("panel", "Sheet", sheet)
+	# 고른 줄(웹 판 .row.on)
+	t.add_type("RowOn")
+	t.set_type_variation("RowOn", "PanelContainer")
+	var ro := _box(m, C.paper_hi, C.line, bw, true)
+	ro.content_margin_top = float(m.gap) * 0.6
+	ro.content_margin_bottom = float(m.gap) * 0.6
+	t.set_stylebox("panel", "RowOn", ro)
+	t.add_type("Row")
+	t.set_type_variation("Row", "PanelContainer")
+	var rw := StyleBoxEmpty.new()
+	rw.content_margin_left = float(m.gap)
+	rw.content_margin_right = float(m.gap)
+	rw.content_margin_top = float(m.gap) * 0.6
+	rw.content_margin_bottom = float(m.gap) * 0.6
+	t.set_stylebox("panel", "Row", rw)
+
+	# 글의 갈래
+	t.add_type("Title")
+	t.set_type_variation("Title", "Label")
+	t.set_font("font", "Title", font("title"))
+	t.set_font_size("font_size", "Title", int(m.title))
+	t.add_type("Small")
+	t.set_type_variation("Small", "Label")
+	t.set_font_size("font_size", "Small", int(m.small))
+	t.set_color("font_color", "Small", C.ink_2)
+	t.add_type("Note")
+	t.set_type_variation("Note", "Label")
+	t.set_font("font", "Note", font("note"))
+	t.set_font_size("font_size", "Note", int(m.note))
+	t.add_type("Big")
+	t.set_type_variation("Big", "Label")
+	t.set_font("font", "Big", font("title"))
+	t.set_font_size("font_size", "Big", int(m.big))
+	t.add_type("Key")
+	t.set_type_variation("Key", "Label")
+	t.set_font_size("font_size", "Key", int(m.small))
+	t.set_color("font_color", "Key", C.ink_2)
+
+	t.set_color("font_color", "RichTextLabel", C.ink)
+	t.set_color("default_color", "RichTextLabel", C.ink)
+	t.set_font("normal_font", "RichTextLabel", body)
+	t.set_font("bold_font", "RichTextLabel", font("title"))
+	t.set_font_size("normal_font_size", "RichTextLabel", int(m.body))
+	t.set_font_size("bold_font_size", "RichTextLabel", int(m.body))
+
+	# 띠 막대(스크롤)
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = C.line
+	grab.set_corner_radius_all(4)
+	var empty := StyleBoxEmpty.new()
+	for sc in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", sc, empty)
+		t.set_stylebox("grabber", sc, grab)
+		t.set_stylebox("grabber_highlight", sc, grab)
+		t.set_stylebox("grabber_pressed", sc, grab)
+	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
+
+	# 마우스를 올리면 뜨는 풀이(PC)
+	t.set_stylebox("panel", "TooltipPanel", card(m, C.paper_hi))
+	t.set_color("font_color", "TooltipLabel", C.ink)
+	t.set_font_size("font_size", "TooltipLabel", int(m.small))
+
+	# 이름 짓기 같은 입력 칸(G11이 씀)
+	t.set_stylebox("normal", "LineEdit", _box(m, C.paper_hi, C.line, bw))
+	t.set_stylebox("focus", "LineEdit", _box(m, C.paper_hi, C.ink, bw + 1))
+	t.set_color("font_color", "LineEdit", C.ink)
+	return t
