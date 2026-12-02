@@ -3,7 +3,8 @@
 	"_묶음": "field는 정한 카메라 자리(G2의 world_shots.gd와 같은 자리)에서 겨울 들녘을 찍음. 카메라가 고정이라 땅과 빛이 바뀐 것만 견줄 때 씀. mode는 가꾸는 화면(G3)과 걷는 화면(G4)이 가진 카메라 그대로 찍음. 그 화면을 고칠 때 씀.",
 	"sizes": {
 		"pc": [1920, 1080],
-		"phone": [1200, 540]
+		"phone": [1200, 540],
+		"small": [1280, 720]
 	},
 	"times": {
 		"dawn": 0.06,
@@ -28,6 +29,22 @@
 		"mode_tend_day": {"set": "mode", "setup": "empty", "mode": "tend", "time": "day", "tier": "pc_mid", "size": "pc"},
 		"mode_walk_day": {"set": "mode", "setup": "empty", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc"},
 		"mode_tend_phone_mid": {"set": "mode", "setup": "empty", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone"},
-		"mode_walk_phone_mid": {"set": "mode", "setup": "empty", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone"}
+		"mode_walk_phone_mid": {"set": "mode", "setup": "empty", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone"},
+		"ui_phone_phone_tend": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "paint": 3}},
+		"ui_phone_phone_ai": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "paint": 3, "open": ["ai"], "pick": "swan"}},
+		"ui_phone_phone_news": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "open": ["news"]}},
+		"ui_phone_phone_walk": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true}},
+		"ui_phone_phone_settle": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "dusk", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "paint": 3, "open": ["settlement"]}},
+		"ui_phone_small_tend": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "small", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "paint": 3}},
+		"ui_phone_small_ai": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "small", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "paint": 3, "open": ["ai"], "pick": "swan"}},
+		"ui_phone_small_news": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "small", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "open": ["news"]}},
+		"ui_phone_small_walk": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "small", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true}},
+		"ui_phone_small_settle": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "dusk", "tier": "phone_mid", "size": "small", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "paint": 3, "open": ["settlement"]}},
+		"ui_pc_pc_tend": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "pc_mid", "size": "pc", "zone": "field", "args": {"layout": "pc", "input": "pc", "paint": 3, "pick": "swan"}},
+		"ui_pc_pc_walk": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "zone": "field", "args": {"layout": "pc", "input": "pc"}},
+		"ui_pc_pc_settle": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "dusk", "tier": "pc_mid", "size": "pc", "zone": "field", "args": {"layout": "pc", "input": "pc", "paint": 3, "open": ["settlement"]}},
+		"ui_pc_small_tend": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "pc_mid", "size": "small", "zone": "field", "args": {"layout": "pc", "input": "pc", "paint": 3, "pick": "swan"}},
+		"ui_pc_small_walk": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "small", "zone": "field", "args": {"layout": "pc", "input": "pc"}},
+		"ui_pc_small_settle": {"set": "ui", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "dusk", "tier": "pc_mid", "size": "small", "zone": "field", "args": {"layout": "pc", "input": "pc", "paint": 3, "open": ["settlement"]}}
 	}
 }
