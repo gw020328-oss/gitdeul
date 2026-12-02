@@ -12,7 +12,7 @@ extends Node3D
 ##   zone_radius(), field_radius(), board_extent()
 ## 알림: 다 지으면 Bus.built(zone_id). Bus.land 를 받아 칸을 다시 그림.
 
-const DAY_LEN := 420.0  # 웹 판 config.js dayLen (초)
+
 ## 품질 단계마다 칸 반지름을 몇 조각으로 나누나(땅 그물의 촘촘함)
 const SUB := {"phone_low": 3, "phone_mid": 4, "pc_low": 4, "pc_mid": 5, "pc_high": 6}
 
@@ -52,7 +52,7 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	if follow_clock and Game.state.has("clock"):
-		var t := fmod(float(Game.state["clock"]) / DAY_LEN, 1.0)
+		var t := fmod(float(Game.state["clock"]) / Cfg.num("dayLen"), 1.0)
 		if absf(t - time_of_day) > 0.0005:
 			set_time(t)
 
@@ -68,8 +68,9 @@ func _setup_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	# 그늘의 보랏빛은 바닥 빛(한 빛깔)으로 냄. 하늘 비침은 쓰지 않음(무광이라 필요 없고, 밤에 낮 하늘이 비치는 일도 없음)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# 그늘의 보랏빛은 바닥 빛으로 냄. 바닥 빛은 sky.gdshader 의 빛 셈용 하늘(위 밝고 아래 어두운 보랏빛)에서 받아, 그늘에서도 덩이의 꼴이 읽힘. 하늘 비침은 쓰지 않음(무광이라 필요 없고, 밤에 낮 하늘이 비치는 일도 없음)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	# 해가 낮아 땅에 닿는 빛이 적으므로 해를 세게 하고 필믹으로 밝은 곳을 눌러 담음. 필믹이 빼는 빛깔은 채도로 조금 돌려줌
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -104,7 +105,11 @@ func set_time(t: float) -> void:
 	sun.transform = Transform3D(Basis.looking_at(-sd, Vector3.UP if absf(sd.y) < 0.99 else Vector3.FORWARD), Vector3.ZERO)
 	sun.light_color = k["sun"]
 	sun.light_energy = k["sun_energy"]
-	env.ambient_light_color = k["amb"]
+	var amb: Color = k["amb"]
+	env.ambient_light_color = amb
+	sky_mat.set_shader_parameter("amb_top", amb.lerp(k["top"], 0.2) * 1.12)
+	sky_mat.set_shader_parameter("amb_side", amb * 0.88)
+	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("b08a5c"), 0.3) * 0.5)
 	env.ambient_light_energy = k["ae"]
 	env.tonemap_exposure = k["ex"]
 	var fog: Color = k["fog"]
@@ -131,11 +136,23 @@ func set_time(t: float) -> void:
 
 # ---------------------------------------------------------------- 짓기
 
+## 구역과 칸의 내용(G1). Game 이 만든 것을 씀. 없으면(땅만 띄운 시험) 새로 만듦
+func content() -> Content:
+	if Game.content == null:
+		if _own_content == null:
+			_own_content = Content.new()
+		return _own_content
+	return Game.content
+
+
+var _own_content: Content = null
+
+
 func _tiles_from_state() -> Array:
 	var z: Dictionary = Game.state.get("z", {}).get(zone_id, {}) if Game.state.has("z") else {}
 	var tiles: Dictionary = z.get("tiles", {})
 	if tiles.is_empty():
-		tiles = WorldContentStub.start_tiles(zone_id)
+		tiles = TileLooks.start_tiles(content(), zone_id)
 	var items: Dictionary = z.get("items", {})
 	return [tiles, items]
 
@@ -151,7 +168,7 @@ func build(zid: String) -> void:
 	terrain.name = "Terrain"
 	add_child(terrain)
 	var ti := _tiles_from_state()
-	terrain.build(zid, ti[0], ti[1], int(SUB.get(tier, 5)))
+	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)))
 	scatter = Scatter.new()
 	scatter.name = "Scatter"
 	add_child(scatter)

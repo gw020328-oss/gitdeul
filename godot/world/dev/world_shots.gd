@@ -111,7 +111,7 @@ func _place(v: String) -> void:
 		dir = Vector2(cos(a), sin(a))
 	var x := cos(a) * r * U
 	var z := sin(a) * r * U
-	var y := maxf(terr.height_at(x, z), Terrain.WL * U) + 0.5 * U
+	var y := maxf(terr.height_at(x, z), terr.wl * U) + 0.5 * U
 	cam.position = Vector3(x, y, z)
 	var fwd := Vector3(dir.x * cos(pitch), sin(pitch), dir.y * cos(pitch))
 	cam.look_at(cam.position + fwd)
