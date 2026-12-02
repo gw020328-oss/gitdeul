@@ -93,15 +93,17 @@ python3 godot/tools/shots/run.py --set=field --out=/절대/자리/폴더
 
 ```text
 Main (Node)                main.tscn
-  World (Node3D)           world/world.tscn   땅, 하늘, 해. 지금은 G0의 임시 판과 말뚝
+  World (Node3D)           world/world.tscn   땅, 물, 하늘, 해, 물건(G2)
+  Actors (Node3D)          actors/actors.tscn 이웃(G6). Bus를 받아 저절로 서고 움직임
   Modes (Node)
     Tend (Node3D)          modes/tend/tend.tscn   카메라 하나
     Walk (Node3D)          modes/walk/walk.tscn   카메라 하나
-  Room (Node3D, 숨김)      room/room.tscn
-  UI (CanvasLayer)         ui/ui.tscn
+  Room (Node3D, 숨김)      room/room.tscn     아직 빈 자리(G13)
+  UI (CanvasLayer)         ui/ui.tscn         화면 틀(G7)
 ```
 
 - 큰 장면은 작은 장면을 놓기만 함. 세션은 자기 자리 장면 안만 고침
+- 큰 장면을 통째로 띄워 보는 시험은 `tests/test_project_main.gd`(자리가 다 있음, 새 판의 낮에 이웃이 Actors 아래에 섬, 걷는 화면이 그 이웃을 봄)
 - 화면 오가기: `Game.set_mode(Game.MODE_WALK)` 한 줄. `Bus.mode`를 받아 Tend와 Walk 가운데 하나만 켜지고 카메라를 가짐(`modes/README.md`)
 - 자동 로드는 `Bus`(알림 목록)와 `Game`(지금 판, 설정, 화면, 입력 갈래) 둘뿐. 더 늘리지 않음. 규칙 클래스는 자동 로드 없이 직접 만들어 씀
 
@@ -275,5 +277,4 @@ func test_칸_바꾸기() -> bool:
 ## G0이 해 둔 것과 남긴 것
 
 - 렌더러 시험: `tools/renderer_check/renderer_check.gd`(`--tier=pc_high`처럼 품질 단계를 줌). 다시 돌리는 법은 파일 머리말. G8의 `bench.gd`가 서면 지워도 됨. 이 스크립트처럼 `--script`로 도는 도구도 자동 로드 Game이 `_ready`에서 품질 단계를 창에 쓰므로, 창의 값은 한 장면 기다린 뒤에 정함
-- `world.tscn`의 판과 말뚝, `ui.tscn`의 글 두 줄은 임시 자리임. 주인 세션이 바꾸거나 지움
 - 시험용 glb 셋(`tests/fixtures/glb/`)은 저장소의 `game/demo_models/props/field/`(main 136bb3b)에서 복사한 것. 물건 전체를 `assets/props/`로 들이는 것은 G2의 일

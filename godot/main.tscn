@@ -5,10 +5,13 @@
 [ext_resource type="PackedScene" path="res://modes/walk/walk.tscn" id="3_walk"]
 [ext_resource type="PackedScene" path="res://room/room.tscn" id="4_room"]
 [ext_resource type="PackedScene" path="res://ui/ui.tscn" id="5_ui"]
+[ext_resource type="PackedScene" path="res://actors/actors.tscn" id="6_actors"]
 
 [node name="Main" type="Node"]
 
 [node name="World" parent="." instance=ExtResource("1_world")]
+
+[node name="Actors" parent="." instance=ExtResource("6_actors")]
 
 [node name="Modes" type="Node" parent="."]
 
