@@ -33,6 +33,11 @@ var intro: UiIntro
 var dex: UiDex
 var settings: UiSettings
 var year_end: UiYearEnd
+var credits: UiCredits
+var ending: UiEnding
+var name_spot: UiNameSpot
+## 창이 열려 있을 때 뒤에 띄울 창(겹쳐 띄우지 않음, 웹 판 UI.modal 의 queue)
+var _queue: Array = []
 var fade: ColorRect
 
 ## 시험이 개발용 띠 잠재우기를 확인할 때만 켬
@@ -123,6 +128,7 @@ func relayout() -> void:
 	screens["settings"] = func(): settings.open()
 	screens["year_end"] = func(): year_end.show_summary(Game.sim.year_summary())
 	screens["intro"] = func(): intro.show_intro()
+	screens["credits"] = func(): credits.open()
 	for c in root.get_children():
 		root.remove_child(c)
 		c.queue_free()
@@ -173,10 +179,24 @@ func relayout() -> void:
 	year_end.name = "YearEnd"
 	root.add_child(year_end)
 	year_end.setup(self, m, mg)
+	credits = UiCredits.new()
+	credits.name = "Credits"
+	root.add_child(credits)
+	credits.setup(self, m, mg)
+	ending = UiEnding.new()
+	ending.name = "Ending"
+	root.add_child(ending)
+	ending.setup(self, m, mg)
+	name_spot = UiNameSpot.new()
+	name_spot.name = "NameSpot"
+	root.add_child(name_spot)
+	name_spot.setup(self, m, mg)
 	intro = UiIntro.new()
 	intro.name = "Intro"
 	root.add_child(intro)
 	intro.setup(self, m, mg)
+	for sh in [dex, settings, year_end, credits, ending, name_spot, intro]:
+		(sh as UiSheet).closed.connect(_next_queued)
 
 	fade = ColorRect.new()
 	fade.name = "Fade"
@@ -234,6 +254,16 @@ func refresh() -> void:
 
 func _started() -> bool:
 	return Game.sim != null and Num.truthy(Game.state.get("started")) and Game.state.get("today") != null
+
+
+## 화면에 보이는 구역. 첫 판 설정(G1의 data/release.json 의 zones)이 있으면 그것, 없으면 겨울 들녘만.
+## 규칙이 다음 구역을 열어도(구역 열림 스위치가 서기 전) 화면은 이 구역들만 말함
+static func release_zones() -> Array:
+	if FileAccess.file_exists("res://data/release.json"):
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/release.json"))
+		if d is Dictionary and d.get("zones") is Array and (d.zones as Array).size() > 0:
+			return d.zones
+	return ["field"]
 
 
 func is_phone() -> bool:
@@ -421,6 +451,29 @@ func _on_record(o: Dictionary) -> void:
 		sub += " " + str(Game.content.words.TIER_LINE[sp.tier]) + "."
 	if toasts:
 		toasts.push(sp.name + "의 " + str(Game.content.words.STG[k]) + "을 도감에 적었어요", sub, 8000, "rec", k)
+	# 깃든 자리에 이름 짓기, 구역 완성의 맺음. 다른 구역이 열리는 알림은 첫 판에 띄우지 않음(G15)
+	if o.get("name") is Dictionary:
+		queue_sheet(func(): name_spot.ask(o))
+	for ev in o.get("events", []):
+		if ev is Dictionary and ev.has("done"):
+			var zid: String = str(ev.done)
+			queue_sheet(func(): ending.show_done(zid))
+			Bus.objects.emit()
+
+
+## 창을 띄움. 다른 창이 열려 있으면 그 창이 닫힌 뒤에
+func queue_sheet(fn: Callable) -> void:
+	if modal_open():
+		_queue.append(fn)
+	else:
+		fn.call()
+
+
+func _next_queued() -> void:
+	if _queue.is_empty() or modal_open():
+		return
+	var fn: Callable = _queue.pop_front()
+	fn.call_deferred()
 
 
 func name_list(ids: Array, mx: int) -> String:

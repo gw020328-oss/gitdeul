@@ -19,6 +19,10 @@ var btn_row: HBoxContainer
 var wide := false
 ## 닫기 단추와 Esc 로 닫을 수 있는가
 var closable := true
+## 내용만큼의 작은 창(시작 화면, 한 해의 끝). 뒤의 들녘이 보이게 흐림도 옅게. compact_side 가 "left"면 왼쪽에 붙임
+var compact := false
+var compact_side := "center"
+var compact_w := 0.46
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -131,6 +135,9 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _place() -> void:
 	var vp := get_viewport_rect().size
+	if compact:
+		_place_compact.call_deferred(vp)
+		return
 	if ui.is_phone():
 		sheet.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		sheet.offset_left = _mg.position.x
@@ -148,3 +155,38 @@ func _place() -> void:
 	sheet.offset_right = (vp.x + w) * 0.5
 	sheet.offset_top = (vp.y - h) * 0.5
 	sheet.offset_bottom = (vp.y + h) * 0.5
+
+
+## 작은 창: 너비를 먼저 주고 한 장면 뒤(줄바꿈 글의 높이가 정해진 뒤) 높이를 내용에 맞춤
+func _place_compact(vp: Vector2) -> void:
+	if not is_inside_tree() or sheet == null:
+		return
+	var scrim: ColorRect = get_node_or_null("Scrim")
+	if scrim != null:
+		scrim.color = Color(NotebookTheme.C.scrim, 0.16)
+	var avail_w := vp.x - _mg.position.x - _mg.size.x
+	var w := minf(avail_w, vp.x * compact_w)
+	if ui.is_phone():
+		w = minf(avail_w, vp.x * (compact_w + 0.08))
+	sheet.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	sheet.offset_left = 0
+	sheet.offset_top = 0
+	sheet.offset_right = w
+	sheet.offset_bottom = vp.y * 0.5
+	scroll.custom_minimum_size.y = 0
+	await get_tree().process_frame
+	if not is_instance_valid(body) or not is_inside_tree():
+		return
+	var avail_h := vp.y - _mg.position.y - _mg.size.y
+	var chrome := sheet.get_combined_minimum_size().y
+	var want := body.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = minf(want, maxf(0.0, avail_h - chrome))
+	var h := minf(avail_h, chrome + scroll.custom_minimum_size.y)
+	var x := (vp.x - w) * 0.5
+	if compact_side == "left":
+		x = _mg.position.x
+	var y := (vp.y - h) * 0.5
+	sheet.offset_left = x
+	sheet.offset_right = x + w
+	sheet.offset_top = y
+	sheet.offset_bottom = y + h
