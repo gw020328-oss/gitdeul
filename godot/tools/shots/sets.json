@@ -1,24 +1,33 @@
 {
 	"_안내": "장면 하나가 scenes 안의 줄 하나임. 자기 장면을 더하려면 줄 하나만 더함(godot/tools/README.md). 이름(열쇠)은 영어 소문자와 밑줄. 열쇠 순서가 찍는 차례임.",
+	"_묶음": "field는 정한 카메라 자리(G2의 world_shots.gd와 같은 자리)에서 겨울 들녘을 찍음. 카메라가 고정이라 땅과 빛이 바뀐 것만 견줄 때 씀. mode는 가꾸는 화면(G3)과 걷는 화면(G4)이 가진 카메라 그대로 찍음. 그 화면을 고칠 때 씀.",
 	"sizes": {
 		"pc": [1920, 1080],
 		"phone": [1200, 540]
 	},
 	"times": {
 		"dawn": 0.06,
-		"day": 0.40,
+		"day": 0.36,
 		"dusk": 0.71,
 		"night": 0.90
 	},
 	"scenes": {
-		"blank_tend_day": {"set": "blank", "setup": "empty", "mode": "tend", "time": "day", "tier": "pc_mid", "size": "pc"},
-		"blank_tend_dusk": {"set": "blank", "setup": "empty", "mode": "tend", "time": "dusk", "tier": "pc_mid", "size": "pc"},
-		"blank_tend_night": {"set": "blank", "setup": "empty", "mode": "tend", "time": "night", "tier": "pc_mid", "size": "pc"},
-		"blank_walk_day": {"set": "blank", "setup": "empty", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "camera": {"from": [2.5, 1.6, 12.5], "at": [-1, 0.9, -2], "fov": 60}},
-		"blank_tend_pc_high": {"set": "blank", "setup": "empty", "mode": "tend", "time": "day", "tier": "pc_high", "size": "pc"},
-		"blank_tend_phone_mid": {"set": "blank", "setup": "empty", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone"},
-		"blank_tend_phone_low": {"set": "blank", "setup": "empty", "mode": "tend", "time": "day", "tier": "phone_low", "size": "phone"},
-		"props_tend_day": {"set": "props", "setup": "props", "mode": "tend", "time": "day", "tier": "pc_mid", "size": "pc", "camera": {"from": [0, 9, 11], "at": [0, 0.8, 0], "fov": 40}},
-		"props_walk_dusk": {"set": "props", "setup": "props", "mode": "walk", "time": "dusk", "tier": "pc_mid", "size": "pc", "camera": {"from": [3, 1.6, 9], "at": [0, 1.0, 0], "fov": 60}}
+		"field_tend_dawn": {"set": "field", "setup": "empty", "mode": "tend", "time": "dawn", "tier": "pc_mid", "size": "pc", "camera": {"from": [22.629, 21.653, 28.156], "at": [0, -2.025, 0], "fov": 29}},
+		"field_tend_day": {"set": "field", "setup": "empty", "mode": "tend", "time": "day", "tier": "pc_mid", "size": "pc", "camera": {"from": [22.629, 21.653, 28.156], "at": [0, -2.025, 0], "fov": 29}},
+		"field_tend_dusk": {"set": "field", "setup": "empty", "mode": "tend", "time": "dusk", "tier": "pc_mid", "size": "pc", "camera": {"from": [22.629, 21.653, 28.156], "at": [0, -2.025, 0], "fov": 29}},
+		"field_tend_night": {"set": "field", "setup": "empty", "mode": "tend", "time": "night", "tier": "pc_mid", "size": "pc", "camera": {"from": [22.629, 21.653, 28.156], "at": [0, -2.025, 0], "fov": 29}},
+		"field_walk_day": {"set": "field", "setup": "empty", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "camera": {"from": [19.264, 1.647, -13.179], "at": [11.052, 0.648, -7.561], "fov": 52}},
+		"field_walk_dusk": {"set": "field", "setup": "empty", "mode": "walk", "time": "dusk", "tier": "pc_mid", "size": "pc", "camera": {"from": [19.264, 1.647, -13.179], "at": [11.052, 0.648, -7.561], "fov": 52}},
+		"field_edge_day": {"set": "field", "setup": "empty", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "camera": {"from": [7.15, 1.485, -4.892], "at": [15.4, 1.185, -10.535], "fov": 52}},
+		"field_tend_pc_high": {"set": "field", "setup": "empty", "mode": "tend", "time": "day", "tier": "pc_high", "size": "pc", "camera": {"from": [22.629, 21.653, 28.156], "at": [0, -2.025, 0], "fov": 29}},
+		"field_walk_pc_high": {"set": "field", "setup": "empty", "mode": "walk", "time": "day", "tier": "pc_high", "size": "pc", "camera": {"from": [19.264, 1.647, -13.179], "at": [11.052, 0.648, -7.561], "fov": 52}},
+		"field_tend_phone_mid": {"set": "field", "setup": "empty", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone", "camera": {"from": [22.629, 21.653, 28.156], "at": [0, -2.025, 0], "fov": 29}},
+		"field_walk_phone_mid": {"set": "field", "setup": "empty", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "camera": {"from": [19.264, 1.647, -13.179], "at": [11.052, 0.648, -7.561], "fov": 52}},
+		"field_tend_phone_low": {"set": "field", "setup": "empty", "mode": "tend", "time": "day", "tier": "phone_low", "size": "phone", "camera": {"from": [22.629, 21.653, 28.156], "at": [0, -2.025, 0], "fov": 29}},
+		"field_walk_phone_low": {"set": "field", "setup": "empty", "mode": "walk", "time": "day", "tier": "phone_low", "size": "phone", "camera": {"from": [19.264, 1.647, -13.179], "at": [11.052, 0.648, -7.561], "fov": 52}},
+		"mode_tend_day": {"set": "mode", "setup": "empty", "mode": "tend", "time": "day", "tier": "pc_mid", "size": "pc"},
+		"mode_walk_day": {"set": "mode", "setup": "empty", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc"},
+		"mode_tend_phone_mid": {"set": "mode", "setup": "empty", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone"},
+		"mode_walk_phone_mid": {"set": "mode", "setup": "empty", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone"}
 	}
 }

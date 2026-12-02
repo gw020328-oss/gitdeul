@@ -6,26 +6,35 @@ extends RefCounted
 ## 장면을 차리는 차례(build): 기기 설정(품질 단계) -> 창 크기 -> 메인 장면 -> 화면(tend, walk) -> 구역 -> 때
 ##   -> 장면 차림(setup) -> 화면 창(UI) -> 카메라 자리 -> 몇 장면 기다림
 ## 다른 세션이 붙이는 자리(붙인 것이 없으면 건너뛰고 notes에 적음):
-##   World.set_zone(zone_id: String)      구역 바꾸기(G2, G12, G14)
-##   World.set_clock(frac: float)         하루의 때(0~1, 웹 판 config.js의 phases와 같은 뜻)를 해와 하늘에 씀(G2)
+##   World.set_time(t: float)             하루의 때(0~1, 웹 판 clock / dayLen)를 해와 하늘에 씀(G2가 이미 둠). 도구가 follow_clock을 꺼서 Game.state의 시계가 덮지 못하게 함
+##   World.set_zone(zone_id: String)      구역 바꾸기. 없으면 World.build(zone_id)로 다시 지음(G2의 build). 지금 구역과 같으면 건드리지 않음
 ##   UI.show_screen(screen_id: String)    창 하나 띄우기(G7, G10, G11)
 ##   장면 차림 스크립트: sets.json의 "setup": "res://어디/shots.gd"가 가리키는 스크립트의
 ##        func shot_setup(main: Node, scene: Dictionary) -> void   (await 해도 됨)
-##   기본 장면 차림 둘: "empty"(메인 장면 그대로), "props"(G0의 시험 물건 셋을 판 위에 놓음)
+##   기본 장면 차림 하나: "empty"(메인 장면 그대로. 지금은 G2의 겨울 들녘)
 ## 장면 차림 스크립트는 메인 장면 안만 고치고, 끝난 뒤 지우는 것은 kit이 메인 장면째로 함.
+
+## 창이 사용자 눈에 안 뜨는 길(run_window.py가 `open -g -j`로 숨겨서 띄움)에서는 고도가 그리기를 하지 않음(가려진 창은 그리지 않는 것이 고도 macOS 판의 버릇).
+## 그래서 --hidden이 오면 장면마다 RenderingServer.force_draw(false)를 직접 불러 그림. 창에 내보내지 않고 뷰포트만 그림. 같은 장면이면 보이는 창으로 찍은 것과 화소까지 같음(G8이 확인)
+static var force_draw := false
 
 const CATALOG := "res://tools/shots/sets.json"
 const TEMP_SETTINGS := "user://shot_settings.cfg"
 const MODES := ["tend", "walk"]
-const SETUP_BUILTIN := ["empty", "props"]
+const SETUP_BUILTIN := ["empty"]
 const SCENE_KEYS := ["set", "setup", "mode", "time", "tier", "size", "zone", "screen", "camera", "frames", "args"]
 const DEFAULT_FRAMES := 90
-const PROPS_DIR := "res://tests/fixtures/glb/"
-const FALLBACK_SUN := {
-	"dawn": {"color": Color("ffcfa0"), "energy": 0.9, "pitch": -14.0, "sky": Color("e8c9b8"), "ambient": Color("8a7a96")},
-	"dusk": {"color": Color("ff9a5a"), "energy": 1.0, "pitch": -9.0, "sky": Color("e6a07e"), "ambient": Color("7a5f86")},
-	"night": {"color": Color("8fa4d8"), "energy": 0.25, "pitch": -50.0, "sky": Color("1e2440"), "ambient": Color("3a4270")},
-}
+
+
+## 끝내기. 마지막 줄에 `EXIT_CODE=n`을 찍고 끝냄. `open`으로 띄운 앱은 종료 코드를 돌려주지 못해서 run_window.py가 이 줄을 읽음
+static func finish(tree: SceneTree, code: int) -> void:
+	print("EXIT_CODE=%d" % code)
+	tree.quit(code)
+
+
+## 그리는 길을 고름. --hidden이면 force_draw(위)
+static func setup_run(args: Dictionary) -> void:
+	force_draw = args.has("hidden")
 
 
 ## 명령줄의 `--이름=값`을 사전으로. 값이 없는 `--이름`은 "true"
@@ -214,25 +223,27 @@ static func build(tree: SceneTree, cat: Dictionary, scene: Dictionary) -> Dictio
 	tree.root.add_child(main)
 	await tree.process_frame
 	var game: Node = tree.root.get_node("Game")
+	var prev_mode: String = game.mode
 	game.set_mode(scene["mode"])
 	var world: Node = main.get_node_or_null("World")
+	if world != null and "follow_clock" in world:
+		world.set("follow_clock", false)
 	if scene.has("zone"):
 		if world != null and world.has_method("set_zone"):
 			world.call("set_zone", scene["zone"])
+		elif world != null and world.has_method("build") and "zone_id" in world:
+			if world.get("zone_id") != scene["zone"]:
+				world.set("zone_id", scene["zone"])
+				world.call("build", scene["zone"])
 		else:
-			notes.append("구역 %s: World.set_zone이 없어 건너뜀" % scene["zone"])
+			notes.append("구역 %s: World.set_zone도 build도 없어 건너뜀" % scene["zone"])
 	if scene.has("time"):
-		var frac: float = float(cat["times"][scene["time"]])
-		if world != null and world.has_method("set_clock"):
-			world.call("set_clock", frac)
+		if world != null and world.has_method("set_time"):
+			world.call("set_time", float(cat["times"][scene["time"]]))
 		else:
-			if scene["time"] != "day":
-				notes.append("때 %s: World.set_clock이 없어 기본 해 빛으로 흉내 냄" % scene["time"])
-			_fallback_clock(world, str(scene["time"]))
+			notes.append("때 %s: World.set_time이 없어 건너뜀" % scene["time"])
 	var su: String = scene["setup"]
-	if su == "props":
-		_setup_props(main)
-	elif su.begins_with("res://"):
+	if su.begins_with("res://"):
 		var scr := load(su) as GDScript
 		var inst: Object = scr.new() if scr != null and scr.can_instantiate() else null
 		if inst == null or not inst.has_method("shot_setup"):
@@ -259,7 +270,9 @@ static func build(tree: SceneTree, cat: Dictionary, scene: Dictionary) -> Dictio
 	var frames: int = int(scene.get("frames", DEFAULT_FRAMES))
 	for i in frames:
 		await tree.process_frame
-	return {"main": main, "cam": cam, "notes": notes, "frames": frames}
+		if force_draw:
+			RenderingServer.force_draw(false)
+	return {"main": main, "cam": cam, "notes": notes, "frames": frames, "prev_mode": prev_mode}
 
 
 ## 차린 것을 치우고 설정을 되돌림
@@ -268,11 +281,17 @@ static func release(tree: SceneTree, built: Dictionary) -> void:
 		(built["cam"] as Node).free()
 	if built.get("main") != null:
 		(built["main"] as Node).free()
+	if built.has("prev_mode"):
+		tree.root.get_node("Game").set_mode(built["prev_mode"])
 
 
 ## 지금 창의 그림을 그리고 한 장 가져옴(창 그림 그대로의 화소)
 static func capture(tree: SceneTree) -> Image:
-	await RenderingServer.frame_post_draw
+	if force_draw:
+		for i in 2:
+			RenderingServer.force_draw(false)
+	else:
+		await RenderingServer.frame_post_draw
 	return tree.root.get_texture().get_image()
 
 
@@ -283,41 +302,3 @@ static func render_info() -> Dictionary:
 		"renderer": RenderingServer.get_current_rendering_method(),
 		"device": RenderingServer.get_video_adapter_name(),
 	}
-
-
-## 때에 맞는 기본 해 빛(World에 set_clock이 없을 때만). day는 건드리지 않음
-static func _fallback_clock(world: Node, time_name: String) -> void:
-	if world == null or not FALLBACK_SUN.has(time_name):
-		return
-	var p: Dictionary = FALLBACK_SUN[time_name]
-	for n in world.find_children("*", "DirectionalLight3D", true, false):
-		var sun := n as DirectionalLight3D
-		sun.light_color = p["color"]
-		sun.light_energy = p["energy"]
-		sun.basis = Basis.looking_at(Vector3(0.55, sin(deg_to_rad(p["pitch"])), -0.7).normalized(), Vector3.UP)
-		break
-	for n in world.find_children("*", "WorldEnvironment", true, false):
-		var we := n as WorldEnvironment
-		if we.environment != null:
-			# 장면 자원은 한 프로세스 안에서 나뉘어 쓰이므로 복사해서 고침
-			var env := we.environment.duplicate() as Environment
-			env.background_color = p["sky"]
-			env.ambient_light_color = p["ambient"]
-			we.environment = env
-		break
-
-
-## G0의 시험 물건 셋(관목, 농가 집, 풀)을 판 위에 놓음. 땅과 물건이 들어오기 전의 임시 장면
-static func _setup_props(main: Node) -> void:
-	var holder := Node3D.new()
-	holder.name = "ShotProps"
-	var spots := {"bush": Vector3(-3.0, 0.4, 2.0), "farm_hut": Vector3(2.5, 0.4, -2.0), "grass_tuft": Vector3(-0.5, 0.4, 3.5)}
-	for name in spots:
-		var scn := load(PROPS_DIR + name + ".glb") as PackedScene
-		if scn == null:
-			continue
-		var n: Node3D = scn.instantiate()
-		n.position = spots[name]
-		holder.add_child(n)
-	var w: Node = main.get_node_or_null("World")
-	(w if w != null else main).add_child(holder)

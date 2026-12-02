@@ -1,0 +1,65 @@
+extends TestCase
+## tools/run_window.py의 종료 코드 읽기와 시간 넘김을, 고도 대신 가짜 실행 파일로 봄. 창을 띄우지 않음(--visible 길).
+## python3가 없으면 건너뜀(출력에 알림).
+
+const DIR := "user://test_tools_window"
+
+
+func _py() -> String:
+	var out := []
+	return "python3" if OS.execute("python3", ["-c", "pass"], out, true) == 0 else ""
+
+
+func _fake(name: String, body: String) -> String:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var path := ProjectSettings.globalize_path(DIR.path_join(name))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("#!/bin/sh\n" + body + "\n")
+	f.close()
+	OS.execute("chmod", ["+x", path], [], true)
+	return path
+
+
+func _run(py: String, fake: String, extra: Array) -> Dictionary:
+	OS.set_environment("GODOT", fake)
+	var out := []
+	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
+	var code := OS.execute(py, ["-B", script, "--visible"] + extra + ["--", "--path", "x"], out, true)
+	return {"code": code, "text": "".join(out)}
+
+
+func _rm() -> void:
+	for f in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR.path_join(f))
+	DirAccess.remove_absolute(DIR)
+
+
+func test_종료_표시를_읽음() -> bool:
+	var py := _py()
+	if py == "":
+		print("  건너뜀: python3가 없음")
+		return true
+	var r := _run(py, _fake("ok.sh", 'echo "hello $@"; echo EXIT_CODE=0'), [])
+	eq(r["code"], 0, "표시가 0이면 0")
+	ok(r["text"].contains("hello --path"), "출력을 그대로 냄")
+	r = _run(py, _fake("two.sh", 'echo EXIT_CODE=2'), [])
+	eq(r["code"], 2, "표시가 2면 2")
+	r = _run(py, _fake("late.sh", 'echo EXIT_CODE=1; echo EXIT_CODE=0'), [])
+	eq(r["code"], 0, "마지막 표시를 따름")
+	_rm()
+	OS.unset_environment("GODOT")
+	return true
+
+
+func test_시간_넘김은_124() -> bool:
+	var py := _py()
+	if py == "":
+		return true
+	var t0 := Time.get_ticks_msec()
+	var r := _run(py, _fake("hang.sh", "sleep 20"), ["--timeout=1"])
+	eq(r["code"], 124, "시간이 넘으면 124")
+	ok(Time.get_ticks_msec() - t0 < 10000, "20초를 기다리지 않고 죽임")
+	ok(r["text"].contains("시간 넘김"), "알림")
+	_rm()
+	OS.unset_environment("GODOT")
+	return true
