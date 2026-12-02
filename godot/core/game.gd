@@ -24,6 +24,8 @@ const MIN_WINDOW := Vector2i(1280, 720)
 signal explain_ready(zone_id: String, species_id: String, text: String)
 ## 설명 셈이 한 장면보다 길어 따로 돌리기 시작함. 답이 올 때까지 패널에 "살펴보는 중"을 보임
 signal explain_busy(zone_id: String, species_id: String)
+## 구역 완성(그 구역의 어려운 발길이 모두 깃듦). 첫 판에서는 이 판의 맺음(솟대, 맺는 글, 계속 놀기). 나중에 Bus로 옮길 자리
+signal zone_completed(zone_id: String)
 
 ## 지금 판의 상태(웹 판 GD.S). 저장되는 JSON과 같은 꼴. store.S와 같은 것(새 판을 만들면 바뀌므로 늘 Game.state로 읽음)
 var state: Dictionary:
@@ -41,6 +43,8 @@ var rules: Rules = null
 var cfg: Dictionary = {}
 ## 저장 파일에서 이어 할 판을 읽었는가
 var loaded_save := false
+## 이번에 내는 판의 설정(data/release.json. 첫 판은 겨울 들녘 한 구역). core/release.gd
+var release: Release = null
 ## 따로 도는 설명 셈: 열쇠 "구역|종" -> 일 번호
 var _explain_jobs := {}
 ## 기기 설정(조작, 그래픽, 배치). 게임 판과 따로 저장됨
@@ -145,6 +149,9 @@ func _boot_rules() -> void:
 	store = Store.new(content)
 	rules = Rules.new(content, store, FieldModel.shared())
 	sim = Sim.new(content, store, rules)
+	release = Release.load_file()
+	sim.release = release
+	sim.zone_done.connect(func(z): zone_completed.emit(z))
 	sim.land.connect(func(z, keys, all): Bus.land.emit(z, keys, all))
 	sim.objects.connect(func(): Bus.objects.emit())
 	sim.actors.connect(func(): Bus.actors.emit())
@@ -160,6 +167,7 @@ func _boot_rules() -> void:
 	if _is_tool_run():
 		store.disabled = true
 	loaded_save = store.load()
+	_fit_release()
 
 
 func _is_tool_run() -> bool:
@@ -241,3 +249,53 @@ func _poll_explain() -> void:
 ## 따로 도는 설명 셈이 남아 있는가
 func explain_pending() -> bool:
 	return not _explain_jobs.is_empty()
+
+
+# ---------- 이번 판에 보이는 것 (G15, data/release.json) ----------
+
+## 이 판에 없는 구역이 저장에서 열려 있으면 닫음(웹 판에서 내보낸 저장 등). 상태의 꼴은 그대로
+func _fit_release() -> void:
+	if not release.on:
+		return
+	for zid in state.z:
+		if not release.has_zone(zid):
+			state.z[zid].open = false
+	if not release.has_zone(state.zone) and release.zones.size() > 0:
+		state.zone = release.zones[0]
+
+# 화면은 구역과 이웃의 목록을 Game.content.zones나 allsp에서 바로 읽지 않고 아래를 씀.
+# 첫 판에서는 들녘 하나와 그 일곱 종만 나옴(다른 구역의 이름, 잠긴 칸, "준비 중"이 어디에도 보이지 않게)
+
+## 이 판에 든 구역(자료가 있는 것만). 첫 판은 [들녘]
+func visible_zones() -> Array:
+	return content.zones.filter(func(z): return z.ready and release.has_zone(z.id))
+
+
+## 이 판에 든 이웃(구역 차례, 구역 안은 어려운 발길부터). 첫 판은 들녘 일곱 종
+func visible_species() -> Array:
+	var out := []
+	for z in visible_zones():
+		for sp in z.species:
+			if not sp.stub:
+				out.append(sp)
+	return out
+
+
+## 지도 창을 두는가(첫 판은 없음)
+func has_map() -> bool:
+	return release.map and visible_zones().size() > 1
+
+
+## 그 구역이 완성됐는가
+func is_zone_done(zone_id: String) -> bool:
+	return sim.zone_is_done(zone_id)
+
+
+## 맺는 창을 이미 보였는가. 화면이 맺는 창을 닫을 때 ending_seen()을 부름(저장에 남음)
+func ending_shown(zone_id: String) -> bool:
+	return Num.truthy(state.get("flags", {}).get("ending_" + zone_id))
+
+
+func ending_seen(zone_id: String) -> void:
+	state.flags["ending_" + zone_id] = true
+	store.save_now()

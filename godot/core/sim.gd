@@ -22,6 +22,8 @@ signal zone_changed(zone_id: String)
 signal watched_sp(species_id: String)
 signal recorded(info: Dictionary)
 signal traced(info: Dictionary)
+## 구역 완성: 그 구역의 어려운 발길이 모두 깃듦(웹 판 record의 events {done}). 첫 판에서는 이 판의 맺음
+signal zone_done(zone_id: String)
 
 ## 들녘의 이웃이 내려앉는 칸. 앞에 있는 것부터 찾음
 const PLACE := {
@@ -46,6 +48,8 @@ var dev_speed := 1.0
 var clock_max := -1.0
 ## 균형 모의와 금본 비교에서 판마다 다른 운을 주려고 아침의 씨앗 글 뒤에 붙임(웹 판 balance_sim의 hashStr 덮어쓰기)
 var hash_suffix := ""
+## 이번에 내는 판의 설정(구역 열림 스위치). 처음은 모두 열림(웹 판과 같음). Game이 data/release.json을 넣음
+var release: Release = Release.all_open()
 var _last_phase := ""
 
 
@@ -981,6 +985,9 @@ func record(sp_id: String) -> Dictionary:
 				if float(o.order) == float(z.order) + 1:
 					next = o
 					break
+			# 다음 구역이 열리는 길. 이번 판에 든 구역까지만, 스위치가 켜져 있을 때만(첫 판은 꺼짐)
+			if next != null and not (release.unlock_next and release.has_zone(next.id)):
+				next = null
 			if next != null and not (s.z.has(next.id) and Num.truthy(s.z[next.id].open)) and not Num.truthy(s.flags.get("opened_" + next.id)):
 				s.flags["opened_" + next.id] = true
 				if next.ready and s.z.has(next.id):
@@ -994,7 +1001,15 @@ func record(sp_id: String) -> Dictionary:
 				out.events.append({"done": z.id})
 	_save_now()
 	recorded.emit(out)
+	if {"done": sp.zone} in out.events:
+		zone_done.emit(sp.zone)
 	return out
+
+
+## 그 구역이 완성됐는가(어려운 발길이 모두 깃듦)
+func zone_is_done(zone_id: String) -> bool:
+	var Z = S().z.get(zone_id)
+	return Z != null and Num.truthy(Z.get("done"))
 
 
 func name_spot(sp_id: String, name: String) -> String:

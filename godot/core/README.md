@@ -106,6 +106,39 @@ Game.request_explain("field", "swan")
 
 규칙이 보내는 것은 `Game`이 같은 이름의 `Bus` 알림으로 넘김: `Bus.land`, `objects`, `actors`, `phase`, `night_end`, `morning`, `year_end`, `zone`, `watched`, `record`, `trace`. 웹 판 `GD.emit`과 같은 때에 감. 웹 판에서 화면이 보내던 것(`walk_state`, `sit`, `binoc`, `ui`, `toast` 등)은 화면 쪽이 보냄.
 
+## 이번에 내는 판 (첫 판, G15)
+
+첫 판은 겨울 들녘 한 구역만 담음(엔진_옮기기/출시_계획.md). 설정은 `data/release.json` 한 곳이고 `core/release.gd`(`Release`)가 읽음. 구역을 더 열 때는 이 파일의 `zones`에 구역 id를 더함(다음 구역이 깃듦으로 열리게 하려면 `unlockNext`도 참으로). `on`이 거짓이거나 파일이 없으면 "모두 열림"이고 규칙은 웹 판과 같음.
+
+| 열쇠 | 첫 판 | 무엇 |
+|---|---|---|
+| `on` | true | 첫 판 설정을 씀 |
+| `zones` | ["field"] | 이 판에 든 구역 |
+| `unlockNext` | false | 어려운 발길이 깃들면 다음 구역이 열리는 길(이 판에 든 구역까지만) |
+| `map`, `album` | false | 지도 창, 사진첩 창 |
+| `about` | 겨울 들녘의 이웃 일곱 종과 함께하는 보호구역 | 설정의 "이 앱에 대하여" |
+| `ending.title`, `ending.text` | 보호구역이 자리 잡았어요, "" | 맺는 창의 글. 비면 그 줄을 보이지 않음 |
+| `privacyUrl`, `supportUrl` | "" | 개인정보 처리방침과 지원 주소. 아직 정해지지 않음. 비면 화면에 그 줄을 보이지 않음 |
+
+화면 쪽이 부르는 것
+
+```gdscript
+Game.release                    # Release. .on, .zones, .map, .album, .about, .ending_title, .ending_text, .privacy_url, .support_url
+Game.visible_zones()            # 이 판에 든 구역(첫 판은 [들녘]). 구역의 목록은 늘 이것으로
+Game.visible_species()          # 이 판에 든 이웃(첫 판은 들녘 일곱 종: 어려운 발길부터). 도감은 이것으로
+Game.has_map()                  # 지도 창을 둘지(첫 판은 거짓)
+Game.zone_completed.connect(func(zone_id): ...)   # 구역 완성(어려운 발길 셋이 모두 깃듦). 맺는 창(솟대, 맺는 글, 계속 놀기)을 염
+Game.is_zone_done("field")      # 이미 완성됐는가(불러온 판에서 솟대를 세울 때)
+Game.ending_shown("field")      # 맺는 창을 이미 보였는가
+Game.ending_seen("field")       # 맺는 창을 닫을 때 부름(저장에 남아 다시 뜨지 않음)
+```
+
+- `Game.content.zones`, `Game.content.allsp`, `Game.state.z`에는 네 구역과 서른여섯 종이 그대로 있음(상태의 꼴과 저장을 웹 판과 같게 두려고). 화면은 이것을 바로 돌며 보이지 않음
+- 첫 판의 규칙은 다음 구역을 열지 않음. 그래서 `Bus.record`의 `events`에 `{open}`이 오지 않고, 소식, AI 설명, 결산, 도감 기록, 한 해의 끝의 글에 다른 구역이 나오지 않음(`tests/test_core_release.gd`가 규칙의 글 약 4,400줄을 봄)
+- 구역 완성은 `Bus.record`의 `events`에 `{done: "field"}`로도 옴(웹 판과 같음). `Game.zone_completed`는 그 바로 뒤에 감. 완성한 뒤에도 해를 넘기며 계속 놂(규칙은 멈추지 않음)
+- 웹 판에서 내보낸 저장처럼 다른 구역이 열린 판을 읽으면, 첫 판에서는 그 구역을 닫고 읽음
+- 첫 판 설정으로 구역 완성까지 며칠 걸리는지: `godot --headless --no-header --path godot --script res://tools/balance_sim.gd -- 120 --release`
+
 ## 상태의 꼴 (Game.state)
 
 웹 판 `GD.S`와 같음. 저장 파일(`user://save.json`)은 이것을 웹 판 `JSON.stringify`와 바이트까지 같게 쓴 것이고, 웹 판에서 내보낸 저장을 그대로 읽음.
