@@ -31,16 +31,16 @@ def main():
     out = ["# 이웃 모형의 세모 수와 크기", "",
            "tools/bake 가 manifest.json 에서 만든 표임. 손으로 고치지 않음(`godot/tools/bake/bake.sh`).",
            "크기는 미터. 키, 길이(앞뒤), 폭(좌우)은 쉬는 자세에서 잼. 파일 크기는 glb 한 개(무늬 그림과 몸짓 토막 포함).", "",
-           "| 파일 | 갈래 | 만든 길 | 세모 | 파일 KB | 키 | 길이 | 폭 | 몸짓 | 짚을 것 |", "|---|---|---|---:|---:|---:|---:|---:|---|---|"]
+           "| 파일 | 갈래 | 만든 길 | 세모 | 면 묶음 | 뼈 | 파일 KB | 키 | 길이 | 폭 | 몸짓 | 짚을 것 |", "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|"]
     tot_t = tot_b = 0
     for f, e, flag in rows:
         clips = ",".join(c for c in CLIPS if c in e["clips"])
-        out.append("| %s | %s | %s | %d | %.0f | %.2f | %.2f | %.2f | %s | %s |" % (
-            f, KIND.get(e["kind"], e["kind"]), ROLE.get(e["role"], e["role"]), e["tris"], e["bytes"] / 1024, e["height"], e["length"], e["width"], clips, ", ".join(flag)))
+        out.append("| %s | %s | %s | %d | %d | %d | %.0f | %.2f | %.2f | %.2f | %s | %s |" % (
+            f, KIND.get(e["kind"], e["kind"]), ROLE.get(e["role"], e["role"]), e["tris"], e.get("surfaces", 0), e.get("bones", 0), e["bytes"] / 1024, e["height"], e["length"], e["width"], clips, ", ".join(flag)))
         tot_t += e["tris"]
         tot_b += e["bytes"]
     heavy = [(f, e) for f, e, _ in rows if e["tris"] > TRI_LIMIT or e.get("texture_bytes")]
-    out += ["", "합계: 파일 %d개, 세모 %d, %.1f MB(저장소에 들어가는 glb 크기)." % (len(rows), tot_t, tot_b / 1048576), "",
+    out += ["", "한 마리가 쓰는 그리기는 면 묶음 하나에 그림자 갈래 수를 더한 만큼임(모두 면 묶음 1이라 그림자 갈래 하나면 2번). 뼈는 간단한 모형만 있음(마디 하나가 뼈 하나).", "", "합계: 파일 %d개, 세모 %d, %.1f MB(저장소에 들어가는 glb 크기)." % (len(rows), tot_t, tot_b / 1048576), "",
             "## 무거운 것", ""]
     out.append("세모 %d 넘음 또는 무늬 그림이 있는 것:" % TRI_LIMIT)
     out.append("")

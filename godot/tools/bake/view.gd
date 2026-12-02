@@ -19,40 +19,81 @@ var clip := "idle"
 var tsec := 0.4
 var group := ""
 var cols := 10
+var str_water := "0"
+var hidden := false
+var left_label := ""
+var right_label := ""
+var path_a := ""
+var path_b := ""
 
 var cam: Camera3D
 var scene_root: Node3D
 
 
 func _initialize() -> void:
+	var batch := ""
+	var shots: Array = []
+	var one := {}
 	for a in OS.get_cmdline_user_args():
+		if a == "--hidden":
+			hidden = true
+			continue
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		if kv.size() < 2:
 			continue
-		match kv[0]:
-			"out": out = kv[1]
-			"mode": mode = kv[1]
-			"id": id = kv[1]
-			"view": view = kv[1]
-			"clip": clip = kv[1]
-			"t": tsec = float(kv[1])
-			"group": group = kv[1]
-			"cols": cols = int(kv[1])
+		if kv[0] == "batch":
+			batch = kv[1]
+		else:
+			one[kv[0]] = kv[1]
+	if batch != "":
+		shots = JSON.parse_string(FileAccess.get_file_as_string(batch))
+	else:
+		shots = [one]
+	create_timer(300.0).timeout.connect(func(): printerr("시간 넘음"); print("EXIT_CODE=2"); quit(2))
+	var bad := 0
+	for cfg in shots:
+		if not await _shoot(cfg):
+			bad += 1
+	print("EXIT_CODE=%d" % (1 if bad > 0 else 0))
+	quit(1 if bad > 0 else 0)
+
+
+func _shoot(cfg: Dictionary) -> bool:
+	out = str(cfg.get("out", ""))
+	mode = str(cfg.get("mode", "lineup"))
+	id = str(cfg.get("id", "crane"))
+	view = str(cfg.get("view", "close"))
+	clip = str(cfg.get("clip", "idle"))
+	tsec = float(cfg.get("t", 0.4))
+	group = str(cfg.get("group", ""))
+	cols = int(cfg.get("cols", 10))
+	str_water = str(cfg.get("water", "0"))
+	left_label = str(cfg.get("left", "무늬 그림 있음(지금 모습)"))
+	right_label = str(cfg.get("right", "빛깔 덩이"))
+	path_a = str(cfg.get("a", ""))
+	path_b = str(cfg.get("b", ""))
 	if out == "":
-		printerr("--out=<그림.png> 이 필요함")
-		quit(1)
-		return
-	create_timer(60.0).timeout.connect(func(): printerr("시간 넘음"); quit(2))
+		printerr("out 이 필요함")
+		return false
 	_build()
 	await process_frame
-	for i in 8:
-		await process_frame
-	await RenderingServer.frame_post_draw
+	await process_frame
+	if hidden:
+		for i in 3:
+			RenderingServer.force_draw(false)
+	else:
+		for i in 6:
+			await process_frame
+		await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	img.save_png(out)
 	print("찍음 %s %dx%d" % [out, img.get_width(), img.get_height()])
 	scene_root.free()
-	quit(0)
+	var cap := root.get_node_or_null("Cap")
+	if cap:
+		root.remove_child(cap)
+		cap.free()
+	return true
 
 
 func _env(sun_pitch := -38.0, sun_yaw := -50.0) -> void:
@@ -212,10 +253,10 @@ func _lineup() -> void:
 	cam.look_at_from_position(Vector3(0, 30.0 * sin(el), cz + 30.0 * cos(el)), Vector3(0, 0, cz))
 
 func _pair() -> void:
-	var a := "res://assets/animals/%s_meshy_tex.glb" % id
-	var b := "res://assets/animals/%s_meshy_color.glb" % id
+	var a := path_a if path_a != "" else "res://assets/animals/%s_meshy_tex.glb" % id
+	var b := path_b if path_b != "" else "res://assets/animals/%s_meshy_color.glb" % id
 	var M := _manifest()
-	var ea: Dictionary = M["%s_meshy_tex.glb" % id]
+	var ea: Dictionary = M.get(path_a.get_file() if path_a != "" else "%s_meshy_tex.glb" % id, {"height": 1.0})
 	var dist := 3.5
 	var eye_h := 1.0
 	var fov := 50.0
@@ -248,8 +289,8 @@ func _pair() -> void:
 	cam.fov = fov
 	var cpos := Vector3(0, eye_h, dist)
 	cam.look_at_from_position(cpos, tgt)
-	_caption("무늬 그림 있음(지금 모습)", 0.25)
-	_caption("빛깔 덩이", 0.75)
+	_caption(left_label, 0.25)
+	_caption(right_label, 0.75)
 
 
 func _props(cx: float) -> void:
@@ -292,8 +333,20 @@ func _strip() -> void:
 		dur = ap.get_animation(clip).length
 	probe.free()
 	var gap := big * 1.15
+	var water := float(str_water)
 	for i in n:
-		_model("res://assets/animals/" + id, Vector3((i - (n - 1) / 2.0) * gap, 0, 0), 90.0, 1.0, clip, dur * i / n)
+		_model("res://assets/animals/" + id, Vector3((i - (n - 1) / 2.0) * gap, -water, 0), 90.0, 1.0, clip, dur * i / n)
+	if water > 0.0:        # 물 높이(m). 모형을 그만큼 내리고 물 높이에 가는 파란 줄을 그어, 물에 뜬 모습을 봄
+		var wp := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(gap * (n + 1), 0.006, 0.01)
+		wp.mesh = bm
+		var wm := StandardMaterial3D.new()
+		wm.albedo_color = Color(0.25, 0.5, 0.75)
+		wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wp.material_override = wm
+		wp.position = Vector3(0, 0, 1.0)
+		scene_root.add_child(wp)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	var vp := Vector2(DisplayServer.window_get_size())
 	cam.size = maxf(gap * n * vp.y / vp.x, big * 1.4)

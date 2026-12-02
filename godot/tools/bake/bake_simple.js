@@ -16,8 +16,26 @@ const ONLY = arg('only') ? arg('only').split(',') : null;
 const CHROME = arg('chrome') || process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
+/* 웹 판 코드(game/demo_models/simple_models.js)는 고치지 않고, 굽을 때만 아래의 글자 바꿈을 건다. 바꾼 것은 README 의 "웹 판과 달라진 것"에 적음.
+   find 는 파일에 정확히 한 번 나와야 하고, 아니면 굽기가 멈춘다. */
+const PATCHES = [
+  // 기러기 둘: 먹을 때 목이 몸과 같은 높이로 곧게 뻗어 부리가 땅에 닿지 않고, 몸이 말려 보였다(G6). 몸을 조금 낮추고 앞을 숙이고, 목의 둘째 마디를 더 꺾어 부리가 땅의 먹이에 닿게 한다
+  { find: 'feed: { a1: 1.4, a2: 0.4, hd: 1.3, pitch: 0.3 }, alert: { a1: 0.0, a2: -0.2 }', replace: 'feed: { a1: 1.5, a2: 1.1, hd: 1.3, pitch: 0.4, crouch: 0.3 }, alert: { a1: 0.0, a2: -0.2 }' },
+  { find: 'feed: { a1: 1.5, a2: 0.4, hd: 1.3, pitch: 0.3 }, alert: { a1: 0.0, a2: -0.2 }', replace: 'feed: { a1: 1.5, a2: 1.1, hd: 1.3, pitch: 0.4, crouch: 0.3 }, alert: { a1: 0.0, a2: -0.2 }' },
+  // 큰고니(간단한 모형): 먹을 때 목이 앞으로 곧게 뻗어 몸과 겹쳐 흰 덩어리로만 보였다. 목이 앞으로 내려가 물에 부리가 닿게
+  { find: 'feed: { a1: 1.1, a2: 0.7, hd: 1.4, pitch: 0.3, crouch: 0.1 }, alert: { a1: 0.2, a2: -0.4 }', replace: 'feed: { a1: 1.3, a2: 1.9, hd: 1.4, pitch: 0.3, crouch: 0.1 }, alert: { a1: 0.2, a2: -0.4 }' }
+];
+function simpleModelsSource() {
+  let t = fs.readFileSync(path.join(ROOT, 'game', 'demo_models', 'simple_models.js'), 'utf8');
+  for (const p of PATCHES) {
+    const n = t.split(p.find).length - 1;
+    if (n !== 1) throw new Error('글자 바꿈이 맞지 않는다(' + n + '번 나옴): ' + p.find.slice(0, 60));
+    t = t.replace(p.find, () => p.replace);
+  }
+  return t;
+}
 const FILES = {
-  '/simple_models.js': path.join(ROOT, 'game', 'demo_models', 'simple_models.js'),
+  '/simple_models.js': null,
   '/stream_fish.js': path.join(HERE, 'src', 'stream_fish.js'),
   '/bake_page.js': path.join(HERE, 'bake_page.js')
 };
@@ -33,6 +51,7 @@ function serve() {
     const s = http.createServer((q, r) => {
       if (q.url === '/' || q.url.startsWith('/?')) { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return r.end(PAGE); }
       const f = FILES[q.url.split('?')[0]];
+      if (q.url.split('?')[0] === '/simple_models.js') { r.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); return r.end(simpleModelsSource()); }
       if (f) { r.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); return r.end(fs.readFileSync(f)); }
       r.writeHead(404); r.end();
     });
