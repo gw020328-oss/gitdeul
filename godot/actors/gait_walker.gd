@@ -82,6 +82,8 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	a.walking += ((1.0 if moving else 0.0) - a.walking) * minf(1.0, dt * 6.0)
 	if moving:
 		a.ph += dt * (speed / U) * 18.5
+	if a.state == "alert" and a.prev != "alert" and a.prev != "away":
+		a.alerted.emit()
 	a.prev = a.state
 	a.mode = "move" if moving else ("alert" if want_alert > 0.5 else ("feed" if want_feed > 0.0 else "idle"))
 	# 걷는 빠르기에 맞춘 걸음: 두루미와 황새(Meshy)는 0.4 m/s 에서 한 바퀴 2.26초

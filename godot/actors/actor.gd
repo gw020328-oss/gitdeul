@@ -4,6 +4,9 @@ extends Node3D
 ## 움직임은 갈래마다 따로 있는 상태 기계(gait_*.gd)가 정하고, 이 노드는 자리와 몸짓과 모형만 쥠. 자리는 미터.
 ## 걷는 화면(G4)이 읽는 꼴: global_position, sp, move, state, gone, intruder, guest (modes/walk/README.md).
 
+## 경계를 시작했을 때(걷는 새가 알아채고 처음 경계로 들어갈 때). 소리(audio/)가 두루미 울음을 이웃의 자리에서 틀려고 받음
+signal alerted
+
 const GROUP := "actors"
 const U := ActorCfg.U
 
