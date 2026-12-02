@@ -1,15 +1,109 @@
+class_name WalkMode
 extends Node3D
-## 걷는 화면의 자리. 주인은 G4.
-## 약속(G0): Modes 아래 화면은 Bus.mode를 받아 자기 차례면 켜지고 아니면 꺼짐. 켜진 화면만 카메라와 입력을 가짐.
+## 걷는 화면 (1인칭). 주인은 G4. 웹 판 walk.js 를 옮기고 손가락 두 방식을 더함(설계 5장).
+## 약속(G0): Bus.mode 를 받아 자기 차례면 켜지고 아니면 꺼짐. 켜진 화면만 카메라와 입력을 가짐.
+##
+## 조작
+##   PC: W A S D 와 화살표로 걷기, Shift 뛰기, Q E 와 왼오른 화살표로 돌기, 누르면 마우스를 붙잡아 둘러보기(Esc 로 풂),
+##       붙잡지 않았으면 누른 채 끌어 둘러보기. C 앉기, F 쌍안경, V 사진기(G10 이 채울 자리)
+##   손가락: walk_touch.gd (누른 곳으로 걷기, 또는 왼손 막대와 오른손 끌기. 기기 설정 controls/walk_mode)
+## 밖에서 읽는 것(G6, G7, G10): observer(), pos, yaw, pitch, sit, binoc, cam_on, hide, on_path, obs, obs_sp, moving, fast
+## 자리는 미터. 숫자는 WalkCfg(웹 판 config.js 의 walk x 2.7)
 
 const MODE_ID := "walk"
+const AUTO_TURN := 2.2  # 누른 곳으로 걸을 때 가는 쪽으로 몸을 돌리는 빠르기(라디안/초)
+const AUTO_TURN_WAIT := 1.2  # 손으로 둘러본 뒤 이만큼은 저절로 돌지 않음(초)
+const ROUTE_STUCK := 0.6  # 이만큼 못 나아가면 걷기를 멈춤(초)
 
 @onready var cam: Camera3D = $Camera
 
+var cfg: WalkCfg
+var body: WalkBody
+var nav: WalkNav
+var watch: WalkWatch
+var touch: WalkTouch
+var hud: WalkHud
+var switch: WalkSwitch
+var world  # WorldRoot
+var zone_id := "field"
+
+var yaw := 0.0
+var pitch := -0.04
+var eye_y := 1.35
+var bob := 0.0
+var still_t := 0.0
+var moving := false
+var fast := false
+var sit := false
+var sit_k := 0.0
+var binoc := false
+var bin_k := 0.0
+## 사진기(G10). cam_ready 가 참일 때만 V 와 단추가 사진기를 듦
+var cam_on := false
+var cam_ready := false
+var fov := WalkCfg.FOV
+var hide := ""
+var on_path := false
+var obs := 0.0
+var obs_sp := ""
+## 화면 오가기의 카메라 옮김이 끝났는가(walk_switch.gd 가 정함)
+var settled := true
+
+## 누른 곳으로 걷기
+var route := PackedVector2Array()
+var route_run := false
+var route_goal := Vector2.ZERO
+var _route_stuck := 0.0
+var _look_t := 99.0  # 손으로 둘러본 뒤 지난 시간
+var _told := {}
+var _on := false
+
 
 func _ready() -> void:
+	add_to_group("walk_mode")
+	cfg = WalkCfg.current()
+	cam.fov = WalkCfg.FOV
+	cam.near = 0.05
+	cam.far = 400.0
+	touch = WalkTouch.new()
+	touch.name = "Touch"
+	touch.walk = self
+	add_child(touch)
+	touch.set_mode(Game.settings.walk_mode())
+	hud = WalkHud.new()
+	hud.name = "Hud"
+	hud.walk = self
+	add_child(hud)
+	switch = WalkSwitch.new()
+	switch.name = "Switch"
+	switch.walk = self
+	add_child(switch)
 	Bus.mode.connect(_apply)
+	Bus.settings_changed.connect(_on_settings)
+	Bus.built.connect(_on_built)
+	Bus.land.connect(func(_z, _k, _a): _nav_dirty())
+	Bus.morning.connect(_on_morning)
+	Bus.zone.connect(_on_zone)
+	Bus.phase.connect(func(ph: String): if ph == "dusk" and sit: set_sit(false))
+	_bind_world()
 	_apply(Game.mode)
+
+
+func _bind_world() -> void:
+	world = get_node_or_null("/root/Main/World")
+	if world == null:
+		for n in get_tree().get_nodes_in_group("world_root"):
+			world = n
+	if world == null:
+		var p := get_parent()
+		while p != null and world == null:
+			world = p.get_node_or_null("World")
+			p = p.get_parent()
+	if world != null:
+		zone_id = String(world.zone_id)
+		body = WalkBody.new(world, cfg)
+		nav = WalkNav.new(body)
+		watch = WalkWatch.new(cfg)
 
 
 func _apply(mode_id: String) -> void:
@@ -17,3 +111,452 @@ func _apply(mode_id: String) -> void:
 	visible = on
 	process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	cam.current = on
+	if on and not _on:
+		ensure()
+		_nav_dirty()
+		touch.reset()
+	elif not on and _on:
+		release_mouse()
+		set_sit(false)
+		set_binoc(false)
+		set_cam(false)
+		stop_route()
+		touch.reset()
+		if watch and (watch.obs > 0.0 or watch.obs_sp != ""):
+			watch.reset()
+			_sync_obs()
+	_on = on
+	hud.set_on(on)
+
+
+func _on_settings(key: String, _v: Variant) -> void:
+	if key == "controls/walk_mode":
+		touch.set_mode(Game.settings.walk_mode())
+		stop_route()
+
+
+func _on_built(zid: String) -> void:
+	if world == null:
+		_bind_world()
+	zone_id = zid
+	_nav_dirty()
+	if _on:
+		ensure()
+
+
+func _on_morning() -> void:
+	if watch:
+		watch.reset()
+		_sync_obs()
+	set_sit(false)
+	set_binoc(false)
+	set_cam(false)
+
+
+func _on_zone(zid: String) -> void:
+	zone_id = zid
+	if watch:
+		watch.reset()
+		_sync_obs()
+	set_binoc(false)
+	set_cam(false)
+
+
+func _nav_dirty() -> void:
+	if nav:
+		nav.reset()
+
+
+# ---------------------------------------------------------------- 서는 자리
+
+## 처음 서는 자리로 (웹 판 toSpawn)
+func to_spawn() -> void:
+	if body == null:
+		return
+	var tiles: Dictionary = {}
+	var want := "0,0"
+	if Game.content != null:
+		var z: Dictionary = Game.content.zone(zone_id)
+		want = String(z.get("cfg", {}).get("spawn", "0,0"))
+	var zs = Game.state.get("z", {}) if Game.state is Dictionary else {}
+	if zs is Dictionary and zs.has(zone_id):
+		tiles = zs[zone_id].get("tiles", {})
+	if tiles.is_empty() and world.terrain != null:
+		tiles = world.terrain.tiles
+	body.pos = body.spawn_spot(tiles.keys(), want)
+	yaw = atan2(body.pos.x, body.pos.y)
+	pitch = -0.04
+	eye_y = body.ground(body.pos.x, body.pos.y) + cfg.eye
+	stop_route()
+
+
+## 지금 자리에 설 수 없으면 처음 자리로 (웹 판 ensure)
+func ensure() -> void:
+	if body == null:
+		return
+	if not body.ensure():
+		to_spawn()
+
+
+var pos: Vector2:
+	get:
+		return body.pos if body != null else Vector2.ZERO
+	set(v):
+		if body != null:
+			body.pos = v
+
+
+# ---------------------------------------------------------------- 걸을 수 있는 때
+
+## 지금 걷는 조작을 받는가: 걷는 화면이고, 카메라 옮김이 끝났고, 창이 열려 있지 않고, 방 안이 아님
+func active() -> bool:
+	if not _on or not settled or body == null:
+		return false
+	for n in get_tree().get_nodes_in_group("ui_modal"):
+		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
+			return false
+	var room := get_node_or_null("/root/Main/Room")
+	if room is Node3D and (room as Node3D).visible:
+		return false
+	return true
+
+
+# ---------------------------------------------------------------- 시점
+
+## 둘러보기. rel 은 라디안(가로, 세로). 쌍안경이나 사진기로 당겨 볼 때는 천천히 돎
+func look(rel: Vector2, by_hand: bool = false) -> void:
+	if not active():
+		return
+	var k := maxf(0.27, fov / WalkCfg.FOV) * _look_mul()
+	yaw -= rel.x * k
+	pitch = clampf(pitch - rel.y * k, -WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
+	if by_hand:
+		_look_t = 0.0
+
+
+func _look_mul() -> float:
+	var s = Game.state.get("settings", {}) if Game.state is Dictionary else {}
+	var v = s.get("look", 1) if s is Dictionary else 1
+	return float(v) if v != null and float(v) > 0.0 else 1.0
+
+
+func release_mouse() -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Bus.look.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _on:
+		return
+	if event is InputEventMouse:
+		if event.device == InputEvent.DEVICE_ID_EMULATION or Input.emulate_touch_from_mouse:
+			return  # 손가락이 낸 흉내 마우스, 또는 손가락 흉내 스위치가 켜진 동안
+		_mouse(event)
+		return
+	if event.is_action_pressed("back") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		release_mouse()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("sit"):
+		set_sit(not sit)
+	elif event.is_action_pressed("binoculars"):
+		set_binoc(not binoc)
+	elif event.is_action_pressed("camera"):
+		set_cam(not cam_on)
+
+
+func _mouse(event: InputEventMouse) -> void:
+	if event is InputEventMouseButton:
+		var b := event as InputEventMouseButton
+		if b.pressed and b.button_index == MOUSE_BUTTON_LEFT and active() and not cam_on and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			Bus.look.emit()
+	elif event is InputEventMouseMotion:
+		var m := event as InputEventMouseMotion
+		var held := m.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or held:
+			look(m.screen_relative * WalkCfg.MOUSE_LOOK)
+
+
+# ---------------------------------------------------------------- 앉기, 쌍안경, 사진기
+
+func set_sit(on: bool) -> void:
+	if sit == on:
+		return
+	if on:
+		set_binoc(false)
+		set_cam(false)
+		stop_route()
+	sit = on
+	if Game.sim != null:
+		Game.sim.speed = cfg.sit_speed if on else 1.0
+	Bus.sit.emit(on)
+
+
+func set_binoc(on: bool) -> void:
+	if binoc == on:
+		return
+	if on:
+		set_sit(false)
+		set_cam(false)
+	binoc = on
+	Bus.binoc.emit(on)
+
+
+## 사진기를 들 자리(G10). cam_ready 가 거짓이면 아무것도 하지 않음
+func set_cam(on: bool) -> void:
+	if on and not cam_ready:
+		return
+	if cam_on == on:
+		return
+	if on:
+		set_sit(false)
+		set_binoc(false)
+	cam_on = on
+	Bus.cam.emit(on)
+
+
+# ---------------------------------------------------------------- 누른 곳으로 걷기
+
+## 화면의 한 점에서 땅(물이면 물낯)에 닿는 자리. 하늘이면 Vector2(INF, INF)
+func ground_hit(screen: Vector2) -> Vector2:
+	var o := cam.project_ray_origin(screen)
+	var d := cam.project_ray_normal(screen)
+	var t := 0.0
+	var step := 0.25
+	var prev := 0.0
+	while t < 160.0:
+		var p := o + d * t
+		if p.y <= body.ground(p.x, p.z):
+			var lo := prev
+			var hi := t
+			for _i in 12:
+				var mid := (lo + hi) * 0.5
+				var q := o + d * mid
+				if q.y <= body.ground(q.x, q.z):
+					hi = mid
+				else:
+					lo = mid
+			var h := o + d * hi
+			return Vector2(h.x, h.z)
+		prev = t
+		t += step
+		step = minf(step * 1.04, 1.5)
+	return Vector2(INF, INF)
+
+
+## 손가락으로 땅을 누름. run 이면 뜀(두 번 누름)
+func tap_at(screen: Vector2, run: bool) -> void:
+	if not active():
+		return
+	var hit := ground_hit(screen)
+	if hit.x == INF:
+		return
+	if watch.pick_at(hit, pos, zone_id, cfg.pick * 2.5):
+		return
+	walk_to(hit, run)
+
+
+## 막대 방식에서 오른쪽을 짧게 누름: 그 자리의 흔적이나 폐비닐만 주움
+func pick_tap(screen: Vector2) -> void:
+	if not active():
+		return
+	var hit := ground_hit(screen)
+	if hit.x != INF:
+		watch.pick_at(hit, pos, zone_id, cfg.pick * 2.5)
+
+
+## 땅의 한 자리(미터)까지 걸어감. 설 수 없는 자리면 가장 가까운 설 수 있는 자리까지. 갈 수 있으면 참
+func walk_to(target: Vector2, run: bool = false) -> bool:
+	var goal := body.nearest_ok(target)
+	if goal.x == INF:
+		return false
+	if sit:
+		set_sit(false)
+	route_goal = goal
+	route_run = run and not binoc and not cam_on
+	_route_stuck = 0.0
+	if nav.ready:
+		route = nav.route(pos, goal)
+	else:
+		route = PackedVector2Array()
+	if route.is_empty():
+		route = PackedVector2Array([goal])  # 길을 못 찾았거나 격자를 짓는 중이면 곧장 가 보고 막히면 멈춤
+	hud.show_goal(goal, route_run)
+	return true
+
+
+func stop_route() -> void:
+	route = PackedVector2Array()
+	route_run = false
+	if hud:
+		hud.hide_goal()
+
+
+func routing() -> bool:
+	return not route.is_empty()
+
+
+# ---------------------------------------------------------------- 한 장면
+
+func _process(dt: float) -> void:
+	if nav and not nav.ready:
+		nav.build_some()
+	step(dt)
+
+
+## 한 장면을 돌림(시험은 이것을 직접 부름)
+func step(dt: float) -> void:
+	if body == null:
+		return
+	var act := active()
+	var mv := false
+	_look_t += dt
+	body.blockers = _blockers()
+	if act:
+		if Input.is_action_pressed("turn_left"):
+			yaw += dt * WalkCfg.TURN
+		if Input.is_action_pressed("turn_right"):
+			yaw -= dt * WalkCfg.TURN
+		var f := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+		var sd := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+		var run := Input.is_action_pressed("run")
+		var mag := 1.0
+		if is_zero_approx(f) and is_zero_approx(sd) and touch.stick_on and touch.stick != Vector2.ZERO:
+			f = -touch.stick.y
+			sd = touch.stick.x
+			run = touch.stick_run
+			mag = clampf(touch.stick.length(), 0.35, 1.0)
+		var dir := Vector2.ZERO
+		if not is_zero_approx(f) or not is_zero_approx(sd):
+			stop_route()
+			dir = Vector2(-sin(yaw) * f + cos(yaw) * sd, -cos(yaw) * f - sin(yaw) * sd)
+		elif routing():
+			run = route_run
+			dir = _route_dir(dt)
+		fast = run and not binoc and not cam_on
+		if dir != Vector2.ZERO:
+			if sit:
+				set_sit(false)
+			var sp := (cfg.run if fast else cfg.speed) * dt * body.pace(pos.x, pos.y) * mag
+			if binoc:
+				sp *= cfg.binoc_speed
+			if routing():
+				var left := pos.distance_to(route_goal)
+				sp = minf(sp, left) * (clampf(left / 0.8, 0.4, 1.0) if route.size() == 1 else 1.0)
+				sp = maxf(sp, minf(left, 0.02))
+			var before := pos
+			if body.move(dir, sp):
+				mv = true
+				bob += dt * (11.0 if fast else 7.0)
+			if routing():
+				_route_after(before, dt, dir)
+	else:
+		fast = false
+	moving = mv
+	still_t = 0.0 if mv else still_t + dt
+	bin_k += ((1.0 if binoc and act else 0.0) - bin_k) * minf(1.0, dt * 7.0)
+	fov = WalkCfg.FOV + (cfg.binoc_fov - WalkCfg.FOV) * bin_k
+	cam.fov = fov
+	_walk_state(act)
+	sit_k += ((1.0 if sit else 0.0) - sit_k) * minf(1.0, dt * 4.0)
+	var target := body.ground(pos.x, pos.y) + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
+	eye_y += (target - eye_y) * minf(1.0, dt * 8.0)
+	cam.transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
+	_interact(dt, act)
+
+
+func _route_dir(dt: float) -> Vector2:
+	while route.size() > 1 and pos.distance_to(route[0]) < 0.35:
+		route.remove_at(0)
+	var to := route[0] - pos
+	if to.length() < 0.05 and route.size() == 1:
+		stop_route()
+		return Vector2.ZERO
+	var dir := to.normalized()
+	# 가는 쪽으로 몸을 천천히 돌림(손으로 둘러본 지 얼마 안 됐으면 두지 않음)
+	if _look_t > AUTO_TURN_WAIT and not binoc and not cam_on and to.length() > 0.6:
+		var want := atan2(-dir.x, -dir.y)
+		var da := angle_difference(yaw, want)
+		yaw += clampf(da, -AUTO_TURN * dt, AUTO_TURN * dt)
+	return dir
+
+
+func _route_after(before: Vector2, dt: float, _dir: Vector2) -> void:
+	if not routing():
+		return
+	if pos.distance_to(route_goal) < 0.05:
+		stop_route()
+		return
+	if pos.distance_to(before) < cfg.speed * dt * 0.15:
+		_route_stuck += dt
+		if _route_stuck > ROUTE_STUCK:
+			stop_route()  # 막혔음. 가까운 데서 멈춤
+	else:
+		_route_stuck = 0.0
+
+
+## 길 위인가, 탐조대 안인가. 바뀌면 Bus.walk_state 와 처음 한 번 안내
+func _walk_state(act: bool) -> void:
+	var h: String = world.hide_at(pos.x, pos.y) if act else ""
+	var p: bool = act and h == "" and world.on_path(pos.x, pos.y)
+	if h != hide or p != on_path:
+		hide = h
+		on_path = p
+		Bus.walk_state.emit()
+		if h != "":
+			_tip_once("hide", "탐조대에 들어왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요.")
+		elif p:
+			_tip_once("path", "길 위를 걷고 있어요", "늘 다니는 길 위에서는 이웃이 덜 놀라요.")
+
+
+func _tip_once(id: String, msg: String, sub: String) -> void:
+	if _told.has(id):
+		return
+	_told[id] = true
+	Bus.toast.emit(msg, sub, 0)
+
+
+func _interact(dt: float, act: bool) -> void:
+	if watch == null:
+		return
+	if not act:
+		if watch.obs > 0.0 or watch.obs_sp != "":
+			watch.reset()
+			_sync_obs()
+		return
+	watch.pick_near(pos, zone_id)
+	if watch.step(dt, actor_list(), pos, yaw, still_t, bin_k, hide != "", zone_id):
+		_sync_obs()
+
+
+func _sync_obs() -> void:
+	obs = watch.obs
+	obs_sp = watch.obs_sp
+	Bus.obs.emit()
+
+
+## 와 있는 이웃(그룹 "actors")의 정보
+func actor_list() -> Array:
+	var out := []
+	for a in get_tree().get_nodes_in_group(WalkWatch.ACTOR_GROUP):
+		out.append(WalkWatch.info(a))
+	return out
+
+
+func _blockers() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if not is_inside_tree():
+		return out
+	for a: Dictionary in actor_list():
+		if a.gone or a.move in ["hover", "swim", "plant"] or a.state in ["fly", "land"]:
+			continue
+		out.append(Vector2(a.x, a.z))
+	return out
+
+
+## 이웃의 움직임(G6)이 읽는 사람의 상태. 웹 판 WK.update 가 돌려주던 것(자리는 미터)
+##   on 걷는 화면인가, still 가만히 선 시간, fast 뛰는 중, hide 탐조대 안(알아채지 않음), k 알아채는 거리의 배율(길 위 0.6)
+func observer() -> Dictionary:
+	var act := active()
+	return {"x": pos.x, "z": pos.y, "on": act, "still": still_t, "fast": fast and moving, "hide": hide != "", "k": cfg.path_wary if on_path else 1.0}
