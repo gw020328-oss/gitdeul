@@ -6,25 +6,28 @@ extends SceneTree
 ##   godot/tools/run_window.sh -- --path godot --resolution 1920x1080 --fixed-fps 30 --script res://actors/dev/actor_strip.gd -- --sp=crane --out=/절대/자리
 ## 그림 없이 줄거리만 보려면(창 없음, 0.5초마다 상태를 적음. 정할 때 맞출 때를 고르는 데 씀):
 ##   godot --headless --path godot --script res://actors/dev/actor_strip.gd -- --sp=crane --dry
-## 고를 것: --sp=crane|swan|kestrel(쉼표로 여럿이면 한 번에 창 하나로 차례로 찍음)  --out=그림 폴더(그림을 찍을 때만)  --times=1,2,3 줄거리의 때를 덮어씀  --crop=560 한 장의 크기(화소)
+## 고를 것: --sp=crane|swan|kestrel(쉼표로 여럿이면 한 번에 창 하나로 차례로 찍음. crane@2 처럼 @번호를 붙이면 카메라 후보 CAMS[2]로 찍고 파일 이름에 _2 를 붙임)  --out=그림 폴더(그림을 찍을 때만)  --times=1,2,3 줄거리의 때를 덮어씀  --crop=560 한 장의 크기(화소)
 ## 남기는 것: <폴더>/<종>_띠.png 와 <종>_띠.json(장마다 때, 상태, 몸짓, 사람까지의 거리)
 
 const DT := 1.0 / 30.0
 
+## 카메라가 서는 자리 후보: 이웃의 처음 자리에서 [동쪽 x, 높이, 남쪽 z](m). 소나무나 볏짚 더미가 가리면 다른 후보로 찍어 눈으로 고름
+const CAMS := [[4.6, 0.9, 4.6], [-4.6, 0.9, 4.6], [4.6, 0.9, -4.6], [-4.6, 0.9, -4.6], [0.0, 0.9, 6.0], [0.0, 0.9, -6.0], [6.0, 0.9, 0.0], [-6.0, 0.9, 0.0]]
+
 ## 종마다의 줄거리. person: [때, 이웃의 처음 자리에서 사람까지 거리(m)] 를 곧게 잇는 길(사람은 +x 쪽에서 옴). shots: 찍을 때(초)
 const STORIES := {
 	"crane": {
-		"stage": 2, "cell": "0,0", "idx": 0, "who": "두루미(걷는 새, 머묾). 먹다가, 사람이 다가오면 경계하고 물러나다가, 사람이 서 있으면 다시 먹음",
+		"stage": 2, "cell": "0,0", "idx": 0, "cam": 3, "who": "두루미(걷는 새, 머묾). 먹다가, 사람이 다가오면 경계하고 물러나다가, 사람이 서 있으면 다시 먹음",
 		"person": [[0.0, 14.0], [1.0, 14.0], [5.5, 3.6], [8.5, 0.6], [60.0, 0.6]],
 		"shots": [1.5, 4.4, 6.0, 6.8, 7.4, 8.0, 11.0, 19.0],
 	},
 	"swan": {
-		"stage": 2, "cell": "-2,2", "idx": 0, "who": "큰고니(떠 있는 새, 머묾). 떠서 쉬다가 고개를 묻고 먹고, 사람이 다가오면 경계하고 비켜 감",
+		"stage": 2, "cell": "-2,2", "idx": 0, "cam": 0, "who": "큰고니(떠 있는 새, 머묾). 떠서 쉬다가 고개를 묻고 먹고, 사람이 다가오면 경계하고 비켜 감",
 		"person": [[0.0, 16.0], [14.0, 16.0], [21.0, 3.4], [25.0, 1.4], [60.0, 1.4]],
 		"shots": [1.0, 4.0, 7.5, 9.0, 15.5, 21.6, 24.0, 28.0],
 	},
 	"kestrel": {
-		"stage": 3, "cell": "0,1", "idx": 0, "who": "황조롱이(떠서 사냥하는 새, 깃듦). 들판 위에 떠서 날갯짓하다가 14초마다 내리꽂음",
+		"stage": 3, "cell": "0,1", "idx": 0, "cam": 2, "who": "황조롱이(떠서 사냥하는 새, 깃듦). 들판 위에 떠서 날갯짓하다가 14초마다 내리꽂음",
 		"person": [[0.0, 20.0], [60.0, 20.0]],
 		"shots": [3.0, 6.0, 9.0, 11.6, 12.1, 12.5, 13.0, 13.8],
 	},
@@ -34,6 +37,8 @@ var dry := false
 var out_dir := ""
 var sp := "crane"
 var sps: PackedStringArray = ["crane"]
+var cam_k := 0  # 종@번호 로 고른 카메라 후보. 번호를 안 적으면 0 이고 파일 이름에 번호를 붙이지 않음
+var tagged := false
 var crop := 560
 var story: Dictionary
 var t := 0.0
@@ -49,7 +54,7 @@ func _initialize() -> void:
 	out_dir = args.get("out", "")
 	crop = int(args.get("crop", "560"))
 	for one in sps:
-		if not STORIES.has(one):
+		if not STORIES.has(String(one).split("@")[0]):
 			printerr("모르는 종 " + one)
 			ShotKit.finish(self, 1)
 			return
@@ -63,8 +68,11 @@ func _initialize() -> void:
 	await process_frame
 	var old_settings: Variant = ShotKit.use_temp_settings(self)
 	for one in sps:
-		sp = one
+		var parts := String(one).split("@")
+		sp = parts[0]
+		tagged = parts.size() > 1
 		story = (STORIES[sp] as Dictionary).duplicate(true)
+		cam_k = int(parts[1]) if tagged else int(story.get("cam", 0))
 		if args.has("times"):
 			story.shots = []
 			for v in String(args["times"]).split(","):
@@ -92,7 +100,8 @@ func _run() -> void:
 	main.add_child(cam)
 	var h: float = maxf(a.h, 1.0 if sp != "kestrel" else 3.0)
 	var base_h: float = a.y0
-	cam.look_at_from_position(Vector3(spot.x + 4.6, base_h + 0.9 + (1.2 if sp == "kestrel" else 0.0), spot.y + 4.6), Vector3(spot.x, base_h + (1.6 if sp == "kestrel" else 0.55 * h), spot.y))
+	var co: Array = CAMS[cam_k]
+	cam.look_at_from_position(Vector3(spot.x + float(co[0]), base_h + float(co[1]) + (1.2 if sp == "kestrel" else 0.0), spot.y + float(co[2])), Vector3(spot.x, base_h + (1.6 if sp == "kestrel" else 0.55 * h), spot.y))
 	cam.current = true
 	var shots: Array = story.shots
 	var strips: Array[Image] = []
@@ -121,11 +130,11 @@ func _run() -> void:
 		for i in strips.size():
 			sheet.blit_rect(strips[i], Rect2i(0, 0, crop, crop), Vector2i(i * crop, 0))
 		DirAccess.make_dir_recursive_absolute(out_dir)
-		sheet.save_png(out_dir.path_join("%s_띠.png" % sp))
-		var jf := FileAccess.open(out_dir.path_join("%s_띠.json" % sp), FileAccess.WRITE)
+		sheet.save_png(out_dir.path_join("%s_띠%s.png" % [sp, ("_%d" % cam_k) if tagged else ""]))
+		var jf := FileAccess.open(out_dir.path_join("%s_띠%s.json" % [sp, ("_%d" % cam_k) if tagged else ""]), FileAccess.WRITE)
 		jf.store_string(JSON.stringify({"종": sp, "줄거리": story.who, "한 장의 크기": crop, "장": log, "렌더러": RenderingServer.get_current_rendering_method()}, "\t", false))
 		jf.close()
-		print("찍음 %s (%d장, %dx%d)" % [out_dir.path_join("%s_띠.png" % sp), strips.size(), sheet.get_width(), sheet.get_height()])
+		print("찍음 %s (%d장, %dx%d)" % [out_dir.path_join("%s_띠%s.png" % [sp, ("_%d" % cam_k) if tagged else ""]), strips.size(), sheet.get_width(), sheet.get_height()])
 	else:
 		print("줄거리 확인 끝. 장 ", log)
 	ShotKit.release(self, built)
@@ -150,9 +159,14 @@ func _stage(main: Node) -> Node:
 	game.state.z.field.here[sp] = {"cell": story.cell}
 	game.state.met[sp] = true
 	game.state.comfort[sp] = [0, 0, float(game.cfg.comfort.stay), float(game.cfg.comfort.settle)][int(story.stage)]
-	var root = (load("res://actors/actors.tscn") as PackedScene).instantiate()
+	var ui := main.get_node_or_null("UI")
+	if ui != null:
+		ui.set("visible", false)  # 화면 틀이 띠에 찍히지 않게
+	var root = main.get_node_or_null("Actors")  # main.tscn 에 있으면 그것을, 없으면 더함
+	if root == null:
+		root = (load("res://actors/actors.tscn") as PackedScene).instantiate()
+		main.add_child(root)
 	root.throttle = false
-	main.add_child(root)
 	root.sync()
 	for i in 6:
 		await process_frame
