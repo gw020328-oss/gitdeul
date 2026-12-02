@@ -21,9 +21,11 @@
   --godot=godot       고도 실행 파일
   --one-by-one        장면마다 고도를 따로 띄움. 기본은 한 번에 모아 찍음(고도를 한 번만 띄워 앞의 앱이 덜 바뀜). 모아 찍다 못 찍은 장면만 하나씩 다시 함
   --visible           창을 숨기지 않고 그냥 띄움(화면을 뺏음). 기본은 tools/run_window.py가 `open -g -j`로 숨겨 띄움
+  --idle=300          사용자가 이 초 넘게 손을 안 댈 때만 창을 띄움. 아직이면 30초마다 다시 보며 기다림. 0이면 바로 띄움(규원이 말한 때만 씀)
+  --idle-wait=3600    기다리는 최대 초. 넘으면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝나며 <폴더>/미뤘음.md에 다시 돌릴 명령을 적음
   --lenient           출력에 ERROR: 줄이 있어도 실패로 치지 않음(SCRIPT ERROR와 Parse Error는 늘 실패)
 
-끝나는 값: 0 모두 찍음(그리고 --repeat의 그림이 모두 같음), 1 찍지 못한 장면이 있거나 반복한 그림이 다름, 2 쓰기를 잘못함.
+끝나는 값: 0 모두 찍음(그리고 --repeat의 그림이 모두 같음), 1 찍지 못한 장면이 있거나 반복한 그림이 다름, 2 쓰기를 잘못함, 75 사용자가 컴퓨터를 쓰는 중이라 미룸.
 창을 띄우는 일이라 화면이 있는 맥에서만 됨(--headless는 그림을 그리지 않음). 도는 동안 창이 잠깐씩 뜸.
 같은 컴퓨터에서 세션 여럿이 창을 함께 띄우면 그리기가 멈추고 재는 값이 흔들림. 이 도구끼리는 잠금 파일(TMPDIR의 gitdeul_godot_window.lock)로 차례를 서고,
 빠르기를 잴 때는 다른 고도 창이 없어지길 기다림. 도구를 거치지 않은 창(snap.gd 등)은 막지 못함.
@@ -116,6 +118,15 @@ def wait_quiet(seconds: float) -> list:
         time.sleep(2.0)
 
 
+class Deferred(Exception):
+    """사용자의 손이 닿는 중이라 창을 띄우지 못하고 미룸(종료 코드 75)"""
+
+
+def check_deferred(code: int, out: str):
+    if code == run_window.DEFERRED:
+        raise Deferred(out.strip())
+
+
 def load_catalog() -> dict:
     return json.loads((HERE / "sets.json").read_text(encoding="utf-8"))
 
@@ -140,6 +151,7 @@ def run_once(godot: str, scene_id: str, size, tier, out_dir: Path, timeout: floa
     # 창이 멈추면 자식까지 죽이려고 새 프로세스 묶음으로 띄움
     with window_lock(scene_id):
         code, out = run_window.run(cmd[1:], timeout=timeout + 10, visible=visible)
+    check_deferred(code, out)
     class _P:  # 아래 판정이 쓰는 모양만 맞춤
         returncode = code
     p = _P()
@@ -194,6 +206,7 @@ def run_batch(args, cat, ids, out_dir: Path):
         cmd.append("--tier=" + args.tier)
     with window_lock("묶음 %d장" % len(ids)):
         code, out = run_window.run(cmd[1:], timeout=total + 10, visible=args.visible)
+    check_deferred(code, out)
     shots = [json.loads(l[5:]) for l in out.splitlines() if l.startswith("SHOT ")]
     bad = [l for l in out.splitlines() if BAD_LINE.search(l) or (not args.lenient and ERR_LINE.match(l))]
     why = "시간 넘김" if code == 124 else ("고도 출력에 오류: " + " / ".join(bad[:2]) if bad else ("고도가 %d로 끝남" % code if code else ""))
@@ -253,6 +266,7 @@ def bench_once(args, scene_id: str, size, timeout: float):
             if noisy:
                 print("경고: 다른 고도 창이 아직 돌고 있음. 이 값은 흔들릴 수 있음: " + noisy[0])
         code, out = run_window.run(cmd[1:], timeout=timeout + 10, visible=args.visible)
+    check_deferred(code, out)
     class _P:
         returncode = code
     p = _P()
@@ -339,7 +353,7 @@ def bench_main(args, cat, ids, out: Path) -> int:
     return 1 if failed_any else 0
 
 
-def main(argv=None) -> int:
+def _main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="장면 찍기와 빠르기 재기(창을 띄워 장면마다 한 프로세스)")
     ap.add_argument("mode", nargs="?", default="shoot", choices=["shoot", "bench"])
     ap.add_argument("--tiers", default="all")
@@ -355,11 +369,17 @@ def main(argv=None) -> int:
     ap.add_argument("--retries", type=int, default=4)
     ap.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     ap.add_argument("--lenient", action="store_true")
+    ap.add_argument("--idle", type=float, default=None, help="사용자가 이 초 넘게 손을 안 댈 때만 창을 띄움(기본 300, 0이면 바로 띄움. 0은 규원이 말한 때만)")
+    ap.add_argument("--idle-wait", type=float, default=None, help="손을 안 댈 때까지 기다리는 최대 초(기본 3600). 넘으면 미루고 종료 코드 75")
     ap.add_argument("--one-by-one", action="store_true", help="장면마다 고도를 따로 띄움(기본은 한 번에 모아 찍음)")
     ap.add_argument("--visible", action="store_true", help="화면을 뺏는 예전 길(창을 그냥 띄움). 기본은 숨겨서 띄움(tools/run_window.py)")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args(argv)
     os.environ["GODOT"] = args.godot
+    if args.idle is not None:
+        os.environ["GD_IDLE_MIN"] = str(args.idle)
+    if args.idle_wait is not None:
+        os.environ["GD_IDLE_WAIT"] = str(args.idle_wait)
     cat = load_catalog()
     ids = pick(cat, args.set)
     if args.list:
@@ -397,6 +417,22 @@ def main(argv=None) -> int:
     elif not failed_any:
         print("\n%d번 찍은 그림 %d장이 화소까지 같음" % (args.repeat, len(ids)))
     return 1 if (failed_any or mismatch) else 0
+
+
+def main(argv=None) -> int:
+    try:
+        return _main(argv)
+    except Deferred as e:
+        argv_s = " ".join(sys.argv)
+        print("\n" + str(e))
+        out = None
+        for i, a in enumerate(sys.argv):
+            if a.startswith("--out="):
+                out = a[6:]
+        if out:
+            Path(out).mkdir(parents=True, exist_ok=True)
+            Path(out, "미뤘음.md").write_text("사용자가 컴퓨터를 쓰는 중이라 창을 띄우지 않고 미뤘음. 손을 안 댈 때 아래를 다시 돌림.\n\n    python3 " + argv_s + "\n\n" + str(e) + "\n", encoding="utf-8")
+        return run_window.DEFERRED
 
 
 if __name__ == "__main__":

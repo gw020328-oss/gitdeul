@@ -49,16 +49,16 @@ godot --path godot --resolution 1920x1080
 godot --path godot --resolution 1200x540 -- --touch
 ```
 
-그림 한 장 찍기(G8의 `tools/shots/`가 서기 전까지 쓰는 간단한 것)
+그림 찍기와 빠르기 재기. 창이 뜨는 고도 명령을 직접 돌리지 않음. `tools/run_window.sh` 하나만 거치고(`tools/shots/run.py`가 이것을 씀), 사용자가 컴퓨터에 손을 안 댈 때까지(기본 5분) 기다렸다가 창을 숨겨서 띄움. 기다려도 안 되면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남. 쓰는 법은 `tools/README.md` 맨 위
 
 ```bash
-godot --path godot --resolution 1920x1080 --fixed-fps 30 --disable-vsync --script res://tools/snap.gd -- --out=/tmp/a.png --mode=walk
+python3 godot/tools/shots/run.py --set=field --out=/절대/자리/폴더
 ```
 
-- `--headless`로는 그림이 찍히지 않음(빈 렌더러). 창을 띄워 찍음
-- 같은 장면이면 바이트까지 같은 그림이 나옴(G0이 두 번 찍어 봄)
-- 이 컴퓨터에서 창을 잇달아 띄우면 열에 한 번쯤 창이 그리기를 멈춤. `snap.gd`는 30초가 넘으면 2로 끝나니 다시 돌림
-- 빈 장면이 오류 없이 도는지: `godot --path godot --disable-vsync --quit-after 120 > run.log 2>&1` 뒤에 `grep -E "SCRIPT ERROR|^ERROR:" run.log`가 아무것도 내지 않음
+- `--headless`로는 그림이 찍히지 않음(빈 렌더러). 숨긴 창은 고도(macOS 판)가 그리지 않아서, 도구가 `force_draw`로 직접 그림. 보이는 창으로 찍은 것과 화소까지 같음
+- 같은 장면이면 바이트까지 같은 그림이 나옴
+- 장면을 더하는 법과 전과 뒤를 견주는 법은 `tools/README.md`
+- 창 없이 빈 장면이 오류 없이 도는지: `godot --headless --path godot --quit-after 120 > run.log 2>&1` 뒤에 `grep -E "SCRIPT ERROR|^ERROR:" run.log`가 아무것도 내지 않음
 
 ## 폴더와 주인
 

@@ -24,7 +24,7 @@ func _run(py: String, fake: String, extra: Array) -> Dictionary:
 	OS.set_environment("GODOT", fake)
 	var out := []
 	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
-	var code := OS.execute(py, ["-B", script, "--visible"] + extra + ["--", "--path", "x"], out, true)
+	var code := OS.execute(py, ["-B", script, "--visible", "--idle=0"] + extra + ["--", "--path", "x"], out, true)
 	return {"code": code, "text": "".join(out)}
 
 
@@ -62,4 +62,36 @@ func test_시간_넘김은_124() -> bool:
 	ok(r["text"].contains("시간 넘김"), "알림")
 	_rm()
 	OS.unset_environment("GODOT")
+	return true
+
+
+func test_손이_닿는_중이면_미룸() -> bool:
+	var py := _py()
+	if py == "":
+		return true
+	OS.set_environment("GODOT", _fake("never.sh", 'echo 불리면_안됨; echo EXIT_CODE=0'))
+	var out := []
+	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
+	# 99999999초 넘게 손을 안 대야 띄운다고 하면 늘 미룸. 1초만 기다림
+	var t0 := Time.get_ticks_msec()
+	var code := OS.execute(py, ["-B", script, "--visible", "--idle=99999999", "--wait=1", "--", "--path", "x"], out, true)
+	var text := "".join(out)
+	eq(code, 75, "미루면 75")
+	ok(not text.contains("불리면_안됨"), "미룰 때는 고도를 부르지 않음")
+	ok(text.contains("미뤘음"), "알림")
+	ok(Time.get_ticks_msec() - t0 < 15000, "오래 기다리지 않음")
+	_rm()
+	OS.unset_environment("GODOT")
+	return true
+
+
+func test_손_안_댄_시간을_읽음() -> bool:
+	var py := _py()
+	if py == "":
+		return true
+	var out := []
+	var code := OS.execute(py, ["-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import run_window as r; v = r.idle_seconds(); print('NONE' if v is None else v)", ProjectSettings.globalize_path("res://tools")], out, true)
+	eq(code, 0, "읽기 실행: " + "".join(out))
+	var t := "".join(out).strip_edges()
+	ok(t == "NONE" or float(t) >= 0.0, "숫자나 NONE: " + t)
 	return true

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """화면을 뺏지 않고 고도로 그림을 찍거나 빠르기를 재는 길(G8). 맥에서 고도 앱을 `open -g -j`로 숨겨 띄움.
 
-  godot/tools/run_window.sh [--timeout=60] [--visible] -- <고도 명령줄 인자...>
+  godot/tools/run_window.sh [--timeout=60] [--idle=300] [--wait=3600] [--visible] -- <고도 명령줄 인자...>
   예: godot/tools/run_window.sh -- --path godot --resolution 1920x1080 --fixed-fps 30 --script res://tools/snap.gd -- --out=/tmp/a.png --mode=walk
 
 하는 일
@@ -14,7 +14,13 @@
 - `--visible`을 주면 예전 길(앱을 그냥 띄움. 화면을 뺏음). 맥이 아니거나 고도 앱을 못 찾아도 이 길로 감
 - 고도 앱의 자리는 GODOT_APP 환경 변수, 없으면 `godot`(GODOT 환경 변수로 바꿈)의 실제 자리에서 찾음
 
-끝나는 값: 도구가 낸 값(0, 1, 2), 시간 넘김 124, 끝 표시가 없으면 1.
+사용자의 손이 닿는 동안에는 창을 띄우지 않음(12월 3일, 총괄이 정함)
+- 띄우기 전에 `ioreg -c IOHIDSystem`의 HIDIdleTime(마지막 키보드, 마우스 입력 뒤로 흐른 시간)을 읽음. 기본은 300초(5분) 넘게 손이 안 닿았을 때만 띄움
+- 아직이면 30초마다 다시 보며 기다림. 기본은 최대 3600초(한 시간). 끝내 못 띄우면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남
+- 바꾸는 법: `--idle=300`(초, 0이면 안 기다리고 바로 띄움), `--wait=3600`. 환경 변수 GD_IDLE_MIN, GD_IDLE_WAIT도 같은 뜻(run.py가 이것으로 넘김). 0으로 끄는 것은 규원이 말한 때만 씀
+- 띄우기 직전의 앞 앱을 적어 두었다가, 고도가 앞으로 오면 그 앱을 다시 앞으로 가져옴(`open -b`). 도는 동안 앞 앱이 바뀐 횟수를 출력 끝에 `FRONT_RESTORED=n`으로 적음. 완전히 막지는 못함
+
+끝나는 값: 도구가 낸 값(0, 1, 2), 시간 넘김 124, 미뤘음 75, 끝 표시가 없으면 1.
 """
 import os
 import re
@@ -23,10 +29,13 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
 
+DEFERRED = 75  # 사용자의 손이 닿는 중이라 띄우지 않고 미룸(EX_TEMPFAIL)
+IDLE_RE = re.compile(r'"HIDIdleTime"\s*=\s*(\d+)')
 EXIT_RE = re.compile(r"^EXIT_CODE=(-?\d+)\s*$", re.M)
 
 
@@ -48,8 +57,111 @@ def find_app():
     return None
 
 
+def idle_seconds():
+    """마지막 키보드, 마우스 입력 뒤로 흐른 초. 읽지 못하면 None(맥이 아니거나 ioreg가 없음)"""
+    try:
+        out = subprocess.run(["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = IDLE_RE.search(out)
+    return int(m.group(1)) / 1e9 if m else None
+
+
+def wait_idle(min_idle: float, max_wait: float, poll: float = 30.0, log=print) -> bool:
+    """사용자가 min_idle초 넘게 손을 안 댈 때까지 기다림. 그렇게 되면 True, max_wait가 지나도 아니면 False.
+    읽지 못하면(맥이 아님) 기다리지 않고 True. min_idle이 0이하면 바로 True"""
+    if min_idle <= 0:
+        return True
+    t0 = time.time()
+    told = False
+    while True:
+        idle = idle_seconds()
+        if idle is None or idle >= min_idle:
+            return True
+        if time.time() - t0 >= max_wait:
+            return False
+        if not told:
+            log("사용자가 컴퓨터를 쓰는 중이라 창 띄우기를 미룸(손을 안 댄 지 %d초, %d초 넘어야 함). 최대 %d초 기다림" % (idle, min_idle, max_wait))
+            told = True
+        time.sleep(min(poll, max(0.2, max_wait - (time.time() - t0))))
+
+
+def _front_asn():
+    return subprocess.run(["lsappinfo", "front"], capture_output=True, text=True).stdout.strip()
+
+
+def _bundle_of(asn: str):
+    out = subprocess.run(["lsappinfo", "info", "-only", "bundleid", asn], capture_output=True, text=True).stdout
+    m = re.search(r'"CFBundleIdentifier"\s*=\s*"([^"]+)"', out)
+    return m.group(1) if m else None
+
+
+class FrontGuard:
+    """도는 동안 고도가 앞으로 오면 원래 앞에 있던 앱을 다시 앞으로 가져옴. 바뀐 횟수를 셈"""
+
+    def __init__(self):
+        self.restores = 0
+        self._stop = threading.Event()
+        self._thread = None
+        self._asn = None
+        self._bundle = None
+
+    def start(self):
+        if sys.platform != "darwin" or not shutil.which("lsappinfo"):
+            return
+        try:
+            self._asn = _front_asn()
+            self._bundle = _bundle_of(self._asn) if self._asn else None
+        except OSError:
+            return
+        if not self._bundle:
+            return
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                now = _front_asn()
+                if now and now != self._asn:
+                    b = _bundle_of(now) or ""
+                    if b.startswith("org.godotengine.godot"):
+                        subprocess.run(["open", "-b", self._bundle], capture_output=True)
+                        self.restores += 1
+            except OSError:
+                pass
+            self._stop.wait(0.2)
+
+    def stop(self):
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=3)
+            try:  # 끝난 직후에도 한 번 되돌림
+                now = _front_asn()
+                if now and self._asn and now != self._asn and (_bundle_of(now) or "").startswith("org.godotengine.godot"):
+                    subprocess.run(["open", "-b", self._bundle], capture_output=True)
+                    self.restores += 1
+            except OSError:
+                pass
+
+
 def run(godot_args, timeout: float = 60.0, visible: bool = False):
-    """고도를 돌려 (종료 코드, 출력)을 돌려줌. godot_args에는 `--`가 있어도 되고 없어도 됨"""
+    """고도를 돌려 (종료 코드, 출력)을 돌려줌. godot_args에는 `--`가 있어도 되고 없어도 됨.
+    사용자의 손이 닿는 중이면 기다리고, 끝내 못 띄우면 (75, 설명)"""
+    min_idle = float(os.environ.get("GD_IDLE_MIN", "300"))
+    max_wait = float(os.environ.get("GD_IDLE_WAIT", "3600"))
+    if not wait_idle(min_idle, max_wait):
+        return DEFERRED, "미뤘음: %d초를 기다렸으나 사용자가 계속 컴퓨터를 씀(손을 안 댄 지 %d초 넘어야 창을 띄움). 아무것도 띄우지 않았음\n" % (max_wait, min_idle)
+    guard = FrontGuard()
+    guard.start()
+    try:
+        code, out = _run(godot_args, timeout, visible)
+    finally:
+        guard.stop()
+    return code, out + "FRONT_RESTORED=%d\n" % guard.restores
+
+
+def _run(godot_args, timeout: float, visible: bool):
     args = list(godot_args)
     # open으로 띄운 앱은 이 명령의 작업 폴더를 모르므로 상대 자리를 절대 자리로 바꿈
     for i, a in enumerate(args):
@@ -112,13 +224,17 @@ def main(argv=None) -> int:
             timeout = float(a.split("=", 1)[1])
         elif a == "--visible":
             visible = True
+        elif a.startswith("--idle="):
+            os.environ["GD_IDLE_MIN"] = a.split("=", 1)[1]
+        elif a.startswith("--wait="):
+            os.environ["GD_IDLE_WAIT"] = a.split("=", 1)[1]
         else:
-            sys.stderr.write("모르는 옵션: %s\n사용: run_window.sh [--timeout=60] [--visible] -- <고도 인자...>\n" % a)
+            sys.stderr.write("모르는 옵션: %s\n사용: run_window.sh [--timeout=60] [--idle=300] [--wait=3600] [--visible] -- <고도 인자...>\n" % a)
             return 2
     if argv and argv[0] == "--":
         argv.pop(0)
     if not argv:
-        sys.stderr.write("사용: run_window.sh [--timeout=60] [--visible] -- <고도 인자...>\n")
+        sys.stderr.write("사용: run_window.sh [--timeout=60] [--idle=300] [--wait=3600] [--visible] -- <고도 인자...>\n")
         return 2
     code, out = run(argv, timeout, visible)
     sys.stdout.write(out)
