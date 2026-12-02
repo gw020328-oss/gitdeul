@@ -194,7 +194,7 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 		var d := ((0.12 + r.next() * 0.34) if k < 10 else r.next() * 0.15) * U * (1.0 if i != 0 else 0.5)
 		var px := c.x + cos(ang) * d
 		var pz := c.y + sin(ang) * d
-		if a.ok(px, pz):
+		if a.ok(px, pz) and _roomy(a, px, pz):
 			x = px
 			z = pz
 			break
@@ -221,6 +221,15 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	list.append(a)
 	a.place()
 	return a
+
+
+## 같은 칸에 먼저 선 이웃과 몸이 겹치지 않는 자리인가(웹 판에는 없던 것. 기러기 서넛이 한 덩이로 겹쳐 보였음).
+## 몸 크기는 모형이 정해지기 전이라 종 표의 어림(0.5m)으로 봄. 14번 찾아도 없으면 겹쳐도 그 자리에 섬
+func _roomy(a: Actor, px: float, pz: float) -> bool:
+	for o in list:
+		if o.cell == a.cell and not o.gone and o.p.distance_to(Vector2(px, pz)) < 0.55 * (1.0 + 0.8 * float(a.kind == "bird" and a.move == "walker")):
+			return false
+	return true
 
 
 ## 모형과 크기를 정함. 그림에서 만든 모형은 웹 판의 배율(키)에 맞추고, 간단한 모형은 작은 이웃이 보이도록 키움

@@ -115,6 +115,16 @@ godot/tools/run_window.sh --timeout=150 --wait=1500 -- --path godot --resolution
 godot --headless --path godot --script res://actors/dev/actor_strip.gd -- --sp=crane --dry
 ```
 
+## 걷는 화면 그림
+
+진짜 화면 틀과 이웃이 함께 보이는 그림. 장면 묶음 `actors`(`tools/shots/sets.json`)가 `actors/dev/walk_shots.gd`로 장면을 차림. 걷는 화면(`WalkMode`)이 내놓은 것(`pos`, `yaw`, `set_binoc`, `step`)만 쓰고 `modes/walk/`는 고치지 않음. 시작 땅에는 못이 없어 큰고니가 설 물을 칸 몇 개에 두고, 이웃은 규칙이 정한 것처럼 칸에 직접 세움
+
+```bash
+python3 godot/tools/shots/run.py --set=actors --out=/절대/자리/폴더
+```
+
+인자는 `walk_shots.gd` 머리말: `sp`(종), `dist`(이웃까지 m), `ang`(사람을 찾기 시작하는 방향, 도), `binoc`, `layout`, `input`, `notch`. 사람은 막힌 것(나무, 바위, 집)에서 1.8m 넘게 떨어진 자리에 세움(카메라가 소나무 가지에 파묻히지 않게)
+
 ## 사람이 직접 봐야 아는 것
 
 - 걸음과 물러남이 자연스러운지(걸음 한 바퀴와 걷는 빠르기가 맞는지, 물러날 때 너무 빨라 보이지 않는지)
