@@ -26,13 +26,14 @@
     G.rib = new THREE.TorusGeometry(.172, .006, 4, 10, Math.PI);
     G.hintGeo = new THREE.OctahedronGeometry(.03, 0);
     G.ringGeo = new THREE.RingGeometry(.1, .13, 24); G.ringGeo.rotateX(-Math.PI / 2);
-    G.hexRing = new THREE.RingGeometry(H.R * .86, H.R * .97, 6, 1, Math.PI / 6); G.hexRing.rotateX(-Math.PI / 2);
-    G.hexFill = new THREE.CircleGeometry(H.R * .97, 6, Math.PI / 6); G.hexFill.rotateX(-Math.PI / 2);
-    // 가꾸는 화면에서 마우스가 올라간 칸
-    const hov = new THREE.Group();
-    const a = new THREE.Mesh(G.hexRing, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthTest: false, fog: false }));
-    const b = new THREE.Mesh(G.hexFill, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .16, depthTest: false, fog: false }));
-    a.renderOrder = 999; b.renderOrder = 998; hov.add(a, b); hov.visible = false; W3.scene.add(hov); W3.hover = hov;
+    G.hexEdge = new THREE.RingGeometry(H.R * .9, H.R, 6, 1, Math.PI / 6); G.hexEdge.rotateX(-Math.PI / 2);
+    G.hexRing = new THREE.RingGeometry(H.R * .79, H.R * .9, 6, 1, Math.PI / 6); G.hexRing.rotateX(-Math.PI / 2);
+    G.hexFill = new THREE.CircleGeometry(H.R * .79, 6, Math.PI / 6); G.hexFill.rotateX(-Math.PI / 2);
+    /* 가꾸는 화면에서 마우스가 올라간 칸: 두 겹 테두리와 옅은 속.
+       바깥은 먹빛, 안쪽은 밝은 빛이라 눈밭에서도 어두운 땅에서도 보인다. 속은 고른 땅의 빛깔로 옅게 칠해 바뀔 모습을 미리 보인다. */
+    const hov = new THREE.Group(), hm = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, fog: false });
+    const a = new THREE.Mesh(G.hexRing, hm(0xfffaf0, .96)), b = new THREE.Mesh(G.hexFill, hm(0xffffff, .14)), e = new THREE.Mesh(G.hexEdge, hm(0x2c2823, .9));
+    e.renderOrder = 999; a.renderOrder = 999; b.renderOrder = 998; hov.add(a, b, e); hov.visible = false; W3.scene.add(hov); W3.hover = hov;
   }
   const add = (geo, m, x, y, z, parent, shadow) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = shadow !== false; o.receiveShadow = true; parent.add(o); return o; };
   const box = (w, h, d, m, x, y, z, parent) => { const o = add(G.box, m, x, y - h / 2, z, parent); o.scale.set(w, h, d); return o; };
@@ -158,6 +159,13 @@
       if (g.userData.ring) { g.userData.ring.scale.setScalar(1 + .12 * Math.sin(t * 2.4 + i)); }
     }
   };
-  W3.showHover = function (key, ok) { if (!W3.hover) return; if (!key) { W3.hover.visible = false; return; } const c = H.centerK(key); W3.hover.position.set(c[0], .2, c[1]); W3.hover.visible = true; W3.hover.children[0].material.color.copy(W3.LIN(ok === false ? 0xffb4a0 : 0xffffff)); };
+  // ok 가 false 이면 바꿀 수 없는 칸(붉은 테두리). tint 는 속에 옅게 칠할 빛깔(고른 땅). 없으면 흰빛으로 아주 옅게.
+  W3.showHover = function (key, ok, tint) {
+    const hv = W3.hover; if (!hv) return; if (!key) { hv.visible = false; return; }
+    const c = H.centerK(key), ch = hv.children;
+    hv.position.set(c[0], ground(c[0], c[1]) + .04, c[1]); hv.visible = true;      // 땅 높이에 붙여야 칸과 어긋나 보이지 않는다
+    ch[0].material.color.set(ok === false ? 0xf2b8a6 : 0xfffaf0); ch[2].material.color.set(ok === false ? 0x8a2f1c : 0x2c2823);
+    ch[1].material.color.set(tint && ok !== false ? tint : 0xffffff); ch[1].material.opacity = tint && ok !== false ? .42 : .14;
+  };
   W3.initObjects = init;
 })();

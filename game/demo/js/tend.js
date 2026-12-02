@@ -25,11 +25,17 @@
     if (!ray.ray.intersectPlane(pln, hit)) return null;
     const k = H.atK(hit.x, hit.z); return GD.S.z[GD.S.zone].tiles[k] !== undefined ? k : null;
   }
+  // 마우스가 올라간 칸에 테두리를 친다. 칸을 바꾸는 중이면 속을 고른 땅의 빛깔로 옅게 칠하고, 바꿀 수 없는 칸은 붉게 한다.
+  function mark(k) {
+    TD.hover = k; if (!k) { W3.showHover(null); return; }
+    const z = GD.zone(GD.S.zone), cur = GD.S.z[GD.S.zone].tiles[k], tl = TD.tool, paint = !!tl && tl.t === 'tile';
+    W3.showHover(k, !(paint && z.tile[cur] && z.tile[cur].fixed), paint && cur !== tl.id ? GD.vis.swatch(tl.id) : null);
+  }
   function use(key) {
     if (!TD.tool) return;
     const res = SIM.apply(GD.S.zone, key, TD.tool);
     if (res.msg) GD.emit('toast', { msg: res.msg, sub: res.sub });
-    if (res.ok) { if (GD.audio) GD.audio.tick(); GD.emit('ui'); }
+    if (res.ok) { if (GD.audio) GD.audio.tick(); GD.emit('ui'); if (TD.hover === key) mark(key); }
   }
   function traceAt() {            // 누른 자리 가까이에 흔적이 있는가
     const Z = GD.S.z[GD.S.zone]; let best = -1, bd = .3;
@@ -40,9 +46,9 @@
     const cv = W3.canvas;
     cv.addEventListener('pointermove', e => {
       TD.mouse = { x: e.clientX, y: e.clientY };
-      if (!active()) { W3.showHover(null); TD.hover = null; return; }
+      if (!active()) { mark(null); return; }
       if (rotDrag) { TD.az -= e.movementX * .006; return; }
-      const k = cellAt(e); TD.hover = k; W3.showHover(k);
+      const k = cellAt(e); mark(k);
       if (k && (e.buttons & 1) && TD.tool && (TD.tool.t === 'tile' || TD.tool.t === 'small') && k !== lastKey) { lastKey = k; use(k); }
     });
     cv.addEventListener('pointerdown', e => {
@@ -53,7 +59,7 @@
       lastKey = k; use(k);
     });
     window.addEventListener('pointerup', () => { rotDrag = false; lastKey = null; });
-    cv.addEventListener('pointerleave', () => { W3.showHover(null); TD.hover = null; TD.mouse = null; });
+    cv.addEventListener('pointerleave', () => { mark(null); TD.mouse = null; });
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => { if (!active()) return; e.preventDefault(); TD.zoom = U.clamp(TD.zoom * (e.deltaY > 0 ? 1.08 : .93), .45, 1.5); }, { passive: false });
   };
