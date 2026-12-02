@@ -248,13 +248,15 @@ func _gen_board_cell(key: String) -> Array:
 				var p := _rnd_in(key, r, 0.04)
 				_put(list, "reed_clump", p.x, maxf(_h(p), terrain.wl) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.75 + r.next() * 0.4), Color(1.0 + r.next() * 0.05, 1.0, 0.95))
 		"pine":
-			for i in 3:
+			# 웹 판(world3d.js genCell 의 pine)처럼 한 칸에 다섯 그루, 키 1.9~2.8m(땅 단위 0.8 x 0.9~1.3).
+			# 칸의 폭이 2.9m라 이보다 크면 가꾸는 화면에서 뒤 칸을 가림. glb(키 6.66m)를 줄이고 옆으로 조금 넓혀 두툼하게
+			for i in 5:
 				var p := _rnd_in(key, r, 0.22)
-				var s := 0.7 + r.next() * 0.35
+				var s := 0.8 * (0.9 + r.next() * 0.4) * U / 6.66
 				var h := _h(p)
-				_put(list, "snow_pine", p.x, h - 0.01, p.y, r.next() * TAU, Vector3.ONE * s, Color(0.95 + r.next() * 0.1, 0.95 + r.next() * 0.1, 0.95 + r.next() * 0.1))
-				solids.append(Vector3(p.x * U, p.y * U, 0.25 * s))
-				trees.append(Vector3(p.x * U, (h + 0.42 * 0.8 * s) * U, p.y * U))
+				_put(list, "snow_pine", p.x, h - 0.01, p.y, r.next() * TAU, Vector3(s * 1.3, s, s * 1.3), Color(0.95 + r.next() * 0.1, 0.95 + r.next() * 0.1, 0.95 + r.next() * 0.1))
+				solids.append(Vector3(p.x * U, p.y * U, 0.2))
+				trees.append(Vector3(p.x * U, h * U + 6.66 * s * 0.42, p.y * U))
 			if r.next() < 0.5:
 				var p := _rnd_in(key, r, 0.15)
 				_put(list, "bush", p.x, _h(p) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.7 + r.next() * 0.3))

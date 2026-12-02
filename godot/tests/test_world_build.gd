@@ -61,6 +61,16 @@ func test_흩뿌림() -> bool:
 	ok(s.board_mmi.has("farm_hut"), "집 칸에 농막")
 	ok(s.board_mmi.has("snow_pine"), "숲 칸에 소나무")
 	ok(not s.board_solids.get("-3,1", []).is_empty(), "숲 칸의 나무 줄기는 걸어서 못 지나감")
+	# 판의 소나무는 웹 판의 크기(키 1.9~2.8m)로. 칸의 폭(2.9m)보다 크면 가꾸는 화면에서 뒤 칸을 가림
+	var pines := 0
+	for k in s.cell_items:
+		for it in s.cell_items[k]:
+			if it[0] != "snow_pine":
+				continue
+			pines += 1
+			var hgt: float = (it[1] as Transform3D).basis.y.length() * 6.66
+			ok(hgt > 1.85 and hgt < 2.9, "소나무 키 %.2fm" % hgt)
+	eq(pines, 5 * 7, "숲 일곱 칸에 다섯 그루씩")
 	# 숲 칸을 풀밭으로 바꾸면 그 칸의 소나무가 사라짐
 	var pines_before: int = s.board_mmi["snow_pine"].multimesh.instance_count
 	t.update_cells({"-3,1": "grass"})
