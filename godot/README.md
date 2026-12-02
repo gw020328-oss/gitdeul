@@ -93,17 +93,20 @@ python3 godot/tools/shots/run.py --set=field --out=/절대/자리/폴더
 
 ```text
 Main (Node)                main.tscn
-  World (Node3D)           world/world.tscn   땅, 물, 하늘, 해, 물건(G2)
-  Actors (Node3D)          actors/actors.tscn 이웃(G6). Bus를 받아 저절로 서고 움직임
+  World (Node3D)           world/world.tscn     땅, 물, 하늘, 해, 물건(G2)
+  Actors (Node3D)          actors/actors.tscn   이웃(G6). Bus를 받아 저절로 서고 움직임
+  Audio (Node)             audio/audio.tscn     합성 소리(G6). 바람, 발소리, 울음, 톡, 찰칵. N 키와 설정의 소리 끄기를 따름
   Modes (Node)
-    Tend (Node3D)          modes/tend/tend.tscn   카메라 하나
-    Walk (Node3D)          modes/walk/walk.tscn   카메라 하나
-  Room (Node3D, 숨김)      room/room.tscn     아직 빈 자리(G13)
-  UI (CanvasLayer)         ui/ui.tscn         화면 틀(G7)
+    Tend (Node3D)          modes/tend/tend.tscn 가꾸는 화면(G3)
+    Walk (Node3D)          modes/walk/walk.tscn 걷는 화면(G4)
+  Room (Node3D, 숨김)      room/room.tscn       아직 빈 자리(G13)
+  UI (CanvasLayer)         ui/ui.tscn           화면 틀과 창(G7, G11, G15)
 ```
 
 - 큰 장면은 작은 장면을 놓기만 함. 세션은 자기 자리 장면 안만 고침
-- 큰 장면을 통째로 띄워 보는 시험은 `tests/test_project_main.gd`(자리가 다 있음, 새 판의 낮에 이웃이 Actors 아래에 섬, 걷는 화면이 그 이웃을 봄)
+- 차례가 뜻이 있음: Actors는 World 다음(땅을 찾음), Audio는 Actors 다음(이웃의 울음을 받음)
+- 큰 장면을 통째로 띄워 보는 시험은 `tests/test_project_main.gd`: 자리가 다 있음, 새 판의 낮에 이웃이 Actors 아래에 섬, 걷는 화면이 그 이웃을 봄, 하루를 돌려도 오류가 없음, 설정에서 소리를 끄면 조용함, N 키 한 번에 소리가 한 번만 바뀜
+- 한 키를 두 곳에서 받지 않음. N 키(`toggle_sound`)는 `audio/audio.gd` 한 곳이 받음. 다른 곳이 같은 이름을 받으면 위 시험이 걸림
 - 화면 오가기: `Game.set_mode(Game.MODE_WALK)` 한 줄. `Bus.mode`를 받아 Tend와 Walk 가운데 하나만 켜지고 카메라를 가짐(`modes/README.md`)
 - 자동 로드는 `Bus`(알림 목록)와 `Game`(지금 판, 설정, 화면, 입력 갈래) 둘뿐. 더 늘리지 않음. 규칙 클래스는 자동 로드 없이 직접 만들어 씀
 
