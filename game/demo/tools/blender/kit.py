@@ -264,8 +264,9 @@ def vertex_material():
     ca.layer_name = 'Col'
     nt.links.new(ca.outputs['Color'], bsdf.inputs['Base Color'])
     bsdf.inputs['Roughness'].default_value = 0.92
-    if 'Specular IOR Level' in bsdf.inputs:
-        bsdf.inputs['Specular IOR Level'].default_value = 0.25
+    # 반사의 세기(Specular)는 손대지 않는다. 바꾸면 glTF 에 KHR_materials_specular 가 붙고,
+    # 고도 4.7 이 그 재질에서 꼭짓점 빛깔을 바탕빛으로 쓰지 않아 물건이 하얗게 나왔다(12월 2일 확인)
+    m.use_backface_culling = True       # 한 면만 그린다(glTF doubleSided=false). 모바일에서 덜 그린다
     _VMAT = m
     return m
 
@@ -286,6 +287,7 @@ def glow_material():
     ca.layer_name = 'Col'
     nt.links.new(ca.outputs['Color'], bsdf.inputs['Base Color'])
     bsdf.inputs['Roughness'].default_value = 0.5
+    m.use_backface_culling = True
     _GMAT = m
     return m
 
