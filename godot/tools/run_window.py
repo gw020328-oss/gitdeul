@@ -92,7 +92,7 @@ def _front_asn():
 
 def _bundle_of(asn: str):
     out = subprocess.run(["lsappinfo", "info", "-only", "bundleid", asn], capture_output=True, text=True).stdout
-    m = re.search(r'"CFBundleIdentifier"\s*=\s*"([^"]+)"', out)
+    m = re.search(r'bundleID="([^"]+)"', out)
     return m.group(1) if m else None
 
 
