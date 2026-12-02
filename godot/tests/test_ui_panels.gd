@@ -261,3 +261,26 @@ func test_알림은_폰에서_하나만() -> bool:
 	ok(sub != null and not sub.visible, "폰은 둘째 줄을 접어 둠")
 	_done()
 	return true
+
+
+func test_폰_서랍에서_고른_줄은_다_보임() -> bool:
+	await _boot(UiLayout.PHONE)
+	tree.root.size = Vector2i(1200, 540)
+	ui.state.ai_open = true
+	ui.relayout()
+	await frames(2)
+	ui.ai._pick("mallard")
+	for i in 120:
+		await frames(1)
+		if ui.ai.find_child("Busy", true, false) == null:
+			break
+	await frames(4)
+	var row: Control = ui.ai.find_child("Row_mallard", true, false)
+	var sc: ScrollContainer = ui.ai.scroll
+	ok(row != null and sc != null, "고른 줄과 굴림 칸")
+	if row != null and sc != null:
+		var rr := row.get_global_rect()
+		var sr := sc.get_global_rect()
+		ok(sr.grow(1.0).encloses(rr), "고른 줄이 굴림 칸 안에 다 보임 " + str(rr) + " / " + str(sr))
+	_done()
+	return true

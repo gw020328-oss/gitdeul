@@ -28,6 +28,11 @@ var tools: UiToolBar
 var walkbar: UiWalkBar
 var toasts: UiToasts
 var settlement: UiSettlement
+var tutorial: UiTutorial
+var intro: UiIntro
+var dex: UiDex
+var settings: UiSettings
+var year_end: UiYearEnd
 var fade: ColorRect
 
 ## 시험이 개발용 띠 잠재우기를 확인할 때만 켬
@@ -64,7 +69,11 @@ func _ready() -> void:
 	Bus.trace.connect(_on_trace)
 	Bus.record.connect(_on_record)
 	Bus.pal_tab.connect(_on_pal_tab)
+	Bus.year_end.connect(_on_year_end)
 	relayout()
+	# 앱을 켜면 시작 화면(웹 판 UI.intro). 시험과 도구(--script)에서는 띄우지 않음
+	if Game.store != null and not Game.store.disabled:
+		intro.show_intro()
 
 
 func _on_settings(key: String, _v: Variant) -> void:
@@ -80,6 +89,11 @@ func _on_toast(msg: String, sub: String, ms: int) -> void:
 func _on_pal_tab(t: String) -> void:
 	state.tab = t
 	_mark_dirty()
+
+
+func _on_year_end(sum: Dictionary) -> void:
+	if year_end != null:
+		year_end.show_summary.call_deferred(sum)
 
 
 func _mark_dirty() -> void:
@@ -101,6 +115,17 @@ func relayout() -> void:
 	var keep_toasts: Array = toasts.snapshot() if toasts != null else []
 	var sett_open := settlement != null and settlement.visible
 	var sett_forced := settlement != null and settlement.forced
+	var keep := {
+		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title",
+		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "",
+		"settings": settings != null and settings.visible,
+		"year_end": year_end != null and year_end.visible, "summary": year_end.summary if year_end != null else {},
+	}
+	# 창 이름을 먼저 올려 위 띠에 단추가 생기게 함(첫 판: 도감, 설정. 지도와 사진첩은 다음 판)
+	screens["dex"] = func(): dex.open_dex()
+	screens["settings"] = func(): settings.open()
+	screens["year_end"] = func(): year_end.show_summary(Game.sim.year_summary())
+	screens["intro"] = func(): intro.show_intro()
 	for c in root.get_children():
 		root.remove_child(c)
 		c.queue_free()
@@ -126,6 +151,10 @@ func relayout() -> void:
 	root.add_child(walkbar)
 	walkbar.setup(self, m, mg)
 
+	tutorial = UiTutorial.new()
+	root.add_child(tutorial)
+	tutorial.setup(self, m, mg)
+
 	toasts = UiToasts.new()
 	root.add_child(toasts)
 	toasts.setup(self, m, mg)
@@ -134,6 +163,23 @@ func relayout() -> void:
 	settlement = UiSettlement.new()
 	root.add_child(settlement)
 	settlement.setup(self, m, mg)
+
+	dex = UiDex.new()
+	dex.name = "Dex"
+	root.add_child(dex)
+	dex.setup(self, m, mg)
+	settings = UiSettings.new()
+	settings.name = "Settings"
+	root.add_child(settings)
+	settings.setup(self, m, mg)
+	year_end = UiYearEnd.new()
+	year_end.name = "YearEnd"
+	root.add_child(year_end)
+	year_end.setup(self, m, mg)
+	intro = UiIntro.new()
+	intro.name = "Intro"
+	root.add_child(intro)
+	intro.setup(self, m, mg)
 
 	fade = ColorRect.new()
 	fade.name = "Fade"
@@ -147,6 +193,15 @@ func relayout() -> void:
 	refresh()
 	if sett_open:
 		open_settlement(sett_forced)
+	if keep.dex:
+		dex.open_dex(keep.dex_sel)
+	if keep.settings:
+		settings.open()
+	if keep.year_end:
+		year_end.show_summary(keep.summary)
+	if keep.intro:
+		intro.step = keep.intro_step
+		intro.open()
 
 
 func _process(_dt: float) -> void:
@@ -236,8 +291,8 @@ func sleep_to_morning() -> void:
 	tw.tween_callback(func():
 		var r: String = str(Game.sim.next_morning())
 		if r == "yearEnd":
-			if screens.has("year_end"):
-				(screens["year_end"] as Callable).call()
+			if year_end != null:
+				pass   # Bus.year_end 가 한 해의 끝 창을 엶
 			else:
 				# 한 해의 끝 창(G11)이 서기 전까지는 바로 새 해로
 				var crop = Game.sim.new_year()
@@ -280,6 +335,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("sleep", false, true) and Game.sim.can_sleep() and not modal_open():
 		open_settlement(false)
 		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("open_dex", false, true) and not modal_open():
+		dex.open_dex()
+		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("back", false, true) and settlement != null and settlement.visible and not settlement.forced:
 		settlement.close()
 		get_viewport().set_input_as_handled()
@@ -299,6 +357,9 @@ var _last_came := {}
 
 
 func _on_morning() -> void:
+	if tutorial != null and tutorial.quiet_morning():
+		_mark_dirty()
+		return
 	var s: Dictionary = Game.state
 	var T: Dictionary = s.today
 	var zid := zone_id()

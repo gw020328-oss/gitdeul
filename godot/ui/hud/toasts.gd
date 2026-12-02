@@ -67,6 +67,12 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 	head.name = "Msg"
 	head.add_theme_font_override("font", NotebookTheme.font("title"))
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if kind == "morning" or stage > 0 else HORIZONTAL_ALIGNMENT_CENTER
+	if phone:
+		# 폰은 위 띠 줄에 한 줄로(아래의 서랍과 겹치지 않게). 넘치면 줄임표, 누르면 둘째 줄과 함께 펼침
+		head.autowrap_mode = TextServer.AUTOWRAP_OFF
+		head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		head.clip_text = true
+		head.custom_minimum_size.x = 1
 	v.add_child(head)
 	var sl: Label = null
 	if sub != "":
@@ -85,7 +91,13 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 	card.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			card.accept_event()
-			if sl != null and not sl.visible:
+			if phone and head.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				head.clip_text = false
+				if sl != null:
+					sl.visible = true
+				card.set_meta("hold", true)
+			elif sl != null and not sl.visible:
 				sl.visible = true
 				card.set_meta("hold", true)
 			else:

@@ -1,0 +1,238 @@
+class_name UiDex
+extends UiSheet
+## 도감(웹 판 UI.dex). 첫 판은 겨울 들녘 일곱 종만(구역 탭, 사진첩 탭은 없음).
+## 왼쪽: 이웃 목록(세 단계 표시, 이름, 와 있음). 오른쪽: 고른 이웃의 표지와 단계마다의 기록, 머묾을 적으면 실제 이야기.
+## 까닭과 그날의 땅, 실제 이야기는 접어 둠(웹 판과 같음).
+
+const STK := ["", "visit", "stay", "settle"]
+
+var sel := ""
+var _open := {}
+
+
+func _init() -> void:
+	wide = true
+
+
+func title() -> String:
+	var s: Dictionary = Game.state
+	var park := str(s.get("park", "")) if Num.truthy(s.get("park")) else "깃들 보호구역"
+	return park + " 도감" + (" · 지킴이 " + str(s.keeper) if Num.truthy(s.get("keeper")) else "")
+
+
+func _zone() -> Dictionary:
+	return Game.content.zone(ui.zone_id())
+
+
+func _fill(b: VBoxContainer) -> void:
+	var s: Dictionary = Game.state
+	var z := _zone()
+	var total := 0.0
+	for sp in z.species:
+		total += float(s.rec.get(sp.id, 0))
+	var cnt := UiKit.label("적은 기록 " + Num.js_str(total) + " / " + str(z.species.size() * 3), "Small")
+	cnt.name = "Count"
+	b.add_child(cnt)
+	var phone := ui.is_phone()
+	var row := UiKit.hbox(float(m.gap) * 2.0)
+	b.add_child(row)
+	var lst := UiKit.vbox(2)
+	lst.name = "List"
+	lst.custom_minimum_size.x = float(m.body) * (9.0 if phone else 11.0)
+	row.add_child(lst)
+	var Z: Dictionary = s.z[ui.zone_id()]
+	for sp in z.species:
+		lst.add_child(_list_row(sp, Z))
+	var det := UiKit.vbox(m.gap)
+	det.name = "Detail"
+	det.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(det)
+	if sel == "" or not z.species.any(func(x): return x.id == sel):
+		var p := UiKit.para("왼쪽에서 이웃을 고르세요.", "Small")
+		p.name = "Pick"
+		det.add_child(p)
+		det.add_child(_legend())
+	else:
+		_detail(det, Game.content.sp[sel])
+
+
+func _list_row(sp: Dictionary, Z: Dictionary) -> Control:
+	var s: Dictionary = Game.state
+	var b := UiKit.button("", "", m, "ChipOn" if sel == sp.id else "Flat")
+	b.name = "Sp_" + sp.id
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var h := UiKit.hbox(float(m.gap) * 0.5)
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = float(m.gap)
+	b.add_child(h)
+	for i in [1, 2, 3]:
+		h.add_child(UiKit.Stage.new(i, UiKit.stage_state(sp.id, i), float(m.stg) * 0.8))
+	var met: bool = Num.truthy(s.rec.get(sp.id)) or Num.truthy(s.met.get(sp.id))
+	var nm := UiKit.label(str(sp.name), "", NotebookTheme.C.ink if met else NotebookTheme.C.ink_2)
+	nm.add_theme_font_override("font", NotebookTheme.font("title"))
+	h.add_child(nm)
+	if sp.tier == "hard":
+		h.add_child(UiKit.icon("peak", float(m.icon) * 0.6, NotebookTheme.C.ink_2))
+	if Z.here.has(sp.id):
+		var here := ui.ai._here_word(Z, sp) == "지금 와 있어요" if ui.ai != null else true
+		h.add_child(UiKit.icon("eye", float(m.icon) * 0.7, NotebookTheme.C.ink if here else NotebookTheme.C.stg_off))
+	b.custom_minimum_size = Vector2(h.get_combined_minimum_size().x + float(m.gap) * 2.0, float(m.btn))
+	var id: String = sp.id
+	b.pressed.connect(func():
+		sel = id
+		rebuild())
+	return b
+
+
+## 기호 풀이(웹 판 stgLegend, 접지 않고 고르기 전에만 보임)
+func _legend() -> Control:
+	var v := UiKit.vbox(float(m.gap) * 0.5)
+	v.name = "Legend"
+	var words: Array = ["", "처음 들렀어요", "며칠째 머물러요", "제 터로 삼았어요"]
+	for i in [1, 2, 3]:
+		var h := UiKit.hbox(float(m.gap) * 0.6)
+		h.add_child(UiKit.Stage.new(i, "done", float(m.stg)))
+		h.add_child(UiKit.label(str(Game.content.words.STG[i]) + " " + words[i], "Small"))
+		v.add_child(h)
+	v.add_child(UiKit.para("왔다고 저절로 적히지 않아요. 단계마다 찾아가 바라봐야 적혀요.", "Small"))
+	return v
+
+
+func _detail(det: VBoxContainer, sp: Dictionary) -> void:
+	var s: Dictionary = Game.state
+	var W: Dictionary = Game.content.words
+	var k := int(float(s.rec.get(sp.id, 0)))
+	var info: Array = s.recInfo.get(sp.id, [])
+	# 표지
+	var hd := UiKit.hbox(m.gap)
+	det.add_child(hd)
+	var nm := UiKit.label(str(sp.name), "Title")
+	nm.name = "Name"
+	hd.add_child(nm)
+	if sp.get("sci"):
+		var sci := UiKit.label(str(sp.sci), "Small")
+		sci.add_theme_font_override("font", NotebookTheme.font("title"))
+		hd.add_child(sci)
+	det.add_child(UiKit.para(str(W.TIER[sp.tier]) + " · " + str(W.TIER_LINE[sp.tier]), "Small"))
+	var badges: Array = sp.get("badges", [])
+	if badges.size() > 0:
+		var bh := UiKit.hbox(float(m.gap) * 0.6)
+		for bd in badges:
+			var l := UiKit.label(str(bd), "Small", NotebookTheme.C.stamp)
+			bh.add_child(l)
+		det.add_child(bh)
+	var bl := UiKit.hbox(float(m.gap) * 0.5)
+	bl.add_child(UiKit.label("올", "Small"))
+	for kk in ui.ai._sp_basis(sp.id, ui.zone_id()):
+		bl.add_child(UiKit.stamp(kk, m))
+	bl.add_child(UiKit.label("머묾", "Small"))
+	bl.add_child(UiKit.stamp("model", m))
+	bl.add_child(UiKit.stamp("literature", m))
+	det.add_child(bl)
+	var nmd = s.names.get(sp.id)
+	if nmd is Dictionary:
+		det.add_child(UiKit.para("깃든 자리의 이름 " + str(nmd.name) + " (" + Num.js_str(nmd.y) + "해째 " + Num.js_str(nmd.d) + "일째)", ""))
+	if Num.truthy(s.traceRec.get(sp.id)):
+		det.add_child(UiKit.label("찾은 흔적: " + Num.js_str(s.traceRec[sp.id]) + "번", "Small"))
+	# 단계마다의 기록
+	var scenes: Array = [sp.stages.visit, sp.stages.stay, sp.stages.settle]
+	for i in [1, 2, 3]:
+		det.add_child(_cell(sp, i, info, scenes))
+		if i == 2:
+			var r2 := _rec(info, 2)
+			if not r2.is_empty():
+				det.add_child(_story(sp))
+	if k < 2:
+		det.add_child(UiKit.para("실제 이야기는 머묾을 적으면 열려요.", "Small"))
+
+
+func _rec(info: Array, i: int) -> Dictionary:
+	for r in info:
+		if int(r.get("k", 0)) == i:
+			return r
+	return {}
+
+
+func _cell(sp: Dictionary, i: int, info: Array, scenes: Array) -> Control:
+	var r := _rec(info, i)
+	var state := "done" if not r.is_empty() else UiKit.stage_state(sp.id, i)
+	var pc := PanelContainer.new()
+	pc.name = "Stage" + str(i)
+	pc.theme_type_variation = "RowOn" if state == "done" else "Row"
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := UiKit.vbox(float(m.gap) * 0.4)
+	pc.add_child(v)
+	var h := UiKit.hbox(float(m.gap) * 0.6)
+	v.add_child(h)
+	h.add_child(UiKit.Stage.new(i, state, float(m.stg)))
+	var col: Color = NotebookTheme.C[UiKit.STAGE_COLOR[i]] if state != "off" else NotebookTheme.C.ink_2
+	var sn := UiKit.label(str(Game.content.words.STG[i]), "", col)
+	if i > 1:
+		sn.add_theme_font_override("font", NotebookTheme.font("title"))
+	h.add_child(sn)
+	if not r.is_empty():
+		h.add_child(UiKit.label(Num.js_str(r.year) + "해째 " + Num.js_str(r.day) + "일째", "Note", NotebookTheme.C.ink_2))
+	elif state == "due":
+		h.add_child(UiKit.label("아직 안 적었어요", "Small"))
+	if r.is_empty():
+		v.add_child(UiKit.para("찾아가 바라보면 적혀요" if state == "due" else "아직이에요", "Small"))
+		return pc
+	if scenes[i - 1]:
+		v.add_child(UiKit.para(str(scenes[i - 1]), ""))
+	var key: String = str(sp.id) + str(i)
+	var more := UiKit.button("자세히" if not _open.get(key, false) else "접기", "", m, "Flat")
+	more.name = "More" + str(i)
+	more.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	more.mouse_filter = Control.MOUSE_FILTER_STOP
+	more.pressed.connect(func():
+		_open[key] = not _open.get(key, false)
+		rebuild())
+	v.add_child(more)
+	if _open.get(key, false):
+		if i < 3:
+			v.add_child(UiKit.para(("온 까닭 " if i == 1 else "머문 까닭 ") + str(r.get("why", "")), "Small"))
+			v.add_child(UiKit.para("그날의 내 땅 " + str(r.get("land", "")), "Small"))
+		else:
+			v.add_child(UiKit.para("깃들기까지 " + Num.js_str(r.get("days", 0)) + "일", "Small"))
+			v.add_child(UiKit.para("그동안 내가 한 일 " + str(r.get("did", "")), "Small"))
+	return pc
+
+
+## 실제 이야기(접음). 글은 고치지 않음(민영의 GD-36)
+func _story(sp: Dictionary) -> Control:
+	var v := UiKit.vbox(float(m.gap) * 0.4)
+	v.name = "Story"
+	var key: String = str(sp.id) + "story"
+	var b := UiKit.button("실제 이야기", "book", m, "ChipOn" if _open.get(key, false) else "")
+	b.name = "StoryButton"
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func():
+		_open[key] = not _open.get(key, false)
+		rebuild())
+	v.add_child(b)
+	if _open.get(key, false):
+		var st: Dictionary = sp.get("story", {})
+		var txt := UiKit.para(str(st.get("text", "")), "")
+		txt.name = "StoryText"
+		v.add_child(txt)
+		var src: Array = st.get("sources", [])
+		if src.size() > 0:
+			var names := PackedStringArray()
+			for u in src:
+				var us := str(u)
+				if us.begins_with("http"):
+					us = us.replace("https://", "").replace("http://", "").trim_prefix("www.").get_slice("/", 0)
+				names.append(us)
+			v.add_child(UiKit.para("출처 " + " · ".join(names), "Small"))
+	return v
+
+
+func buttons() -> Array:
+	return [make_button("닫기", close)]
+
+
+func open_dex(sp_id: String = "") -> void:
+	if sp_id != "":
+		sel = sp_id
+	open()

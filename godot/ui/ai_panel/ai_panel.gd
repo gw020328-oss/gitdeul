@@ -196,8 +196,15 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	if not (sel in ids):
 		sel = ""
 		ui.state.sel_sp = ""
+	var sel_row: Control = null
 	for r in rows:
-		rows_box.add_child(_row(r, r.id == sel, zid, z, n))
+		var rc := _row(r, r.id == sel, zid, z, n)
+		rows_box.add_child(rc)
+		if r.id == sel:
+			sel_row = rc
+	# 고른 줄이 서랍 아래로 잘리지 않게 그 줄까지 굴려 둠(손으로도 굴릴 수 있음)
+	if sel_row != null:
+		_show_row.call_deferred(scroll, sel_row)
 	# 근거 보기(접힘)
 	var bb := UiKit.button("근거 보기" if not ui.state.basis_open else "근거 접기", "", m, "Flat")
 	bb.name = "Basis"
@@ -262,6 +269,14 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 		l2.add_child(UiKit.stamp(k, m))
 	v.add_child(_explain(r, zid, z, n))
 	return pc
+
+
+func _show_row(sc: ScrollContainer, row: Control) -> void:
+	if not is_instance_valid(sc) or not is_instance_valid(row) or not sc.is_inside_tree():
+		return
+	await get_tree().process_frame
+	if is_instance_valid(sc) and is_instance_valid(row):
+		sc.ensure_control_visible(row)
 
 
 func _pick(id: String) -> void:
