@@ -2,7 +2,7 @@ class_name WorldNoise
 extends RefCounted
 ## 땅을 짓는 데 쓰는 잡음과 난수. 웹 판 util.js의 vnoise, fbm, sstep, rng(mulberry32), hashStr을 그대로 옮김.
 ## 같은 자리에서 웹 판과 같은 값이 나오게 해서, 논배미와 둑과 눈 얼룩이 웹 판과 같은 자리에 생김.
-## 규칙 쪽(G1)의 Num, Rng가 서면 rng와 hash_str은 그쪽으로 바꿔도 됨. 땅은 화면이라 64비트까지 같을 필요는 없음.
+## 규칙 쪽(G1)의 Num, Rng가 서면 NoiseRng와 hash_str은 그쪽으로 바꿔도 됨. 땅은 화면이라 64비트까지 같을 필요는 없음.
 
 const MASK := 0xFFFFFFFF
 
@@ -55,8 +55,8 @@ static func hash_str(s: String) -> int:
 	return h - 0x100000000 if h >= 0x80000000 else h
 
 
-## mulberry32 난수 하나. 쓰는 법: var r := WorldNoise.Rng.new(seed); r.next()
-class Rng:
+## mulberry32 난수 하나. 이름이 NoiseRng 인 것은 G1의 전역 class_name Rng 와 겹치지 않게 하려는 것임. 쓰는 법: var r := WorldNoise.NoiseRng.new(seed); r.next()
+class NoiseRng:
 	var a: int
 
 	func _init(seed: int) -> void:
