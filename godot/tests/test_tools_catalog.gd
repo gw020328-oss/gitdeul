@@ -10,7 +10,7 @@ func _load() -> Dictionary:
 
 func test_장면_목록이_틀에_맞음() -> bool:
 	var cat := _load()
-	ok(cat["scenes"].size() >= 7, "빈 판과 시험 물건 장면이 있음")
+	ok(cat["scenes"].size() >= 12, "겨울 들녘 장면이 있음")
 	for id in cat["scenes"]:
 		var s: Dictionary = cat["scenes"][id]
 		ok(Quality.TIERS.has(s["tier"]), "%s: 품질 단계" % id)
@@ -27,13 +27,13 @@ func test_장면_목록이_틀에_맞음() -> bool:
 func test_묶음과_이름으로_고름() -> bool:
 	var cat := _load()
 	var errs := PackedStringArray()
-	var blank := ShotKit.pick(cat, "blank", errs)
-	ok(blank.size() >= 5, "blank 묶음")
-	ok(blank.has("blank_tend_day") and not blank.has("props_tend_day"), "묶음의 안과 밖")
-	var one := ShotKit.pick(cat, "blank_walk_day", errs)
-	eq(Array(one), ["blank_walk_day"], "장면 하나")
-	var mix := ShotKit.pick(cat, "props_tend_day,blank_walk_day", errs)
-	ok(mix.size() == 2 and mix.find("blank_walk_day") < mix.find("props_tend_day"), "섞어 고르면 목록의 차례")
+	var field := ShotKit.pick(cat, "field", errs)
+	ok(field.size() >= 10, "field 묶음")
+	ok(field.has("field_tend_day") and not field.has("mode_tend_day"), "묶음의 안과 밖")
+	var one := ShotKit.pick(cat, "field_walk_day", errs)
+	eq(Array(one), ["field_walk_day"], "장면 하나")
+	var mix := ShotKit.pick(cat, "mode_tend_day,field_walk_day", errs)
+	ok(mix.size() == 2 and mix.find("field_walk_day") < mix.find("mode_tend_day"), "섞어 고르면 목록의 차례")
 	eq(ShotKit.pick(cat, "all", errs).size(), cat["scenes"].size(), "all은 전부")
 	eq(errs.size(), 0, "알려진 이름은 오류 없음")
 	ShotKit.pick(cat, "없는이름", errs)
