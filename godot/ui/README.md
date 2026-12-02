@@ -30,6 +30,9 @@
 | `dialogs/dex/dex.gd` | 도감. 첫 판은 들녘 일곱 종만, 구역 탭과 사진첩 탭 없음 |
 | `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 처음부터 다시 |
 | `dialogs/year_end/year_end.gd` | 한 해의 끝(`Bus.year_end`가 오면 엶) |
+| `dialogs/credits/credits.gd`, `credits.json` | 만든 사람과 출처. 줄은 자료 파일에서(모형의 줄은 그 파일만 고침). 처리방침 주소 `privacy_url`(G1의 `data/release.json`에 있으면 그것) |
+| `dialogs/ending/ending.gd` | 구역 완성의 맺음(솟대, 맺는 글, 계속 가꾸기) |
+| `dialogs/name_spot/name_spot.gd` | 깃든 자리에 이름 짓기 |
 | `ui_hit.gd` (`UiHit`) | 화면의 한 점 위에 누르는 UI가 있는지(손가락이 땅으로 가지 않게) |
 | `dev/ui_shots.gd` | 그림 찍기 차림(`tools/shots/sets.json`의 `ui` 묶음) |
 
@@ -64,6 +67,9 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 
 - 창(결산 등)은 그룹 `ui_modal`에 넣음. 열린 동안 화면 바꾸기가 막힘(G4의 `WalkSwitch`)
 - 패널은 바탕까지 `MOUSE_FILTER_STOP`이라 마우스는 패널에서 멈춤. 손가락은 고도가 3D 쪽까지 내려보내므로 땅을 쓰는 쪽이 `UiHit`으로 거름
+- 화면은 `GameUi.release_zones()`의 구역만 말함(첫 판 설정 `data/release.json`의 `zones`, 없으면 들녘). 규칙이 다음 구역을 열어도 알리지 않음
+- 시작 화면, 한 해의 끝, 맺음, 이름 짓기는 내용만큼의 작은 창(`UiSheet.compact`)이라 뒤의 들녘이 보임
+- 창이 열려 있으면 다음 창은 그 뒤에 뜸(`GameUi.queue_sheet`)
 - 첫 판에서 뺀 것: 지도, 사진첩, 다른 구역의 탭과 이름, "준비 중". 웹 판의 설정에 있던 파일 내보내기와 "이 데모에 대하여"도 뺌
 - 첫 아침의 여덟째 차례는 웹 판이 지도(T)를 열게 했지만 지도가 없어 18초 뒤 끝남. 글은 "둘째 아침이에요. 이제 마음껏 가꿔요."
 - 첫 아침의 글은 PC면 웹 판 그대로, 손가락이면 같은 뜻의 손가락 말(끌어, 눌러, 왼쪽 위 '걷기'). AI 패널이 오른쪽이라 "왼쪽 AI"를 "오른쪽 AI"로, 소식이 왼쪽 위라 한 줄 알림의 자리 말을 바꿈
@@ -87,4 +93,5 @@ python3 godot/tools/shots/run.py --set=ui --out=/절대/자리
 
 - `tests/test_ui_layout.gd`: 폰 1200x540, 1280x720(노치 흉내), PC 1920x1080, 1280x720에서 조각이 안전 영역 안이고 서로 겹치지 않음, 가장 작은 글자와 단추 높이, 잘린 글 없음, 손가락과 PC로 바꾸면 단추와 안내가 바뀜
 - `tests/test_ui_first_path.gd`: 처음 온 사람이 밟는 길 여덟 차례를 폰 배치(1200x540, 노치 흉내)에서. 건너뛰기, 처음 한 번 한 줄, 도감 일곱 종, 설정의 걷는 방식, 한 해의 끝, 다른 구역과 "준비 중"이 안 보임, 화면 글자 수(첫 아침 66, 결산 340, 도감 421 안)
+- `tests/test_ui_release_text.gd`: 스크립트의 글, 첫 판 구역의 내용 자료, 끝까지 놀며(어려운 발길 셋이 깃들어 구역 완성) 화면과 알림에 나온 글에서 다른 구역 이름과 "준비 중"이 0건. 맺음, 출처 화면, 처리방침 줄, 손님 안내
 - `tests/test_ui_panels.gd`: 결산 줄이 `Game.sim.settlement()`와 같고 덧붙이는 말이 웹 판 `ui.js`에 있음, AI 패널의 단계와 까닭이 규칙과 같음, 살펴보는 중, 귀띔 칩, 도구 칸과 되돌리기, 알림
