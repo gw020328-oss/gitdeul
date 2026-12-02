@@ -10,7 +10,7 @@ extends SceneTree
 ##   한 장면(ms)  되풀이마다 평균을 내고 그 가운데 값. 수직 동기와 초당 장면 한도를 끄고 잼(장면 사이를 기다리지 않고 도는 만큼)
 ##   흔들림(%)    되풀이 평균들의 (가장 큰 값 - 가장 작은 값) / 가운데 값
 ##   느린 장면    모든 장면 시간의 95번째 백분위수(ms)
-##   --hidden  창에 그리지 않고 장면마다 force_draw로 그림(run_window.py가 숨겨서 띄울 때 붙임). 이때 한 장면 시간은 그리기를 내보내는 데까지의 시간임(창에 내보내는 몫이 빠짐)
+##   --hidden  창에 그리지 않고 장면마다 force_draw로 그림(run_window.py가 숨겨서 띄울 때 붙임). 이때 한 장면 시간은 그리기만 이어서 불러 잰 시간임(게임 코드와 창에 내보내는 몫이 빠짐)
 ## --fixed-fps를 붙이지 말 것(시간이 고정되면 실제 빠르기가 아님). 창이 있어야 함(--headless는 그리지 않음).
 ## 이 컴퓨터(Metal)에서는 GPU 시간 재기 값이 0이라 벽시계 시간만 씀. 폰의 빠르기는 폰에서 다시 잼(설계 12장).
 ## 출력: 표 줄(`| `로 시작)과 단계마다 `BENCH {json}` 한 줄. 끝나는 값: 0 다 쟀음, 1 잘못된 쓰기나 장면 오류, 2 시간 넘김.
@@ -70,13 +70,22 @@ func _initialize() -> void:
 			for r in reps:
 				var rep_t0 := Time.get_ticks_usec()
 				var last := rep_t0
-				for i in frames:
-					await process_frame
-					if ShotKit.force_draw:
+				if ShotKit.force_draw:
+					# 숨긴 창은 장면 사이를 화면 주기(약 8.3ms)에 맞춰 쉬어 버려서, 장면 시간이 모두 그 값으로 나옴. 그래서 장면 돌리기 없이 그리기만 이어서 부르고,
+					# 끝에서 그림을 읽어 와(GPU가 끝날 때까지 기다림) 걸린 시간을 나눔. 게임 코드(_process)는 안 돌고 그리기 몫만 잼
+					for i in frames:
 						RenderingServer.force_draw(false)
-					var now := Time.get_ticks_usec()
-					all_ms.append((now - last) / 1000.0)
-					last = now
+						var t_call := Time.get_ticks_usec()
+						all_ms.append((t_call - last) / 1000.0)
+						last = t_call
+					root.get_texture().get_image()
+					last = Time.get_ticks_usec()
+				else:
+					for i in frames:
+						await process_frame
+						var now := Time.get_ticks_usec()
+						all_ms.append((now - last) / 1000.0)
+						last = now
 				per_rep.append((last - rep_t0) / 1000.0 / frames)
 			await RenderingServer.frame_post_draw
 			var info := ShotKit.render_info()

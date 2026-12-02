@@ -54,35 +54,9 @@ except ImportError:  # 윈도우에는 없음. 잠금 없이 돎
     fcntl = None
 
 FIXED_FPS = "30"
-LOCK_PATH = Path(os.environ.get("TMPDIR", "/tmp")) / "gitdeul_godot_window.lock"
+
 BAD_LINE = re.compile(r"SCRIPT ERROR|Parse Error")
 ERR_LINE = re.compile(r"^ERROR:")
-
-
-@contextlib.contextmanager
-def window_lock(what: str):
-    """고도 창을 띄우는 이 도구끼리 차례를 서게 함(같은 컴퓨터의 세션 여럿이 창을 함께 띄우면 그리기가 멈추고 재는 값이 흔들림).
-    다른 세션이 따로 띄운 창은 막지 못함. 그것은 other_windows()로 알아봄"""
-    if fcntl is None:
-        yield
-        return
-    f = open(LOCK_PATH, "a+")
-    waited = False
-    try:
-        while True:
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError:
-                if not waited:
-                    print("다른 찍기나 재기가 창을 쓰는 중이라 기다림(%s)" % what)
-                    waited = True
-                time.sleep(1.0)
-        yield
-    finally:
-        with contextlib.suppress(OSError):
-            fcntl.flock(f, fcntl.LOCK_UN)
-        f.close()
 
 
 def other_windows() -> list:
@@ -149,8 +123,7 @@ def run_once(godot: str, scene_id: str, size, tier, out_dir: Path, timeout: floa
     if tier:
         cmd.append("--tier=" + tier)
     # 창이 멈추면 자식까지 죽이려고 새 프로세스 묶음으로 띄움
-    with window_lock(scene_id):
-        code, out = run_window.run(cmd[1:], timeout=timeout + 10, visible=visible)
+    code, out = run_window.run(cmd[1:], timeout=timeout + 10, visible=visible)
     check_deferred(code, out)
     class _P:  # 아래 판정이 쓰는 모양만 맞춤
         returncode = code
@@ -204,8 +177,7 @@ def run_batch(args, cat, ids, out_dir: Path):
            "--scene=" + ",".join(ids), "--out=" + str(out_dir), "--timeout=%d" % max(5, int(total) - 5)]
     if args.tier:
         cmd.append("--tier=" + args.tier)
-    with window_lock("묶음 %d장" % len(ids)):
-        code, out = run_window.run(cmd[1:], timeout=total + 10, visible=args.visible)
+    code, out = run_window.run(cmd[1:], timeout=total + 10, visible=args.visible)
     check_deferred(code, out)
     shots = [json.loads(l[5:]) for l in out.splitlines() if l.startswith("SHOT ")]
     bad = [l for l in out.splitlines() if BAD_LINE.search(l) or (not args.lenient and ERR_LINE.match(l))]
@@ -260,12 +232,11 @@ def bench_once(args, scene_id: str, size, timeout: float):
            "--reps=%d" % args.reps, "--frames=%d" % args.frames, "--timeout=%d" % max(5, int(timeout) - 5)]
     if args.size:
         cmd.append("--size=" + args.size)
-    with window_lock(scene_id):
-        if args.quiet_wait > 0:
-            noisy = wait_quiet(args.quiet_wait)
-            if noisy:
-                print("경고: 다른 고도 창이 아직 돌고 있음. 이 값은 흔들릴 수 있음: " + noisy[0])
-        code, out = run_window.run(cmd[1:], timeout=timeout + 10, visible=args.visible)
+    if args.quiet_wait > 0:
+        noisy = wait_quiet(args.quiet_wait)
+        if noisy:
+            print("경고: 다른 고도 창이 아직 돌고 있음. 이 값은 흔들릴 수 있음: " + noisy[0])
+    code, out = run_window.run(cmd[1:], timeout=timeout + 10, visible=args.visible)
     check_deferred(code, out)
     class _P:
         returncode = code

@@ -1,7 +1,8 @@
 extends TestCase
 ## tools/compare.py를 PNG 몇 장으로 돌려 봄. python3와 numpy, Pillow가 있어야 하고 없으면 건너뜀(출력에 알림).
 
-const DIR := "user://test_tools_compare"
+## 다른 작업 사본이 같은 때 확인 명령을 돌려도 부딪치지 않게 프로세스 번호를 붙임(user://는 사본끼리 함께 씀)
+var DIR := "user://test_tools_compare_%d" % OS.get_process_id()
 var _python := ""
 
 
