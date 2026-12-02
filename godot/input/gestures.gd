@@ -111,7 +111,6 @@ func _on_down(index: int, pos: Vector2) -> void:
 	if fingers.size() >= 2:
 		return  # 셋째 손가락부터는 무시
 	fingers[index] = pos
-	finger_down.emit(index, pos)
 	match state:
 		IDLE:
 			state = PENDING
@@ -125,6 +124,8 @@ func _on_down(index: int, pos: Vector2) -> void:
 			_begin_two(_first, index)
 		WAIT_UP:
 			pass
+	# 날것은 몸짓의 상태를 바꾼 뒤에 보냄(받는 쪽이 state로 첫 손가락인지 알 수 있게)
+	finger_down.emit(index, pos)
 
 
 func _on_move(index: int, pos: Vector2) -> void:

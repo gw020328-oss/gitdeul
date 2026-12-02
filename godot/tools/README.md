@@ -1,5 +1,31 @@
 # tools
 
+## 창을 띄우는 일은 이 길 하나로 (12월 3일, 먼저 읽을 것)
+
+고도 창이 뜰 때마다 사용자의 화면이 그쪽으로 넘어가 일을 막았음. 그래서 창을 띄우는 모든 일(찍기, 재기, 그림 한 장)은 `tools/run_window.py` 하나를 거침. 창이 뜨는 고도 명령을 직접 돌리지 않음.
+
+```bash
+godot/tools/run_window.sh -- --path godot --resolution 1920x1080 --fixed-fps 30 --script res://tools/snap.gd -- --out=/절대/자리/a.png --mode=walk
+```
+
+장면 찍기와 빠르기 재기는 `python3 godot/tools/shots/run.py ...`가 이 길을 저절로 씀(아래 "장면 찍기, 견주기, 빠르기 재기").
+
+지키는 것
+- 사용자가 손을 안 댈 때만 띄움: 띄우기 전에 마지막 키보드, 마우스 입력 뒤로 흐른 시간(`ioreg -c IOHIDSystem`의 HIDIdleTime)을 봄. 기본은 300초(5분) 넘게 안 닿았을 때만 띄움. 아직이면 30초마다 다시 보며 최대 3600초 기다림
+- 끝내 못 띄우면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남. `run.py`는 `<폴더>/미뤘음.md`에 다시 돌릴 명령을 적음. 75를 받은 세션은 그림이 없는 것으로 알고 나중에 다시 돌림(실패가 아님)
+- `--idle=0`(또는 환경 변수 `GD_IDLE_MIN=0`)으로 기다림을 끌 수 있으나, 규원이 바로 띄워도 된다고 말한 때만 씀. `--idle=초`, `--wait=초`로 값을 바꿈(`run.py`는 `--idle-wait`)
+- 한 번에 모아 찍음: `run.py`는 기본으로 장면 여럿을 고도 한 번에 찍음(띄우는 횟수가 곧 화면이 넘어가는 횟수). 빠르기 재기도 같음. 장면마다 따로 띄우려면 `--one-by-one`
+- 앞의 앱 되돌리기: 띄우기 직전의 앞 앱을 적어 두었다가 고도가 앞으로 오면 그 앱을 다시 앞으로 가져오고(`open -b`), 바뀐 횟수를 출력 끝에 `FRONT_RESTORED=n`으로 적음. 완전히 막지는 못함
+- 설치된 고도만 씀. 고도 앱의 사본을 만들거나 서명, 격리 표시를 건드리지 않음
+
+어떻게 되는가
+- 설치된 고도 앱을 `open -g -j -W -n`으로 숨겨 띄움(-g 앞으로 가져오지 않음, -j 숨김, -W 끝까지 기다림). 인자 끝에 `--hidden`을 붙여 주고, 도구가 마지막 줄에 찍는 `EXIT_CODE=n`을 읽어 종료 코드로 삼음(open은 앱의 종료 코드를 못 돌려줌). `--timeout=60`이 넘으면 앱을 죽이고 124로 끝남. 상대 자리 `--path`, `--out=`은 절대 자리로 바꿔 줌
+- 숨긴 창에서는 고도(macOS 판)가 그리지 않음. 그래서 `--hidden`이 오면 도구가 장면마다 `RenderingServer.force_draw(false)`를 직접 불러 뷰포트만 그리고 `get_image()`로 가져옴. 이렇게 찍은 그림은 보이는 창으로 찍은 것과 화소까지 같음(G8이 견줌)
+- 전부터 있던 "창이 그리기를 멈춤"의 까닭도 이것이었음: 다른 창에 가려진 창은 그리지 않았던 것임
+- 직접 쓰는 도구(`snap.gd`, `shots.gd`, `bench.gd`)는 `--hidden`이 없으면 보이는 창이 그리기를 기다림. 화면을 뺏으니 직접 돌리지 않음. 예전 길(창을 그냥 띄움)은 `--visible`이고 이것도 손을 안 댈 때 기다림을 거침
+
+아직 풀리지 않은 것: `open -g -j`로 띄워도 고도가 시작하는 순간 잠깐(0.5~1초) 앞으로 와서 앞의 앱이 바뀔 수 있음(고도 macOS 판이 시작할 때 활성화 정책 Regular을 정하고 앱을 앞으로 가져옴. 4.7.2 소스 `os_macos.mm`, `godot_application.mm`). 그래서 손을 안 댈 때만 띄우고 모아 찍고 되돌림.
+
 | 자리 | 무엇 | 주인 |
 |---|---|---|
 | `check.sh` | 확인 명령(가져오기와 시험 전부) | G0 |
@@ -28,22 +54,22 @@
 python3 godot/tools/shots/run.py --list
 ```
 
-찍기. 묶음 이름(`blank`, `props`), 장면 이름, 쉼표로 여럿, `all`을 줌. 장면마다 창을 따로 띄움
+찍기. 묶음 이름(`field`, `mode`), 장면 이름, 쉼표로 여럿, `all`을 줌. 장면마다 창을 따로 띄움
 
 ```bash
-python3 godot/tools/shots/run.py --set=blank --out=/어디/폴더
+python3 godot/tools/shots/run.py --set=field --out=/어디/폴더
 ```
 
 같은 그림이 나오는지 보기. 세 번 찍어 둘째와 셋째를 첫째와 화소로 견줌. 다르면 1로 끝남
 
 ```bash
-python3 godot/tools/shots/run.py --set=blank --repeat=3 --out=/어디/폴더
+python3 godot/tools/shots/run.py --set=field --repeat=3 --out=/어디/폴더
 ```
 
 품질 단계를 바꿔 찍기(`phone_low`, `phone_mid`, `pc_low`, `pc_mid`, `pc_high`)
 
 ```bash
-python3 godot/tools/shots/run.py --set=blank --tier=pc_low --out=/어디/폴더
+python3 godot/tools/shots/run.py --set=field --tier=pc_low --out=/어디/폴더
 ```
 
 견주기. 두 폴더에 같은 이름의 그림이 있는 것끼리 견줌
@@ -55,17 +81,17 @@ python3 godot/tools/compare.py <앞 폴더> <뒤 폴더> <남길 폴더>
 빠르기 재기. 품질 단계마다(기본 다섯 모두) 한 장면 시간, 그리기 횟수, 세모 수를 표로 냄. `--repeat=2`로 두 번 재서 가운데 값이 얼마나 어긋나는지도 적음
 
 ```bash
-python3 godot/tools/shots/run.py bench --set=blank_tend_day --out=/어디/폴더
+python3 godot/tools/shots/run.py bench --set=field_tend_day --out=/어디/폴더
 ```
 
 고도 명령으로 바로 돌리는 꼴(창이 멈추면 다시 해 주는 것은 `run.py`뿐이라, 여기서는 직접 다시 함)
 
 ```bash
-godot --path godot --resolution 1920x1080 --fixed-fps 30 --script res://tools/shots/shots.gd -- --set=blank --out=/어디/폴더
+godot --path godot --resolution 1920x1080 --fixed-fps 30 --script res://tools/shots/shots.gd -- --set=field --out=/어디/폴더
 ```
 
 ```bash
-godot --path godot --resolution 1920x1080 --script res://tools/bench.gd -- --set=blank_tend_day
+godot --path godot --resolution 1920x1080 --script res://tools/bench.gd -- --set=field_tend_day
 ```
 
 ### 찍은 것이 남기는 것
@@ -90,8 +116,8 @@ godot --path godot --resolution 1920x1080 --script res://tools/bench.gd -- --set
 2. 각 사본에서 같은 묶음을 찍음
 
 ```bash
-python3 godot/tools/shots/run.py --set=blank --out=/어디/전
-python3 godot/tools/shots/run.py --set=blank --out=/어디/후
+python3 godot/tools/shots/run.py --set=field --out=/어디/전
+python3 godot/tools/shots/run.py --set=field --out=/어디/후
 ```
 
 3. 견줌
@@ -115,9 +141,9 @@ python3 godot/tools/compare.py /어디/전 /어디/후 /어디/견줌
 | 열쇠 | 뜻 | 값 |
 |---|---|---|
 | `set` | 묶음 이름. 새 이름을 쓰면 새 묶음이 생김 | 영어 소문자 |
-| `setup` | 장면을 차리는 법 | `empty`(메인 장면 그대로), `props`(G0의 시험 물건 셋), 또는 스크립트 경로 `res://...` |
+| `setup` | 장면을 차리는 법 | `empty`(메인 장면 그대로), 또는 스크립트 경로 `res://...` |
 | `mode` | 화면 | `tend`, `walk` |
-| `time` | 하루의 때 | `dawn`, `day`, `dusk`, `night`(sets.json 위쪽 `times`에 0~1 값) |
+| `time` | 하루의 때 | `dawn`, `day`, `dusk`, `night`(위쪽 `times`) |
 | `tier` | 품질 단계 | `phone_low` ... `pc_high` |
 | `size` | 창 크기 | `pc` 1920x1080, `phone` 1200x540(위쪽 `sizes`에 더 둘 수 있음) |
 | `zone` | 구역(고르게) | 구역 id |
@@ -126,10 +152,14 @@ python3 godot/tools/compare.py /어디/전 /어디/후 /어디/견줌
 | `frames` | 찍기 전에 기다릴 장면 수(고르게) | 기본 90 |
 | `args` | `shot_setup`에 넘길 자기만의 값(고르게). 도구는 뜻을 모르고 그대로 넘김 | 사전 |
 
-장면을 차리는 일은 `shot_kit.gd`가 차례대로 함: 품질 단계, 창 크기, 메인 장면, 화면, 구역, 때, `setup`, 창(UI), 카메라, 기다림. 자기 영역이 붙이는 자리는 셋이고, 함수가 없으면 건너뛰고 manifest의 메모에 적힘(오류로 치지 않음).
+지금 있는 묶음 둘
+- `field`: 겨울 들녘을 정한 카메라 자리에서 찍음(가꾸기, 둘레에서 판, 판 가장자리에서 바깥. 자리는 G2의 `world/dev/world_shots.gd`와 같음). 때(새벽, 낮, 해 질 녘, 밤)와 품질 단계, PC 창과 폰 크기 창을 갖춤. 카메라가 고정이라 땅, 빛, 물건이 바뀐 것만 견줄 때 씀
+- `mode`: 가꾸는 화면(G3)과 걷는 화면(G4)이 가진 카메라 그대로 찍음. 그 화면의 카메라와 조작을 고쳤을 때 씀
 
-- 구역: `World`에 `func set_zone(zone_id: String)`(G2, G12, G14)
-- 때: `World`에 `func set_clock(frac: float)`. 0~1은 웹 판 `config.js`의 `phases`와 같은 뜻의 하루 가운데 자리임. 이 함수가 서기 전에는 도구가 해 빛만 바꿔 때를 흉내 냄(메모에 적힘). 선 뒤에는 이 함수가 불림
+장면을 차리는 일은 `shot_kit.gd`가 차례대로 함: 품질 단계, 창 크기, 메인 장면, 화면, 구역, 때, `setup`, 창(UI), 카메라, 기다림. 자기 영역이 붙이는 자리는 셋이고, 없으면 건너뛰고 manifest의 메모에 적힘(오류로 치지 않음).
+
+- 때: `World.set_time(t)`(G2가 둠). 0~1은 웹 판의 clock / dayLen과 같음. 장면의 `time`은 sets.json 위쪽 `times`의 값(새벽 0.06, 낮 0.36, 해 질 녘 0.71, 밤 0.90)으로 바뀜. 도구가 `World.follow_clock`을 꺼서 `Game.state`의 시계가 덮지 못하게 함
+- 구역: `World.set_zone(zone_id)`가 있으면 그것을, 없으면 `World.build(zone_id)`로 다시 지음(지금 구역과 같으면 건드리지 않음)
 - 창: `UI`에 `func show_screen(screen_id: String)`(G7, G10, G11)
 - 그 밖에 장면을 차려야 할 것(땅 모양, 이웃 놓기, 날짜 맞추기)은 `setup`에 스크립트 경로를 줌. 그 스크립트에 `func shot_setup(main: Node, scene: Dictionary) -> void`를 두면 `await`까지 해서 불림(`scene`은 그 줄의 사전. 자기만의 값은 `args`에 담아 `scene["args"]`로 읽음. 장면 줄에는 위 표의 열쇠만 쓸 수 있음). 메인 장면 안만 고치고 치우는 것은 도구가 함
 - 같은 장면은 같은 그림이어야 함. `shot_setup`에서 난수를 쓰면 씨를 고정함(`seed(...)`, `RandomNumberGenerator.seed`). 시간이 흐르는 것은 `--fixed-fps 30`이 같게 만들어 줌
@@ -138,21 +168,21 @@ python3 godot/tools/compare.py /어디/전 /어디/후 /어디/견줌
 
 ### 창이 그리기를 멈출 때
 
-이 컴퓨터에서는 창이 그리기를 멈추는 일이 가끔 있음. 같은 컴퓨터에서 다른 세션이 창을 함께 띄우고 있을 때 더 잦음(G8이 두 세션이 겹친 때 연달아 멈추는 것을 봄).
+이 컴퓨터에서는 창이 그리기를 멈추는 일이 가끔 있었음. 까닭은 다른 창에 가려진 창을 고도(macOS 판)가 그리지 않는 것임(위의 `force_draw` 길로 풀림). 보이는 창으로 직접 돌릴 때(`--visible`)는 아래 다시 하기가 받쳐 줌.
 
-- `run.py`는 장면마다 새 고도 프로세스를 띄움. 시간(`--timeout`, 기본 60초)이 넘으면 죽이고 다시 함(`--retries`, 기본 2번). `--fixed-fps` 길에서는 시간이 게임 시간이라 창이 멈추면 실제로는 1~2초 만에 넘음
+- `run.py`는 기본으로 장면 여럿을 고도 한 번에 찍고, 못 찍은 장면만 하나씩 다시 함. 시간(`--timeout`, 기본 60초)이 넘으면 죽이고 다시 함(`--retries`, 기본 4번). `--fixed-fps` 길에서는 시간이 게임 시간이라 창이 멈추면 실제로는 1~2초 만에 넘음
 - 고도가 오류를 냈을 때(`SCRIPT ERROR`, `Parse Error`, `ERROR:` 줄, 0이 아닌 종료 코드)는 다시 하지 않고 실패로 셈. 끝내 못 찍은 장면이 있으면 1로 끝남
 - 이 도구끼리는 잠금 파일(`$TMPDIR/gitdeul_godot_window.lock`)로 차례를 서므로, 세션 둘이 `run.py`를 동시에 돌려도 창이 겹치지 않음. 도구를 거치지 않고 따로 띄운 창은 막지 못함
 - 빠르기를 잴 때는 다른 고도 창이 없어지길 최대 120초(`--quiet-wait`) 기다림. 그래도 남아 있으면 경고를 내고 잼. 그 값은 흔들림
 
 ### 빠르기 재기에서 알아 둘 것
 
-- 한 장면 시간은 벽시계 시간임. 수직 동기와 초당 장면 한도를 끄고, 되풀이마다 평균을 내서(기본 9번 x 300장면) 그 가운데 값을 씀. 흔들림은 되풀이 평균들의 (가장 큰 값 - 가장 작은 값) / 가운데 값
-- 이 컴퓨터(Metal)에서는 GPU 시간 재기 값이 0이라 GPU 시간을 따로 못 봄. 한 장면이 2ms 안팎인 가벼운 장면에서는 두 번 잰 가운데 값이 보통 20% 안팎, 다른 세션의 창이 돌고 있으면 60~110%까지 어긋남(G8이 12월 2~3일에 잰 것: 다른 창이 없을 때 blank_tend_day 다섯 단계의 두 번 차이가 0.1~36%, props_tend_day는 20~110%). 그래서 30% 안쪽 차이는 뜻이 없다고 봄. 장면이 무거워져(5~8ms) 비율이 줄 것을 기대하나 아직 재지 못함. 그리기 횟수와 세모 수는 흔들리지 않으니 이것이 먼저 늘었는지를 봄. 같은 값을 여러 번 재서 비교할 때는 `--repeat=2`로 어긋남을 함께 보고, 새벽이나 다른 세션이 쉴 때 잼
+- 한 장면 시간은 벽시계 시간임. 수직 동기와 초당 장면 한도를 끄고(`--hidden` 길에서는 창에 내보내는 몫이 빠지고 그리기를 내보내는 데까지의 시간임. 보이는 창으로 잰 값과 같은 줄에 두고 견주지 말 것), 되풀이마다 평균을 내서(기본 9번 x 300장면) 그 가운데 값을 씀. 흔들림은 되풀이 평균들의 (가장 큰 값 - 가장 작은 값) / 가운데 값
+- 이 컴퓨터(Metal)에서는 GPU 시간 재기 값이 0이라 GPU 시간을 따로 못 봄. 한 장면이 2ms 안팎인 가벼운 장면(G0의 빈 판)에서는 두 번 잰 가운데 값이 보통 20% 안팎, 다른 세션의 창이 돌고 있으면 60~110%까지 어긋남(G8이 12월 2~3일에 잰 것: 다른 창이 없을 때 G0의 빈 판 장면 다섯 단계의 두 번 차이가 0.1~36%, 시험 물건을 놓은 장면은 20~110%). 그래서 30% 안쪽 차이는 뜻이 없다고 봄. 장면이 무거워져(5~8ms) 비율이 줄 것을 기대하나 아직 재지 못함. 그리기 횟수와 세모 수는 흔들리지 않으니 이것이 먼저 늘었는지를 봄. 같은 값을 여러 번 재서 비교할 때는 `--repeat=2`로 어긋남을 함께 보고, 새벽이나 다른 세션이 쉴 때 잼
 - 폰의 빠르기는 이 도구로 잴 수 없음(설계 12장). 폰에서 사람이 켜서 숫자를 받음
 
 ### 갈아타기
 
-- `snap.gd --out=a.png --mode=walk`를 쓰던 곳은 `python3 godot/tools/shots/run.py --set=blank_walk_day --out=폴더`로. 장면이 없으면 `sets.json`에 줄 하나를 더함
-- G0의 `renderer_check/`로 재던 곳은 `bench`로. `--set=props_tend_day`처럼 장면을 고름
+- `snap.gd --out=a.png --mode=walk`를 쓰던 곳은 `python3 godot/tools/shots/run.py --set=field_walk_day --out=폴더`로. 장면이 없으면 `sets.json`에 줄 하나를 더함
+- G0의 `renderer_check/`로 재던 곳은 `bench`로. `--set=field_walk_day`처럼 장면을 고름
 - `snap.gd`와 `renderer_check/`는 이 도구가 서서 필요 없어졌고, 지우는 것은 총괄이 합칠 때 함(G8은 두 폴더를 건드리지 않았음)
