@@ -1,0 +1,205 @@
+class_name UiToolBar
+extends PanelContainer
+## 가꾸는 화면의 도구 칸(웹 판 #pal). 아래 가운데.
+## 갈래 셋(칸, 돌봄, 벌이)과 그 갈래의 칩, 되돌리기. 칩을 누르면 가꾸는 화면(G3)이 그 도구를 듦. 다시 누르면 내려놓음.
+## 폰은 칩에 이름만, PC는 개수를 작게 붙이고 마우스를 올리면 풀이. 꾸밈은 첫 판에서 뺌.
+
+const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
+
+var ui: GameUi
+var m: Dictionary
+var chips: HBoxContainer
+var scroll: ScrollContainer
+var undo_btn: Button
+var info: Label
+var _mg: Rect2
+
+
+func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
+	ui = u
+	m = metrics
+	_mg = mg
+	name = "ToolBar"
+	theme_type_variation = "Card"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _tend() -> Node:
+	return ui.tend_node()
+
+
+func _tool() -> Dictionary:
+	var t = _tend()
+	if t == null:
+		return {}
+	return t.tool if t.get("tool") is Dictionary else {}
+
+
+## 도구를 듦(AI 패널의 귀띔 칩도 부름). 같은 것을 다시 고르면 내려놓음
+func pick(tool: Dictionary) -> void:
+	var t = _tend()
+	if t == null:
+		return
+	var cur := _tool()
+	var same: bool = cur.get("t") == tool.get("t") and cur.get("id") == tool.get("id")
+	if same:
+		t.set_tool("")
+	elif tool.t == "tile":
+		t.set_tool(str(tool.id))
+	else:
+		# 아이템과 작은 벌이는 가꾸는 화면이 tool 사전을 그대로 씀(modes/tend/README.md)
+		t.set_tool("")
+		t.tool = tool.duplicate()
+	if tool.t == "item":
+		ui.state.tab = "care"
+	elif tool.t == "small" or _is_money(str(tool.get("id", ""))):
+		ui.state.tab = "earn"
+	else:
+		ui.state.tab = "tile"
+	ui.refresh()
+
+
+func _is_money(id: String) -> bool:
+	var z: Dictionary = Game.content.zone(ui.zone_id())
+	return z.tile.has(id) and Num.truthy(z.tile[id].get("money"))
+
+
+func refresh() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	var phone := ui.is_phone()
+	var row := UiKit.hbox(m.gap)
+	add_child(row)
+	# 갈래
+	var tabs := UiKit.hbox(float(m.gap) * 0.4)
+	row.add_child(tabs)
+	for tb in TABS:
+		var b := UiKit.button("" if phone else tb[1], tb[2], m, "ChipOn" if ui.state.tab == tb[0] else "Flat")
+		b.name = "Tab_" + tb[0]
+		b.tooltip_text = tb[1]
+		if phone:
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var id: String = tb[0]
+		b.pressed.connect(func():
+			ui.state.tab = id
+			Bus.pal_tab.emit(id))
+		tabs.add_child(b)
+	row.add_child(_sep())
+	# 칩
+	scroll = ScrollContainer.new()
+	scroll.name = "Chips"
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(scroll)
+	chips = UiKit.hbox(float(m.gap) * 0.6)
+	scroll.add_child(chips)
+	_fill_chips()
+	row.add_child(_sep())
+	# 되돌리기와 바뀐 칸 수
+	var t = _tend()
+	undo_btn = UiKit.button("되돌리기", "", m)
+	undo_btn.name = "Undo"
+	undo_btn.tooltip_text = "마지막 붓을 되돌려요 (Ctrl+Z)"
+	undo_btn.disabled = t == null or not t.can_undo()
+	undo_btn.pressed.connect(func():
+		var tt = _tend()
+		if tt != null:
+			tt.undo_last()
+		ui.refresh())
+	row.add_child(undo_btn)
+	info = UiKit.label("", "Small")
+	info.name = "Changed"
+	info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if t != null:
+		var si: Dictionary = t.stroke_info()
+		if int(si.get("changed", 0)) > 0 and bool(si.get("can_undo", false)):
+			info.text = str(si.changed) + "칸 바뀜"
+	info.visible = info.text != ""
+	row.add_child(info)
+	_fit()
+
+
+func _sep() -> Control:
+	var s := ColorRect.new()
+	s.color = NotebookTheme.C.line
+	s.custom_minimum_size = Vector2(maxf(1.0, float(m.border)), float(m.btn) * 0.6)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return s
+
+
+func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, off: bool = false) -> Button:
+	var cur := _tool()
+	var on: bool = not tool.is_empty() and cur.get("t") == tool.get("t") and cur.get("id") == tool.get("id")
+	var b := UiKit.button(label + ("  " + em if em != "" and not ui.is_phone() else ""), "", m, "ChipOn" if on else "")
+	b.name = "Chip_" + str(tool.get("id", tool.get("t", "")))
+	b.tooltip_text = tip
+	b.disabled = off
+	var s := UiKit.Swatch.new(sw, float(m.icon) * 0.62)
+	b.add_child(s)
+	b.text = "      " + b.text if ui.is_phone() else "     " + b.text
+	s.position = Vector2(float(m.gap) * 0.8, (float(m.btn) - s.custom_minimum_size.y) * 0.5)
+	if not tool.is_empty():
+		b.pressed.connect(func(): pick(tool))
+	return b
+
+
+## 웹 판 palette() 의 칩들
+func _fill_chips() -> void:
+	var zid := ui.zone_id()
+	var z: Dictionary = Game.content.zone(zid)
+	var Z: Dictionary = Game.state.z[zid]
+	var n: Dictionary = Game.rules.counts(zid)
+	var cfg: Dictionary = Game.cfg
+	match str(ui.state.tab):
+		"tile":
+			for t in z.paintTiles:
+				if Num.truthy(t.get("money")):
+					continue
+				var tip: String = str(t.name) + ": " + str(t.get("goodFor", "")) + ". 한 칸에 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + "."
+				chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip))
+		"care":
+			for it in z.items:
+				var open: bool = Game.sim.item_open(zid, it.id)
+				var st := float(Z.stock.get(it.id, 0))
+				var tip: String = str(it.name) + ": " + str(it.get("does", "")) + ". 돈 " + Num.js_str(Game.sim.item_cost(zid, it.id)) + "." + ("" if open else " 어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.")
+				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open))
+		"earn":
+			for t in z.tiles:
+				if Num.truthy(t.get("money")):
+					var tip: String = "돈 되는 칸은 짓는 데 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + ", 매일 +" + Num.js_str(cfg.income.big) + ". 헐면 절반이 돌아와요."
+					chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip))
+			var sm = z.get("earn", {}).get("small")
+			if sm is Dictionary:
+				var left := Rules.g(n, "soldable") - Rules.g(n, "sold")
+				chips.add_child(_chip({"t": "small"}, Color("d9bf6a"), str(sm.name), "남은 칸 " + Num.js_str(left), str(sm.name) + "는 한 칸에 한 해 한 번, 돈 +" + Num.js_str(cfg.income.small) + ". 남기면 먹이가 돼요."))
+			var ec = Game.sim.expand_cost(zid)
+			var b := _chip({}, Color("c9d6c2"), "땅 넓히기", "다 넓혔어요" if ec == null else "돈 " + Num.js_str(ec), "땅을 한 둘레 넓혀요.", ec == null)
+			b.name = "Chip_expand"
+			b.pressed.connect(_expand)
+			chips.add_child(b)
+
+
+func _expand() -> void:
+	var r: Dictionary = Game.sim.expand(ui.zone_id())
+	Bus.toast.emit(str(r.get("msg", "")), str(r.get("sub", "")), 0)
+	Bus.ui.emit()
+
+
+## 아래 가운데에 놓고, 칩이 넘치면 칩만 옆으로 굴림
+func _fit() -> void:
+	var vp := get_viewport_rect().size
+	var avail := vp.x - _mg.position.x - _mg.size.x
+	var whole := get_combined_minimum_size().x
+	var chips_w := chips.get_combined_minimum_size().x
+	scroll.custom_minimum_size = Vector2(chips_w, float(m.btn))
+	whole = get_combined_minimum_size().x
+	if whole > avail:
+		scroll.custom_minimum_size.x = maxf(float(m.btn), chips_w - (whole - avail))
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	size = get_combined_minimum_size()
+	position = Vector2((vp.x - size.x) * 0.5, vp.y - _mg.size.y - size.y)
+	# 왼쪽 여백(노치) 안으로 들어가지 않게
+	position.x = clampf(position.x, _mg.position.x, maxf(_mg.position.x, vp.x - _mg.size.x - size.x))
