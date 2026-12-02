@@ -60,7 +60,8 @@ def read_glb(path):
             out.append(v)
         return out
 
-    prims = js['meshes'][0]['primitives']
+    mi = next((n['mesh'] for n in js['nodes'] if 'mesh' in n and not n.get('name', '').endswith('-colonly')), 0)     # 충돌 모양(-colonly)은 빼고 물건 몸만
+    prims = js['meshes'][mi]['primitives']
     P, Nn, Cc, I = [], [], [], []
     for pr in prims:
         base = len(P)

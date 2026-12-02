@@ -48,13 +48,21 @@ class Prop:
         self.tn = tint_noise    # 넓은 면의 은은한 빛깔 흔들림
 
     # ---- 조각 만들기: 모두 bmesh 를 만들어 add() 로 넘긴다 ----
-    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True):
+    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True, glow=False):
+        """glow=True 인 조각은 둘째 재질(gd_glow)로 간다. 밤에 불빛이 비치는 창, 난로 유리, 등불처럼 게임에서 빛나게 할 곳이다.
+        빛깔은 같은 꼭짓점 빛깔이고, 빛나는 세기는 게임 쪽에서 재질 이름으로 찾아 정한다."""
         if mat is not None:
             bmesh.ops.transform(bm, matrix=mat, verts=bm.verts[:])
         for f in bm.faces:
             f.smooth = smooth_shade
-        self.parts.append(dict(bm=bm, color=color, grad=self.grad if grad is None else grad, ao=ao))
+        self.parts.append(dict(bm=bm, color=color, grad=self.grad if grad is None else grad, ao=ao, glow=glow))
         return bm
+
+    def collider(self, size, loc=(0, 0, 0), rot=(0, 0, 0)):
+        """걸어서 못 지나가는 자리(상자). 고도는 이름이 '-colonly' 로 끝나는 물체를 보이지 않는 충돌 모양으로 읽는다.
+        three.js 묶음(build_props.py)에는 들어가지 않는다."""
+        self.cols = getattr(self, 'cols', [])
+        self.cols.append((size, loc, rot))
 
     def box(self, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.06, seg=3, color='#888888', **kw):
         """상자. size 는 (폭 x, 깊이 y, 높이 z). loc 은 바닥 가운데 자리."""
@@ -184,6 +192,11 @@ class Prop:
             me = bpy.data.meshes.new(f'{self.name}_{i}')
             bm.to_mesh(me)
             bm.free()
+            me.materials.append(vertex_material())
+            me.materials.append(glow_material())
+            if P['glow']:
+                for poly in me.polygons:
+                    poly.material_index = 1
             ob = bpy.data.objects.new(me.name, me)
             bpy.context.collection.objects.link(ob)
             objs.append(ob)
@@ -199,7 +212,26 @@ class Prop:
             m.ratio = budget / tris(ob) * 0.98
             with bpy.context.temp_override(object=ob, active_object=ob):
                 bpy.ops.object.modifier_apply(modifier='dec')
-        ob.data.materials.append(vertex_material())
+        if not any(p['glow'] for p in self.parts):        # 빛나는 곳이 없으면 재질 하나만 남긴다
+            used = ob.data.materials[0]
+            ob.data.materials.clear()
+            ob.data.materials.append(used)
+        ob['gd_float'] = bool(getattr(self, 'float_ok', False))     # 벽에 거는 것: 바닥이 원점 높이에 있지 않아도 된다
+        ob['gd_colliders'] = []
+        for j, (size, loc, rot) in enumerate(getattr(self, 'cols', [])):
+            bm = bmesh.new()
+            bmesh.ops.create_cube(bm, size=1.0)
+            bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts[:])
+            bmesh.ops.translate(bm, vec=Vector((0, 0, size[2] / 2)), verts=bm.verts[:])
+            bmesh.ops.transform(bm, matrix=_mat(loc, rot), verts=bm.verts[:])
+            cn = f'{self.name}_{j + 1}-colonly'
+            me = bpy.data.meshes.new(cn)
+            bm.to_mesh(me)
+            bm.free()
+            co = bpy.data.objects.new(cn, me)
+            bpy.context.collection.objects.link(co)
+            co.parent = ob
+            ob['gd_colliders'] = list(ob['gd_colliders']) + [cn]
         return ob
 
 
@@ -238,14 +270,54 @@ def vertex_material():
     return m
 
 
+_GMAT = None
+
+
+def glow_material():
+    """빛날 수 있는 곳의 재질. 블렌더에서는 꼭짓점 빛깔로 조금 빛난다. 게임은 이름(gd_glow)으로 찾아 밤에만 세기를 올린다."""
+    global _GMAT
+    if _GMAT and _GMAT.name in bpy.data.materials:
+        return _GMAT
+    m = bpy.data.materials.new('gd_glow')
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes.get('Principled BSDF')
+    ca = nt.nodes.new('ShaderNodeVertexColor')
+    ca.layer_name = 'Col'
+    nt.links.new(ca.outputs['Color'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = 0.5
+    _GMAT = m
+    return m
+
+
 def export_glb(ob, path):
     for o in bpy.context.scene.objects:
         o.select_set(False)
     ob.select_set(True)
+    for c in ob.children:
+        c.select_set(True)
     bpy.context.view_layer.objects.active = ob
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
                               export_texcoords=False, export_normals=True, export_tangents=False, export_materials='EXPORT',
                               export_vertex_color='NAME', export_vertex_color_name='Col', export_all_vertex_colors=False, export_attributes=False)
+
+
+def check(ob, budget=None):
+    """고도와 three.js 에 그대로 쓰이는지 본다. 틀린 것을 글로 돌려준다(없으면 빈 목록)."""
+    bad = []
+    lo, hi = bounds(ob)
+    w, d, h = hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]
+    if abs(lo[2]) > 0.06 and not ob.get('gd_float'):
+        bad.append('바닥이 원점 높이에 있지 않다 (%.2f m)' % lo[2])
+    if abs(lo[0] + hi[0]) / 2 > max(0.12, w * 0.2) or abs(lo[1] + hi[1]) / 2 > max(0.12, d * 0.2):
+        bad.append('바닥 가운데가 원점에서 벗어났다 (%.2f, %.2f)' % ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2))
+    if 'Col' not in ob.data.color_attributes:
+        bad.append('꼭짓점 빛깔(Col)이 없다')
+    if budget and tris(ob) > budget:
+        bad.append('세모가 예산을 넘는다 (%d > %d)' % (tris(ob), budget))
+    if any(m.name.endswith(('-col', '-colonly', '-noimp')) for m in [ob]):
+        bad.append('물건 이름에 고도의 뒷붙이가 붙어 있다')
+    return bad
 
 
 def bounds(ob):

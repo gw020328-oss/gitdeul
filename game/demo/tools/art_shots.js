@@ -6,7 +6,8 @@
    - '흩뿌림'은 그 위에 작은 것(마른 풀 포기, 작은 돌, 덤불, 갈대 포기)을 땅에 흩뿌린 모습이다. 둘째 토막에서 넣을 것의 맛보기다.
    - 스스로 작은 파일 서버를 띄운다(따로 서버가 없어도 된다). three.js 는 index.html 대로 CDN 에서 받는다.
 
-   node demo/tools/art_shots.js <남길 폴더> [--q=mid] [--gpu=1] [--bench=1]
+   node demo/tools/art_shots.js <남길 폴더> [--q=mid] [--gpu=1] [--bench=1] [--set=crane]
+   --set=crane: 두루미의 깃털 무늬 그림을 떼고 큰 빛깔 덩이로 옮긴 맛보기(그림 방향의 길 가). 가까이와 게임 거리에서 지금과 나란히.
    찍는 것: 겨울 들녘, 낮(0.40)과 해 질 녘(0.72), 세 자리(판 가장자리에서 바깥, 둘레에서 판, 탐조대 옆) x 지금, 새 물건, 새 물건과 흩뿌림. */
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), { spawn } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');      // game/
@@ -122,6 +123,60 @@ const ART = `(() => {
   };
 })();`;
 
+
+// 두루미 맛보기(--set=crane): 깃털 무늬 그림을 떼고 큰 빛깔 덩이(꼭짓점 빛깔)로 옮긴다. 모양과 움직임(자세 섞기)은 그대로
+const CRANE = `(() => {
+  const C = window.__crane = {}, W3 = GD.w3, WK = GD.walk, A = GD.actors, CFG = GD.CFG, T = window.__gdT;
+  T.stage = (sp, st) => { GD.S.met[sp] = true; GD.S.comfort[sp] = st === 3 ? 100 : st === 2 ? 60 : 10; };
+  T.place = (sp, tile) => { const Z = GD.S.z[GD.S.zone]; const ks = Object.keys(Z.tiles).filter(k => Z.tiles[k] === tile).sort((p, q) => { const a = GD.hex.centerK(p), b = GD.hex.centerK(q); return Math.hypot(b[0], b[1]) - Math.hypot(a[0], a[1]); }); if (!ks.length) return false; Z.here[sp] = { cell: ks[0] }; return true; };
+  T.away = () => { GD.setMode('walk', true); const r = W3.zoneR + 3; for (let k = 0; k < 12; k++) { const x = Math.cos(k * .52) * r, z = Math.sin(k * .52) * r; if (WK.canStand(x, z) && WK.clear(x, z)) { WK.pos.x = x; WK.pos.z = z; break; } } T.run(4.5); };
+  const ray = new THREE.Raycaster();
+  const seen = (eye, b) => { const t = new THREE.Vector3(b.x, b.obj.position.y + (b.size || .3) * .5, b.z), d = t.clone().sub(eye), l = d.length(); ray.set(eye, d.normalize()); ray.far = l - .1; return !ray.intersectObjects([W3.OBJ, W3.LAND, W3.FBIG], true).some(h => !h.object.isInstancedMesh); };
+  T.aim = (sp, dist) => {
+    const ms = A.list.filter(a => a.sp === sp && !a.gone); if (!ms.length) return false;
+    const cx = ms.reduce((s, a) => s + a.x, 0) / ms.length, cz = ms.reduce((s, a) => s + a.z, 0) / ms.length;
+    GD.setMode('walk', true);
+    for (let k = 0; k < 48; k++) {
+      const ang = 1.2 + (k % 16) * .392 * (k % 2 ? 1 : -1) / 2, x = cx + Math.sin(ang) * dist, z = cz + Math.cos(ang) * dist;
+      if (!WK.canStand(x, z) || !WK.clear(x, z)) continue;
+      WK.pos.x = x; WK.pos.z = z; WK.eyeY = Math.max(W3.sample(x, z), GD.vis.WL) + CFG.walk.eye;
+      const eye = new THREE.Vector3(x, WK.eyeY, z); if (!ms.every(a => seen(eye, a))) continue;
+      WK.yaw = Math.atan2(x - cx, z - cz); WK.pitch = Math.atan2(ms[0].obj.position.y + .2 - WK.eyeY, dist); GD.step(0); return true;
+    }
+    return false;
+  };
+  const mesh = () => { let m = null; A.list.filter(a => a.sp === 'crane' && !a.gone).forEach(a => a.obj.traverse(o => { if (!m && o.isMesh && o.morphTargetInfluences) m = o; })); return m; };
+  C.mesh = mesh;
+  C.info = () => JSON.stringify(A.list.filter(a => a.sp === 'crane').map(a => { const o = []; a.obj.traverse(x => { if (x.isMesh) o.push([x.material.type, Object.keys(x.material).filter(k => /map/i.test(k) && x.material[k]).join('|'), x.material.uuid.slice(0, 6), !!x.geometry.attributes.uv]); }); return { gone: a.gone, meshy: !!a.meshy, o: o.slice(0, 4) }; }));
+  C.convert = (k) => {
+    const m = mesh(); if (!m) return 'no crane';
+    if (C.done) { const mt = m.material; mt.map = null; mt.vertexColors = true; mt.roughness = .9; mt.needsUpdate = true; return C.done; }
+    const g = m.geometry, mat = m.material, img = mat.map.image, cv = document.createElement('canvas'); cv.width = cv.height = 512;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, 512, 512); const px = cx.getImageData(0, 0, 512, 512).data;
+    const uv = g.attributes.uv, n = uv.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const u = Math.min(511, Math.max(0, Math.round(uv.getX(i) * 511))), v = Math.min(511, Math.max(0, Math.round(uv.getY(i) * 511))), o = (v * 512 + u) * 4; col[i * 3] = px[o] / 255; col[i * 3 + 1] = px[o + 1] / 255; col[i * 3 + 2] = px[o + 2] / 255; }
+    // 네 덩이로 나눈다: 붉은 정수리, 흰 몸, 검은 목과 날개 끝, 그 밖(부리와 다리)은 회갈색
+    const lab = new Int32Array(n);
+    for (let i = 0; i < n; i++) { const r = col[i * 3], g2 = col[i * 3 + 1], b2 = col[i * 3 + 2], l = .3 * r + .59 * g2 + .11 * b2; lab[i] = (r - g2 > .15 && r > .3) ? 3 : l > .5 ? 0 : l < .2 ? 1 : 2; }
+    const cen = [[.9, .9, .9], [.04, .04, .04], [.45, .42, .36], [.7, .1, .1]];
+    // 잔무늬 지우기: 이웃 꼭짓점의 덩이를 따라간다(자리가 같은 꼭짓점은 하나로 본다)
+    const P = g.attributes.position, key = i => Math.round(P.getX(i) * 4000) + ',' + Math.round(P.getY(i) * 4000) + ',' + Math.round(P.getZ(i) * 4000);
+    const weld = new Int32Array(n), ids = {}; for (let i = 0; i < n; i++) { const kk = key(i); if (ids[kk] === undefined) ids[kk] = i; weld[i] = ids[kk]; }
+    const nb = {}, idx = g.index.array; for (let t = 0; t < idx.length; t += 3) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (a !== b) { const p = weld[idx[t + a]], q = weld[idx[t + b]]; (nb[p] = nb[p] || new Set()).add(q); }
+    let L = new Int32Array(n); for (let i = 0; i < n; i++) L[i] = lab[weld[i]];
+    for (let it = 0; it < 3; it++) { const L2 = L.slice(); for (const p in nb) { const c = new Array(k).fill(0); c[L[p]] += 2.5; nb[p].forEach(q => c[L[q]]++); let b = 0; for (let j = 1; j < k; j++) if (c[j] > c[b]) b = j; L2[p] = b; } for (let i = 0; i < n; i++) L2[i] = L2[weld[i]]; L = L2; }
+    const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+    const out = [hex('#F0EBE2'), hex('#2F2C33'), hex('#8E877C'), hex('#C2453A')];        // 따뜻한 흰빛, 먹빛, 회갈색, 단정의 붉은빛
+    const toLin = x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4), cl = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const c = out[L[i]]; cl[i * 3] = toLin(c[0]); cl[i * 3 + 1] = toLin(c[1]); cl[i * 3 + 2] = toLin(c[2]); }
+    g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+    C.saved = { map: mat.map, rough: mat.roughness }; mat.map = null; mat.vertexColors = true; mat.roughness = .9; mat.color.setRGB(1, 1, 1); mat.needsUpdate = true;
+    const cnt = new Array(k).fill(0); for (let i = 0; i < n; i++) cnt[L[i]]++;
+    return (C.done = JSON.stringify({ verts: n, groups: cen.map((c, j) => ({ from: c.map(x => +x.toFixed(2)), to: out[j].map(x => +x.toFixed(2)), share: +(cnt[j] / n).toFixed(3) })) }));
+  };
+  C.restore = () => { const m = mesh(); if (!m || !C.saved) return; const mat = m.material; mat.map = C.saved.map; mat.vertexColors = false; mat.roughness = C.saved.rough; mat.needsUpdate = true; };
+})();`;
+
 function launch(size) {
   const bin = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-art-'));
@@ -170,6 +225,20 @@ async function main(out, opt) {
     await ev(HELPER); await ev(ART);
     await ev('__gdT.quiet(); GD.dev.openAll(); __gdT.zone("field"); 1');
     record.gpu = await ev('GD.w3.gpu ? "WebGPURenderer: " + GD.w3.backend : "WebGLRenderer"');
+    if (opt.set === 'crane') {        // 두루미 맛보기: 가까이(약 3.5m)와 게임 거리(약 12m), 지금과 빛깔 덩이
+      await ev(CRANE);
+      await ev('__gdT.time(.40); __gdT.stage("crane", 2); __gdT.place("crane", "paddy"); delete GD.S.z.field.here.stork; GD.actors.sync(); __gdT.run(1.5); __gdT.away(); 1');
+      record.craneInfo0 = await ev('__crane.info()');
+      for (const [vn, d] of [['1가까이', 1.3], ['2게임거리', 4.4]]) {
+        for (const [sn, how] of [['지금', '__crane.restore()'], ['빛깔덩이', 'record']]) {
+          if (how === 'record') record.crane = await ev('__crane.convert(' + (opt.k || 4) + ')'); else await ev(how + '; 1');
+          await ev('__seed(5); __gdT.aim("crane", ' + d + '); GD.actors.list.filter(a => a.sp === "crane").forEach(a => { a.state = "idle"; a.t = 9; }); __gdT.run(.3); __gdT.aim("crane", ' + d + '); GD.step(0); 1');
+          await snap('두루미_' + vn + '_' + sn);
+          record.craneInfo = await ev('__crane.info()');
+        }
+      }
+      return;
+    }
     for (const [tn, t] of [['낮', .40], ['해질녘', .72]]) {
       await ev('__gdT.time(' + t + '); 1');
       for (const v of ['edgeOut', 'fieldIn', 'nearHide']) {

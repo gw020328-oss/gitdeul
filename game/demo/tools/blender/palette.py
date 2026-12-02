@@ -53,4 +53,15 @@ COAST = {        # 가을 바닷가: 잿빛 갯벌, 밝은 모래, 붉은 칠면
     'far1': '#B19A9F', 'far2': '#958AA3', 'far3': '#C6BCC8',
 }
 
-ZONES = {'field': FIELD, 'stream': STREAM, 'forest': FOREST, 'coast': COAST}
+ROOM = {         # 농막의 방: 집 세션(gitdeul_house 의 room.js, objects3d.js)이 고른 빛깔을 따른다. 무늬 그림 대신 큰 빛깔 덩이로
+    'oak': '#9E7249', 'oak_dark': '#6B4A2E', 'iron': '#2F2C30', 'iron_edge': '#3C383A', 'brass': '#B88E52', 'enamel': '#4A7C76',
+    'cushion': '#A3573A', 'sheet': '#EDE7DB', 'pillow': '#E8DDC8', 'quilt': '#4A68A0', 'quilt_light': '#E9DEC4',
+    'blanket': '#C7B28A', 'blanket_red': '#8F4330', 'blanket_blue': '#505A6B', 'slate': '#5E5A62', 'curtain': '#F1E8D6',
+    'glass': '#8FA3BA', 'fire': '#F2A257', 'ember': '#C9542C', 'pot': '#A8603E', 'leaf': '#5E8A55', 'cream': '#EFE6D2',
+    'rug1': '#8F5C47', 'rug2': '#D6CAB0', 'rug3': '#85898F', 'rug4': '#B39A70', 'rug5': '#7A5242', 'rug6': '#CCC2A8', 'rug7': '#807F6B', 'rug8': '#A88F7A',
+    # 바깥 농막 (objects3d.js 의 house)
+    'plaster': '#F5E3C4', 'board': '#B3734A', 'post': '#804F33', 'trim': '#9E6640', 'roof': '#756B8C', 'stone': '#B3A8B3',
+    'door': '#A86E45', 'door2': '#9A613B', 'jar': '#784229', 'log': '#855739', 'log_end': '#E6B375', 'vinyl': '#E2E7E4', 'rib': '#9C9A94',
+}
+
+ZONES = {'field': FIELD, 'stream': STREAM, 'forest': FOREST, 'coast': COAST, 'room': ROOM}

@@ -32,8 +32,13 @@ for pid, fn, label in mod.PROPS:
     path = os.path.join(out, pid + '.glb')
     kit.export_glb(ob, path)
     lo, hi = kit.bounds(ob)
+    bad = kit.check(ob)
     info = dict(id=pid, name=label, tris=kit.tris(ob), verts=len(ob.data.vertices), glbKB=round(os.path.getsize(path) / 1024, 1),
-                size=[round(hi[0] - lo[0], 2), round(hi[1] - lo[1], 2), round(hi[2] - lo[2], 2)])
+                size=[round(hi[0] - lo[0], 2), round(hi[1] - lo[1], 2), round(hi[2] - lo[2], 2)],
+                colliders=list(ob.get('gd_colliders', [])), source='깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_%s.py)' % zone,
+                license='팀 저작물. 바깥 그림이나 모형을 쓰지 않음', technical_checks_passed=not bad, problems=bad)
+    if bad:
+        print('확인 필요', pid, bad)
     manifest.append(info)
     built.append((pid, ob, label))
     print('물건', pid, info['tris'], '세모', info['size'], 'm', info['glbKB'], 'KB')
@@ -49,7 +54,7 @@ if not render_dir:
 
 # ---------------- 시안 그림 ----------------
 os.makedirs(render_dir, exist_ok=True)
-PAL = ZONES[zone]
+PAL = dict(ZONES['field'], **ZONES[zone])        # 방처럼 하늘이 없는 묶음은 들녘의 빛을 빌린다
 sc = bpy.context.scene
 sc.render.engine = 'BLENDER_EEVEE'
 sc.eevee.taa_render_samples = 48
@@ -109,6 +114,8 @@ def aim(target, direction, dist):
 def show_only(obs):
     for pid, ob, _ in built:
         ob.hide_render = ob not in obs
+        for c in ob.children:           # 충돌 모양은 그리지 않는다
+            c.hide_render = True
 
 
 # 하나씩 크게

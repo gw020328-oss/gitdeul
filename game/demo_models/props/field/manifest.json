@@ -6,36 +6,72 @@
    "name": "잎 진 나무",
    "tris": 662,
    "verts": 357,
-   "glbKB": 16.3,
+   "glbKB": 17.5,
    "size": [
     3.79,
     3.31,
-    6.09
-   ]
+    5.99
+   ],
+   "colliders": [
+    "bare_tree_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "snow_pine",
    "name": "눈 얹힌 소나무",
-   "tris": 2084,
-   "verts": 1064,
-   "glbKB": 46.7,
+   "tris": 1544,
+   "verts": 794,
+   "glbKB": 36.4,
    "size": [
     3.33,
-    3.3,
+    3.33,
     6.66
-   ]
+   ],
+   "colliders": [
+    "snow_pine_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "pine_far",
+   "name": "먼 숲 소나무",
+   "tris": 160,
+   "verts": 94,
+   "glbKB": 5.1,
+   "size": [
+    3.2,
+    2.77,
+    6.65
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "bush",
    "name": "마른 덤불",
-   "tris": 1372,
-   "verts": 700,
-   "glbKB": 31.2,
+   "tris": 980,
+   "verts": 610,
+   "glbKB": 26.1,
    "size": [
-    2.08,
-    1.76,
-    1.06
-   ]
+    1.25,
+    1.26,
+    1.03
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "reed_clump",
@@ -47,43 +83,84 @@
     1.24,
     1.24,
     2.07
-   ]
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "grass_tuft",
    "name": "마른 풀 포기",
-   "tris": 98,
-   "verts": 63,
-   "glbKB": 3.8,
+   "tris": 154,
+   "verts": 91,
+   "glbKB": 5.0,
    "size": [
-    0.36,
-    0.45,
-    0.49
-   ]
+    0.41,
+    0.47,
+    0.38
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "straw_stack",
    "name": "볏짚 낟가리",
-   "tris": 592,
-   "verts": 318,
-   "glbKB": 14.7,
+   "tris": 660,
+   "verts": 366,
+   "glbKB": 17.8,
    "size": [
-    1.64,
-    1.64,
-    2.11
-   ]
+    1.81,
+    1.76,
+    2.4
+   ],
+   "colliders": [
+    "straw_stack_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "straw_sheaves",
+   "name": "볏단 세움",
+   "tris": 686,
+   "verts": 415,
+   "glbKB": 18.3,
+   "size": [
+    1.0,
+    1.02,
+    1.32
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "bale_wrap",
    "name": "곤포 사일리지",
    "tris": 356,
    "verts": 180,
-   "glbKB": 9.0,
+   "glbKB": 10.2,
    "size": [
     1.18,
     1.2,
     1.2
-   ]
+   ],
+   "colliders": [
+    "bale_wrap_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "stone_small",
@@ -95,43 +172,71 @@
     0.43,
     0.35,
     0.19
-   ]
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "stone_big",
    "name": "큰 돌",
    "tris": 686,
    "verts": 349,
-   "glbKB": 16.2,
+   "glbKB": 17.5,
    "size": [
     1.39,
     1.02,
     0.68
-   ]
+   ],
+   "colliders": [
+    "stone_big_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "power_pole",
    "name": "전봇대",
    "tris": 572,
    "verts": 298,
-   "glbKB": 13.9,
+   "glbKB": 15.2,
    "size": [
     1.7,
     0.32,
     8.0
-   ]
+   ],
+   "colliders": [
+    "power_pole_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "bird_hide",
    "name": "탐조대",
    "tris": 1628,
    "verts": 864,
-   "glbKB": 37.8,
+   "glbKB": 41.1,
    "size": [
     2.8,
     2.59,
     2.57
-   ]
+   ],
+   "colliders": [
+    "bird_hide_1-colonly",
+    "bird_hide_2-colonly",
+    "bird_hide_3-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "sotdae",
@@ -143,7 +248,12 @@
     0.34,
     1.34,
     4.0
-   ]
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "fence",
@@ -155,7 +265,146 @@
     2.05,
     0.2,
     1.11
-   ]
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "farm_hut",
+   "name": "농막",
+   "tris": 4410,
+   "verts": 2377,
+   "glbKB": 105.6,
+   "size": [
+    3.52,
+    3.15,
+    3.81
+   ],
+   "colliders": [
+    "farm_hut_1-colonly",
+    "farm_hut_2-colonly",
+    "farm_hut_3-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "greenhouse",
+   "name": "비닐하우스",
+   "tris": 1176,
+   "verts": 615,
+   "glbKB": 28.6,
+   "size": [
+    2.7,
+    2.87,
+    2.06
+   ],
+   "colliders": [
+    "greenhouse_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "pavilion",
+   "name": "정자",
+   "tris": 1568,
+   "verts": 810,
+   "glbKB": 40.2,
+   "size": [
+    3.72,
+    3.72,
+    3.57
+   ],
+   "colliders": [
+    "pavilion_1-colonly",
+    "pavilion_2-colonly",
+    "pavilion_3-colonly",
+    "pavilion_4-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "stone_wall",
+   "name": "돌담",
+   "tris": 960,
+   "verts": 504,
+   "glbKB": 23.9,
+   "size": [
+    1.77,
+    0.52,
+    0.6
+   ],
+   "colliders": [
+    "stone_wall_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "water_gate",
+   "name": "물꼬",
+   "tris": 490,
+   "verts": 259,
+   "glbKB": 12.2,
+   "size": [
+    0.71,
+    0.27,
+    0.42
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "sign_post",
+   "name": "푯말",
+   "tris": 294,
+   "verts": 153,
+   "glbKB": 7.8,
+   "size": [
+    0.42,
+    0.1,
+    0.74
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "reed_blind",
+   "name": "가림막",
+   "tris": 882,
+   "verts": 485,
+   "glbKB": 22.9,
+   "size": [
+    1.17,
+    0.13,
+    0.85
+   ],
+   "colliders": [
+    "reed_blind_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   }
  ]
 }

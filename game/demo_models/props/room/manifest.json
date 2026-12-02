@@ -1,0 +1,132 @@
+{
+ "zone": "room",
+ "props": [
+  {
+   "id": "stove",
+   "name": "화목난로",
+   "tris": 1372,
+   "verts": 730,
+   "glbKB": 34.2,
+   "size": [
+    0.95,
+    0.95,
+    1.25
+   ],
+   "colliders": [
+    "stove_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_room.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "rocking_chair",
+   "name": "흔들의자",
+   "tris": 1380,
+   "verts": 730,
+   "glbKB": 33.4,
+   "size": [
+    0.57,
+    0.91,
+    1.01
+   ],
+   "colliders": [
+    "rocking_chair_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_room.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "bed",
+   "name": "침대",
+   "tris": 1960,
+   "verts": 1046,
+   "glbKB": 46.7,
+   "size": [
+    0.99,
+    1.93,
+    0.92
+   ],
+   "colliders": [
+    "bed_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_room.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "rug",
+   "name": "깔개",
+   "tris": 979,
+   "verts": 773,
+   "glbKB": 31.2,
+   "size": [
+    1.72,
+    1.2,
+    0.02
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_room.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "window",
+   "name": "창",
+   "tris": 1372,
+   "verts": 736,
+   "glbKB": 33.1,
+   "size": [
+    1.24,
+    0.25,
+    0.99
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_room.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "oil_lamp",
+   "name": "등불",
+   "tris": 490,
+   "verts": 261,
+   "glbKB": 13.1,
+   "size": [
+    0.1,
+    0.11,
+    0.21
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_room.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "side_table",
+   "name": "침대 옆 탁자",
+   "tris": 460,
+   "verts": 248,
+   "glbKB": 13.0,
+   "size": [
+    0.34,
+    0.28,
+    0.56
+   ],
+   "colliders": [
+    "side_table_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_room.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  }
+ ]
+}
