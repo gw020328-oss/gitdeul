@@ -72,6 +72,7 @@ func _ready() -> void:
 	Bus.record.connect(_on_record)
 	Bus.pal_tab.connect(_on_pal_tab)
 	Bus.year_end.connect(_on_year_end)
+	Game.zone_completed.connect(_on_zone_completed)
 	relayout()
 	# 앱을 켜면 시작 화면(웹 판 UI.intro). 시험과 도구(--script)에서는 띄우지 않음
 	if Game.store != null and not Game.store.disabled:
@@ -91,6 +92,21 @@ func _on_toast(msg: String, sub: String, ms: int) -> void:
 func _on_pal_tab(t: String) -> void:
 	state.tab = t
 	_mark_dirty()
+
+
+## 구역 완성(G1의 Game.zone_completed). 이미 본 맺음(Game.ending_shown)은 다시 띄우지 않음
+func _on_zone_completed(zid: String) -> void:
+	Bus.objects.emit()
+	show_ending_if_due(zid)
+
+
+## 완성됐고 아직 안 본 맺음이면 띄움(이어 하기에서도 부름: 맺는 창을 닫기 전에 앱이 꺼졌을 때)
+func show_ending_if_due(zid: String) -> void:
+	if not (zid in shown_zone_ids()) or not Game.is_zone_done(zid) or Game.ending_shown(zid):
+		return
+	if ending != null and ending.visible and ending.zone_id == zid:
+		return
+	queue_sheet(func(): ending.show_done(zid))
 
 
 func _on_year_end(sum: Dictionary) -> void:
@@ -256,14 +272,14 @@ func _started() -> bool:
 	return Game.sim != null and Num.truthy(Game.state.get("started")) and Game.state.get("today") != null
 
 
-## 화면에 보이는 구역. 첫 판 설정(G1의 data/release.json 의 zones)이 있으면 그것, 없으면 겨울 들녘만.
-## 규칙이 다음 구역을 열어도(구역 열림 스위치가 서기 전) 화면은 이 구역들만 말함
-static func release_zones() -> Array:
-	if FileAccess.file_exists("res://data/release.json"):
-		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/release.json"))
-		if d is Dictionary and d.get("zones") is Array and (d.zones as Array).size() > 0:
-			return d.zones
-	return ["field"]
+## 화면에 보이는 구역 id. 이 판에 든 구역은 G1의 Game.visible_zones() 한 곳에서만 읽음(첫 판은 들녘)
+static func shown_zone_ids() -> Array:
+	return Game.visible_zones().map(func(z): return z.id)
+
+
+## 지금 구역에서 화면에 보이는 이웃(Game.visible_species() 가운데 그 구역 것)
+static func shown_species(zone_id: String) -> Array:
+	return Game.visible_species().filter(func(sp): return sp.zone == zone_id)
 
 
 func is_phone() -> bool:
@@ -454,11 +470,7 @@ func _on_record(o: Dictionary) -> void:
 	# 깃든 자리에 이름 짓기, 구역 완성의 맺음. 다른 구역이 열리는 알림은 첫 판에 띄우지 않음(G15)
 	if o.get("name") is Dictionary:
 		queue_sheet(func(): name_spot.ask(o))
-	for ev in o.get("events", []):
-		if ev is Dictionary and ev.has("done"):
-			var zid: String = str(ev.done)
-			queue_sheet(func(): ending.show_done(zid))
-			Bus.objects.emit()
+	# 구역 완성의 맺음은 Game.zone_completed 로 옴(_on_zone_completed)
 
 
 ## 창을 띄움. 다른 창이 열려 있으면 그 창이 닫힌 뒤에

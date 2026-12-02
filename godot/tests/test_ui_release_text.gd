@@ -75,7 +75,7 @@ func _walk(v: Variant, path: String, found: PackedStringArray) -> void:
 func test_첫_판_구역의_내용_자료() -> bool:
 	game = tree.root.get_node("Game")
 	var found := PackedStringArray()
-	for zid in GameUi.release_zones():
+	for zid in GameUi.shown_zone_ids():
 		var z: Dictionary = game.content.zone(zid)
 		for key in ["name", "season", "dilemma", "aiSays", "hardReason", "title", "keeper", "tiles", "items", "earn"]:
 			_walk(z.get(key), zid + "." + key, found)
@@ -83,7 +83,7 @@ func test_첫_판_구역의_내용_자료() -> bool:
 			_walk(sp, "sp." + str(sp.id), found)
 	var news = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/news.json"))
 	for n in news.news:
-		if n.zone == "*" or n.zone in GameUi.release_zones():
+		if n.zone == "*" or n.zone in GameUi.shown_zone_ids():
 			_walk(n, "news." + str(n.id), found)
 	for k in ["TIER", "TIER_LINE", "LV", "STG", "TRACE", "BASIS"]:
 		_walk(game.content.words[k], "words." + k, found)
@@ -143,13 +143,17 @@ func test_끝까지_놀며_나온_글() -> bool:
 	await frames(2)
 	ok(Num.truthy(game.state.z.field.get("done")), "구역 완성")
 	ok(ui.ending.visible, "맺는 창")
-	ok(ui.ending.title_lbl.text == "겨울 들녘을 완성했어요", "맺는 창의 제목: " + ui.ending.title_lbl.text)
+	var want_title: String = str(game.release.ending_title) if str(game.release.ending_title) != "" else "겨울 들녘을 완성했어요"
+	eq(ui.ending.title_lbl.text, want_title, "맺는 창의 제목(이 판의 설정이 먼저, 비면 웹 판 글)")
 	ok(ui.ending.find_child("Sotdae", true, false) != null, "솟대")
 	ok(_visible_text().contains("완성은 끝이 아니에요"), "맺는 글")
+	if str(game.release.ending_text) == "":
+		ok(_visible_text().contains("들머리에 솟대가 섰어요"), "맺는 글이 비면 웹 판 글")
 	await _check_screen("맺는 창")
 	(ui.ending.find_child("Continue", true, false) as Button).pressed.emit()
 	await frames(2)
 	ok(not ui.ending.visible, "계속 가꾸기")
+	ok(game.ending_shown("field"), "닫으면 맺음을 봤다고 저장에 남음(Game.ending_seen)")
 	ok(not game.sim.paused, "맺은 뒤에도 시간이 감(계속 놀 수 있음)")
 	await _check_screen("맺은 뒤")
 	# 결산, 도감, 설정, 만든 사람과 출처, 한 해의 끝
@@ -214,4 +218,99 @@ func test_손님_안내는_놓인_것에_맞음() -> bool:
 	ok(t.contains("가림막 덕에 덜 깎여요") and not t.contains("푯말 덕에"), "가림막만 놓으면 가림막 덕")
 	Z.items.erase(key)
 	Z.guest = {}
+	return true
+
+
+
+## 어려운 발길 셋을 깃들게 해 구역을 완성함. 이름 짓기 창은 지어 닫음
+func _complete() -> void:
+	for sp in game.content.zone("field").hard:
+		game.sim.ensure_here("field", sp.id)
+		for i in 3:
+			game.sim.record(sp.id)
+			await frames(1)
+			while ui.name_spot.visible:
+				(ui.name_spot.find_child("Name", true, false) as Button).pressed.emit()
+				await frames(2)
+
+
+func _boot_ui() -> void:
+	game = tree.root.get_node("Game")
+	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	ui = main.get_node("UI")
+	await frames(2)
+
+
+func test_다시_열어도_맺는_창이_또_뜨지_않음() -> bool:
+	await _boot_ui()
+	ui.intro.start_new("누리", "")
+	ui.tutorial.finish(true)
+	await _complete()
+	await frames(2)
+	ok(ui.ending.visible, "완성하면 맺는 창")
+	(ui.ending.find_child("Continue", true, false) as Button).pressed.emit()
+	await frames(2)
+	ok(game.ending_shown("field"), "봤다고 남음")
+	# 저장을 다시 읽어 이어 하는 것처럼: 새 화면을 짓고 이어서 하기
+	var saved: String = JSON.stringify(game.state)
+	main.queue_free()
+	await frames(2)
+	await _boot_ui()
+	game.state.merge(JSON.parse_string(saved), true)
+	ok(game.is_zone_done("field") and game.ending_shown("field"), "다시 읽은 판: 완성, 맺음 봤음")
+	ui.intro.show_intro()
+	await frames(1)
+	ui.intro._continue()
+	await frames(3)
+	ok(not ui.ending.visible, "이어 해도 맺는 창이 또 뜨지 않음")
+	# 맺는 창을 닫기 전에 꺼졌던 판이면 이어 할 때 다시 보임
+	game.state.flags.erase("ending_field")
+	ui.intro.show_intro()
+	await frames(1)
+	ui.intro._continue()
+	await frames(3)
+	ok(ui.ending.visible, "닫기 전에 꺼졌으면 이어 할 때 맺는 창")
+	(ui.ending.find_child("Continue", true, false) as Button).pressed.emit()
+	await frames(1)
+	game.sim.paused = false
+	return true
+
+
+func test_다른_구역이_열린_저장에서도_들녘만() -> bool:
+	await _boot_ui()
+	ui.intro.start_new("누리", "")
+	ui.tutorial.finish(true)
+	# 웹 판에서 내보낸 저장처럼 다른 구역이 모두 열려 있음(G1의 _fit_release 를 거치지 않은 채로)
+	for zid in game.state.z:
+		game.state.z[zid].open = true
+		game.state.flags["opened_" + zid] = true
+	var hidden_names := PackedStringArray()
+	var shown_ids: Array = game.visible_species().map(func(x): return x.id)
+	for sp in game.content.allsp:
+		if not (sp.id in shown_ids) and not (str(sp.name) in ["두루미", "황새", "큰고니", "황조롱이", "큰기러기", "쇠기러기", "청둥오리"]):
+			hidden_names.append(str(sp.name))
+	ok(hidden_names.size() > 10, "다른 구역의 이웃 이름을 모음 (%d)" % hidden_names.size())
+	var screens := {
+		"AI 패널": func(): ui.state.ai_pc_open = true; ui.refresh(),
+		"결산": func(): ui.open_settlement(true),
+		"도감": func(): ui.dex.open_dex(),
+		"출처": func(): ui.credits.open(),
+		"한 해의 끝": func(): Bus.year_end.emit(game.sim.year_summary()),
+	}
+	for nm in screens:
+		(screens[nm] as Callable).call()
+		await frames(3)
+		var t := _visible_text()
+		var h := _hits(t)
+		var leak := PackedStringArray()
+		for n in hidden_names:
+			if t.contains(n):
+				leak.append(n)
+		eq(h.size(), 0, nm + ": 다른 구역 이름 없음 " + str(h))
+		eq(leak.size(), 0, nm + ": 다른 구역의 이웃 없음 " + str(leak))
+		for sh in [ui.settlement, ui.dex, ui.credits, ui.year_end]:
+			if sh.visible:
+				sh.visible = false
+	eq(game.visible_zones().size(), 1, "보이는 구역은 들녘 하나")
+	game.sim.paused = false
 	return true

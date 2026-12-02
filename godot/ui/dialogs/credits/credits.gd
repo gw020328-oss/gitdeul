@@ -56,31 +56,22 @@ func _fill(b: VBoxContainer) -> void:
 	_fold(b, "godot", "고도 엔진과 그 안의 라이브러리 알림", _engine_notice())
 
 
-## 열린 구역 이웃의 출처를 이름으로(같은 곳은 한 번만)
+## 이 판에 든 이웃(Game.visible_species)의 출처를 이름으로(같은 곳은 한 번만)
 static func sources(names: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
-	var g = Engine.get_main_loop().root.get_node_or_null("Game")
-	for zid in _open_zone_ids(g).filter(func(i): return i in GameUi.release_zones()):
-		for sp in g.content.zone(zid).species:
-			var lst: Array = []
-			lst.append_array(sp.get("story", {}).get("sources", []))
-			lst.append_array(sp.get("badgesSources", []))
-			for u in lst:
-				var us := str(u)
-				var key := us
-				if us.begins_with("http"):
-					key = us.replace("https://", "").replace("http://", "").trim_prefix("www.").get_slice("/", 0)
-				var nm := str(names.get(key, key))
-				if not (nm in out):
-					out.append(nm)
+	for sp in Game.visible_species():
+		var lst: Array = []
+		lst.append_array(sp.get("story", {}).get("sources", []))
+		lst.append_array(sp.get("badgesSources", []))
+		for u in lst:
+			var us := str(u)
+			var key := us
+			if us.begins_with("http"):
+				key = us.replace("https://", "").replace("http://", "").trim_prefix("www.").get_slice("/", 0)
+			var nm := str(names.get(key, key))
+			if not (nm in out):
+				out.append(nm)
 	return out
-
-
-static func _open_zone_ids(g) -> Array:
-	var ids := []
-	for z in g.sim.open_zones():
-		ids.append(z.id)
-	return ids if ids.size() > 0 else ["field"]
 
 
 func _engine_notice() -> String:

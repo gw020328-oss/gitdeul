@@ -1,7 +1,6 @@
 {
 	"_안내": "만든 사람과 출처 화면의 자료. 줄을 바꾸려면 이 파일만 고침(ui/dialogs/credits/credits.gd 가 읽음). 비운 칸과 on 이 false 인 줄은 화면에 안 나옴.",
 	"team": {"title": "만든 사람", "lines": ["깃들 팀 (데이터사이언스와 AI 학회 INSIGHT)"]},
-	"privacy_url": "",
 	"records": {
 		"title": "AI가 배운 기록",
 		"lines": [

@@ -100,7 +100,7 @@ func _rows(zid: String, z: Dictionary, n: Dictionary) -> Array:
 	var Z: Dictionary = s.z[zid]
 	var unk := R.unknown(zid, n)
 	var out := []
-	for sp in z.species:
+	for sp in GameUi.shown_species(zid):
 		var usp := not unk and R.unknown_sp(sp.id, n)
 		var unc := not unk and not usp and R.uncertain_sp(sp.id, n)
 		var silent := R.silent(sp.id) or unk or usp

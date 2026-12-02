@@ -110,8 +110,9 @@ func _build() -> void:
 	body.add_child(tg)
 	for h in ["이웃", "올", "머묾", ""]:
 		tg.add_child(UiKit.label(h, "Small"))
+	var shown_sp: Array = GameUi.shown_species(zid).map(func(x): return x.id)
 	for t in st.tomorrow:
-		if t.zone != zid:
+		if t.zone != zid or not (t.sp in shown_sp):
 			continue
 		var sp: Dictionary = Game.content.sp[t.sp]
 		var nm := UiKit.hbox(float(m.gap) * 0.5)
@@ -128,8 +129,7 @@ func _build() -> void:
 		tg.add_child(UiKit.label(chg, "Small"))
 
 	# 다른 구역(첫 판은 한 구역이라 보통 없음)
-	var shown := GameUi.release_zones()
-	var others: Array = Game.sim.open_zones().filter(func(o): return o.id != zid and o.id in shown)
+	var others: Array = Game.visible_zones().filter(func(o): return o.id != zid)
 	if others.size() > 0:
 		var hi := 0
 		for o in others:

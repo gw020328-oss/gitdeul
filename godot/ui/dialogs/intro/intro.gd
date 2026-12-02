@@ -107,6 +107,9 @@ func _continue() -> void:
 	Bus.toast.emit(Num.js_str(Game.state.year) + "해째 " + Num.js_str(Game.state.day) + "일째를 이어서 해요", "", 0)
 	if ui.tutorial != null:
 		ui.tutorial.resume()
+	# 맺는 창을 닫기 전에 앱이 꺼졌으면 다시 보임(이미 봤으면 안 뜸)
+	for zid in GameUi.shown_zone_ids():
+		ui.show_ending_if_due(zid)
 
 
 ## 이름을 받아 새 판을 엶
