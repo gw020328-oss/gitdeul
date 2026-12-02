@@ -85,6 +85,11 @@ func _tut_fits(where: String) -> void:
 			ok(not r.grow(-0.5).intersects((other as Control).get_global_rect().grow(-0.5)), where + ": 안내가 " + str(other.name) + "와 겹치지 않음")
 
 
+## 화면에 보이는 UI 글자 수(공백 뺌). 웹 판 README "화면의 글 줄이기" 표와 같은 셈
+func _chars() -> int:
+	return _visible_text().replace(" ", "").replace("\n", "").length()
+
+
 func _step() -> int:
 	return int(game.state.tut.get("step", 0))
 
@@ -119,6 +124,8 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	tut.frame(0.1)
 	ok(tut.visible and tut.line.text.contains("끌어"), "손가락 말로 안내: " + tut.line.text)
 	await _tut_fits("둘러보기")
+	var c1 := _chars()
+	ok(c1 <= 66, "첫날 아침 안내의 화면 글자 %d <= 66(웹 판 표)" % c1)
 	var w = ui.walk_node()
 	w.yaw = float(w.yaw) + 0.6
 	tut.frame(0.1)
@@ -192,6 +199,8 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ok(_press(ui.top, "SleepButton"), "위의 잠자리 단추")
 	await frames(1)
 	ok(ui.settlement.visible, "결산 창")
+	var c2 := _chars()
+	ok(c2 <= 340, "결산의 화면 글자 %d <= 340(웹 판 표)" % c2)
 	_no_banned("결산")
 	var day0 := int(game.state.day)
 	ok(_press(ui.settlement, "Sleep"), "잠자리에 들기")
@@ -255,6 +264,8 @@ func test_도감은_들녘_일곱_종() -> bool:
 	(lst.find_child("Sp_wfgoose", true, false) as Button).pressed.emit()
 	await frames(1)
 	ok(ui.dex.find_child("Name", true, false) != null, "고른 이웃의 표지")
+	var c3 := _chars()
+	ok(c3 <= 421, "도감 카드의 화면 글자 %d <= 421(웹 판 표)" % c3)
 	ok(_press(ui.dex, "StoryButton"), "머묾을 적어 실제 이야기가 열림")
 	await frames(1)
 	var st: Label = ui.dex.find_child("StoryText", true, false)
