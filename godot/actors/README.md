@@ -107,6 +107,8 @@ root.update(dt, observer)         # 모두 한 번 셈(시험, 찍기). observer
 godot/tools/run_window.sh --timeout=150 --wait=1500 -- --path godot --resolution 1920x1080 --fixed-fps 30 --script res://actors/dev/actor_strip.gd -- --sp=crane,swan,kestrel --out=/절대/자리/폴더
 ```
 
+`--sp=crane@2`처럼 `@번호`를 붙이면 카메라 후보(`actor_strip.gd`의 `CAMS`)로 찍고 파일 이름에 `_2`를 붙임. 소나무나 볏짚 더미가 가릴 때 후보를 여럿 찍어 눈으로 고르는 데 씀(종마다의 기본은 `STORIES`의 `cam`). 띠를 찍을 때는 UI를 숨김
+
 화면 없이 줄거리(때마다의 상태)만 보려면(그림 없음). 찍을 때를 정할 때 씀
 
 ```bash
