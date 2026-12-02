@@ -1,0 +1,257 @@
+class_name Actor
+extends Node3D
+## 판 위의 이웃 하나(웹 판 actors.js 의 a). 그룹 "actors" 에 듦.
+## 움직임은 갈래마다 따로 있는 상태 기계(gait_*.gd)가 정하고, 이 노드는 자리와 몸짓과 모형만 쥠. 자리는 미터.
+## 걷는 화면(G4)이 읽는 꼴: global_position, sp, move, state, gone, intruder, guest (modes/walk/README.md).
+
+const GROUP := "actors"
+const U := ActorCfg.U
+
+# --- 걷는 화면이 읽는 꼴
+var sp := ""  # 종 id
+var move := "ground"  # walker, floater, hover, swim, plant, ground, perch, lounger, stand
+var state := "idle"  # 움직임마다의 상태. away, fly, land 는 바라보지 못함
+var gone := false
+var intruder := false
+var guest := false
+
+# --- 이웃의 몸
+var kind := "bird"
+var zone := ""
+var cell := ""
+var i := 0  # 같은 종 가운데 몇째
+var stage := 1  # 들름 1, 머묾 2, 깃듦 3
+var wary := 1.0  # 단계에 따라 거리에 곱하는 값
+var p := Vector2.ZERO  # 땅 위 자리 x, z (m)
+var home := Vector2.ZERO  # 오는 칸의 가운데
+var spot := Vector2.ZERO  # 처음 선 자리
+var tgt := Vector2.ZERO  # 가려는 자리
+var yaw := 0.0
+var pitch := 0.0
+var alt := 0.0  # 땅(물)에서 뜬 높이
+var y0 := 0.0  # 몸을 놓은 땅의 높이
+var base_y := NAN  # 날거나 내려앉는 동안 높이의 기준
+var perch_y := NAN  # 나무 위에 앉는 높이
+var t := 0.0  # 지금 상태가 남은 시간
+var clock := 0.0
+var calm := 0.0
+var walking := 0.0  # 걷는 정도 0~1
+var ph := 0.0  # 걸음의 때
+var prev := ""
+var orb := 0.0
+var dive := 0.0
+var mode := "idle"  # 모형에게 부르는 몸짓 이름
+var mode_speed := 1.0
+
+# --- 모형
+var meshy := false  # 그림에서 만든 무거운 모형인가
+var swapped := false  # 날아오르며 간단한 모형으로 바꿨는가
+var h := 0.0  # 그림에서 만든 모형의 키(m). 간단한 모형이면 0
+var size := 0.0  # 몸의 크기(m)
+var model_scale := 1.0
+var model: Node3D = null
+var anim: ActorAnim = null
+var pending := {}  # 세우기 전에 정한 모형과 배율({info, scale}). build_model 이 씀
+var acc := 0.0  # 덜 자주 셈할 때 쌓아 둔 시간
+var ticks := 0  # 지금까지 셈한 횟수(덜 자주 셈하는지 시험이 봄)
+
+# --- 날기와 내려앉기
+var leaving := false
+var returns := false  # 놀라 날아갔다가 조용해지면 돌아오는가
+var back := 0.0  # 돌아오기까지 남은 시간(초)
+var fly := {}  # fx, fz, fv, vmax, climb, ft
+var land_info := {}  # x0, z0, x1, z1, h, t, dur
+
+var cfg: ActorCfg
+var land: ActorLand
+var rng := RandomNumberGenerator.new()
+var _gates := {}
+
+
+func _init() -> void:
+	rotation_order = EULER_ORDER_YXZ  # 웹 판과 같게: 돌고 나서 기울임
+
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
+
+
+func rand() -> float:
+	return rng.randf()
+
+
+## 이 자리에 마른땅이나 물이 맞는가(움직임에 따라 다름)
+func ok(x: float, z: float) -> bool:
+	match move:
+		"floater":
+			return land.is_water(x, z)
+		"swim":
+			return land.is_water(x, z, 0.05 * U)
+		"walker":
+			return land.is_land(x, z, 0.1 * U)
+	return land.is_land(x, z)
+
+
+## 그 몸짓이 열리는 단계(장면표). 0 이면 모든 단계
+func gate(t_name: String) -> int:
+	if not _gates.has(t_name):
+		_gates[t_name] = ActorCfg.gate_of(sp, kind, move, t_name)
+	return _gates[t_name]
+
+
+func may(t_name: String) -> bool:
+	return stage >= gate(t_name)
+
+
+## 쉬는 틈에 고개를 들고 살필 확률. 들름은 늘, 머묾부터는 가끔
+func scan_p() -> float:
+	return 1.0 if stage == 1 else 0.35
+
+
+## 날 수 있는가: 새이고 간단한 모형에 fly 토막이 있음. 무거운 모형은 설정(heavyFly)이 켜졌을 때만
+func flies() -> bool:
+	return kind == "bird" and ActorModels.can_fly(sp) and (not meshy or cfg.heavy_fly)
+
+
+## 모형을 세움. info 는 ActorModels.info 의 답. 없으면 임시 덩어리
+func set_model(info: Dictionary, scale: float, with_anim: bool, anim_offset: float = 0.0) -> void:
+	if model != null:
+		if model.is_inside_tree():
+			model.queue_free()
+		else:
+			model.free()
+		model = null
+		anim = null
+	model_scale = scale
+	if info.is_empty():
+		model = _blob()
+	else:
+		model = (info.scene as PackedScene).instantiate()
+	model.scale = Vector3.ONE * scale
+	add_child(model)
+	if not info.is_empty() and with_anim:
+		anim = ActorAnim.attach(model, anim_offset)
+	if kind == "fish":
+		_no_shadow(model)
+
+
+## 세우기 전에 정해 둔 모형(pending)을 들임
+func build_model(with_anim: bool) -> void:
+	if pending.is_empty():
+		return
+	set_model(pending.info, float(pending.scale), with_anim, rand() * 2.0)
+	pending = {}
+
+
+func _blob() -> Node3D:
+	var b: Array = ActorCfg.BLOB.get(kind, ActorCfg.BLOB.bird)
+	var root := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.5
+	sph.height = 1.0
+	mi.mesh = sph
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(String(b[1]))
+	mat.roughness = 0.8
+	mi.material_override = mat
+	var hh := float(b[0])
+	mi.scale = Vector3(hh * 0.5, hh * 0.5, hh * 0.9)
+	mi.position.y = hh * 0.35
+	root.add_child(mi)
+	return root
+
+
+func _no_shadow(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children():
+		_no_shadow(c)
+
+
+## 날아오르는 순간 그림에서 만든 모형을 같은 종의 간단한 모형으로 바꿈. 선 키를 맞춤
+func swap_to_simple() -> void:
+	if not meshy:
+		return
+	var info := ActorModels.info(ActorModels.path_for(sp, false))
+	var sc := 1.0
+	if sp != "swan":
+		sc = h / maxf(0.2, float(info.get("height", 1.0)))
+	var was_y := position.y
+	set_model(info, sc, true)
+	y0 = land.water_y - 0.012 * U if sp == "swan" else was_y - alt
+	meshy = false
+	swapped = true
+	h = 0.0
+
+
+## 몸을 놓음. 웹 판 place(): 걷는 새는 땅에, 떠 있는 새는 물낯에, 나는 새는 날기 시작한 높이에
+func place() -> void:
+	var wy := land.water_y
+	var y: float
+	var roll := 0.0
+	if meshy and sp == "swan":
+		y = wy - 0.1 * h + sin(clock * 1.3) * 0.003 * U
+		roll = sin(clock * 0.9) * 0.012
+		position = Vector3(p.x, y, p.y)
+		rotation = Vector3(0.0, yaw, roll)
+		y0 = y
+		return
+	if meshy:
+		y = land.sample(p.x, p.y) - 0.004 * U + absf(sin(ph)) * 0.005 * U * walking + alt
+		position = Vector3(p.x, y, p.y)
+		rotation = Vector3(0.0, yaw, 0.0)
+		y0 = y - alt
+		return
+	if not is_nan(base_y) and (state == "fly" or state == "land"):
+		y = base_y
+	elif not is_nan(perch_y):
+		y = perch_y
+	elif move == "floater":
+		y = wy - 0.012 * U + sin(clock * 1.3) * 0.003 * U
+	elif move == "swim":
+		y = wy - size * 0.5 + sin(clock * 1.7 + i) * 0.004 * U
+	else:
+		y = maxf(land.sample(p.x, p.y), wy - 0.01 * U if move == "plant" else -9.0) - 0.003 * U
+	position = Vector3(p.x, y + alt, p.y)
+	rotation = Vector3(pitch, yaw, 0.0)
+	y0 = y
+
+
+## 한 번 셈. 움직임 갈래의 상태 기계를 돌리고 몸을 놓고 몸짓을 부름. P 는 사람(걷는 화면의 observer())
+func tick(dt: float, P: Dictionary) -> void:
+	ticks += 1
+	clock += dt
+	t -= dt
+	if gone:
+		ActorMove.update_gone(self, dt, P)
+		return
+	if state == "fly":
+		ActorMove.upd_fly(self, dt)
+	elif state == "land":
+		ActorMove.upd_land(self, dt)
+	else:
+		match move:
+			"walker":
+				GaitWalker.update(self, dt, P)
+			"floater":
+				GaitFloater.update(self, dt, P)
+			"ground":
+				GaitGround.update(self, dt, P)
+			"swim":
+				GaitSwim.update(self, dt, P)
+			"hover":
+				GaitHover.update(self, dt)
+			_:
+				GaitStill.update(self, dt)
+	if gone:
+		return
+	place()
+	if anim != null:
+		anim.play("idle" if move == "plant" else mode, mode_speed)
+
+
+## 안 보이거나 먼 이웃은 몸짓을 멈춤
+func set_far(far: bool) -> void:
+	if anim != null:
+		anim.set_active(not far)
