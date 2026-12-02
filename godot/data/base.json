@@ -1,0 +1,1206 @@
+{
+ "base": {
+  "zoneTable": [
+   [
+    "field",
+    "겨울 들녘",
+    "겨울",
+    1
+   ],
+   [
+    "stream",
+    "봄 냇가",
+    "봄",
+    2
+   ],
+   [
+    "forest",
+    "여름 숲",
+    "여름",
+    3
+   ],
+   [
+    "coast",
+    "가을 바닷가",
+    "가을",
+    4
+   ]
+  ],
+  "speciesTable": [
+   [
+    "crane",
+    "두루미",
+    "field",
+    "hard",
+    "bird"
+   ],
+   [
+    "stork",
+    "황새",
+    "field",
+    "hard",
+    "bird"
+   ],
+   [
+    "swan",
+    "큰고니",
+    "field",
+    "hard",
+    "bird"
+   ],
+   [
+    "kestrel",
+    "황조롱이",
+    "field",
+    "seldom",
+    "bird"
+   ],
+   [
+    "beangoose",
+    "큰기러기",
+    "field",
+    "seldom",
+    "bird"
+   ],
+   [
+    "wfgoose",
+    "쇠기러기",
+    "field",
+    "often",
+    "bird"
+   ],
+   [
+    "mallard",
+    "청둥오리",
+    "field",
+    "often",
+    "bird"
+   ],
+   [
+    "eoreumchi",
+    "어름치",
+    "stream",
+    "hard",
+    "fish"
+   ],
+   [
+    "gamdol",
+    "감돌고기",
+    "stream",
+    "hard",
+    "fish"
+   ],
+   [
+    "otter",
+    "수달",
+    "stream",
+    "hard",
+    "mammal"
+   ],
+   [
+    "mandarin",
+    "원앙",
+    "stream",
+    "seldom",
+    "bird"
+   ],
+   [
+    "ssogari",
+    "쏘가리",
+    "stream",
+    "seldom",
+    "fish"
+   ],
+   [
+    "ayu",
+    "은어",
+    "stream",
+    "seldom",
+    "fish"
+   ],
+   [
+    "pirami",
+    "피라미",
+    "stream",
+    "often",
+    "fish"
+   ],
+   [
+    "galgyeoni",
+    "참갈겨니",
+    "stream",
+    "often",
+    "fish"
+   ],
+   [
+    "beodeulchi",
+    "버들치",
+    "stream",
+    "often",
+    "fish"
+   ],
+   [
+    "goral",
+    "산양",
+    "forest",
+    "hard",
+    "mammal"
+   ],
+   [
+    "flyingsquirrel",
+    "하늘다람쥐",
+    "forest",
+    "hard",
+    "mammal"
+   ],
+   [
+    "scopsowl",
+    "소쩍새",
+    "forest",
+    "seldom",
+    "bird"
+   ],
+   [
+    "hawkowl",
+    "솔부엉이",
+    "forest",
+    "seldom",
+    "bird"
+   ],
+   [
+    "badger",
+    "오소리",
+    "forest",
+    "seldom",
+    "mammal"
+   ],
+   [
+    "roedeer",
+    "노루",
+    "forest",
+    "seldom",
+    "mammal"
+   ],
+   [
+    "chipmunk",
+    "다람쥐",
+    "forest",
+    "often",
+    "mammal"
+   ],
+   [
+    "redsquirrel",
+    "청설모",
+    "forest",
+    "often",
+    "mammal"
+   ],
+   [
+    "hare",
+    "멧토끼",
+    "forest",
+    "often",
+    "mammal"
+   ],
+   [
+    "ghostcrab",
+    "달랑게",
+    "coast",
+    "hard",
+    "crab"
+   ],
+   [
+    "spoonbillsandpiper",
+    "넓적부리도요",
+    "coast",
+    "hard",
+    "bird"
+   ],
+   [
+    "seal",
+    "점박이물범",
+    "coast",
+    "hard",
+    "mammal"
+   ],
+   [
+    "rugosa",
+    "해당화",
+    "coast",
+    "seldom",
+    "plant"
+   ],
+   [
+    "fiddler",
+    "농게",
+    "coast",
+    "seldom",
+    "crab"
+   ],
+   [
+    "sandbubbler",
+    "엽낭게",
+    "coast",
+    "seldom",
+    "crab"
+   ],
+   [
+    "spoonbill",
+    "저어새",
+    "coast",
+    "seldom",
+    "bird"
+   ],
+   [
+    "reed",
+    "갈대",
+    "coast",
+    "often",
+    "plant"
+   ],
+   [
+    "suaeda",
+    "칠면초",
+    "coast",
+    "often",
+    "plant"
+   ],
+   [
+    "mudcrab",
+    "칠게",
+    "coast",
+    "often",
+    "crab"
+   ],
+   [
+    "heron",
+    "왜가리",
+    "coast",
+    "often",
+    "bird"
+   ]
+  ],
+  "intruderTable": [
+   [
+    "visitors",
+    "구경꾼",
+    "field",
+    "person"
+   ],
+   [
+    "bass",
+    "배스",
+    "stream",
+    "fish"
+   ],
+   [
+    "bluegill",
+    "블루길",
+    "stream",
+    "fish"
+   ],
+   [
+    "sika",
+    "꽃사슴",
+    "forest",
+    "mammal"
+   ],
+   [
+    "spartina",
+    "영국갯끈풀",
+    "coast",
+    "plant"
+   ]
+  ],
+  "zones": [
+   {
+    "id": "field",
+    "name": "겨울 들녘",
+    "season": "겨울",
+    "order": 1,
+    "walk": "논둑을 걷는다",
+    "dilemma": "넓이를 어떻게 나눌까",
+    "aiDetail": "count",
+    "tiles": [
+     {
+      "id": "paddy",
+      "name": "논",
+      "goodFor": "추수한 논의 낟알이 두루미와 기러기의 먹이다",
+      "costLevel": "조금"
+     },
+     {
+      "id": "marsh",
+      "name": "습지",
+      "goodFor": "황새가 얕은 물을 걸으며 물고기를 잡는다",
+      "costLevel": "조금"
+     },
+     {
+      "id": "water",
+      "name": "물",
+      "goodFor": "큰고니가 내려앉는다",
+      "costLevel": "조금"
+     },
+     {
+      "id": "reedbed",
+      "name": "갈대밭",
+      "goodFor": "숨을 곳이 된다",
+      "costLevel": "조금"
+     },
+     {
+      "id": "grass",
+      "name": "풀밭",
+      "goodFor": "황조롱이가 들쥐를 잡는다",
+      "costLevel": "조금"
+     },
+     {
+      "id": "wood",
+      "name": "숲",
+      "goodFor": "너무 넓으면 시야를 막아 큰 새가 꺼린다",
+      "costLevel": "조금"
+     },
+     {
+      "id": "house",
+      "name": "집",
+      "goodFor": "지킴이의 집이다",
+      "costLevel": "조금"
+     },
+     {
+      "id": "greenhouse",
+      "name": "비닐하우스",
+      "goodFor": "돈이 된다. 먹이터가 사라진다",
+      "costLevel": "아주 많이"
+     }
+    ],
+    "items": [
+     {
+      "id": "watergate",
+      "name": "물꼬",
+      "placeOn": [
+       "paddy"
+      ],
+      "does": "그 논에 물을 얕게 댄다",
+      "kind": "care"
+     },
+     {
+      "id": "sign",
+      "name": "푯말",
+      "placeOn": [
+       "*"
+      ],
+      "does": "둘레 칸에 사람 발길이 준다",
+      "kind": "care"
+     },
+     {
+      "id": "blind",
+      "name": "가림막",
+      "placeOn": [
+       "*"
+      ],
+      "does": "시야를 가려 방해를 줄인다",
+      "kind": "care"
+     },
+     {
+      "id": "rest",
+      "name": "쉴 자리",
+      "placeOn": [
+       "marsh",
+       "reedbed",
+       "grass",
+       "paddy"
+      ],
+      "does": "사람이 들어가지 않는 조용한 자리를 남겨 둔다",
+      "kind": "care"
+     }
+    ],
+    "earn": {
+     "big": {
+      "id": "greenhouse",
+      "name": "비닐하우스",
+      "price": "먹이터가 사라진다"
+     },
+     "small": {
+      "id": "straw",
+      "name": "볏짚 팔기",
+      "leaveFor": "두루미가 먹는다"
+     },
+     "guest": {
+      "id": "visitors",
+      "name": "구경꾼"
+     }
+    },
+    "intruder": {
+     "id": "visitors",
+     "when": "어려운 발길이 왔다는 소문",
+     "harm": "새들의 편안함이 깎인다",
+     "counter": [
+      "푯말",
+      "가림막"
+     ]
+    }
+   }
+  ],
+  "species": [
+   {
+    "id": "crane",
+    "zone": "field",
+    "sci": "Grus japonensis",
+    "badges": [
+     "천연기념물",
+     "멸종위기 I급"
+    ],
+    "badgesChecked": false,
+    "dayPart": [
+     "dawn",
+     "day",
+     "dusk"
+    ],
+    "hidden": false,
+    "basis": "model",
+    "likes": [
+     {
+      "tile": "paddy",
+      "weight": "strong",
+      "why": "낟알을 주워 먹는다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "marsh",
+      "weight": "some",
+      "why": "얕은 물에서 밤을 난다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "dislikes": [
+     {
+      "tile": "greenhouse",
+      "weight": "strong",
+      "why": "먹이터가 사라진다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "wood",
+      "weight": "some",
+      "why": "시야가 막힌다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "stages": {
+     "visit": "부부가 번갈아 고개를 들며 살펴요.",
+     "stay": "가족이 깃을 다듬으며 느긋해졌어요.",
+     "settle": "한 쌍이 춤추고 함께 울어요."
+    },
+    "traces": [
+     "footprint",
+     "feather",
+     "dropping"
+    ],
+    "story": {
+     "text": "겨울이면 철원과 연천 같은 들녘에서 낟알을 주워 먹으며 지내요.",
+     "sources": [],
+     "checked": false
+    }
+   },
+   {
+    "id": "stork",
+    "zone": "field",
+    "sci": "Ciconia boyciana",
+    "badges": [
+     "천연기념물",
+     "멸종위기 I급"
+    ],
+    "badgesChecked": false,
+    "dayPart": [
+     "day",
+     "dusk"
+    ],
+    "hidden": false,
+    "basis": "model",
+    "likes": [
+     {
+      "tile": "marsh",
+      "weight": "strong",
+      "why": "얕은 물을 걸으며 물고기를 잡는다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "paddy",
+      "weight": "some",
+      "why": "물 댄 논이 사냥터가 된다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "dislikes": [
+     {
+      "tile": "greenhouse",
+      "weight": "strong",
+      "why": "먹이터가 사라진다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "wood",
+      "weight": "some",
+      "why": "시야가 막힌다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "stages": {
+     "visit": "혼자 논둑에 서 있어요.",
+     "stay": "얕은 물을 걸으며 사냥해요.",
+     "settle": "작은 무리로 모였어요."
+    },
+    "traces": [
+     "footprint",
+     "feather"
+    ],
+    "story": {
+     "text": "얕은 물가에서 물고기와 미꾸라지를 잡아먹어요. 예산에서 복원하고 있어요.",
+     "sources": [],
+     "checked": false
+    }
+   },
+   {
+    "id": "swan",
+    "zone": "field",
+    "sci": "Cygnus cygnus",
+    "badges": [
+     "천연기념물",
+     "멸종위기 II급"
+    ],
+    "badgesChecked": false,
+    "dayPart": [
+     "dawn",
+     "day",
+     "dusk"
+    ],
+    "hidden": false,
+    "basis": "model",
+    "likes": [
+     {
+      "tile": "water",
+      "weight": "strong",
+      "why": "넓은 물에 내려앉는다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "reedbed",
+      "weight": "some",
+      "why": "물가 풀숲에서 먹는다",
+      "from": "짐작"
+     },
+     {
+      "tile": "marsh",
+      "weight": "some",
+      "why": "물가 풀숲에서 먹는다",
+      "from": "짐작"
+     }
+    ],
+    "dislikes": [
+     {
+      "tile": "greenhouse",
+      "weight": "strong",
+      "why": "먹이터가 사라진다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "wood",
+      "weight": "some",
+      "why": "시야가 막힌다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "stages": {
+     "visit": "물 가운데 멀리 떠 있어요.",
+     "stay": "물가 가까이에서 먹어요.",
+     "settle": "이 물을 제 터로 삼았어요."
+    },
+    "traces": [
+     "feather",
+     "dropping"
+    ],
+    "story": {
+     "text": "겨울이면 호수와 강 하구에서 물풀을 먹으며 지내요.",
+     "sources": [],
+     "checked": false
+    }
+   },
+   {
+    "id": "kestrel",
+    "zone": "field",
+    "sci": "Falco tinnunculus",
+    "badges": [
+     "천연기념물"
+    ],
+    "badgesChecked": false,
+    "dayPart": [
+     "day"
+    ],
+    "hidden": false,
+    "basis": "model",
+    "likes": [
+     {
+      "tile": "grass",
+      "weight": "strong",
+      "why": "풀밭에서 들쥐를 잡는다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "paddy",
+      "weight": "some",
+      "why": "트인 논 위를 난다",
+      "from": "짐작"
+     }
+    ],
+    "dislikes": [
+     {
+      "tile": "greenhouse",
+      "weight": "some",
+      "why": "사냥터가 사라진다",
+      "from": "짐작"
+     },
+     {
+      "tile": "wood",
+      "weight": "some",
+      "why": "트인 땅이 줄어든다",
+      "from": "짐작"
+     }
+    ],
+    "stages": {
+     "visit": "높은 곳에 앉아 살펴요.",
+     "stay": "들판 위를 낮게 날아요.",
+     "settle": "멈춰 떠 있다가 내리꽂아요."
+    },
+    "traces": [
+     "feather",
+     "dropping"
+    ],
+    "story": {
+     "text": "들판 위에 멈춰 떠 있다가 들쥐를 잡는 작은 매예요.",
+     "sources": [],
+     "checked": false
+    }
+   },
+   {
+    "id": "beangoose",
+    "zone": "field",
+    "sci": "Anser fabalis",
+    "badges": [
+     "멸종위기 II급"
+    ],
+    "badgesChecked": false,
+    "dayPart": [
+     "dawn",
+     "dusk"
+    ],
+    "hidden": false,
+    "basis": "model",
+    "likes": [
+     {
+      "tile": "paddy",
+      "weight": "strong",
+      "why": "낟알을 주워 먹는다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "water",
+      "weight": "some",
+      "why": "물에서 밤을 난다",
+      "from": "짐작"
+     },
+     {
+      "tile": "marsh",
+      "weight": "some",
+      "why": "물가에서 쉰다",
+      "from": "짐작"
+     }
+    ],
+    "dislikes": [
+     {
+      "tile": "greenhouse",
+      "weight": "strong",
+      "why": "먹이터가 사라진다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "wood",
+      "weight": "some",
+      "why": "시야가 막힌다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "stages": {
+     "visit": "멀찍이 내려앉아 자주 고개를 들어요.",
+     "stay": "논에 흩어져 느긋하게 먹어요.",
+     "settle": "해마다 들르는 무리가 됐어요."
+    },
+    "traces": [
+     "footprint",
+     "dropping",
+     "feather"
+    ],
+    "story": {
+     "text": "겨울에 논과 물가를 오가며 지내는 큰 기러기예요.",
+     "sources": [],
+     "checked": false
+    }
+   },
+   {
+    "id": "wfgoose",
+    "zone": "field",
+    "sci": "Anser albifrons",
+    "badges": [],
+    "badgesChecked": false,
+    "dayPart": [
+     "dawn",
+     "day",
+     "dusk"
+    ],
+    "hidden": false,
+    "basis": "model",
+    "likes": [
+     {
+      "tile": "paddy",
+      "weight": "strong",
+      "why": "낟알을 주워 먹는다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "dislikes": [
+     {
+      "tile": "greenhouse",
+      "weight": "strong",
+      "why": "먹이터가 사라진다",
+      "from": "기획서 11.1"
+     },
+     {
+      "tile": "wood",
+      "weight": "some",
+      "why": "시야가 막힌다",
+      "from": "기획서 11.1"
+     }
+    ],
+    "stages": {
+     "visit": "놀라면 떼로 날아올라요.",
+     "stay": "내려앉아 먹어요.",
+     "settle": "큰 무리가 됐어요."
+    },
+    "traces": [
+     "footprint",
+     "dropping",
+     "feather"
+    ],
+    "story": {
+     "text": "겨울 논에서 떼 지어 낟알을 주워 먹는 기러기예요.",
+     "sources": [],
+     "checked": false
+    }
+   },
+   {
+    "id": "mallard",
+    "zone": "field",
+    "sci": "Anas platyrhynchos",
+    "badges": [],
+    "badgesChecked": false,
+    "dayPart": [
+     "dawn",
+     "day",
+     "dusk",
+     "night"
+    ],
+    "hidden": false,
+    "basis": "model",
+    "likes": [
+     {
+      "tile": "water",
+      "weight": "strong",
+      "why": "물에 떠서 쉰다",
+      "from": "짐작"
+     },
+     {
+      "tile": "marsh",
+      "weight": "some",
+      "why": "얕은 물에서 먹는다",
+      "from": "짐작"
+     }
+    ],
+    "dislikes": [
+     {
+      "tile": "greenhouse",
+      "weight": "some",
+      "why": "쉴 물가가 줄어든다",
+      "from": "짐작"
+     }
+    ],
+    "stages": {
+     "visit": "물 가운데로 물러나 떠 있어요.",
+     "stay": "물가에서 느긋하게 먹어요.",
+     "settle": "무리가 이 물에서 겨울을 나요."
+    },
+    "traces": [
+     "footprint",
+     "feather"
+    ],
+    "story": {
+     "text": "겨울 물가에서 가장 자주 만나는 오리예요.",
+     "sources": [],
+     "checked": false
+    }
+   }
+  ],
+  "news": [
+   {
+    "id": "passed",
+    "zone": "*",
+    "text": "다녀간 흔적이 있어요. 찾아보세요",
+    "when": "다녀간 흔적이 생긴 날"
+   },
+   {
+    "id": "hidden",
+    "zone": "*",
+    "text": "어딘가에 숨은 이웃의 흔적이 있어요",
+    "when": "와 있지만 지금은 보이지 않는 이웃이 있는 날"
+   },
+   {
+    "id": "guest",
+    "zone": "*",
+    "text": "손님이 온대요",
+    "when": "손님이 오는 날"
+   },
+   {
+    "id": "trash",
+    "zone": "field",
+    "text": "폐비닐이 날려 왔어요",
+    "when": "폐비닐이 놓인 날"
+   },
+   {
+    "id": "stay",
+    "zone": "*",
+    "text": "머무는 이웃이 있어요. 조용히 바라보면 더 편안해해요",
+    "when": "머묾 단계의 이웃이 와 있는 날"
+   },
+   {
+    "id": "settled",
+    "zone": "*",
+    "text": "깃든 이웃이 있어요. 찾아가 바라보면 그 자리에 이름을 지을 수 있어요",
+    "when": "깃듦이 됐는데 아직 이름을 짓지 않은 날"
+   },
+   {
+    "id": "near",
+    "zone": "*",
+    "text": "조금만 더 가꾸면 찾아올 이웃이 있어요",
+    "when": "올 가능성이 보통인 이웃이 있는 날"
+   },
+   {
+    "id": "dex",
+    "zone": "*",
+    "text": "도감에 아직 적지 못한 이웃이 와 있어요",
+    "when": "와 있는 이웃 가운데 적을 것이 남은 날"
+   },
+   {
+    "id": "intruder",
+    "zone": "*",
+    "text": "불청객이 들어왔어요",
+    "when": "불청객이 있는 날"
+   },
+   {
+    "id": "lastday",
+    "zone": "*",
+    "text": "제철의 마지막 날이에요",
+    "when": "열나흘째"
+   },
+   {
+    "id": "quiet",
+    "zone": "*",
+    "text": "조용한 아침이에요. 산책하기 좋아요",
+    "when": "다른 소식이 없는 날"
+   }
+  ]
+ },
+ "zoneCfg": {
+  "field": {
+   "hasWalk": true,
+   "snow": true,
+   "base": "grass",
+   "fixed": [
+    "house"
+   ],
+   "smallOn": [
+    "paddy"
+   ],
+   "cropOn": [
+    "paddy"
+   ],
+   "start": {
+    "3,-3": "house",
+    "-3,0": "wood",
+    "-3,1": "wood",
+    "-3,2": "wood",
+    "-3,3": "wood",
+    "-2,-1": "wood",
+    "-2,0": "wood",
+    "-2,1": "wood",
+    "1,0": "paddy",
+    "0,0": "paddy",
+    "0,1": "paddy",
+    "1,-1": "paddy",
+    "1,1": "paddy",
+    "2,-1": "paddy",
+    "2,0": "paddy",
+    "-1,1": "paddy",
+    "0,-1": "paddy",
+    "0,2": "paddy",
+    "2,-2": "paddy",
+    "2,1": "paddy",
+    "3,-1": "paddy",
+    "-1,0": "paddy"
+   },
+   "spawn": "3,-2",
+   "trash": true,
+   "sky": "winter"
+  },
+  "stream": {
+   "hasWalk": true,
+   "snow": false,
+   "sky": "spring",
+   "spawn": "1,2",
+   "outVeg": "yard",
+   "base": "bank",
+   "extraTiles": [
+    {
+     "id": "bank",
+     "name": "둔치",
+     "goodFor": "아직 아무것도 아닌 물가의 빈 땅이다",
+     "costLevel": "조금",
+     "engine": true
+    }
+   ],
+   "smallOn": [
+    "riffle"
+   ],
+   "cropOn": [
+    "farm"
+   ],
+   "start": {
+    "-2,0": "riffle",
+    "-1,0": "riffle",
+    "0,0": "pool",
+    "-2,-1": "bankwood",
+    "0,-1": "bankwood",
+    "2,-1": "farm",
+    "2,1": "farm",
+    "3,-2": "village",
+    "-3,2": "village",
+    "3,-1": "village"
+   }
+  },
+  "forest": {
+   "hasWalk": true,
+   "snow": false,
+   "sky": "summer",
+   "spawn": "1,2",
+   "outVeg": "tree",
+   "exposure": 1.3,
+   "base": "broadleaf",
+   "smallOn": [
+    "broadleaf"
+   ],
+   "start": {
+    "0,0": "valley",
+    "1,-1": "valley",
+    "-1,1": "valley",
+    "2,-2": "valley",
+    "-2,2": "valley",
+    "-2,0": "conifer",
+    "2,1": "rock",
+    "3,-3": "clearing",
+    "3,-2": "clearing",
+    "1,2": "clearing"
+   }
+  },
+  "coast": {
+   "hasWalk": true,
+   "snow": false,
+   "sky": "autumn",
+   "spawn": "1,2",
+   "sea": true,
+   "farColor": [
+    0.78,
+    0.7,
+    0.54
+   ],
+   "base": "mixed",
+   "smallOn": [
+    "mixed",
+    "sand"
+   ],
+   "start": {
+    "-3,0": "channel",
+    "-2,0": "channel",
+    "-1,0": "channel",
+    "0,0": "channel",
+    "-1,-1": "mud",
+    "-2,1": "mud",
+    "3,-2": "sand",
+    "3,-3": "dune",
+    "-3,3": "farmflat",
+    "-2,3": "farmflat",
+    "-1,3": "farmflat",
+    "-3,2": "farmflat",
+    "-3,1": "farmflat"
+   }
+  }
+ },
+ "decor": [
+  {
+   "id": "wall",
+   "name": "돌담",
+   "occupy": false,
+   "does": "칸의 가장자리에 돌담을 쌓는다. 이웃의 판단과는 상관이 없다"
+  },
+  {
+   "id": "path",
+   "name": "길",
+   "occupy": true,
+   "does": "칸을 흙길로 바꾼다. 칸을 차지한다"
+  },
+  {
+   "id": "pavilion",
+   "name": "정자",
+   "occupy": true,
+   "does": "칸에 정자를 짓는다. 칸을 차지한다"
+  }
+ ],
+ "vis": {
+  "WL": -0.05,
+  "h": {
+   "paddy": 0,
+   "paddy+watergate": -0.085,
+   "marsh": -0.05,
+   "water": -0.34,
+   "reedbed": -0.02,
+   "grass": 0.05,
+   "wood": 0.1,
+   "house": 0.06,
+   "greenhouse": 0.04,
+   "path": 0.03,
+   "pavilion": 0.05,
+   "riffle": -0.1,
+   "pool": -0.36,
+   "riparian": 0.06,
+   "farmland": 0.02,
+   "farm": 0.02,
+   "bank": 0.04,
+   "bankwood": 0.06,
+   "village": 0.06,
+   "weir": -0.02,
+   "broadleaf": 0.12,
+   "conifer": 0.14,
+   "valley": -0.14,
+   "rock": 0.22,
+   "meadow": 0.05,
+   "clearing": 0.04,
+   "mud": -0.03,
+   "sand": 0,
+   "mixed": -0.015,
+   "creek": -0.2,
+   "channel": -0.2,
+   "dune": 0.12,
+   "farmflat": -0.08,
+   "saltpan": -0.03
+  },
+  "guess": [
+   [
+    "riffle|rapid|shallow|shoal",
+    "riffle"
+   ],
+   [
+    "pool|deep",
+    "pool"
+   ],
+   [
+    "ripar|bank|waterside|streamwood",
+    "riparian"
+   ],
+   [
+    "farm|field|crop",
+    "farmland"
+   ],
+   [
+    "village|town|house",
+    "village"
+   ],
+   [
+    "weir|dam",
+    "weir"
+   ],
+   [
+    "broad|oak|decid",
+    "broadleaf"
+   ],
+   [
+    "conif|pine",
+    "conifer"
+   ],
+   [
+    "valley|gorge|brook|stream",
+    "valley"
+   ],
+   [
+    "rock|cliff|stone",
+    "rock"
+   ],
+   [
+    "meadow|grass",
+    "meadow"
+   ],
+   [
+    "clear|cut|log",
+    "clearing"
+   ],
+   [
+    "mud|silt",
+    "mud"
+   ],
+   [
+    "sand",
+    "sand"
+   ],
+   [
+    "mix",
+    "mixed"
+   ],
+   [
+    "creek|channel|tidal",
+    "creek"
+   ],
+   [
+    "dune",
+    "dune"
+   ],
+   [
+    "aqua|fishfarm|cage",
+    "farm"
+   ],
+   [
+    "salt",
+    "saltpan"
+   ],
+   [
+    "water|pond|lake",
+    "water"
+   ],
+   [
+    "marsh|wet",
+    "marsh"
+   ],
+   [
+    "reed",
+    "reedbed"
+   ],
+   [
+    "wood|forest",
+    "wood"
+   ]
+  ],
+  "fallbackH": 0.03
+ }
+}
