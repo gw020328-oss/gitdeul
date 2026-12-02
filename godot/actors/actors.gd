@@ -8,6 +8,9 @@ extends Node3D
 ## 사람(걷는 화면의 observer())을 알아채는 것은 이웃 하나하나의 몫(gait_*.gd).
 ## 폰이 목표라 가볍게: 멀거나 화면 밖인 이웃은 덜 자주 셈하고 몸짓도 멈춤(_process).
 
+## 걷는 새가 경계를 시작함. 소리(audio/)가 받아 두루미 울음을 그 자리에서 틀음
+signal alerted(sp_id: String, pos: Vector3)
+
 const U := ActorCfg.U
 ## 가까운 이웃은 매 장면, 먼 이웃은 몇 장면에 한 번 셈함(거리 m)
 const NEAR_M := 18.0
@@ -216,6 +219,7 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 			a.p = Vector2(tr.x, tr.z)
 			a.perch_y = tr.y
 			a.yaw = r.next() * TAU
+	a.alerted.connect(_on_actor_alerted.bind(a))
 	add_child(a)
 	a.build_model(anim_enabled)
 	list.append(a)
@@ -326,6 +330,10 @@ func of_species(sp_id: String) -> Array[Actor]:
 
 # ---------------------------------------------------------------- 보이기
 # 걷는 화면이 있는 구역에서는 위에서 볼 때 이웃을 보이지 않음(웹 판). 걷는 화면으로 갈 때는 곧 보이고, 가꾸는 화면으로 갈 때는 1.4초 옮김이 끝나고 숨김.
+
+func _on_actor_alerted(a: Actor) -> void:
+	alerted.emit(a.sp, Vector3(a.p.x, a.y0, a.p.y))  # 몸을 놓기 전이어도 셈한 자리를 줌
+
 
 func _on_actors() -> void:
 	sync()
