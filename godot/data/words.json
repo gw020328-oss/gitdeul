@@ -1,0 +1,49 @@
+{
+ "TIER": {
+  "often": "잦은 발길",
+  "seldom": "뜸한 발길",
+  "hard": "어려운 발길"
+ },
+ "TIER_LINE": {
+  "often": "자주 찾아와요",
+  "seldom": "가끔 찾아와요",
+  "hard": "땅이 잘 맞아야 찾아와요"
+ },
+ "LV": [
+  "낮음",
+  "보통",
+  "높음"
+ ],
+ "STG": [
+  "",
+  "들름",
+  "머묾",
+  "깃듦"
+ ],
+ "TRACE": {
+  "footprint": "발자국",
+  "feather": "깃털",
+  "dropping": "배설물",
+  "sound": "소리",
+  "tower": "돌탑",
+  "burrow": "굴",
+  "scale": "비늘",
+  "shell": "껍데기",
+  "nibble": "뜯은 자국",
+  "hair": "털",
+  "nest": "둥지",
+  "sprout": "싹"
+ },
+ "BASIS": {
+  "model": "모델",
+  "literature": "문헌 규칙",
+  "temp": "임시 규칙",
+  "game": "게임 규칙"
+ },
+ "KEEPER": {
+  "field": "들녘지기",
+  "stream": "냇가지기",
+  "forest": "숲지기",
+  "coast": "바닷가지기"
+ }
+}

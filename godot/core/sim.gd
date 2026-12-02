@@ -1,0 +1,1124 @@
+class_name Sim
+extends RefCounted
+## 하루의 흐름과 게임 규칙(웹 판 sim.js. GD.sim).
+## 아침에 누가 오는지, 편안함, 흔적, 돈, 불청객, 해 넘김, 구역이 열리고 완성되는 것까지.
+## 화면은 여기서 하지 않음. 바뀐 것은 아래 signal로 알리고, Game이 같은 이름의 Bus 알림으로 넘김.
+## 지금 판은 store.S(웹 판 GD.S). 저장은 store.save()와 store.save_now().
+##
+##   var sim := Sim.new(content, store, rules)
+##   sim.start_day()                  아침(누가 왔는지 정함)
+##   sim.tick(dt)                     시간이 흐름(초)
+##   sim.apply("field", "0,0", {"t": "tile", "id": "marsh"})
+##   sim.next_morning()               "morning" 또는 "yearEnd". yearEnd면 결산을 보인 뒤 new_year()
+
+signal land(zone_id: String, keys: PackedStringArray, all: bool)
+signal objects
+signal actors
+signal phase_changed(phase_id: String)
+signal night_end
+signal morning
+signal year_end(summary: Dictionary)
+signal zone_changed(zone_id: String)
+signal watched_sp(species_id: String)
+signal recorded(info: Dictionary)
+signal traced(info: Dictionary)
+
+## 들녘의 이웃이 내려앉는 칸. 앞에 있는 것부터 찾음
+const PLACE := {
+	"crane": ["paddy", "marsh", "grass"], "stork": ["marsh", "paddy", "grass"], "swan": ["water"], "mallard": ["water", "marsh"],
+	"wfgoose": ["paddy", "grass"], "beangoose": ["paddy", "marsh", "grass"], "kestrel": ["grass", "paddy"],
+}
+const GUEST_NEWS := {"field": "visitors_coming", "stream": "anglers_coming", "forest": "hikers_coming", "coast": "tourists_coming"}
+const SMALL_NEWS := {"field": "straw_choice", "forest": "forage_choice", "coast": "clam_choice"}
+const WARN_NEWS := {"stream": "strange_fish", "forest": "sika_sign", "coast": "strange_grass"}
+
+var content: Content
+var store: Store
+var rules: Rules
+var CFG: Dictionary
+
+## 앉아 있으면 빨라짐
+var speed := 1.0
+var paused := false
+## 개발용 빠르기(웹 판 SIM.devSpeed)
+var dev_speed := 1.0
+## 첫 아침 안내 동안 해가 지지 않게 붙드는 때(웹 판 SIM.clockMax). 음수면 없음
+var clock_max := -1.0
+## 균형 모의와 금본 비교에서 판마다 다른 운을 주려고 아침의 씨앗 글 뒤에 붙임(웹 판 balance_sim의 hashStr 덮어쓰기)
+var hash_suffix := ""
+var _last_phase := ""
+
+
+func _init(c: Content, st: Store, rl: Rules) -> void:
+	content = c
+	store = st
+	rules = rl
+	CFG = Cfg.d()
+
+
+func S() -> Dictionary:
+	return store.S
+
+
+func did() -> Dictionary:
+	return store.S.today
+
+
+func open_zones() -> Array:
+	var s := S()
+	return content.zones.filter(func(z): return z.ready and s.z.has(z.id) and s.z[z.id].open)
+
+
+static func g(n: Dictionary, k: String) -> float:
+	return float(n.get(k, 0.0))
+
+
+static func _is_zero(v: Variant) -> bool:
+	return typeof(v) in [TYPE_INT, TYPE_FLOAT] and v == 0
+
+
+# ---------- 시간 ----------
+
+func phase(clock: Variant = null) -> Dictionary:
+	var t: float = float(S().clock if clock == null else clock) / float(CFG.dayLen)
+	for p in CFG.phases:
+		if t < float(p.until):
+			return p
+	return CFG.phases[-1]
+
+
+func phase_start(id: String) -> float:
+	var a := 0.0
+	for p in CFG.phases:
+		if p.id == id:
+			return a * float(CFG.dayLen)
+		a = p.until
+	return 0.0
+
+
+func can_sleep() -> bool:
+	return float(S().clock) >= phase_start(CFG.sleepFrom)
+
+
+func tick(dt: float) -> void:
+	var s := S()
+	if not Num.truthy(s.started) or paused:
+		return
+	var before: float = s.clock
+	s.clock = minf(float(CFG.dayLen), before + dt * speed * dev_speed)
+	if clock_max >= 0.0 and before <= clock_max:
+		s.clock = minf(s.clock, clock_max)
+	var ph: String = phase().id
+	if ph != _last_phase:
+		var first := _last_phase == ""
+		_last_phase = ph
+		if not first:
+			phase_changed.emit(ph)
+	if s.clock >= float(CFG.dayLen) and before < float(CFG.dayLen):
+		night_end.emit()
+
+
+func reset_phase() -> void:
+	_last_phase = phase().id
+
+
+# ---------- 단계 ----------
+
+func stage(sp_id: String) -> int:
+	var s := S()
+	var c := float(s.comfort.get(sp_id, 0))
+	if c >= float(CFG.comfort.settle):
+		return 3
+	if c >= float(CFG.comfort.stay):
+		return 2
+	return 1 if Num.truthy(s.met.get(sp_id)) else 0
+
+
+## 지금 이 이웃을 볼 수 있는가: 와 있고, 자리를 비키지 않았고, 지금이 나오는 때이고, 숨는 이웃이면 이미 만난 뒤여야 함
+func visible(zone_id: String, sp_id: String) -> bool:
+	var Z = S().z.get(zone_id)
+	var h = Z.here.get(sp_id) if Z != null else null
+	if h == null or Num.truthy(h.get("away")):
+		return false
+	var sp: Dictionary = content.sp[sp_id]
+	if not phase().id in sp.dayPart:
+		return false
+	if Num.truthy(sp.hidden) and not Num.truthy(S().rec.get(sp_id)):
+		return false
+	return true
+
+
+func can_record(zone_id: String, sp_id: String) -> bool:
+	var s := S()
+	return visible(zone_id, sp_id) and float(s.rec[sp_id]) < stage(sp_id) and not Num.truthy(s.today.recToday.get(sp_id))
+
+
+# ---------- 오늘 한 일 적기 ----------
+
+static func fresh_today() -> Dictionary:
+	return {"lv0": {}, "paint": {}, "item": {}, "sold": 0, "soldMoney": 0, "trash": 0, "traces": [], "recs": [], "watched": {}, "spooked": {}, "dug": {}, "recToday": {}, "guest": {}, "guestHit": {}, "fixed": [], "expand": [], "decor": 0, "news": [], "came": {}, "income": null, "back": []}
+
+
+func tally(k: String, n: float = 1) -> void:
+	var s := S()
+	if not Num.truthy(s.get("tally")):
+		s.tally = {}
+	s.tally[k] = s.tally.get(k, 0) + n
+
+
+# ---------- 아침: 누가 왔는지 정함 ----------
+
+static func _cells_of(Z: Dictionary, ids: Array, used: Dictionary) -> Array:
+	var out := []
+	for k in Z.tiles:
+		if Z.tiles[k] in ids and not used.has(k):
+			out.append(k)
+	return out
+
+
+func pick_cell(z: Dictionary, Z: Dictionary, sp: Dictionary, r: Rng, used: Dictionary) -> Variant:
+	var order: Array
+	if PLACE.has(sp.id):
+		order = PLACE[sp.id]
+	else:
+		order = sp.likes.map(func(l): return l.tile).filter(func(id): return z.tile.has(id))
+	# 물고기는 물이 있는 칸에만 놓음. 좋아하는 칸 가운데 물이 없으면 구역의 물 칸 아무 데나
+	if sp.kind == "fish":
+		var wl := content.vis_wl() - 0.03
+		var wet := func(id): return content.vis_h(id) < wl
+		order = order.filter(wet)
+		if order.is_empty():
+			order = z.tiles.map(func(t): return t.id).filter(wet)
+		if order.is_empty():
+			return null
+	# 걷기 시작하는 자리(집 곁) 가까이에는 내려앉지 않음. 다른 칸이 없을 때만 앉음
+	var sp0 = Hex.parse(z.cfg.spawn) if Num.truthy(z.cfg.get("spawn")) else null
+	var far := func(k):
+		if sp0 == null:
+			return true
+		var p := Hex.parse(k)
+		return Hex.dist(p.x - sp0.x, p.y - sp0.y) >= 2
+	for id in order:
+		var c := _cells_of(Z, [id], used)
+		var cf := c.filter(far)
+		if cf.size() > 0:
+			c = cf
+		if id == "paddy" and (sp.id == "crane" or sp.id == "stork"):
+			var wet := c.filter(func(k): return Num.truthy(Z.items.get(k)) and Num.truthy(Z.items[k].get("watergate")))
+			if wet.size() > 0 and r.next() < 0.6:
+				c = wet
+		if id == "water":
+			var inner := c.filter(func(k): return Hex.neighbors(k).filter(func(nk): return Z.tiles.get(nk) == "water").size() >= 2)
+			if inner.size() > 0:
+				c = inner
+		if c.size() > 0:
+			var k: String = c[r.index(c.size())]
+			used[k] = 1
+			return k
+	if PLACE.has(sp.id):
+		return null  # 들녘의 이웃은 맞는 칸이 없으면 내려앉지 못함
+	# 좋아하는 칸이 다 찼으면 다른 이웃과 같은 칸을 씀(물고기가 뭍에 놓이지 않게)
+	for id in order:
+		var c := _cells_of(Z, [id], {})
+		if c.size() > 0:
+			return c[r.index(c.size())]
+	var any := []
+	for k in Z.tiles:
+		var t = z.tile.get(Z.tiles[k])
+		if not used.has(k) and t != null and not t.money and not t.fixed and not Num.truthy(t.get("decor")):
+			any.append(k)
+	if any.is_empty():
+		return null
+	var k2: String = any[r.index(any.size())]
+	used[k2] = 1
+	return k2
+
+
+## 칸 안의 한 자리(흔적, 폐비닐). [x, z]
+func spot_in(key: String, r: Rng, spread: float = 0.55) -> Array:
+	var p := Hex.parse(key)
+	var c := Hex.center_f(p.x, p.y)
+	var a := r.next() * 6.283
+	var d := r.next() * Hex.R() * spread
+	return [c[0] + JsMath.cos_(a) * d, c[1] + JsMath.sin_(a) * d]  # 웹 판과 끝자리까지 같은 사인, 코사인
+
+
+func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array:
+	var s := S()
+	var Z: Dictionary = s.z[z.id]
+	var n := rules.counts(z.id)
+	var unk := rules.unknown(z.id, n)
+	var keys: Array = Z.tiles.keys()
+	keys.sort()
+	var sig := ""
+	for k in keys:
+		sig += Z.tiles[k][0]
+	sig += "|" + Num.js_str(s.year) + "-" + Num.js_str(s.day) + "|" + z.id
+	var r := Rng.new(Num.hash_str(sig + hash_suffix))
+	var used := {}
+	var came := []
+	Z.here = {}
+	Z.traces = []
+	Z.trash = []
+	Z.guest = null
+	for sp in z.species:
+		if sp.stub:
+			continue
+		var sc := rules.score(sp.id, n)
+		var L := 0 if unk else rules.level(sc)
+		var roll := r.next()
+		var tr := r.next()
+		var p: float = CFG.arriveP[sp.tier][L]
+		if stage(sp.id) >= 2 and L >= 1:
+			p = maxf(p, float(CFG.returnP))
+		if force or roll < p or (ensure != null and sp.id in ensure):
+			var cell = pick_cell(z, Z, sp, r, used)
+			if cell != null:
+				Z.here[sp.id] = {"cell": cell}
+				if not Num.truthy(s.met.get(sp.id)):
+					s.met[sp.id] = true
+					s.firstDay[sp.id] = {"y": s.year, "d": s.day, "t": (s.tally.duplicate() if Num.truthy(s.get("tally")) else {})}
+				if sp.tier == "hard":
+					Z.hardCame = true
+				came.append(sp.id)
+				continue
+		# 다녀간 흔적: 가능성이 보통 이상인데 오늘 머물지 않았음(빈도는 게임 규칙)
+		if L >= 1 and sp.traces.size() > 0 and tr < float(CFG.trace.passedP) and Z.traces.size() < float(CFG.trace.max):
+			var cell2 = pick_cell(z, Z, sp, r, {})
+			if cell2 != null:
+				var p2 := spot_in(cell2, r)
+				Z.traces.append({"sp": sp.id, "type": "passed", "what": r.pick(sp.traces), "cell": cell2, "x": p2[0], "z": p2[1], "found": false})
+	# 숨은 이웃의 흔적: 와 있지만 낮에 잘 보이지 않음
+	for id in came:
+		var sp: Dictionary = content.sp[id]
+		if (Num.truthy(sp.hidden) and not Num.truthy(s.rec.get(id))) or not "day" in sp.dayPart:
+			var cell: String = Z.here[id].cell
+			var p2 := spot_in(cell, r)
+			var what: String = "sound" if id == "scopsowl" else (r.pick(sp.traces) if sp.traces.size() > 0 else "sound")
+			Z.traces.append({"sp": id, "type": "hidden", "what": what, "cell": cell, "x": p2[0], "z": p2[1], "found": false})
+	# 폐비닐
+	if Num.truthy(z.cfg.get("trash")):
+		var land_cells := []
+		for k in Z.tiles:
+			if not Z.tiles[k] in ["water", "house", "greenhouse", "pavilion"] and not used.has(k):
+				land_cells.append(k)
+		var i := 0
+		while i < float(CFG.trashPerDay) and land_cells.size() > 0:
+			var k: String = land_cells.pop_at(r.index(land_cells.size()))
+			var p2 := spot_in(k, r, 0.5)
+			Z.trash.append({"cell": k, "x": p2[0], "z": p2[1], "got": false})
+			i += 1
+	# 손님과 불청객: 첫 어려운 발길이 온 뒤에만 나타남
+	var gid = z.earn.guest.get("id") if Num.truthy(z.earn.get("guest")) else null
+	var iid = z.intruder.get("id") if Num.truthy(z.get("intruder")) else null
+	if Num.truthy(Z.hardCame) and came.size() > 0 and not force:
+		if Num.truthy(gid) and r.next() < float(CFG.guestP):
+			Z.guest = {"state": "waiting"}
+		if Num.truthy(iid) and iid != gid and not Num.truthy(Z.intruder):
+			var money := 0.0
+			for t in z.tiles:
+				if t.money:
+					money += g(n, t.id)
+			if r.next() < float(CFG.intruderP) * (1.0 if money != 0 else 0.4):
+				var ids := []
+				for x in content.base.intruderTable:
+					if x[2] == z.id and x[3] != "person":
+						ids.append(x[0])
+				Z.intruder = {"id": r.pick(ids) if ids.size() > 0 else iid, "days": 0}
+	if Num.truthy(Z.intruder):
+		Z.intruder.days += 1
+	did().came[z.id] = came
+	return came
+
+
+func levels(zone_id: String) -> Dictionary:
+	var z: Dictionary = content.zone(zone_id)
+	var n := rules.counts(zone_id)
+	var unk := rules.unknown(zone_id, n)
+	var o := {}
+	for sp in z.species:
+		if not sp.stub:
+			o[sp.id] = 0 if unk else rules.level(rules.score(sp.id, n))
+	return o
+
+
+func income(extra: Dictionary = {}) -> Dictionary:
+	var s := S()
+	var I: Dictionary = CFG.income
+	var inc := {"base": I.base, "big": 0, "stay": 0, "crop": Num.or_(extra, "crop", 0)}
+	for z in open_zones():
+		var Z: Dictionary = s.z[z.id]
+		var n := rules.counts(z.id)
+		for t in z.tiles:
+			if t.money:
+				inc.big += float(I.big) * g(n, t.id)
+		for sp in z.hard:
+			if Z.here.has(sp.id):
+				var st := stage(sp.id)
+				if st == 3:
+					inc.stay += float(I.settle)
+				elif st == 2:
+					inc.stay += float(I.stay)
+	inc.sum = inc.base + inc.big + inc.stay + inc.crop
+	s.money += inc.sum
+	return inc
+
+
+## 오늘의 소식: 그날의 땅과 이웃의 상태에서 만듦. 글은 자료(news.json)의 것을 먼저 쓰고, 없으면 바탕 글
+func make_news() -> Array:
+	var s := S()
+	var zid: String = s.zone
+	var Z: Dictionary = s.z[zid]
+	var z: Dictionary = content.zone(zid)
+	var out := []
+	var n := rules.counts(zid)
+	var add := func(ids):
+		var t := content.news_text(ids, zid)
+		if t != "" and not out.any(func(o): return o.text == t):
+			out.append({"id": ids[0] if typeof(ids) == TYPE_ARRAY else ids, "text": t})
+	var passed: Array = Z.traces.filter(func(t): return t.type == "passed")
+	var hidden: Array = Z.traces.filter(func(t): return t.type == "hidden")
+	var money := 0.0
+	for t in z.tiles:
+		if t.money:
+			money += g(n, t.id)
+	var day := int(s.day)
+	var lv: Dictionary = did().lv0.get(zid, {})
+	if Num.truthy(Z.guest):
+		add.call([GUEST_NEWS.get(zid), "guest"])
+	if Num.truthy(Z.intruder):
+		add.call("intruder")
+	if z.species.any(func(sp): return stage(sp.id) == 3 and Z.here.has(sp.id) and float(s.rec[sp.id]) < 3):
+		add.call("settled")
+	if passed.any(func(t): return t.sp == "otter"):
+		add.call("otter_dropping")
+	if passed.any(func(t): return t.sp == "goral"):
+		add.call("goral_dropping")
+	if passed.size() > 0:
+		add.call(["footprint", "trace_near", "passed"])
+	if Z.here.has("scopsowl"):
+		add.call("owl_sound")
+	if hidden.size() > 0:
+		add.call(["hidden_near", "hidden"])
+	if Z.trash.size() > 0:
+		add.call(["vinyl", "trash"])
+	if Num.truthy(Z.hardCame) and not Num.truthy(Z.intruder) and money != 0 and WARN_NEWS.has(zid) and day % 2 == 0:
+		add.call(WARN_NEWS[zid])
+	if zid == "stream" and day == 1:
+		add.call("spawn_season")
+	if zid == "stream" and Num.truthy(n.get("weir")):
+		add.call("water_pooling")
+	if zid == "coast" and day % 2 == 1:
+		add.call("low_tide")
+	if zid == "coast" and Num.truthy(n.get("@sandfence")):
+		add.call("dune_grows")
+	if zid == "field" and g(n, "paddy") > g(n, "@watergate") and ["crane", "stork"].any(func(id): return _is_zero(lv.get(id))) and day % 3 == 2:
+		add.call("watergate_hint")
+	if SMALL_NEWS.has(zid) and g(n, "soldable") > g(n, "sold") and day % 3 == 1:
+		add.call(SMALL_NEWS[zid])
+	if Num.truthy(s.get("watchedYesterday")):
+		add.call("calm_far")
+	if z.species.any(func(sp): return Z.here.has(sp.id) and stage(sp.id) == 2):
+		add.call("stay")
+	if z.species.any(func(sp): return Z.here.has(sp.id) and float(s.rec[sp.id]) < stage(sp.id)):
+		add.call("dex")
+	if z.species.any(func(sp): return _num_eq(lv.get(sp.id), 1) and not Z.here.has(sp.id)):
+		add.call("near")
+	if float(s.day) == float(CFG.yearDays):
+		add.call("lastday")
+	if out.is_empty():
+		add.call("quiet")
+	return out.slice(0, 3)
+
+
+static func _num_eq(v: Variant, x: float) -> bool:
+	return typeof(v) in [TYPE_INT, TYPE_FLOAT] and v == x
+
+
+func start_day(opt: Dictionary = {}) -> void:
+	var s := S()
+	s.today = fresh_today()
+	s.clock = 0
+	speed = 1.0
+	_last_phase = "dawn"
+	for z in open_zones():
+		arrive(z, Num.truthy(opt.get("force")), opt.get("ensure"))
+		did().lv0[z.id] = levels(z.id)
+	# 깃든 자리로 돌아온 이웃
+	for z in open_zones():
+		for sp in z.species:
+			var nm = s.names.get(sp.id)
+			var h = s.z[z.id].here.get(sp.id)
+			if Num.truthy(nm) and h != null and Num.truthy(s.z[z.id].tiles.get(nm.cell)):
+				h.cell = nm.cell
+				did().back.append(sp.id)
+	did().income = income(opt)
+	did().news = make_news()
+	did().money0 = s.money
+	_save_now()
+	morning.emit()
+
+
+# ---------- 하루의 끝: 편안함을 셈함 ----------
+
+func account() -> Dictionary:
+	var s := S()
+	var C: Dictionary = CFG.comfort
+	var T := did()
+	var log := {}
+	for z in open_zones():
+		var Z: Dictionary = s.z[z.id]
+		var n := rules.counts(z.id)
+		var care := rules.care(z.id, n)
+		var care_pts := 0.0
+		for i in z.items:
+			if i.id != "watergate" and g(n, "@" + i.id) > 0:
+				care_pts += float(C[i.id]) if C.has(i.id) else 2.0
+		if g(n, "soldable") >= 2 and care.foodLeft >= 0.7:
+			care_pts += float(C.food)
+		care_pts = minf(float(C.careMax), care_pts)
+		var guarded := g(n, "@sign") + g(n, "@blind") > 0
+		var hit := float(T.guestHit.get(z.id, 0))
+		if Num.truthy(Z.guest) and Z.guest.state == "waiting":
+			hit += 2.0 if guarded else float(C.intruderLeft)
+		if Num.truthy(Z.intruder):
+			hit += float(C.intruderLeft)
+		for sp in z.species:
+			if sp.stub:
+				continue
+			var c0 := float(s.comfort.get(sp.id, 0))
+			var c1 := c0
+			if Z.here.has(sp.id):
+				var SL := rules.level(rules.stay_score(sp.id, n, z.id))
+				var gain: float = float(C.stayGain[SL]) + (float(C.watched) if Num.truthy(T.watched.get(sp.id)) else 0.0) + care_pts - (float(C.spooked) if Num.truthy(T.spooked.get(sp.id)) else 0.0) - (float(C.dug) if Num.truthy(T.dug.get(sp.id)) else 0.0) - hit
+				c1 = maxf(0.0, minf(100.0, c0 + gain))
+			elif c0 > 0:
+				c1 = floorf(c0 / 2.0) if rules.level(rules.score(sp.id, n)) == 0 else maxf(0.0, c0 - float(C.awayDrop))
+			s.comfort[sp.id] = c1
+			log[sp.id] = [c0, c1]
+	return log
+
+
+## 취침을 누르면 뜨는 오늘의 결산. { rows: [[무엇, 그래서]], tomorrow: [...], money, moneyDelta }
+func settlement() -> Dictionary:
+	var s := S()
+	var T := did()
+	var rows := []
+	var name_of := func(zid, id):
+		var z: Dictionary = content.zone(zid)
+		if z.tile.has(id):
+			return z.tile[id].name
+		if z.item.has(id):
+			return z.item[id].name
+		return id
+	var lv_word := func(zid, changed: Callable):
+		# 그 일을 하지 않았다면 가능성이 어땠을지와 견줌
+		var z: Dictionary = content.zone(zid)
+		var n := rules.counts(zid)
+		var m: Dictionary = changed.call(n.duplicate())
+		var up := []
+		var down := []
+		for sp in z.species:
+			if sp.stub:
+				continue
+			var a := rules.level(rules.score(sp.id, m))
+			var b := rules.level(rules.score(sp.id, n))
+			if b > a:
+				up.append(sp.name)
+			elif b < a:
+				down.append(sp.name)
+		var parts := PackedStringArray()
+		if up.size() > 0:
+			parts.append("내일 " + Text.josa(Text.join_names(up), "이/가") + " 올 가능성이 오름")
+		if down.size() > 0:
+			parts.append(Text.josa(Text.join_names(down), "이/가") + " 올 가능성이 내림")
+		var j := ". ".join(parts)
+		return j if j != "" else "가능성의 단계는 그대로임"
+	var by_to := {}
+	for k in T.paint:
+		var p: PackedStringArray = k.split("|")
+		var bk: String = p[0] + "|" + p[2]
+		if not by_to.has(bk):
+			by_to[bk] = []
+		by_to[bk].append([p[1], T.paint[k]])
+	for k in by_to:
+		var p: PackedStringArray = k.split("|")
+		var zid := p[0]
+		var to := p[1]
+		var cnt := 0.0
+		for q in by_to[k]:
+			cnt += float(q[1])
+		var z: Dictionary = content.zone(zid)
+		var t = z.tile.get(to)
+		var is_money: bool = t != null and t.money
+		var lst: Array = by_to[k]
+		var undo := func(m: Dictionary) -> Dictionary:
+			for q in lst:
+				m[to] = g(m, to) - float(q[1])
+				m[q[0]] = g(m, q[0]) + float(q[1])
+			return m
+		var word: String = lv_word.call(zid, undo)
+		rows.append([name_of.call(zid, to) + " " + Num.js_str(cnt) + "칸 " + ("설치" if is_money else "조성"), word + (". 매일 돈이 들어옴" if is_money else "")])
+	for k in T.item:
+		var p: PackedStringArray = k.split("|")
+		var zid := p[0]
+		var id := p[1]
+		var c := float(T.item[k])
+		if c == 0:
+			continue
+		var care := id != "watergate"
+		var why_s: String
+		if care:
+			why_s = "와 있는 이웃이 더 편히 머묾" if c > 0 else "돌봄이 줄어듦"
+		else:
+			var undo := func(m: Dictionary) -> Dictionary:
+				m["@" + id] = g(m, "@" + id) - c
+				return m
+			why_s = lv_word.call(zid, undo)
+		rows.append([name_of.call(zid, id) + " " + Num.js_str(absf(c)) + "개 " + ("설치" if c > 0 else "거둠"), why_s])
+	if Num.truthy(T.sold):
+		rows.append(["작은 벌이 " + Num.js_str(T.sold) + "칸", "돈 +" + Num.js_str(T.soldMoney) + ". 이웃의 먹이가 줄어듦"])
+	var watched_names := []
+	for id in T.watched:
+		if content.sp.has(id):
+			watched_names.append(content.sp[id].name)
+	if watched_names.size() > 0:
+		rows.append([Text.join_names(watched_names) + " 관찰", "편안함이 오름"])
+	for r in T.recs:
+		rows.append([content.sp[r.sp].name + "의 " + content.words.STG[int(r.k)] + "을 도감에 적음", "돈 +" + Num.js_str(CFG.income.record[int(r.k) - 1])])
+	if T.traces.size() > 0:
+		var uniq := []
+		for id in T.traces:
+			if not id in uniq:
+				uniq.append(id)
+		rows.append(["흔적 " + str(T.traces.size()) + "개 찾음", "AI가 " + Text.join_names(uniq.map(func(id): return content.sp[id].name)) + "에 대해 더 자세히 말해 줌"])
+	if Num.truthy(T.trash):
+		rows.append(["폐비닐 " + Num.js_str(T.trash) + "개 주움", "돈 +" + Num.js_str(float(T.trash) * float(CFG.income.trash)) + ". 와 있는 이웃의 편안함이 오름"])
+	for zid in T.guest:
+		var taken: bool = T.guest[zid] == "taken"
+		rows.append(["손님을 받음" if taken else "손님을 돌려보냄", "돈 +" + Num.js_str(CFG.income.guest) + ". 편안함이 깎임" if taken else "이웃이 조용히 지냄"])
+	for z in open_zones():
+		var Z: Dictionary = s.z[z.id]
+		if Num.truthy(Z.guest) and Z.guest.state == "waiting":
+			rows.append(["구경꾼을 내버려 둠", "이웃의 편안함이 깎임"])
+		if Num.truthy(Z.intruder):
+			rows.append([Text.josa(content.intruder[Z.intruder.id].name, "을/를") + " 내버려 둠", "이웃의 편안함이 깎임"])
+	for id in T.fixed:
+		rows.append([Text.josa(content.intruder[id].name, "을/를") + " 걷어 냄", "이웃이 다시 편히 지냄"])
+	for id in T.spooked:
+		if content.sp.has(id):
+			rows.append([Text.josa(content.sp[id].name, "을/를") + " 놀라게 함", "편안함이 깎임"])
+	for id in T.dug:
+		if content.sp.has(id):
+			rows.append([Text.josa(content.sp[id].name, "이/가") + " 머무는 칸을 바꿈", "편안함이 깎임"])
+	for zid in T.expand:
+		rows.append([content.zone(zid).name + "의 땅을 넓힘", "가꿀 칸이 늘어남"])
+	if Num.truthy(T.decor):
+		rows.append(["꾸밈 " + Num.js_str(T.decor) + "개", "보호구역의 모습이 달라짐"])
+	# 내일의 가능성
+	var tomorrow := []
+	for z in open_zones():
+		var n := rules.counts(z.id)
+		var unk := rules.unknown(z.id, n)
+		var lv0: Dictionary = T.lv0.get(z.id, {})
+		for sp in z.species:
+			if sp.stub:
+				continue
+			var sil := rules.silent(sp.id) or unk
+			tomorrow.append({"zone": z.id, "sp": sp.id, "lv": 0 if unk else rules.level(rules.score(sp.id, n)), "lv0": Num.or_(lv0, sp.id, 0),
+				"stay": rules.level(rules.stay_score(sp.id, n, z.id)), "silent": sil, "here": s.z[z.id].here.has(sp.id), "stage": stage(sp.id), "comfort": s.comfort.get(sp.id)})
+	return {"rows": rows, "tomorrow": tomorrow, "money": s.money, "moneyDelta": float(s.money) - float(Num.or_(T, "money0", s.money))}
+
+
+# ---------- 다음 아침, 해 넘김 ----------
+
+func next_morning(opt: Dictionary = {}) -> String:
+	var s := S()
+	s.watchedYesterday = did().watched.size() > 0
+	account()
+	s.day += 1
+	if float(s.day) > float(CFG.yearDays) and not Num.truthy(opt.get("force")):
+		for z in open_zones():
+			var Z: Dictionary = s.z[z.id]
+			Z.here = {}
+			Z.traces = []
+			Z.trash = []
+			Z.guest = null
+		actors.emit()
+		year_end.emit(year_summary())
+		return "yearEnd"
+	start_day(opt)
+	return "morning"
+
+
+func year_summary() -> Dictionary:
+	var s := S()
+	var rows := []
+	for z in open_zones():
+		for sp in z.species:
+			if sp.stub:
+				continue
+			var st := stage(sp.id)
+			if st != 0 or Num.truthy(s.rec.get(sp.id)):
+				rows.append({"zone": z.id, "sp": sp.id, "stage": st, "rec": s.rec.get(sp.id)})
+	var crop := 0.0
+	for z in open_zones():
+		var n := rules.counts(z.id)
+		for id in z.cropOn:
+			crop += float(CFG.income.crop) * g(n, id)
+	var names := []
+	for id in s.names:
+		names.append({"sp": id, "name": s.names[id].name})
+	return {"year": s.year, "rows": rows, "crop": crop, "money": s.money, "names": names}
+
+
+func new_year() -> float:
+	var s := S()
+	var sum := year_summary()
+	var C: Dictionary = CFG.comfort
+	s.annals.append({"year": s.year, "rows": sum.rows, "names": sum.names})
+	s.year += 1
+	s.day = 1
+	for sp in content.allsp:
+		var c := float(s.comfort.get(sp.id, 0))
+		s.comfort[sp.id] = C.nextYear.settle if c >= float(C.settle) else (C.nextYear.stay if c >= float(C.stay) else 0)
+	for z in open_zones():
+		s.z[z.id].sold = {}
+	land.emit(s.zone, PackedStringArray(), true)
+	start_day({"crop": sum.crop})
+	return sum.crop
+
+
+# ---------- 가꾸기 ----------
+
+func _cost_of(t: Dictionary) -> float:
+	if Num.truthy(t.get("decor")):
+		return float(Num.or_(CFG.decorCost, t.id, 3))
+	return float(Num.or_(CFG.cost, t.costLevel, 3))
+
+
+func tile_cost(zone_id: String, id: String) -> float:
+	return _cost_of(content.zone(zone_id).tile[id])
+
+
+func item_cost(_zone_id: String, _id: String) -> float:
+	return float(CFG.cost["보통"])
+
+
+func item_open(zone_id: String, id: String) -> bool:
+	return not (zone_id == "field" and (id == "sign" or id == "blind")) or Num.truthy(S().flags.careOpen)
+
+
+static func _poor() -> Dictionary:
+	return {"ok": false, "msg": "돈이 모자라요", "sub": "아침마다 수입이 들어와요. 작은 벌이를 하거나 폐비닐을 주울 수도 있어요."}
+
+
+## 이웃이 머무는 칸을 건드리면 자리를 비킴
+func _disturb(zone_id: String, key: String, res: Dictionary) -> void:
+	var Z: Dictionary = S().z[zone_id]
+	for id in Z.here:
+		var h: Dictionary = Z.here[id]
+		if h.cell == key and not Num.truthy(h.get("away")):
+			h.away = true
+			did().dug[id] = 1
+			if not res.has("left"):
+				res.left = []
+			res.left.append(id)
+
+
+## tool: {t="tile", id} | {t="item", id} | {t="small"} | {t="decor", id}. 답 { ok, msg, sub, keys, left }
+func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
+	var s := S()
+	var z: Dictionary = content.zone(zone_id)
+	var Z: Dictionary = s.z[zone_id]
+	if not Z.tiles.has(key):
+		return {"ok": false}
+	var cur: String = Z.tiles[key]
+	var T := did()
+	var curT: Dictionary = z.tile[cur]
+	var res := {"ok": true, "keys": [key]}
+	var tt: String = tool.get("t", "")
+	if tt == "tile":
+		var t = z.tile.get(tool.id)
+		if t == null:
+			return {"ok": false}
+		if curT.fixed:
+			return {"ok": false, "msg": Text.josa(curT.name, "은/는") + " 그대로 둬요"}
+		if cur == tool.id:
+			return {"ok": false}
+		var cost := _cost_of(t)
+		if s.money < cost:
+			return _poor()
+		s.money -= cost
+		if curT.money:
+			var back := Num.js_round(_cost_of(curT) * float(CFG.bigRefund))
+			s.money += back
+			res.msg = Text.josa(curT.name, "을/를") + " 헐었어요 · 돈 +" + Num.js_str(back)
+			res.sub = "지은 값의 절반이 돌아와요."
+		# 새 칸에 놓을 수 없는 아이템은 거둬 둠
+		var it = Z.items.get(key)
+		if Num.truthy(it):
+			for id in it.keys():
+				var def = z.item.get(id)
+				if def == null or (not "*" in def.placeOn and not tool.id in def.placeOn):
+					it.erase(id)
+					Z.stock[id] = Z.stock.get(id, 0) + 1
+					if not Num.truthy(res.get("msg")):
+						res.msg = Text.josa(def.name if def != null else id, "은/는") + " 거둬 뒀어요"
+					if not Num.truthy(res.get("sub")):
+						res.sub = "다른 칸에 다시 놓을 때는 돈이 들지 않아요."
+			if it.is_empty():
+				Z.items.erase(key)
+		Z.sold.erase(key)
+		Z.tiles[key] = tool.id
+		var pk: String = zone_id + "|" + cur + "|" + tool.id
+		var rk: String = zone_id + "|" + tool.id + "|" + cur
+		if Num.truthy(T.paint.get(rk)):
+			T.paint[rk] -= 1
+			if not Num.truthy(T.paint[rk]):
+				T.paint.erase(rk)
+		else:
+			T.paint[pk] = T.paint.get(pk, 0) + 1
+		if Num.truthy(t.get("decor")):
+			T.decor += 1
+		tally("tiles")
+		_disturb(zone_id, key, res)
+	elif tt == "item":
+		var def = z.item.get(tool.id)
+		if def == null:
+			return {"ok": false}
+		var it: Dictionary = Z.items.get(key, {})
+		var ik: String = zone_id + "|" + tool.id
+		if Num.truthy(it.get(tool.id)):
+			it.erase(tool.id)
+			if it.is_empty():
+				Z.items.erase(key)
+			else:
+				Z.items[key] = it
+			Z.stock[tool.id] = Z.stock.get(tool.id, 0) + 1
+			T.item[ik] = T.item.get(ik, 0) - 1
+			res.msg = Text.josa(def.name, "을/를") + " 거뒀어요"
+			res.sub = "다른 칸에 다시 놓을 때는 돈이 들지 않아요."
+		else:
+			if curT.fixed or curT.money:
+				return {"ok": false, "msg": "여기에는 놓을 수 없어요"}
+			if not "*" in def.placeOn and not cur in def.placeOn:
+				return {"ok": false, "msg": Text.josa(def.name, "은/는") + " " + ", ".join(def.placeOn.map(func(id): return z.tile[id].name if z.tile.has(id) else id)) + "에만 놓을 수 있어요"}
+			if not item_open(zone_id, tool.id):
+				return {"ok": false, "msg": "아직 살 수 없어요", "sub": "어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요."}
+			if float(Z.stock.get(tool.id, 0)) > 0:
+				Z.stock[tool.id] -= 1
+			else:
+				var cost := item_cost(zone_id, tool.id)
+				if s.money < cost:
+					return _poor()
+				s.money -= cost
+			it[tool.id] = 1
+			Z.items[key] = it
+			T.item[ik] = T.item.get(ik, 0) + 1
+			tally("items")
+			res.msg = Text.josa(def.name, "을/를") + " 놓았어요"
+			res.sub = def.does + "." if Num.truthy(def.get("does")) else ""
+	elif tt == "small":
+		if not cur in z.smallOn:
+			return {"ok": false, "msg": ", ".join(z.smallOn.map(func(id): return z.tile[id].name)) + "에서만 할 수 있어요"}
+		if Num.truthy(Z.sold.get(key)):
+			return {"ok": false, "msg": "이 칸에서는 올해 이미 거뒀어요"}
+		Z.sold[key] = 1
+		s.money += float(CFG.income.small)
+		T.sold += 1
+		T.soldMoney += float(CFG.income.small)
+		res.msg = (z.earn.small.name if Num.truthy(z.earn.get("small")) else "작은 벌이") + " · 돈 +" + Num.js_str(CFG.income.small)
+		res.sub = "이 칸에는 이웃이 먹을 것이 줄어요."
+	elif tt == "decor":
+		if curT.fixed:
+			return {"ok": false, "msg": Text.josa(curT.name, "은/는") + " 그대로 둬요"}
+		if Z.decor.get(key) == tool.id:
+			Z.decor.erase(key)
+			res.msg = "꾸밈을 거뒀어요"
+		else:
+			var cost := float(Num.or_(CFG.decorCost, tool.id, 3))
+			if s.money < cost:
+				return _poor()
+			s.money -= cost
+			Z.decor[key] = tool.id
+			T.decor += 1
+			var dname := "꾸밈"
+			for d in content.decor:
+				if d.id == tool.id:
+					dname = d.name
+					break
+			res.msg = Text.josa(dname, "을/를") + " 놓았어요"
+	else:
+		return {"ok": false}
+	if res.has("left") and res.left.size() > 0 and not Num.truthy(res.get("msg")):
+		res.msg = Text.josa(Text.join_names(res.left.map(func(id): return content.sp[id].name)), "이/가") + " 자리를 비켰어요"
+		res.sub = "머무는 칸을 바꾸면 편안함이 깎여요."
+	_save()
+	land.emit(zone_id, PackedStringArray(res["keys"]), false)
+	if res.has("left"):
+		actors.emit()
+	return res
+
+
+func expand_cost(zone_id: String) -> Variant:
+	return CFG.expandCost.get(Num.key_of(float(S().z[zone_id].rings) + 1))
+
+
+func expand(zone_id: String) -> Dictionary:
+	var s := S()
+	var z: Dictionary = content.zone(zone_id)
+	var Z: Dictionary = s.z[zone_id]
+	var next := int(Z.rings) + 1
+	var cost = CFG.expandCost.get(str(next))
+	if next > int(CFG.maxRings) or cost == null:
+		return {"ok": false, "msg": "더 넓힐 수 없어요"}
+	if s.money < cost:
+		return _poor()
+	s.money -= cost
+	Z.rings = next
+	for k in Hex.ring(next):
+		Z.tiles[k] = z.base
+	did().expand.append(zone_id)
+	_save()
+	land.emit(zone_id, PackedStringArray(), true)
+	return {"ok": true, "msg": "땅을 한 겹 넓혔어요", "sub": str(Hex.ring(next).size()) + "칸이 늘었어요."}
+
+
+# ---------- 바라보기와 도감 ----------
+
+## 멀리서 조용히 바라봄(도감에 적을 것이 없어도 편안함이 오름)
+func watched(sp_id: String) -> bool:
+	var T := did()
+	if not content.sp.has(sp_id):
+		return false
+	if Num.truthy(T.watched.get(sp_id)):
+		return false
+	T.watched[sp_id] = 1
+	tally("watch")
+	watched_sp.emit(sp_id)
+	return true
+
+
+## 첫 아침 안내를 다시 볼 때: 그 이웃이 오늘 와 있지 않으면 내려앉게 함
+func ensure_here(zone_id: String, sp_id: String) -> void:
+	var s := S()
+	var z: Dictionary = content.zone(zone_id)
+	var Z: Dictionary = s.z[zone_id]
+	if Z.here.has(sp_id) and not Num.truthy(Z.here[sp_id].get("away")):
+		return
+	var cell = pick_cell(z, Z, content.sp[sp_id], Rng.new(float(s.day) * 31 + float(s.year)), {})
+	if cell == null:
+		return
+	Z.here[sp_id] = {"cell": cell}
+	s.met[sp_id] = true
+	if not Num.truthy(s.firstDay.get(sp_id)):
+		s.firstDay[sp_id] = {"y": s.year, "d": s.day, "t": (s.tally.duplicate() if Num.truthy(s.get("tally")) else {})}
+	actors.emit()
+
+
+func spooked(sp_id: String) -> bool:
+	var T := did()
+	if not content.sp.has(sp_id):
+		return false  # 불청객은 이웃이 아니라서 적지 않음
+	if Num.truthy(T.spooked.get(sp_id)):
+		return false
+	T.spooked[sp_id] = 1
+	return true
+
+
+func spot_name(sp: Dictionary) -> String:
+	var suf := {"water": "못", "paddy": "논", "marsh": "늪", "grass": "들", "wood": "숲", "reedbed": "갈대밭"}
+	var Z: Dictionary = S().z[sp.zone]
+	var h = Z.here.get(sp.id)
+	var t = Z.tiles.get(h.cell) if h != null else null
+	return sp.name + " " + str(suf.get(t, "터"))
+
+
+func record(sp_id: String) -> Dictionary:
+	var s := S()
+	var sp: Dictionary = content.sp[sp_id]
+	var z: Dictionary = content.zone(sp.zone)
+	var Z: Dictionary = s.z[sp.zone]
+	var T := did()
+	s.rec[sp_id] += 1
+	var k = s.rec[sp_id]
+	T.recToday[sp_id] = 1
+	T.watched[sp_id] = 1
+	T.recs.append({"sp": sp_id, "k": k})
+	var gain = CFG.income.record[int(k) - 1]
+	s.money += gain
+	var n := rules.counts(sp.zone)
+	var fd: Dictionary = Num.or_(s.firstDay, sp_id, {"y": s.year, "d": s.day, "t": {}})
+	var land_parts := PackedStringArray()
+	for t in z.paintTiles + z.tiles.filter(func(t): return t.money):
+		if Num.truthy(n.get(t.id)):
+			land_parts.append(t.name + " " + Num.js_str(n[t.id]))
+	var info := {"k": k, "year": s.year, "day": s.day, "why": "" if rules.silent(sp_id) else rules.why(sp_id, n), "land": ", ".join(land_parts)}
+	if k == 3:
+		info.days = (float(s.year) - float(fd.y)) * float(CFG.yearDays) + (float(s.day) - float(fd.d)) + 1
+		var a: Dictionary = Num.or_(s, "tally", {})
+		var b: Dictionary = Num.or_(fd, "t", {})
+		var dif := func(key): return Num.js_str(float(Num.or_(a, key, 0)) - float(Num.or_(b, key, 0)))
+		info.did = "칸 " + dif.call("tiles") + "번 바꿈, 아이템 " + dif.call("items") + "개 놓음, 조용히 바라본 날 " + dif.call("watch") + "번, 폐비닐 " + dif.call("trash") + "개 주움"
+	if not Num.truthy(s.recInfo.get(sp_id)):
+		s.recInfo[sp_id] = []
+	s.recInfo[sp_id].append(info)
+	var out := {"sp": sp_id, "k": k, "gain": gain, "events": []}
+	if k == 1 and sp.tier == "hard" and not Num.truthy(s.flags.careOpen):
+		s.flags.careOpen = true
+		out.events.append("care")
+	if k == 3:
+		s.settledOn[sp_id] = {"y": s.year, "d": s.day}
+		out.name = {"sp": sp_id, "zone": sp.zone}
+		if Z.here.has(sp_id) and Z.here[sp_id].has("cell"):
+			out.name.cell = Z.here[sp_id].cell  # 웹 판은 없으면 열쇠가 빠짐
+		out.name.suggest = spot_name(sp)
+		if sp.tier == "hard":
+			var all: bool = z.hard.all(func(h): return float(s.rec[h.id]) >= 3)
+			var next = null
+			for o in content.zones:
+				if float(o.order) == float(z.order) + 1:
+					next = o
+					break
+			if next != null and not (s.z.has(next.id) and Num.truthy(s.z[next.id].open)) and not Num.truthy(s.flags.get("opened_" + next.id)):
+				s.flags["opened_" + next.id] = true
+				if next.ready and s.z.has(next.id):
+					s.z[next.id].open = true
+					# 새로 열린 구역이 첫날에 텅 비어 있지 않게, 열리는 그날의 이웃을 바로 정함
+					arrive(next)
+					did().lv0[next.id] = levels(next.id)
+				out.events.append({"open": next.id, "ready": next.ready})
+			if all and not Num.truthy(Z.done):
+				Z.done = true
+				out.events.append({"done": z.id})
+	_save_now()
+	recorded.emit(out)
+	return out
+
+
+func name_spot(sp_id: String, name: String) -> String:
+	var s := S()
+	var sp: Dictionary = content.sp[sp_id]
+	var Z: Dictionary = s.z[sp.zone]
+	var h = Z.here.get(sp_id)
+	name = name.strip_edges().substr(0, 12)
+	if name == "":
+		name = spot_name(sp)
+	var old_cell = s.names[sp_id].get("cell") if s.names.has(sp_id) else null
+	var cell = h.cell if h != null else (old_cell if Num.truthy(old_cell) else "0,0")
+	s.names[sp_id] = {"zone": sp.zone, "cell": cell, "name": name, "y": s.year, "d": s.day}
+	_save_now()
+	objects.emit()
+	return name
+
+
+# ---------- 흔적, 폐비닐, 손님, 불청객 ----------
+
+func find_trace(zone_id: String, i: int) -> Variant:
+	var s := S()
+	var Z: Dictionary = s.z[zone_id]
+	if i < 0 or i >= Z.traces.size():
+		return null
+	var t: Dictionary = Z.traces[i]
+	if Num.truthy(t.found):
+		return null
+	t.found = true
+	s.traceRec[t.sp] = s.traceRec.get(t.sp, 0) + 1
+	did().traces.append(t.sp)
+	tally("trace")
+	var sp: Dictionary = content.sp[t.sp]
+	var out := {"trace": t, "sp": t.sp}
+	# 숨는 이웃은 모습이 아니라 흔적으로 처음 만남
+	if t.type == "hidden" and Num.truthy(sp.hidden) and not Num.truthy(s.rec.get(t.sp)) and Z.here.has(t.sp) and not Num.truthy(did().recToday.get(t.sp)):
+		out.rec = record(t.sp)
+	_save()
+	objects.emit()
+	traced.emit(out)
+	return out
+
+
+func pick_trash(zone_id: String, i: int) -> bool:
+	var s := S()
+	var Z: Dictionary = s.z[zone_id]
+	if i < 0 or i >= Z.trash.size():
+		return false
+	var t: Dictionary = Z.trash[i]
+	if Num.truthy(t.got):
+		return false
+	t.got = true
+	s.money += float(CFG.income.trash)
+	Z.cleaned += 1
+	did().trash += 1
+	tally("trash")
+	for id in Z.here:
+		s.comfort[id] = minf(100.0, float(s.comfort.get(id, 0)) + float(CFG.comfort.trash))
+	_save()
+	objects.emit()
+	return true
+
+
+func answer_guest(zone_id: String, take: bool) -> Variant:
+	var s := S()
+	var Z: Dictionary = s.z[zone_id]
+	if not Num.truthy(Z.guest) or Z.guest.state != "waiting":
+		return null
+	var n := rules.counts(zone_id)
+	var guarded := g(n, "@sign") + g(n, "@blind") > 0
+	if take:
+		Z.guest.state = "taken"
+		s.money += float(CFG.income.guest)
+		did().guestHit[zone_id] = CFG.comfort.guestHitGuarded if guarded else CFG.comfort.guestHit
+		did().guest[zone_id] = "taken"
+	else:
+		Z.guest.state = "sent"
+		did().guest[zone_id] = "sent"
+	_save()
+	return {"take": take, "guarded": guarded}
+
+
+func guest_hit_preview(zone_id: String) -> float:
+	var n := rules.counts(zone_id)
+	return float(CFG.comfort.guestHitGuarded) if g(n, "@sign") + g(n, "@blind") > 0 else float(CFG.comfort.guestHit)
+
+
+func fix_intruder(zone_id: String) -> Dictionary:
+	var s := S()
+	var Z: Dictionary = s.z[zone_id]
+	if not Num.truthy(Z.intruder):
+		return {"ok": false}
+	if s.money < float(CFG.intruderFixCost):
+		return _poor()
+	s.money -= float(CFG.intruderFixCost)
+	did().fixed.append(Z.intruder.id)
+	var id: String = Z.intruder.id
+	Z.intruder = null
+	_save()
+	actors.emit()
+	return {"ok": true, "msg": Text.josa(content.intruder[id].name, "을/를") + " 걷어 냈어요", "sub": "이웃이 다시 편히 지내요."}
+
+
+# ---------- 구역 ----------
+
+func set_zone(zone_id: String) -> bool:
+	var s := S()
+	if not s.z.has(zone_id) or not Num.truthy(s.z[zone_id].open):
+		return false
+	s.zone = zone_id
+	did().news = make_news()
+	_save()
+	zone_changed.emit(zone_id)
+	return true
+
+
+func new_game() -> void:
+	store.reset()
+	start_day()
+
+
+func _save() -> void:
+	store.save()
+
+
+func _save_now() -> void:
+	store.save_now()

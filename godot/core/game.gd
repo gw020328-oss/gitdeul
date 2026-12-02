@@ -2,10 +2,14 @@ extends Node
 ## 지금 판을 쥐는 자리. 자동 로드 이름은 Game.
 ## 웹 판의 GD(GD.S, GD.sim, GD.state, GD.SP 등)에 해당함.
 ##
-## G0은 빈 자리와 기기 쪽 몇 가지(설정, 화면 오가기, 입력 갈래, 개발 스위치)만 둠. 규칙(G1)이 아래 자리를 채움.
 ## 규칙 자체는 core/의 RefCounted 클래스라 시험과 균형 모의는 이 자동 로드 없이 직접 만들어 씀.
-## 화면 쪽(World, Modes, UI)만 Game을 봄.
+## 화면 쪽(World, Modes, UI)만 Game을 봄. 부르는 이름과 꼴은 core/README.md.
 ## 이 파일의 주인은 G1임(godot/core/README.md). 다른 세션은 바라는 줄을 보고에 적음.
+##
+## 판의 시작(웹 판 main.js의 onStart): 켤 때 Game이 저장을 읽어 둠(state). 첫 화면이
+##   새로 하기  Game.new_game("지킴이 이름", "보호구역 이름")
+##   이어 하기  Game.continue_game()        (Game.has_save()가 참일 때)
+## 를 부르면 그때부터 시간이 흐름(state.started).
 
 const MODE_TEND := "tend"
 const MODE_WALK := "walk"
@@ -16,14 +20,29 @@ const LAYOUT_PHONE := "phone"
 ## PC 창의 가장 작은 크기(설계 3장). 내보낸 판(release)에서만 걺. 개발 중에는 폰 크기 창(1200x540)을 띄워야 해서 걸지 않음
 const MIN_WINDOW := Vector2i(1280, 720)
 
-## 지금 판의 상태(웹 판 GD.S). 저장되는 JSON과 같은 꼴. G1이 채움
-var state: Dictionary = {}
-## 규칙(웹 판 SIM). core/sim.gd의 Sim. G1이 채움
-var sim = null
-## 구역과 종의 내용(웹 판 GD.ZONES, GD.SP 등). core/content.gd. G1이 채움
-var content = null
-## 저장과 불러오기(웹 판 GD.state). core/store.gd. G1이 채움
-var store = null
+## AI 패널의 설명 글이 나옴(Game.request_explain의 답). 나중에 Bus로 옮길 자리
+signal explain_ready(zone_id: String, species_id: String, text: String)
+## 설명 셈이 한 장면보다 길어 따로 돌리기 시작함. 답이 올 때까지 패널에 "살펴보는 중"을 보임
+signal explain_busy(zone_id: String, species_id: String)
+
+## 지금 판의 상태(웹 판 GD.S). 저장되는 JSON과 같은 꼴. store.S와 같은 것(새 판을 만들면 바뀌므로 늘 Game.state로 읽음)
+var state: Dictionary:
+	get:
+		return store.S if store != null else {}
+## 규칙(웹 판 SIM). core/sim.gd
+var sim: Sim = null
+## 구역과 종의 내용(웹 판 GD.ZONES, GD.SP 등). core/content.gd
+var content: Content = null
+## 저장과 불러오기(웹 판 GD.state). core/store.gd
+var store: Store = null
+## AI 판단(웹 판 GD.rules). core/rules.gd. 들녘 7종은 학생 모델(core/field_model.gd)
+var rules: Rules = null
+## 웹 판 GD.CFG(data/config.json)
+var cfg: Dictionary = {}
+## 저장 파일에서 이어 할 판을 읽었는가
+var loaded_save := false
+## 따로 도는 설명 셈: 열쇠 "구역|종" -> 일 번호
+var _explain_jobs := {}
 ## 기기 설정(조작, 그래픽, 배치). 게임 판과 따로 저장됨
 var settings := Settings.new()
 ## 지금 켜진 화면. 바꿀 때는 set_mode를 씀
@@ -34,6 +53,7 @@ var input_kind := INPUT_TOUCH if OS.has_feature("mobile") else INPUT_PC
 
 func _ready() -> void:
 	settings.load_file()
+	_boot_rules()
 	apply_graphics()
 	if not OS.has_feature("mobile") and not OS.is_debug_build() and DisplayServer.get_name() != "headless":
 		get_window().min_size = MIN_WINDOW
@@ -114,3 +134,110 @@ func _set_input_kind(kind: String) -> void:
 		return
 	input_kind = kind
 	Bus.input_kind.emit(kind)
+
+
+# ---------- 규칙과 판 (G1) ----------
+
+## 내용, 학생 모델, 규칙, 저장을 만들고 저장을 읽음. 시간은 아직 흐르지 않음(state.started가 거짓)
+func _boot_rules() -> void:
+	cfg = Cfg.d()
+	content = Content.new()
+	store = Store.new(content)
+	rules = Rules.new(content, store, FieldModel.shared())
+	sim = Sim.new(content, store, rules)
+	sim.land.connect(func(z, keys, all): Bus.land.emit(z, keys, all))
+	sim.objects.connect(func(): Bus.objects.emit())
+	sim.actors.connect(func(): Bus.actors.emit())
+	sim.phase_changed.connect(func(p): Bus.phase.emit(p))
+	sim.night_end.connect(func(): Bus.night_end.emit())
+	sim.morning.connect(func(): Bus.morning.emit())
+	sim.year_end.connect(func(sum): Bus.year_end.emit(sum))
+	sim.zone_changed.connect(func(z): Bus.zone.emit(z))
+	sim.watched_sp.connect(func(id): Bus.watched.emit(id))
+	sim.recorded.connect(func(info): Bus.record.emit(info))
+	sim.traced.connect(func(info): Bus.trace.emit(info))
+	# 시험과 도구(--script)는 사람의 저장을 읽거나 쓰지 않음
+	if _is_tool_run():
+		store.disabled = true
+	loaded_save = store.load()
+
+
+func _is_tool_run() -> bool:
+	var a := OS.get_cmdline_args()
+	return "--script" in a or "-s" in a
+
+
+## 이어 할 저장이 있는가(첫 화면의 "이어 하기")
+func has_save() -> bool:
+	return loaded_save and Num.truthy(state.get("started"))
+
+
+## 새 판(웹 판 onStart(fresh)). 이름은 비워도 됨
+func new_game(keeper: String = "", park: String = "") -> void:
+	store.reset()
+	state.started = true
+	state.keeper = keeper
+	state.park = park
+	sim.start_day()
+	Bus.land.emit(state.zone, PackedStringArray(), true)
+	Bus.actors.emit()
+	Bus.ui.emit()
+
+
+## 저장에서 이어 함(웹 판 onStart의 이어 하기)
+func continue_game() -> void:
+	state.started = true
+	sim.reset_phase()
+	Bus.land.emit(state.zone, PackedStringArray(), true)
+	Bus.actors.emit()
+	Bus.ui.emit()
+
+
+func _process(delta: float) -> void:
+	if sim == null:
+		return
+	sim.tick(delta)
+	store.flush()
+	_poll_explain()
+
+
+func _notification(what: int) -> void:
+	# 창을 닫거나 폰에서 앱을 뒤로 보낼 때 곧바로 저장(웹 판 beforeunload, visibilitychange)
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		if store != null and Num.truthy(state.get("started")):
+			store.save_now()
+
+
+## AI 패널의 설명 한 줄을 청함(웹 판 GD.rules.explain). 답은 explain_ready로 옴.
+## 기억해 둔 답이 있으면 곧바로 보냄. 없으면 따로 도는 일(WorkerThreadPool)에서 셈하고 explain_busy를 먼저 보냄.
+## 따로 셈해도 값은 같음(같은 셈을 미리 돌려 기억에 넣고, 글은 이 자리에서 다시 만듦)
+func request_explain(zone_id: String, species_id: String) -> void:
+	var n := rules.counts(zone_id)
+	if rules.explain_ready(zone_id, species_id, n):
+		explain_ready.emit(zone_id, species_id, rules.explain(zone_id, species_id, n))
+		return
+	var key := zone_id + "|" + species_id
+	explain_busy.emit(zone_id, species_id)
+	if _explain_jobs.has(key):
+		return
+	var nn := n.duplicate()
+	_explain_jobs[key] = WorkerThreadPool.add_task(rules.warm.bind(zone_id, species_id, nn), false, "깃들 설명")
+
+
+## 따로 도는 설명 셈이 끝났는지 장면마다 봄. 끝난 것은 지금 판으로 글을 만들어 보냄
+func _poll_explain() -> void:
+	if _explain_jobs.is_empty():
+		return
+	for key in _explain_jobs.keys():
+		var id: int = _explain_jobs[key]
+		if not WorkerThreadPool.is_task_completed(id):
+			continue
+		WorkerThreadPool.wait_for_task_completion(id)
+		_explain_jobs.erase(key)
+		var p: PackedStringArray = key.split("|")
+		request_explain(p[0], p[1])
+
+
+## 따로 도는 설명 셈이 남아 있는가
+func explain_pending() -> bool:
+	return not _explain_jobs.is_empty()

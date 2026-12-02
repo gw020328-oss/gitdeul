@@ -1,0 +1,2750 @@
+{
+ "species": [
+  {
+   "id": "crane",
+   "zone": "field",
+   "name": "두루미",
+   "sci": "Grus japonensis",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "bird",
+   "badges": [
+    "천연기념물",
+    "멸종위기 I급"
+   ],
+   "badgesChecked": true,
+   "badgesNote": "지정은 목록과 백과사전(1968년 5월 31일 지정)으로 확인했다. 천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "두루미 (I급)"
+   },
+   "dayPart": [
+    "dawn",
+    "day"
+   ],
+   "dayPartFrom": "문헌: https://www.hankookilbo.com/news/article/A2025121214570002042 (해 뜰 무렵 잠자리를 떠남)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "설계안 2.4 (모델: 두루미)",
+   "likes": [
+    {
+     "tile": "paddy",
+     "weight": "strong",
+     "why": "낟알을 주워 먹는다",
+     "from": "문헌: https://koreascience.or.kr/article/JAKO200707341630390.page?lang=ko"
+    },
+    {
+     "tile": "marsh",
+     "weight": "some",
+     "why": "얕은 물에 발을 담그고 잔다",
+     "from": "문헌: https://www.vegannews.co.kr/news/article.html?no=411051 (기사, 약한 근거)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "greenhouse",
+     "weight": "strong",
+     "why": "먹이터가 사라진다",
+     "from": "문헌: https://db.koreascholar.com/article?code=285166 (두루미류 서식밀도)"
+    },
+    {
+     "tile": "wood",
+     "weight": "some",
+     "why": "너무 넓으면 시야를 막는다",
+     "from": "기획서 11.1 (큰 새)"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "watergate",
+     "why": "얕은 물이 잠자리가 된다",
+     "from": "기획서 11.1"
+    },
+    {
+     "item": "signpost",
+     "why": "사람 발길이 줄어 경계가 준다",
+     "from": "기획서 9, 행동_문헌조사 1 (차 250m)"
+    }
+   ],
+   "stages": {
+    "visit": "한 쌍이 번갈아 살피며 먹는다",
+    "stay": "가족이 깃을 다듬는다",
+    "settle": "한 쌍이 함께 춤춘다"
+   },
+   "stagesFrom": {
+    "visit": "문헌: https://news.tf.co.kr/read/ogmeta/1781628.htm (사진 한 장면의 설명)",
+    "stay": "짐작 (가족으로 다니는 것은 문헌: https://news.tf.co.kr/read/ogmeta/1781628.htm . 깃 다듬기는 두루미 기록을 못 찾음)",
+    "settle": "문헌: https://univ-journal.net/23967/ (일본의 겨울 먹이터)"
+   },
+   "traces": [
+    "footprint",
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "겨울에 논에 떨어진 낟알을 먹고, 가족 단위로 다닌다. 철원에서는 한 쌍이 번갈아 먹으며 둘레를 살피는 모습이 찍혔다. 일본의 겨울 먹이터에서는 쌍이 함께 춤추는 모습이 조사됐다. 철원 조사에서는 멈춘 차가 약 250m 밖에 있으면 반응하지 않았고, 200m 안에서는 재두루미보다 민감했다.",
+    "sources": [
+     "https://koreascience.or.kr/article/JAKO200707341630390.page?lang=ko",
+     "https://news.tf.co.kr/read/ogmeta/1781628.htm",
+     "https://univ-journal.net/23967/"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://encykorea.aks.ac.kr/Article/E0060759",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "stork",
+   "zone": "field",
+   "name": "황새",
+   "sci": "Ciconia boyciana",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "bird",
+   "badges": [
+    "천연기념물",
+    "멸종위기 I급"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "황새 (I급)"
+   },
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk"
+   ],
+   "dayPartFrom": "짐작 (새벽과 해 질 녘만 둘 근거를 못 찾아 낮을 더함)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.1 (겨울 탐조 기록). 종별 확인은 안 함",
+   "likes": [
+    {
+     "tile": "marsh",
+     "weight": "strong",
+     "why": "얕은 물을 걸으며 물고기를 잡는다",
+     "from": "문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200133&speciesSn=33"
+    },
+    {
+     "tile": "paddy",
+     "weight": "some",
+     "why": "되살린 황새가 논을 많이 썼다",
+     "from": "문헌: https://www.cambridge.org/core/product/FBDA17FBAB90BC820BC8ECC765B5E558/core-reader (재도입 개체의 한 해 행동권)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "greenhouse",
+     "weight": "strong",
+     "why": "먹이터가 사라진다",
+     "from": "기획서 11.1"
+    },
+    {
+     "tile": "wood",
+     "weight": "some",
+     "why": "너무 넓으면 시야를 막는다",
+     "from": "기획서 11.1 (큰 새)"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "watergate",
+     "why": "얕은 물이 사냥터가 된다",
+     "from": "기획서 11.1"
+    }
+   ],
+   "stages": {
+    "visit": "혼자 논둑에 선다",
+    "stay": "얕은 물을 걸으며 사냥한다",
+    "settle": "혼자 또는 대여섯 마리가 함께 지낸다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (혼자 지내는 것은 문헌: https://www.seoul.co.kr/news/society/enviroment/2021/03/05/20210305500014 . 논둑은 연출)",
+    "stay": "짐작 (물가에서 물고기를 먹는 것은 문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200133&speciesSn=33 . 걸으며 사냥하는 몸짓은 원문을 못 봄)",
+    "settle": "문헌: https://www.seoul.co.kr/news/society/enviroment/2021/03/05/20210305500014"
+   },
+   "traces": [
+    "footprint",
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "예전에는 우리나라에 일 년 내내 살았지만 1971년에 마지막 번식 쌍이 사라졌다. 2015년부터 사람이 기른 황새를 다시 풀어 주고 있고, 겨울에는 바깥에서 오는 황새도 있다. 물가에서 물고기와 개구리, 벌레 같은 것을 잡아먹는다. 겨울에는 보통 혼자 있거나 대여섯 마리가 함께 보인다.",
+    "sources": [
+     "https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200133&speciesSn=33",
+     "https://www.seoul.co.kr/news/society/enviroment/2021/03/05/20210305500014",
+     "https://www.cambridge.org/core/product/FBDA17FBAB90BC820BC8ECC765B5E558/core-reader"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "swan",
+   "zone": "field",
+   "name": "큰고니",
+   "sci": "Cygnus cygnus",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "bird",
+   "badges": [
+    "천연기념물",
+    "멸종위기 II급"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "큰고니 (II급)"
+   },
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "문헌: https://www.jstage.jst.go.jp/article/birdresearch/14/0/14_A1/_article/-char/en (일본)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.1 (겨울 탐조 기록). 종별 확인은 안 함",
+   "likes": [
+    {
+     "tile": "water",
+     "weight": "strong",
+     "why": "내려앉는다",
+     "from": "문헌: https://www.jstage.jst.go.jp/article/birdresearch/14/0/14_A1/_article/-char/en (일본), 기획서 11.1"
+    },
+    {
+     "tile": "marsh",
+     "weight": "some",
+     "why": "낙동강 하구에서 고니류가 새섬매자기를 먹는다",
+     "from": "문헌: https://journal.kenss.or.kr/_common/do.php?a=full&b=12&bidx=3385&aidx=37477 (낙동강 하구의 몇 곳)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "wood",
+     "weight": "some",
+     "why": "너무 넓으면 시야를 막는다",
+     "from": "기획서 11.1 (큰 새)"
+    },
+    {
+     "tile": "greenhouse",
+     "weight": "some",
+     "why": "먹이터가 사라진다",
+     "from": "짐작"
+    }
+   ],
+   "stages": {
+    "visit": "물 가운데 멀리 떠 있다",
+    "stay": "물가 가까이에서 먹는다",
+    "settle": "머리를 날개깃에 묻고 잔다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "짐작 (게임 연출. 낙동강 하구의 몇 곳에서는 얕은 물이 먹기에 좋았다는 문헌: https://journal.kenss.or.kr/_common/do.php?a=full&b=12&bidx=3385&aidx=37477)",
+    "settle": "문헌: https://www.hdhy.co.kr/news/articleView.html?idxno=13706 (연재 글이라 약한 근거)"
+   },
+   "traces": [
+    "footprint",
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "겨울이면 낙동강 하류에 큰고니가 많이 모인다. 새섬매자기 같은 물가 식물이 중요한 먹이다. 낙동강 하구에서 새섬매자기가 자라는 넓은 갯벌은 큰고니가 먹고 쉬는 곳이다.",
+    "sources": [
+     "https://journal.kenss.or.kr/_common/do.php?a=full&b=12&bidx=3385&aidx=37477"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "kestrel",
+   "zone": "field",
+   "name": "황조롱이",
+   "sci": "Falco tinnunculus",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "bird",
+   "badges": [
+    "천연기념물"
+   ],
+   "badgesChecked": true,
+   "badgesNote": "지정은 목록과 서울시 자료로 확인했다. 천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "badgeDetail": {
+    "천연기념물": "지정됨"
+   },
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "기획서 4.2",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.1 (겨울 탐조 기록). 종별 확인은 안 함",
+   "likes": [
+    {
+     "tile": "grass",
+     "weight": "strong",
+     "why": "들쥐를 잡는다",
+     "from": "문헌: https://riviste.unimi.it/index.php/avocetta/article/view/30994 (이탈리아), 기획서 11.1"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "greenhouse",
+     "weight": "some",
+     "why": "먹이터가 사라진다",
+     "from": "짐작"
+    }
+   ],
+   "stages": {
+    "visit": "말뚝에 앉아 땅을 살핀다",
+    "stay": "들판 위를 낮게 난다",
+    "settle": "멈춰 떠 있다가 내리꽂는다"
+   },
+   "stagesFrom": {
+    "visit": "문헌: https://www.rspb.org.uk/birds-and-wildlife/kestrel (영국)",
+    "stay": "짐작 (게임 연출)",
+    "settle": "문헌: https://issuejeju.com/news/article.html?no=15605 , https://www.rspb.org.uk/birds-and-wildlife/kestrel (사냥 몸짓. 깃듦에 붙인 것은 연출)"
+   },
+   "traces": [
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "우리나라에서 일 년 내내 사는 텃새다. 산에서 새끼를 친 무리는 겨울에 평지로 내려와 흔히 눈에 띈다. 공중에 멈춰 떠서 땅을 살피다가 내리꽂아 들쥐 같은 먹이를 잡는다.",
+    "sources": [
+     "https://issuejeju.com/news/article.html?no=15605",
+     "https://www.sisajournal.com/news/articleView.html?idxno=125870",
+     "https://www.rspb.org.uk/birds-and-wildlife/kestrel"
+    ],
+    "checked": true,
+    "note": "국내 근거는 2007년과 2009년 기사다. 겨울 먹이를 센 국내 논문은 못 찾았다."
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://news.seoul.go.kr/env/archives/515931",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "beangoose",
+   "zone": "field",
+   "name": "큰기러기",
+   "sci": "Anser fabalis",
+   "sciChecked": true,
+   "tier": "seldom",
+   "kind": "bird",
+   "badges": [
+    "멸종위기 II급"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "멸종위기": "큰기러기 (II급)"
+   },
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk"
+   ],
+   "dayPartFrom": "문헌: https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001776448",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.1 (겨울 탐조 기록). 종별 확인은 안 함",
+   "likes": [
+    {
+     "tile": "paddy",
+     "weight": "strong",
+     "why": "낟알을 먹는다",
+     "from": "문헌: https://koreascience.or.kr/article/JAKO202427157660711.page"
+    },
+    {
+     "tile": "water",
+     "weight": "some",
+     "why": "저수지와 강에 머문다",
+     "from": "문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200133&speciesSn=73"
+    },
+    {
+     "tile": "reedbed",
+     "weight": "some",
+     "why": "청라의 갈대습지에서는 뿌리와 열매를 먹었다",
+     "from": "문헌: https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001776448 (인천 청라)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "greenhouse",
+     "weight": "some",
+     "why": "먹이터가 사라진다",
+     "from": "기획서 11.1 (비닐하우스 칸의 설명을 옮김)"
+    }
+   ],
+   "stages": {
+    "visit": "경계가 잦다. 먹다가 자주 고개를 든다",
+    "stay": "경계가 줄어든다. 깃이나 털을 다듬고 느긋하게 돌아다닌다",
+    "settle": "큰 무리가 무논에서 먹고 쉰다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "stay": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "settle": "문헌: https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001776448"
+   },
+   "traces": [
+    "footprint",
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "겨울에는 넓은 들의 논에서 떨어진 벼 낟알을 주워 먹는다. 인천 청라의 조사에서는 해 뜰 무렵 먹이터로 가고 해 질 무렵 잠자리로 돌아갔다. 같은 조사에서 얼음이 녹은 무논에서는 먹기도 하고 쉬거나 자기도 했고, 갈대습지에서는 식물의 뿌리와 열매도 먹었다.",
+    "sources": [
+     "https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001776448",
+     "https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200133&speciesSn=73",
+     "https://koreascience.or.kr/article/JAKO202427157660711.page"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv"
+   ],
+   "badgesNote": "멸종위기 II급이다. 받아 둔 천연기념물 목록에 큰기러기는 없다.",
+   "storyCheckedOn": "2026-11-30",
+   "itemLikes": [
+    {
+     "item": "watergate",
+     "why": "청라의 녹은 무논에서 먹고 쉬고 잤다",
+     "from": "문헌: https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART001776448 (인천 청라)"
+    }
+   ]
+  },
+  {
+   "id": "wfgoose",
+   "zone": "field",
+   "name": "쇠기러기",
+   "sci": "Anser albifrons",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "bird",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "문헌: https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=DIKO0011499007&dbt=DIKO (낮에 먹고 밤에 잠)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.1 (겨울 탐조 기록). 종별 확인은 안 함",
+   "likes": [
+    {
+     "tile": "paddy",
+     "weight": "strong",
+     "why": "낟알을 먹는다",
+     "from": "기획서 11.1 (기러기)"
+    },
+    {
+     "tile": "water",
+     "weight": "some",
+     "why": "저수지나 강 모래톱에서 잔다",
+     "from": "문헌: https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=DIKO0011499007&dbt=DIKO"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "greenhouse",
+     "weight": "strong",
+     "why": "먹이터가 사라진다",
+     "from": "기획서 11.1 (비닐하우스 칸의 설명을 옮김)"
+    }
+   ],
+   "stages": {
+    "visit": "자주 고개를 들어 주위를 살핀다",
+    "stay": "내려앉아 먹는다",
+    "settle": "큰 무리가 된다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "stay": "문헌: https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=DIKO0011499007&dbt=DIKO , https://ko.wikipedia.org/wiki/%EC%87%A0%EA%B8%B0%EB%9F%AC%EA%B8%B0",
+    "settle": "짐작 (큰 무리를 짓는 것은 문헌: https://ko.wikipedia.org/wiki/%EC%87%A0%EA%B8%B0%EB%9F%AC%EA%B8%B0)"
+   },
+   "traces": [
+    "footprint",
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "10월에 찾아와 이듬해 3월까지 머문다. 큰 무리를 지어 논밭 같은 곳에서 풀씨와 줄기, 싹을 먹는다. 낙동강과 형산강 일대의 조사에서는 낮에 먹이를 먹고 밤에는 잠자리에서 쉬었고, 구미의 넓은 강 모래톱과 경주의 저수지가 잠자리였다.",
+    "sources": [
+     "https://ko.wikipedia.org/wiki/%EC%87%A0%EA%B8%B0%EB%9F%AC%EA%B8%B0",
+     "https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=DIKO0011499007&dbt=DIKO"
+    ],
+    "checked": true,
+    "note": "첫 문장은 위키백과가 근거다."
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "mallard",
+   "zone": "field",
+   "name": "청둥오리",
+   "sci": "Anas platyrhynchos",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "bird",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://korseaj.org/selectArticleInfo.do?article_a_no=HGNHB8_2025_v44_200&ano=HGNHB8_2025_v44_200 (밤에 논 이용이 늚)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.1 (겨울 탐조 기록). 종별 확인은 안 함",
+   "likes": [
+    {
+     "tile": "water",
+     "weight": "strong",
+     "why": "물 위에서 쉰다",
+     "from": "문헌: https://korseaj.org/selectArticleInfo.do?article_a_no=HGNHB8_2025_v44_200&ano=HGNHB8_2025_v44_200"
+    },
+    {
+     "tile": "marsh",
+     "weight": "some",
+     "why": "습지도 쓴다",
+     "from": "문헌: https://korseaj.org/selectArticleInfo.do?article_a_no=HGNHB8_2025_v44_200&ano=HGNHB8_2025_v44_200"
+    },
+    {
+     "tile": "paddy",
+     "weight": "some",
+     "why": "밤에 논을 찾는다",
+     "from": "문헌: https://korseaj.org/selectArticleInfo.do?article_a_no=HGNHB8_2025_v44_200&ano=HGNHB8_2025_v44_200"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "greenhouse",
+     "weight": "some",
+     "why": "먹이터가 사라진다",
+     "from": "짐작"
+    }
+   ],
+   "stages": {
+    "visit": "경계가 잦다. 먹다가 자주 고개를 든다",
+    "stay": "경계가 줄어든다. 깃이나 털을 다듬고 느긋하게 돌아다닌다",
+    "settle": "낮에는 물에서 쉰다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "stay": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "settle": "문헌: https://korseaj.org/selectArticleInfo.do?article_a_no=HGNHB8_2025_v44_200&ano=HGNHB8_2025_v44_200 , https://www.yjinews.com/news/articleView.html?idxno=28894"
+   },
+   "traces": [
+    "footprint",
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "배설물은 문헌: https://www.dailyvet.co.kr/?p=279305 . 발자국과 깃털은 짐작",
+   "story": {
+    "text": "겨울에 만경강과 동진강에서 청둥오리 9마리를 따라가 보니 강 같은 물을 가장 많이 썼고, 그다음이 논과 습지였다. 밤이 되면 논을 찾는 일이 낮보다 늘었다.",
+    "sources": [
+     "https://korseaj.org/selectArticleInfo.do?article_a_no=HGNHB8_2025_v44_200&ano=HGNHB8_2025_v44_200"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "itemLikes": [
+    {
+     "item": "watergate",
+     "why": "물 댄 논을 밤에 쓴다 (일본의 추적)",
+     "from": "문헌: https://www.jstage.jst.go.jp/article/birdresearch/14/0/14_A1/_article/-char/en (일본)"
+    }
+   ]
+  },
+  {
+   "id": "eoreumchi",
+   "zone": "stream",
+   "name": "어름치",
+   "sci": "Hemibarbus mylodon",
+   "sciChecked": false,
+   "tier": "hard",
+   "kind": "fish",
+   "badges": [
+    "천연기념물",
+    "멸종위기 II급"
+   ],
+   "badgesChecked": true,
+   "badgesNote": "2022년 12월 목록 개정(282종) 때 II급으로 새로 지정됐다. 국립생태원의 지금 목록에서 확인했다. 받아 둔 멸종위기종 CSV는 개정 전의 267종 목록이라 어름치가 없다. 천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "II급 (2022년 12월 목록 개정 때 새로 지정)"
+   },
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 5.1, 11.2 (하천 조사 3%)",
+   "likes": [
+    {
+     "tile": "riffle",
+     "weight": "strong",
+     "why": "여울 위쪽에 돌탑을 쌓는다",
+     "from": "기획서 11.2"
+    },
+    {
+     "tile": "pool",
+     "weight": "strong",
+     "why": "평소에 머문다",
+     "from": "기획서 11.2"
+    },
+    {
+     "tile": "bankwood",
+     "weight": "some",
+     "why": "물가에 숲이 많을수록 잘 나왔다",
+     "from": "기획서 11.2 (예전 모델)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "weir",
+     "weight": "strong",
+     "why": "여울이 고인 물이 된다",
+     "from": "기획서 11.2"
+    },
+    {
+     "tile": "village",
+     "weight": "strong",
+     "why": "많아지면 떠난다",
+     "from": "기획서 11.2"
+    },
+    {
+     "tile": "farm",
+     "weight": "some",
+     "why": "농사와 가축에서 나온 더러운 물이 흘러든다",
+     "from": "문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200121&speciesSn=275"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "fishway",
+     "why": "보가 있어도 오르내릴 수 있다",
+     "from": "기획서 11.2"
+    }
+   ],
+   "stages": {
+    "visit": "깊은 곳이나 돌 틈에 머문다",
+    "stay": "여울로 나온다",
+    "settle": "돌탑을 쌓는다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 이 단계의 몸짓을 받치는 기록은 못 찾음)",
+    "stay": "짐작 (게임 연출. 알을 낳을 때 여울을 쓴다는 기록에서 옮김)",
+    "settle": "문헌: https://koreascience.or.kr/article/JAKO202427157670967.page?lang=ko"
+   },
+   "traces": [
+    "tower"
+   ],
+   "tracesFrom": "기획서 4.4 (돌탑은 얕은 여울에 있어 물 밖에서 보인다). 이름 tower는 CONTRACT 밖",
+   "story": {
+    "text": "맑고 자갈 깔린 강 중·상류의 깊은 곳에 산다. 4~5월이면 여울에 알을 낳고 잔자갈을 쌓아 탑을 만든다. 무주남대천 조사에서 탑은 물 깊이 30~60cm에 있었고, 길이 35~48cm, 높이 5~12cm였다. 하천 공사로 살 곳이 줄었고, 더러운 물과 먹이 감소까지 겹쳐 수가 줄었다.",
+    "sources": [
+     "https://koreascience.or.kr/article/JAKO202427157670967.page?lang=ko",
+     "https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200121&speciesSn=275",
+     "https://www.segye.com/newsView/20260430511236"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "gamdol",
+   "zone": "stream",
+   "name": "감돌고기",
+   "sci": "Pseudopungtungia nigra",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "fish",
+   "badges": [
+    "멸종위기 I급"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "멸종위기": "감돌고기 (I급)"
+   },
+   "dayPart": [
+    "dawn",
+    "day"
+   ],
+   "dayPartFrom": "새벽은 문헌 (알 낳기가 아침 6~7시에 많았음, https://koreascience.kr/article/JAKO201426247306538.page). 낮은 짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 5.1 (하천 조사 2%)",
+   "likes": [
+    {
+     "tile": "riffle",
+     "weight": "strong",
+     "why": "물살이 빠른 여울의 자갈 바닥에 산다",
+     "from": "문헌: https://koreascience.kr/article/JAKO201911563200614.page?lang=ko . 세기는 균형 모의로 맞춤(11월 28일)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "weir",
+     "weight": "some",
+     "why": "물이 고인다",
+     "from": "문헌: https://jinan.grandculture.net/jinan/toc/GC05800006 (댐과 보 공사)"
+    },
+    {
+     "tile": "village",
+     "weight": "some",
+     "why": "물이 흐려진다",
+     "from": "짐작"
+    }
+   ],
+   "stages": {
+    "visit": "깊은 곳이나 돌 틈에 머문다",
+    "stay": "돌이 많은 곳에서 먹이를 먹는다",
+    "settle": "떼를 지어 꺽지의 알자리로 몰려간다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 이 단계의 몸짓을 받치는 기록은 못 찾음)",
+    "stay": "문헌: https://encykorea.aks.ac.kr/Article/E0000718 , https://jinan.grandculture.net/jinan/toc/GC05800006",
+    "settle": "문헌: https://koreascience.kr/article/JAKO201426247306538.page , https://jinan.grandculture.net/jinan/toc/GC05800006"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (물고기의 흔적은 문서에 없다)",
+   "story": {
+    "text": "맑은 물이 흐르는 자갈과 돌 바닥에서 물속 벌레와 돌에 붙은 물이끼를 먹고 산다. 알 낳는 철에는 떼를 지어 꺽지의 알자리에 제 알을 맡기고, 알을 지키는 꺽지가 함께 돌보게 된다. 댐 공사, 모래 파기, 흙탕물 때문에 살던 곳이 줄었고, 보 공사도 위협이 된다.",
+    "sources": [
+     "https://koreascience.kr/article/JAKO201426247306538.page",
+     "https://encykorea.aks.ac.kr/Article/E0000718",
+     "https://jinan.grandculture.net/jinan/toc/GC05800006",
+     "https://muju.grandculture.net/muju/toc/GC06500268"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "otter",
+   "zone": "stream",
+   "name": "수달",
+   "sci": "Lutra lutra",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "mammal",
+   "badges": [
+    "천연기념물",
+    "멸종위기 I급"
+   ],
+   "badgesChecked": true,
+   "badgesNote": "지정은 목록과 서울시 자료로 확인했다. 천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "수달 (I급)"
+   },
+   "dayPart": [
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://www.asiae.co.kr/en/article/2022122707551526805 , https://busan.grandculture.net/Contents/Contents?contents_id=GC04209358&dataType=01 (낮에 움직이기도 함)",
+   "hidden": true,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.2 (모델이 약해서 발표된 연구로 받침)",
+   "likes": [
+    {
+     "tile": "bankwood",
+     "weight": "strong",
+     "why": "수달이 숨는다",
+     "from": "문헌: https://koreascience.kr/article/JAKO201707464562379.page?lang=ko , 기획서 11.2"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "village",
+     "weight": "some",
+     "why": "도시 개발과 하천 덮기로 수가 줄었다",
+     "from": "문헌: https://koreascience.kr/article/JAKO202427675576779.page?lang=ko"
+    },
+    {
+     "tile": "weir",
+     "weight": "some",
+     "why": "물길이 막힌다",
+     "from": "짐작 (2017년 낙동강 연구에서는 하천을 가로지르는 구조물이 유의하지 않았음)"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "bankgrass",
+     "why": "숨을 곳이 생긴다",
+     "from": "기획서 11.2"
+    }
+   ],
+   "stages": {
+    "visit": "흔적만 남는다",
+    "stay": "해 질 녘부터 밤사이에 움직인다",
+    "settle": "가족으로 보이는 무리가 나타난다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 흔적으로 조사하는 것은 문헌: https://busan.grandculture.net/Contents/Contents?contents_id=GC04209358&dataType=01)",
+    "stay": "문헌: https://www.asiae.co.kr/en/article/2022122707551526805",
+    "settle": "문헌: https://www.asiae.co.kr/en/article/2022122707551526805 (카메라에 찍힌 다섯 마리를 가족으로 추정한 것). 새끼를 데리고 다니는 모습은 확인 못 함"
+   },
+   "traces": [
+    "footprint",
+    "dropping"
+   ],
+   "tracesFrom": "문헌: https://busan.grandculture.net/Contents/Contents?contents_id=GC04209358&dataType=01 , https://research.knu.ac.kr/en/publications/spraint-density-of-the-eurasian-otter-lutra-lutra-is-an-accurate-/",
+   "story": {
+    "text": "주로 밤에 다닌다. 서울 한강의 조사에서는 해 질 녘부터 아침까지 활동이 확인됐다. 물 밖의 돌에 똥을 누고 모래와 진흙에 발자국을 남겨서, 이런 흔적으로 조사한다. 강둑을 곧게 펴고 콘크리트를 바르면 굴을 만들 곳이 줄어든다.",
+    "sources": [
+     "https://www.asiae.co.kr/en/article/2022122707551526805",
+     "https://busan.grandculture.net/Contents/Contents?contents_id=GC04209358&dataType=01",
+     "https://www.fnnews.com/news/202609031443305028",
+     "https://research.knu.ac.kr/en/publications/spraint-density-of-the-eurasian-otter-lutra-lutra-is-an-accurate-/"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://news.seoul.go.kr/env/archives/515931",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "mandarin",
+   "zone": "stream",
+   "name": "원앙",
+   "sci": "Aix galericulata",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "bird",
+   "badges": [
+    "천연기념물"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨"
+   },
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk"
+   ],
+   "dayPartFrom": "새벽과 해 질 녘은 문헌: https://tidsskrift.dk/Wildfowl/article/view/154355 (1977년, 반야생). 낮은 짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.2 (구역 자료). 종별 확인은 안 함",
+   "likes": [
+    {
+     "tile": "bankwood",
+     "weight": "strong",
+     "why": "물가 숲의 나무 구멍에 알을 낳는다",
+     "from": "문헌: https://busan.grandculture.net/Contents/Contents?dataType=01&contents_id=GC04209382 , https://koreascience.kr/article/JAKO202109149381477.page?lang=ko"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "village",
+     "weight": "some",
+     "why": "서울 중랑천은 시설이 늘어 숨기 어렵다는 지적이 있었다",
+     "from": "문헌: https://v.daum.net/v/20240321090025787 (기사)"
+    }
+   ],
+   "stages": {
+    "visit": "물가에서 가만히 쉰다",
+    "stay": "물 위에서 먹는다",
+    "settle": "새끼를 데리고 줄지어 다닌다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 이 단계의 몸짓을 받치는 기록은 못 찾음)",
+    "stay": "문헌: https://tidsskrift.dk/Wildfowl/article/view/154355 (1977년, 반야생)",
+    "settle": "문헌: https://www.khan.co.kr/article/201706052130005 , https://encykorea.aks.ac.kr/Article/E0040744 , https://go.seoul.co.kr/news/newsView.php?id=20250529020011 (5월 하순부터)"
+   },
+   "traces": [
+    "footprint",
+    "feather",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "봄이면 수컷이 고운 깃을 펴고 암컷에게 다가간다. 암컷은 숲속 물가의 나무구멍에 알을 낳고 혼자 품는다. 알에서 깬 새끼들은 둥지에서 뛰어내려 어미를 따라 물가로 가고, 5월 하순에는 새끼를 볼 수 있다. 겨울에는 냇가와 저수지에 무리 지어 지낸다.",
+    "sources": [
+     "https://busan.grandculture.net/Contents/Contents?dataType=01&contents_id=GC04209382",
+     "https://weekly.khan.co.kr/article/201304161516161",
+     "https://www.khan.co.kr/article/201706052130005",
+     "https://encykorea.aks.ac.kr/Article/E0040744"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "ssogari",
+   "zone": "stream",
+   "name": "쏘가리",
+   "sci": "Siniperca scherzeri",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "fish",
+   "badges": [],
+   "badgesChecked": true,
+   "badgesNote": "천연기념물 목록에는 황쏘가리 관련 항목만 있다. 쏘가리 자체는 없다.",
+   "badgeDetail": {},
+   "dayPart": [
+    "day",
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "밤은 문헌: https://encykorea.aks.ac.kr/Article/E0075083 , https://koreascience.kr/article/JAKO201016264961344.page?lang=ko. 낮은 문헌과 맞지 않지만 남김 (흔적이 없는 이웃에서 낮을 빼면 게임이 '소리' 흔적을 만듦. 코드를 고친 뒤 뺄 것)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 5.1 (하천 조사 7%)",
+   "likes": [
+    {
+     "tile": "pool",
+     "weight": "some",
+     "why": "깊은 물에 머문다",
+     "from": "짐작"
+    },
+    {
+     "tile": "riffle",
+     "weight": "some",
+     "why": "큰 돌이 많고 물이 흐르는 곳에 산다",
+     "from": "문헌: https://encykorea.aks.ac.kr/Article/E0075083 , https://muju.grandculture.net/muju/toc/GC06500270"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "깊은 곳이나 돌 틈에 머문다",
+    "stay": "바위틈에서 먹이를 기다린다",
+    "settle": "밤이 되면 움직인다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 이 단계의 몸짓을 받치는 기록은 못 찾음)",
+    "stay": "문헌: https://muju.grandculture.net/muju/toc/GC06500270",
+    "settle": "문헌: https://encykorea.aks.ac.kr/Article/E0075083"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (물고기의 흔적은 문서에 없다)",
+   "story": {
+    "text": "큰 강의 중류와 중상류에서 바위가 많고 물이 흐르는 곳에 산다. 큰 돌 틈에 혼자 숨어 있다가 지나가는 물고기와 새우를 잡는다. 주로 밤에 움직인다.",
+    "sources": [
+     "https://encykorea.aks.ac.kr/Article/E0075083",
+     "https://muju.grandculture.net/muju/toc/GC06500270",
+     "https://koreascience.kr/article/JAKO201016264961344.page?lang=ko"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "ayu",
+   "zone": "stream",
+   "name": "은어",
+   "sci": "Plecoglossus altivelis",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "fish",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 5.1 (하천 조사 9%)",
+   "likes": [
+    {
+     "tile": "riffle",
+     "weight": "some",
+     "why": "물살이 있는 곳에서 먹는다",
+     "from": "문헌: https://koreascience.or.kr/article/JAKO200710103440624.page?lang=ko (호수에 갇혀 사는 무리)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "weir",
+     "weight": "some",
+     "why": "보가 있으면 오르내리기 어렵다",
+     "from": "문헌: http://www.grandculture.net/seongju/toc/GC08400258"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "fishway",
+     "why": "보가 있어도 오르내릴 수 있다",
+     "from": "기획서 11.2"
+    }
+   ],
+   "stages": {
+    "visit": "봄에 강을 거슬러 올라온다",
+    "stay": "돌에 붙은 물이끼를 먹는다",
+    "settle": "돌 자리를 지키며 다른 은어를 쫓는다"
+   },
+   "stagesFrom": {
+    "visit": "문헌: https://ansan.grandculture.net/ansan/toc/GC02500355 (3~4월)",
+    "stay": "문헌: https://ansan.grandculture.net/ansan/toc/GC02500355 , http://www.grandculture.net/seongju/toc/GC08400258",
+    "settle": "문헌: http://www.grandculture.net/seongju/toc/GC08400258 (시작하는 달은 근거가 약함)"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (물고기의 흔적은 문서에 없다)",
+   "story": {
+    "text": "어린 은어는 바다에서 겨울을 나고 봄에 강을 거슬러 올라온다. 돌에 붙은 물이끼를 먹고, 제 먹이 자리에 다른 은어가 오면 쫓아낸다. 가을에 알을 낳고 대부분 한 해를 산다. 성주 대가천에서는 더러운 물과 콘크리트 보 같은 시설 때문에 은어가 자취를 감췄고, 댐과 시설물은 바다로 가는 길을 막기도 한다.",
+    "sources": [
+     "https://ansan.grandculture.net/ansan/toc/GC02500355",
+     "http://www.grandculture.net/seongju/toc/GC08400258"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "pirami",
+   "zone": "stream",
+   "name": "피라미",
+   "sci": "Zacco platypus",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "fish",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 5.1 (하천 조사 86%)",
+   "likes": [
+    {
+     "tile": "riffle",
+     "weight": "some",
+     "why": "여울에서 먹는다",
+     "from": "기획서 5.5"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "떼 지어 다닌다",
+    "stay": "여울에서 먹는다",
+    "settle": "수컷이 빛깔을 낸다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 이 단계의 몸짓을 받치는 기록은 못 찾음)",
+    "stay": "짐작 (게임 연출. 얕고 빠른 물을 좋아한다는 것은 위키 수준의 근거뿐)",
+    "settle": "문헌: https://koreascience.or.kr/article/JAKO200610103460887.page?lang=ko (알 낳는 달은 확인 못 함)"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (물고기의 흔적은 문서에 없다)",
+   "story": {
+    "text": "수컷은 알 낳을 철에 빛깔이 뚜렷해지고, 수컷끼리 다툰다. 물살이 느리고 얕은 모래 바닥에 알을 낳는다.",
+    "sources": [
+     "https://koreascience.or.kr/article/JAKO200610103460887.page?lang=ko"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "galgyeoni",
+   "zone": "stream",
+   "name": "참갈겨니",
+   "sci": "Zacco koreanus",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "fish",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day",
+    "dusk"
+   ],
+   "dayPartFrom": "해 질 녘은 문헌: https://muju.grandculture.net/muju/toc/GC06500269. 낮은 짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 5.1 (하천 조사 59%)",
+   "likes": [
+    {
+     "tile": "riffle",
+     "weight": "some",
+     "why": "여울에서 먹는다",
+     "from": "문헌: https://muju.grandculture.net/muju/toc/GC06500269 (흐르는 물)"
+    },
+    {
+     "tile": "bankwood",
+     "weight": "some",
+     "why": "그늘이 있다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "깊은 곳이나 돌 틈에 머문다",
+    "stay": "흐르는 물에서 벌레를 잡아먹는다",
+    "settle": "해 질 녘 물 위로 뛰어올라 벌레를 잡는다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 이 단계의 몸짓을 받치는 기록은 못 찾음)",
+    "stay": "문헌: https://muju.grandculture.net/muju/toc/GC06500269",
+    "settle": "문헌: https://muju.grandculture.net/muju/toc/GC06500269"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (물고기의 흔적은 문서에 없다)",
+   "story": {
+    "text": "맑은 강 중·상류의 물이 흐르는 곳에 산다. 물속 벌레를 주로 먹고, 해 질 무렵에는 물 위로 뛰어올라 벌레를 잡는다. 5~7월이면 얕고 물살 있는 모랫바닥에 모여 알을 낳는다.",
+    "sources": [
+     "https://muju.grandculture.net/muju/toc/GC06500269"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "beodeulchi",
+   "zone": "stream",
+   "name": "버들치",
+   "sci": "Rhynchocypris oxycephalus",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "fish",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 5.1 (하천 조사 43%)",
+   "likes": [
+    {
+     "tile": "bankwood",
+     "weight": "some",
+     "why": "그늘진 물을 좋아한다",
+     "from": "짐작"
+    },
+    {
+     "tile": "pool",
+     "weight": "some",
+     "why": "머물 자리가 된다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "깊은 곳이나 돌 틈에 머문다",
+    "stay": "돌 사이에서 먹는다",
+    "settle": "떼가 느긋하게 헤엄친다"
+   },
+   "stagesFrom": {
+    "visit": "설계안 7.6 (물고기의 들름은 연출. 기록이 거의 없다)",
+    "stay": "짐작",
+    "settle": "짐작"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (물고기의 흔적은 문서에 없다)",
+   "story": {
+    "text": "산골짜기의 좁은 냇물을 좋아하지만 넓은 강이나 호수에도 산다. 5~6월에 알을 낳는다.",
+    "sources": [
+     "https://encykorea.aks.ac.kr/Article/E0022496"
+    ],
+    "checked": true,
+    "thin": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "goral",
+   "zone": "forest",
+   "name": "산양",
+   "sci": "Naemorhedus caudatus",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "mammal",
+   "badges": [
+    "천연기념물",
+    "멸종위기 I급"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "산양 (I급)"
+   },
+   "dayPart": [
+    "dawn",
+    "dusk"
+   ],
+   "dayPartFrom": "문헌: https://koreascience.or.kr/article/JAKO201810237887456.page (낮과 밤에도 움직임, https://koreascience.or.kr/article/JAKO201534165332939.page?lang=ko)",
+   "hidden": true,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "literature",
+   "basisFrom": "기획서 9, 11.3 (좌표가 공개되지 않아 문헌 규칙)",
+   "likes": [
+    {
+     "tile": "rock",
+     "weight": "strong",
+     "why": "올라 되새김한다",
+     "from": "기획서 11.3"
+    },
+    {
+     "tile": "broadleaf",
+     "weight": "some",
+     "why": "설악산 조사에서 넓은잎나무 숲을 가장 많이 골랐다",
+     "from": "문헌: https://koreascience.or.kr/article/JAKO201534165332939.page?lang=ko"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "clearing",
+     "weight": "some",
+     "why": "숲이 끊긴다",
+     "from": "설계안 2.4 (나무 베기의 대가를 옮김)"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "pathblock",
+     "why": "산양은 귀가 밝아 멀리서 나는 발소리도 듣는다",
+     "from": "귀가 밝다는 것은 칼럼 https://v.daum.net/v/20260721115155781 . 샛길 막이의 효과는 게임의 가정(짐작)"
+    }
+   ],
+   "stages": {
+    "visit": "똥자리만 보인다",
+    "stay": "바위 위에서 되새김한다",
+    "settle": "능선에 서서 내려다본다"
+   },
+   "stagesFrom": {
+    "visit": "문헌: https://www.khan.co.kr/article/202302051719001 (똥자리)",
+    "stay": "문헌: https://v.daum.net/v/20260721115155781 (칼럼)",
+    "settle": "짐작 (게임 연출. 능선을 쓴다는 것까지 문헌: https://www.khan.co.kr/article/202302051719001)"
+   },
+   "traces": [
+    "dropping",
+    "footprint"
+   ],
+   "tracesFrom": "배설물은 문헌: https://www.khan.co.kr/article/202302051719001 , https://koreascience.or.kr/article/JAKO201534165332939.page?lang=ko. 발자국은 짐작",
+   "story": {
+    "text": "해 뜰 무렵과 해 질 무렵에 많이 움직이고, 한낮에는 바위에서 쉬며 되새김한다. 같은 자리에 똥을 누고, 절벽에 등을 기댈 수 있는 자리에 흔적이 많이 남는다. 큰 눈이 오면 낮은 곳으로 내려오기도 한다. 2024~2025년 겨울 대책으로 환경부와 국가유산청은 먹이터 80곳과 쉼터 22곳을 운영했다.",
+    "sources": [
+     "https://v.daum.net/v/20260721115155781",
+     "https://koreascience.or.kr/article/JAKO201810237887456.page",
+     "https://www.khan.co.kr/article/202302051719001",
+     "https://www.kukinews.com/article/view/kuk202504100157"
+    ],
+    "checked": true,
+    "note": "되새김과 눈 올 때의 이동은 연구가 아니라 2026년 칼럼이 근거다."
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "flyingsquirrel",
+   "zone": "forest",
+   "name": "하늘다람쥐",
+   "sci": "Pteromys volans aluco",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "mammal",
+   "badges": [
+    "천연기념물",
+    "멸종위기 II급"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "하늘다람쥐 (II급)"
+   },
+   "dayPart": [
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200121&speciesSn=20",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "literature",
+   "basisFrom": "기획서 9, 11.3 (좌표가 공개되지 않아 문헌 규칙)",
+   "likes": [
+    {
+     "tile": "conifer",
+     "weight": "some",
+     "why": "가지 위에 둥지를 튼다",
+     "from": "문헌: https://koreascience.kr/article/JAKO201336049119162.page?lang=en (둥지가 주로 조림지의 바늘잎나무)"
+    },
+    {
+     "tile": "broadleaf",
+     "weight": "some",
+     "why": "넓은잎나무가 섞인 숲에도 산다",
+     "from": "문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200121&speciesSn=20 , https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=JAKO201302757909324&dbt=NART"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "clearing",
+     "weight": "some",
+     "why": "큰 나무가 사라진다",
+     "from": "설계안 2.4 (나무 베기의 대가를 옮김)"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "nestbox",
+     "why": "둥지로 쓴 기록이 있다. 상자를 거의 안 쓴 조사도 있다",
+     "from": "문헌: https://link.springer.com/article/10.1007/s11676-018-0787-2 , https://www.khan.co.kr/article/202611201105001/"
+    }
+   ],
+   "stages": {
+    "visit": "나무구멍에서 얼굴만 내민다",
+    "stay": "가지를 오르내린다",
+    "settle": "나무 사이를 난다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출. 나무구멍 둥지는 문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200121&speciesSn=20)",
+    "stay": "짐작 (게임 연출)",
+    "settle": "문헌: https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200121&speciesSn=20"
+   },
+   "traces": [
+    "dropping",
+    "nest"
+   ],
+   "tracesFrom": "문헌: https://koreascience.kr/article/JAKO201336049119162.page?lang=en (배설물과 둥지로 조사. 배설물 조사는 11~5월이 알맞다는 연구가 있어 여름 장면은 연출)",
+   "story": {
+    "text": "밤에 다닌다. 나무에서 나무로 한 번에 20~30m를 날고, 때로는 100m 넘게도 난다. 주로 나무구멍에 둥지를 틀고, 가지 위에 둥지를 짓기도 한다. 원주의 한 조사에서는 둥지 15곳 가운데 13곳이 가지 위 둥지였다. 강원의 한 연구에서는 둥지 상자 612개 가운데 11개만 썼다. 경북 영양의 산불 피해 숲에 단 인공둥지에서는 번식하는 모습이 확인됐다.",
+    "sources": [
+     "https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200121&speciesSn=20",
+     "https://koreascience.kr/article/JAKO201336049119162.page?lang=en",
+     "https://link.springer.com/article/10.1007/s11676-018-0787-2",
+     "https://www.khan.co.kr/article/202611201105001/"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "scopsowl",
+   "zone": "forest",
+   "name": "소쩍새",
+   "sci": "Otus sunia",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "bird",
+   "badges": [
+    "천연기념물"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨"
+   },
+   "dayPart": [
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://koreascience.or.kr/article/JAKO201909255112147.page?lang=ko",
+   "hidden": true,
+   "hiddenFrom": "1차 기획서 6.4 (소리로 만난다)",
+   "basis": "model",
+   "basisFrom": "설계안 2.4 (모델: 소쩍새)",
+   "likes": [
+    {
+     "tile": "broadleaf",
+     "weight": "some",
+     "why": "울며 머물 숲이 된다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "clearing",
+     "weight": "some",
+     "why": "숲이 끊긴다",
+     "from": "짐작"
+    }
+   ],
+   "stages": {
+    "visit": "멀리서 한두 번 운다",
+    "stay": "가까이에서 운다",
+    "settle": "새끼에게 부지런히 먹이를 나른다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "짐작 (게임 연출)",
+    "settle": "문헌: https://kiss.kstudy.com/Detail/Ar?key=3554584"
+   },
+   "traces": [
+    "sound"
+   ],
+   "tracesFrom": "문헌: https://koreascience.or.kr/article/JAKO201909255112147.page?lang=ko (녹음으로 조사한다)",
+   "story": {
+    "text": "여름새다. 세 곳의 녹음 조사에서 번식 철의 울음은 4월 초부터 9월 말까지였다. 낮에는 숲에서 쉬고 밤에 움직인다. 나무구멍에 둥지를 틀고, 인공둥지에서도 새끼를 친다.",
+    "sources": [
+     "https://koreascience.or.kr/article/JAKO201909255112147.page?lang=ko",
+     "https://weekly.khan.co.kr/article/201107191714261",
+     "https://kiss.kstudy.com/Detail/Ar?key=3554584"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30",
+   "itemLikes": [
+    {
+     "item": "nestbox",
+     "why": "인공둥지에서도 새끼를 친다",
+     "from": "문헌: https://scienceon.kisti.re.kr/srch/selectPORSrchArticle.do?cn=DIKO0014547106&dbt=DIKO , https://kiss.kstudy.com/Detail/Ar?key=3554584"
+    }
+   ]
+  },
+  {
+   "id": "hawkowl",
+   "zone": "forest",
+   "name": "솔부엉이",
+   "sci": "Ninox japonica",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "bird",
+   "badges": [
+    "천연기념물"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨"
+   },
+   "dayPart": [
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://www.iusm.co.kr/news/articleView.html?idxno=1053564 (기사)",
+   "hidden": true,
+   "hiddenFrom": "행동_문헌조사 4 (들름 장면이 울음만 들린다)",
+   "basis": "model",
+   "basisFrom": "기획서 11.3 (125지점)",
+   "likes": [
+    {
+     "tile": "broadleaf",
+     "weight": "some",
+     "why": "큰 나무의 구멍을 쓴다",
+     "from": "문헌: https://encykorea.aks.ac.kr/Article/E0030598"
+    },
+    {
+     "tile": "conifer",
+     "weight": "some",
+     "why": "바늘잎나무 숲에서도 새끼를 친다",
+     "from": "문헌: https://encykorea.aks.ac.kr/Article/E0030598 , https://www.jeju.go.kr/hallasan/public/report/bird/bird02.htm?act=view&seq=1013804&page=3"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "clearing",
+     "weight": "some",
+     "why": "숲이 끊긴다",
+     "from": "짐작"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "nestbox",
+     "why": "인공 새집도 쓴다",
+     "from": "기획서 11.3, 행동_문헌조사 4"
+    }
+   ],
+   "stages": {
+    "visit": "울음만 들린다",
+    "stay": "가지에 앉은 모습이 보인다",
+    "settle": "나무구멍을 드나든다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "짐작 (게임 연출)",
+    "settle": "문헌: https://encykorea.aks.ac.kr/Article/E0030598"
+   },
+   "traces": [
+    "sound"
+   ],
+   "tracesFrom": "문헌: https://koreascience.or.kr/article/JAKO202334848952207.page?lang=ko (녹음에서 확인한 기록. 우는 철과 시간의 국내 수치는 못 찾음)",
+   "story": {
+    "text": "여름에 찾아오는 새다. 낮에는 나무에서 쉬고 해가 지면 움직이며, 주로 벌레를 잡아먹는다. 나무구멍에 알을 낳고, 사람이 달아 준 새집에서도 새끼를 키운다.",
+    "sources": [
+     "https://encykorea.aks.ac.kr/Article/E0030598",
+     "https://www.iusm.co.kr/news/articleView.html?idxno=1053564",
+     "https://m.go.seoul.co.kr/news/2016/08/10/20160810500153"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "badger",
+   "zone": "forest",
+   "name": "오소리",
+   "sci": "Meles leucurus",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "mammal",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://animaldiversity.org/accounts/Meles_leucurus/ (외국 자료)",
+   "hidden": true,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.3 (429지점)",
+   "likes": [
+    {
+     "tile": "broadleaf",
+     "weight": "strong",
+     "why": "오소리가 산다",
+     "from": "기획서 11.3"
+    },
+    {
+     "tile": "rock",
+     "weight": "some",
+     "why": "가리왕산에서는 바위 가까이에 굴이 많았다",
+     "from": "문헌: https://complete.bioone.org/journals/wildlife-biology/volume-2021/issue-4/wlb.00910/Ecological-factors-influencing-the-selection-of-sett-location-by-the/10.2981/wlb.00910.full"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "clearing",
+     "weight": "some",
+     "why": "숲이 끊긴다",
+     "from": "문헌 일부: https://complete.bioone.org/journals/wildlife-biology/volume-2021/issue-4/wlb.00910/Ecological-factors-influencing-the-selection-of-sett-location-by-the/10.2981/wlb.00910.full (굴 자리에서 숲이 아닌 곳을 피함)"
+    }
+   ],
+   "stages": {
+    "visit": "굴만 보인다",
+    "stay": "굴 앞에 나온다",
+    "settle": "가족이 굴을 드나든다"
+   },
+   "stagesFrom": {
+    "visit": "문헌: https://complete.bioone.org/journals/wildlife-biology/volume-2021/issue-4/wlb.00910/Ecological-factors-influencing-the-selection-of-sett-location-by-the/10.2981/wlb.00910.full (굴)",
+    "stay": "짐작 (게임 연출)",
+    "settle": "짐작 (게임 연출. 새끼를 옮기는 모습은 문헌: https://www.womentimes.co.kr/news/articleView.html?idxno=106402)"
+   },
+   "traces": [
+    "burrow",
+    "dropping",
+    "footprint"
+   ],
+   "tracesFrom": "굴은 문헌: https://complete.bioone.org/journals/wildlife-biology/volume-2021/issue-4/wlb.00910/Ecological-factors-influencing-the-selection-of-sett-location-by-the/10.2981/wlb.00910.full. 배설물과 발자국은 짐작 (검색 요약만 봄)",
+   "story": {
+    "text": "밤에 움직이고 굴에서 산다. 가리왕산에서 찾은 굴 36곳은 바위와 나무 가까이, 아래층이 빽빽하고 가파른 넓은잎나무 숲에 많았다. 겨울에는 가족이 함께 겨울잠을 자기도 한다.",
+    "sources": [
+     "https://complete.bioone.org/journals/wildlife-biology/volume-2021/issue-4/wlb.00910/Ecological-factors-influencing-the-selection-of-sett-location-by-the/10.2981/wlb.00910.full",
+     "https://animaldiversity.org/accounts/Meles_leucurus/"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "roedeer",
+   "zone": "forest",
+   "name": "노루",
+   "sci": "Capreolus pygargus",
+   "sciChecked": false,
+   "tier": "seldom",
+   "kind": "mammal",
+   "badges": [],
+   "badgesChecked": true,
+   "badgesNote": "비슷한 이름의 사향노루만 목록에 있다. 노루는 없다.",
+   "badgeDetail": {},
+   "dayPart": [
+    "dawn",
+    "dusk"
+   ],
+   "dayPartFrom": "문헌: https://www.jejusori.net/news/articleView.html?idxno=3382 , https://ulsan.grandculture.net/Contents/Contents?dataType=01&contents_id=GC80000606 (제주와 지역 자료)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.3 (427지점)",
+   "likes": [
+    {
+     "tile": "clearing",
+     "weight": "some",
+     "why": "풀을 뜯는다",
+     "from": "짐작"
+    },
+    {
+     "tile": "broadleaf",
+     "weight": "some",
+     "why": "숨을 곳이 된다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "해 질 녘 숲 가장자리에 잠깐 나타난다",
+    "stay": "풀밭으로 나와 풀과 어린잎을 먹는다",
+    "settle": "어미 곁에 새끼가 보인다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "문헌: https://www.jejusori.net/news/articleView.html?idxno=3382 , https://ulsan.grandculture.net/Contents/Contents?dataType=01&contents_id=GC80000606",
+    "settle": "짐작 (게임 연출. 5~6월에 새끼를 낳는 것은 문헌: https://www.jejumaeil.net/news/articleView.html?idxno=347418)"
+   },
+   "traces": [
+    "footprint",
+    "dropping"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "해 뜰 무렵과 해 질 무렵에 많이 움직인다. 제주 한라산 조사에서는 낮에는 주로 숲에 있다가 오후부터 풀밭으로 나왔다. 늦봄에서 초여름 사이에 새끼가 태어난다.",
+    "sources": [
+     "https://www.jejusori.net/news/articleView.html?idxno=3382",
+     "https://www.jejumaeil.net/news/articleView.html?idxno=347418",
+     "https://ulsan.grandculture.net/Contents/Contents?dataType=01&contents_id=GC80000606"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "chipmunk",
+   "zone": "forest",
+   "name": "다람쥐",
+   "sci": "Eutamias sibiricus",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "mammal",
+   "badges": [],
+   "badgesChecked": true,
+   "badgesNote": "비슷한 이름의 하늘다람쥐만 목록에 있다. 다람쥐는 없다.",
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "문헌: https://koreascience.kr/article/JAKO202230853512185.page?lang=ko",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "설계안 2.4 (모델: 다람쥐)",
+   "likes": [
+    {
+     "tile": "broadleaf",
+     "weight": "strong",
+     "why": "밤과 도토리를 모은다",
+     "from": "문헌: https://link.springer.com/article/10.1007/s13364-014-0198-5"
+    },
+    {
+     "tile": "rock",
+     "weight": "some",
+     "why": "돌 틈과 돌 밑에도 잠자리를 둔다",
+     "from": "문헌: https://link.springer.com/article/10.1007/s13364-014-0198-5"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "바위 위에서 살핀다",
+    "stay": "먹이를 먹는다",
+    "settle": "새끼들이 굴 밖에 나와 먹이를 찾는다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "짐작 (게임 연출)",
+    "settle": "짐작 (외국 자료의 번식 철에서 여름으로 추론: https://animaldiversity.org/accounts/Tamias_sibiricus/)"
+   },
+   "traces": [
+    "footprint"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "낮에 움직인다. 볼주머니에 열매와 씨앗을 담아 땅속 굴로 옮겨 모은다. 강원 홍천 조사에서 모아 둔 먹이는 무게로 밤이 가장 많았고 신갈나무 도토리가 다음이었다. 겨울에는 겨울잠을 잔다.",
+    "sources": [
+     "https://koreascience.kr/article/JAKO202230853512185.page?lang=ko",
+     "https://v.daum.net/v/LNXc2nnrbV",
+     "https://link.springer.com/article/10.1007/s13364-014-0198-5"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "redsquirrel",
+   "zone": "forest",
+   "name": "청설모",
+   "sci": "Sciurus vulgaris",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "mammal",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "문헌: https://www.usjournal.kr/news/newsview.php?ncode=1065599288746942",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "짐작 (구역 자료에 있을 것으로 봄)",
+   "likes": [
+    {
+     "tile": "conifer",
+     "weight": "some",
+     "why": "나무 위에서 다닌다",
+     "from": "짐작"
+    },
+    {
+     "tile": "broadleaf",
+     "weight": "some",
+     "why": "도토리를 먹는다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "경계가 잦다. 먹다가 자주 고개를 든다",
+    "stay": "가지에서 잣송이를 까먹는다",
+    "settle": "나무 위 둥근 둥지를 드나든다"
+   },
+   "stagesFrom": {
+    "visit": "기획서 5.5 (모든 종의 틀)",
+    "stay": "짐작 (게임 연출. 잣을 먹는 것은 문헌: https://kiss.kstudy.com/Detail/Ar?key=74731)",
+    "settle": "문헌: https://www.usjournal.kr/news/newsview.php?ncode=1065599288746942 (둥지)"
+   },
+   "traces": [
+    "nibble"
+   ],
+   "tracesFrom": "문헌: https://www.vegannews.co.kr/news/article.html?no=408495 (까먹은 솔방울. 그것만으로 어느 동물인지 정할 수는 없다고 덧붙임)",
+   "story": {
+    "text": "낮에 움직이고 주로 나무 위에서 지낸다. 늘 푸른 바늘잎나무가 있는 숲을 좋아한다. 잣 같은 씨앗을 숨겨 두는데, 다 찾지 못한 씨앗에서 새 나무가 자라기도 한다.",
+    "sources": [
+     "https://www.usjournal.kr/news/newsview.php?ncode=1065599288746942",
+     "https://kiss.kstudy.com/Detail/Ar?key=74731"
+    ],
+    "checked": true,
+    "note": "전문가 기고와 오래된 학술 발표가 근거다."
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "hare",
+   "zone": "forest",
+   "name": "멧토끼",
+   "sci": "Lepus coreanus",
+   "sciChecked": false,
+   "tier": "often",
+   "kind": "mammal",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://animaldiversity.org/accounts/Lepus_coreanus/ (외국 자료)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "짐작 (구역 자료에 있을 것으로 봄)",
+   "likes": [
+    {
+     "tile": "clearing",
+     "weight": "some",
+     "why": "풀을 뜯는다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [],
+   "stages": {
+    "visit": "경계가 잦다. 먹다가 자주 고개를 든다",
+    "stay": "해 질 녘 트인 곳에 나와 풀을 뜯는다",
+    "settle": "덤불 그늘에서 느긋하게 쉰다"
+   },
+   "stagesFrom": {
+    "visit": "기획서 5.5 (모든 종의 틀)",
+    "stay": "문헌: https://animaldiversity.org/accounts/Lepus_coreanus/ (외국 자료)",
+    "settle": "짐작 (게임 연출)"
+   },
+   "traces": [
+    "dropping",
+    "nibble"
+   ],
+   "tracesFrom": "문헌: https://www.vegannews.co.kr/news/article.html?no=411497 (가지를 자른 자국은 겨울의 흔적이라 여름 장면은 연출)",
+   "story": {
+    "text": "늦은 오후나 저녁에 트인 곳에 나와 풀과 작은 나무를 먹고, 나무껍질도 씹는다. 덤불과 바위를 숨을 곳으로 삼는다. 겨울에 먹이가 모자라면 가는 가지를 비스듬하고 매끈하게 잘라 먹는다. 똥은 누렇고 둥글납작하다.",
+    "sources": [
+     "https://animaldiversity.org/accounts/Lepus_coreanus/",
+     "https://www.vegannews.co.kr/news/article.html?no=411497"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "ghostcrab",
+   "zone": "coast",
+   "name": "달랑게",
+   "sci": "Ocypode stimpsoni",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "crab",
+   "badges": [
+    "해양보호생물"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "해양보호생물": "달랑게"
+   },
+   "dayPart": [
+    "night"
+   ],
+   "dayPartFrom": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10562 , https://www.mbris.kr/pub/marine/tsearch/tsearchDetail.do?spcTxnId=270000012016 (낮에도 나온다는 자료가 있음: https://encykorea.aks.ac.kr/Article/E0013718)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (갯벌 바닥 동물 조사 498지점)",
+   "likes": [
+    {
+     "tile": "sand",
+     "weight": "strong",
+     "why": "모래 바닥에만 산다",
+     "from": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10562"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "mud",
+     "weight": "strong",
+     "why": "깨끗한 모래밭에 산다. 우리 조사에서 펄에는 없었다",
+     "from": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10562 . 조사 비율은 기획서 11.4"
+    },
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "구멍 근처에서 살핀다",
+    "stay": "모래를 떠먹고 둥근 모래 뭉치를 남긴다",
+    "settle": "구멍이 늘고 무리가 퍼진다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10562 , https://encykorea.aks.ac.kr/Article/E0013718",
+    "settle": "짐작 (게임 연출)"
+   },
+   "traces": [
+    "burrow"
+   ],
+   "tracesFrom": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10562",
+   "story": {
+    "text": "깨끗한 모래 해변에 깊은 굴을 파고 산다. 모래를 떠 넣어 먹이만 골라 먹고, 남은 모래는 둥글게 뭉쳐 뱉는다. 바닷가 개발과 오염으로 사는 곳이 줄면서 수가 크게 줄었다.",
+    "sources": [
+     "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10562",
+     "https://www.mbris.kr/pub/marine/tsearch/tsearchDetail.do?spcTxnId=270000012016",
+     "https://encykorea.aks.ac.kr/Article/E0013718"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "https://www.nie.re.kr/nie/main/contents.do?menuNo=200122",
+    "https://www.meis.go.kr/mes/marineLife/protection/species.do?sn=69"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://www.mbris.kr/pub/marine/tsearch/tsearchDetail.do?spcTxnId=270000012016"
+  },
+  {
+   "id": "spoonbillsandpiper",
+   "zone": "coast",
+   "name": "넓적부리도요",
+   "sci": "Eurynorhynchus pygmeus",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "bird",
+   "badges": [
+    "멸종위기 I급",
+    "해양보호생물"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "멸종위기": "넓적부리도요 (I급)",
+    "해양보호생물": "넓적부리도요"
+   },
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "literature",
+   "basisFrom": "짐작 (문서에 종별 자료 언급 없음. 지나가는 새라 문헌 규칙으로 가정)",
+   "likes": [
+    {
+     "tile": "mud",
+     "weight": "some",
+     "why": "갯벌에서 먹이를 찾는다",
+     "from": "짐작"
+    },
+    {
+     "tile": "mixed",
+     "weight": "some",
+     "why": "모래와 펄이 섞인 갯벌에서 먹는다 (중국 겨울 조사)",
+     "from": "문헌: https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2022.1005327/full (중국의 겨울나기 땅)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "strong",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "문헌: https://www.birdlife.org/news/2022/05/06/fewer-than-500-left-why-saving-spoonie-is-a-race-against-time/ (매립이 위협), 기획서 11.4"
+    }
+   ],
+   "itemLikes": [],
+   "stages": {
+    "visit": "경계가 잦다. 먹다가 자주 고개를 든다",
+    "stay": "(중국 겨울나기 땅에서 본 모습) 얕게 고인 물에서 부리를 저으며 새우나 작은 게를 찾는다",
+    "settle": "해마다 들르는 쉼터가 된다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "stay": "문헌: https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2022.1005327/full (중국의 겨울나기 땅에서 본 것)",
+    "settle": "짐작 (게임 연출. 기획서 11.4)"
+   },
+   "traces": [
+    "footprint",
+    "feather"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "가을에 남쪽의 겨울나기 땅으로 먼 길을 가다가 우리 갯벌에 들러 쉰다. 한국에서는 금강 하구의 갯벌이 가장 중요한 쉼터다. 길목의 갯벌이 메워지고, 길목과 겨울나기 땅이 있는 다른 나라들에서 새 잡는 그물에 걸리기도 하면서 크게 줄었다.",
+    "sources": [
+     "https://www.birdlife.org/news/2022/05/06/fewer-than-500-left-why-saving-spoonie-is-a-race-against-time/",
+     "https://ace-eco.org/vol18/iss1/art23/"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "https://www.nie.re.kr/nie/main/contents.do?menuNo=200122"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "seal",
+   "zone": "coast",
+   "name": "점박이물범",
+   "sci": "Phoca largha",
+   "sciChecked": true,
+   "tier": "hard",
+   "kind": "mammal",
+   "badges": [
+    "천연기념물",
+    "멸종위기 I급",
+    "해양보호생물"
+   ],
+   "badgesChecked": true,
+   "badgesNote": "멸종위기 목록에는 '물범'(Phoca largha)으로 올라 있고 점박이물범이라고도 부른다. 받아 둔 CSV(II급)는 개정 전 목록이다. 천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "물범 (I급, 2022년에 II급에서 상향)",
+    "해양보호생물": "점박이물범"
+   },
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작 (낮과 밤을 가른 기록은 못 찾음. 문헌에는 바위가 드러나는 물때가 먼저임)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "literature",
+   "basisFrom": "기획서 9, 11.4 (공개 기록 34건뿐이라 문헌 규칙)",
+   "likes": [],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "짐작"
+    }
+   ],
+   "stages": {
+    "visit": "물 위로 머리를 내밀고 살핀다",
+    "stay": "바위 둘레에 머물며 바위가 드러나기를 기다린다",
+    "settle": "드러난 바위에 올라와 느긋하게 쉰다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "문헌: https://www.segye.com/newsView/20190502515889",
+    "settle": "문헌: https://cambridge.org/core/journals/oryx/article/abundance-seasonal-haulout-patterns-and-conservation-of-spotted-seals-phoca-largha-along-the-coast-of-bakryoung-island-south-korea/CA5E2DCE69A26DCC874BD5BA69090C61 , https://www.segye.com/newsView/20190502515889"
+   },
+   "traces": [],
+   "tracesFrom": "문헌: 앞바다의 바위에 올라 쉰다고 해서 발자국을 뺌 (https://cambridge.org/core/journals/oryx/article/abundance-seasonal-haulout-patterns-and-conservation-of-spotted-seals-phoca-largha-along-the-coast-of-bakryoung-island-south-korea/CA5E2DCE69A26DCC874BD5BA69090C61)",
+   "story": {
+    "text": "봄에 백령도로 와서 늦가을까지 지내고, 겨울에는 중국 쪽 바다의 얼음 위에서 새끼를 낳는다. 물이 빠져 바위가 드러나면 올라와 쉬는데, 즐겨 찾는 물범바위가 좁아 자리다툼이 있었다. 2018년에 가까운 바다에 돌을 쌓아 인공쉼터를 만들었고, 2019년에 물범이 올라와 쉬는 것이 확인됐다.",
+    "sources": [
+     "https://www.hkbs.co.kr/news/articleView.html?idxno=818275",
+     "https://koreascience.kr/article/JAKO202433843304950.page",
+     "https://cambridge.org/core/journals/oryx/article/abundance-seasonal-haulout-patterns-and-conservation-of-spotted-seals-phoca-largha-along-the-coast-of-bakryoung-island-south-korea/CA5E2DCE69A26DCC874BD5BA69090C61",
+     "https://www.segye.com/newsView/20190502515889",
+     "https://www.vegannews.co.kr/news/article.html?no=409112"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.nie.re.kr/nie/main/contents.do?menuNo=200122",
+    "https://www.hkbs.co.kr/news/articleView.html?idxno=818275",
+    "https://www.newsis.com/view/NISX20260228_0003530264",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "rugosa",
+   "zone": "coast",
+   "name": "해당화",
+   "sci": "Rosa rugosa",
+   "sciChecked": true,
+   "tier": "seldom",
+   "kind": "plant",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "짐작 (풀은 늘 있다)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (염생식물 조사 97지점)",
+   "likes": [
+    {
+     "tile": "dune",
+     "weight": "strong",
+     "why": "모래 언덕에서 자란다",
+     "from": "문헌: https://encykorea.aks.ac.kr/Article/E0062490"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "itemLikes": [
+    {
+     "item": "sandfence",
+     "why": "모래가 쌓여 언덕이 자란다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "싹이 튼다",
+    "stay": "자란다",
+    "settle": "둥근 열매를 단다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 단계. 기획서 11.4)",
+    "stay": "짐작 (게임 단계. 기획서 11.4)",
+    "settle": "문헌: https://encykorea.aks.ac.kr/Article/E0062490 (열매는 8월에 익음. 가을까지 달려 있는지는 확인 못 함)"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (풀은 번진다. 흔적 없음)",
+   "story": {
+    "text": "바닷가 모래밭에서 자라는, 가시가 있는 키 작은 나무다. 5~7월에 향이 진한 붉은 자줏빛 꽃이 피고, 8월이면 둥근 열매가 누런 붉은빛으로 익는다.",
+    "sources": [
+     "https://encykorea.aks.ac.kr/Article/E0062490"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://encykorea.aks.ac.kr/Article/E0062490"
+  },
+  {
+   "id": "fiddler",
+   "zone": "coast",
+   "name": "농게",
+   "sci": "Tubuca arcuata",
+   "sciChecked": true,
+   "tier": "seldom",
+   "kind": "crab",
+   "badges": [],
+   "badgesChecked": true,
+   "badgesNote": "농게는 멸종위기 목록과 해양보호생물 목록에 없다. 두 목록에 있는 것은 흰발농게다.",
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작 (물이 빠질 때 나오는 것만 확인함)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (갯벌 바닥 동물 조사)",
+   "likes": [
+    {
+     "tile": "mud",
+     "weight": "strong",
+     "why": "펄에 산다. 조사한 곳의 31%",
+     "from": "문헌: https://encykorea.aks.ac.kr/Article/E0013075 , 조사 비율은 기획서 11.4"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "sand",
+     "weight": "some",
+     "why": "모래 바닥에서는 3%뿐이다",
+     "from": "기획서 11.4"
+    },
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "구멍 근처에서 살핀다",
+    "stay": "갯벌 위로 나와 먹는다",
+    "settle": "구멍이 늘고 무리가 퍼진다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "문헌: https://encykorea.aks.ac.kr/Article/E0013075",
+    "settle": "짐작 (게임 연출)"
+   },
+   "traces": [
+    "burrow"
+   ],
+   "tracesFrom": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10553",
+   "story": {
+    "text": "갯벌에 굴을 파고 살며, 물이 빠지면 나와 바닥의 작은 먹이를 골라 먹는다. 수컷은 한쪽 집게가 아주 크고 붉은데, 짝을 부를 때 이 집게를 흔든다. 흰 집게를 가진 흰발농게는 다른 종이다.",
+    "sources": [
+     "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10553",
+     "https://encykorea.aks.ac.kr/Article/E0013075",
+     "https://www.mbris.kr/pub/marine/tsearch/tsearchDetail.do?spcTxnId=270000001845"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "https://www.nie.re.kr/nie/main/contents.do?menuNo=200122"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://encykorea.aks.ac.kr/Article/E0013075"
+  },
+  {
+   "id": "sandbubbler",
+   "zone": "coast",
+   "name": "엽낭게",
+   "sci": "Scopimera globosa",
+   "sciChecked": true,
+   "tier": "seldom",
+   "kind": "crab",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작 (물이 빠질 때 나오는 것만 확인함)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (갯벌 바닥 동물 조사)",
+   "likes": [
+    {
+     "tile": "sand",
+     "weight": "strong",
+     "why": "모래에 산다. 조사한 곳의 19%",
+     "from": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10533 , 조사 비율은 기획서 11.4"
+    },
+    {
+     "tile": "mixed",
+     "weight": "some",
+     "why": "섞인 바닥에서 14%",
+     "from": "기획서 11.4"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "mud",
+     "weight": "some",
+     "why": "펄에서는 1%뿐이다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "구멍 근처에서 살핀다",
+    "stay": "모래를 떠먹고 모래 경단을 남긴다",
+    "settle": "구멍이 늘고 무리가 퍼진다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 연출)",
+    "stay": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10533",
+    "settle": "짐작 (게임 연출)"
+   },
+   "traces": [
+    "burrow"
+   ],
+   "tracesFrom": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10533 (모래 경단은 흔적 종류에 없음)",
+   "story": {
+    "text": "물이 드나드는 모래밭에 곧은 굴을 파고 산다. 물이 빠지면 나와 모래를 입에 넣고 먹이를 골라 먹는다. 남은 모래는 작은 덩이로 뭉쳐 내놓는데, 이것이 바닷가의 모래 경단이다.",
+    "sources": [
+     "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10533"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10533"
+  },
+  {
+   "id": "spoonbill",
+   "zone": "coast",
+   "name": "저어새",
+   "sci": "Platalea minor",
+   "sciChecked": true,
+   "tier": "seldom",
+   "kind": "bird",
+   "badges": [
+    "천연기념물",
+    "멸종위기 I급",
+    "해양보호생물"
+   ],
+   "badgesChecked": true,
+   "badgeDetail": {
+    "천연기념물": "지정됨",
+    "멸종위기": "저어새 (I급)",
+    "해양보호생물": "저어새"
+   },
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (새 조사 71지점)",
+   "likes": [
+    {
+     "tile": "mud",
+     "weight": "some",
+     "why": "얕은 갯벌에서 먹이를 찾는다",
+     "from": "문헌: https://www.kyeongin.com/article/1711499"
+    },
+    {
+     "tile": "channel",
+     "weight": "some",
+     "why": "물길 가에서 먹이를 찾는다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "경계가 잦다. 먹다가 자주 고개를 든다",
+    "stay": "경계가 줄어든다. 깃이나 털을 다듬고 느긋하게 돌아다닌다",
+    "settle": "얕은 물에서 부리를 휘저으며 먹는다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "stay": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "settle": "문헌: https://complete.bioone.org/journals/waterbirds/volume-28/issue-1/1524-4695(2005)028[0019:FAFBOT]2.0.CO;2/Food-and-Feeding-Behavior-of-the-Black-faced-Spoonbill/10.1675/1524-4695(2005)028[0019:FAFBOT]2.0.CO;2.full , https://www.kyeongin.com/article/1711499"
+   },
+   "traces": [
+    "footprint",
+    "feather"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "봄에 우리나라로 와서 서해의 작은 섬 같은 곳에서 새끼를 기른다. 8월에서 10월에는 서해 갯벌에 모여 먹으며 먼 길을 준비하고, 10~11월에 대만, 홍콩, 일본 같은 따뜻한 곳으로 떠난다. 넓적한 부리를 얕은 물에 넣고 좌우로 저어 물고기와 새우를 잡는다. 먹이터인 갯벌이 메워지는 것이 큰 위협이다.",
+    "sources": [
+     "https://www.waterjournal.co.kr/news/articleView.html?idxno=56818",
+     "https://www.kyeongin.com/article/1711499",
+     "https://complete.bioone.org/journals/waterbirds/volume-28/issue-1/1524-4695(2005)028[0019:FAFBOT]2.0.CO;2/Food-and-Feeding-Behavior-of-the-Black-faced-Spoonbill/10.1675/1524-4695(2005)028[0019:FAFBOT]2.0.CO;2.full",
+     "https://www.koreascience.or.kr/article/JAKO201835372299162.page"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121",
+    "천연기념물 목록 natural_monuments_20250926.csv",
+    "https://www.nie.re.kr/nie/main/contents.do?menuNo=200122",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148895967",
+    "https://www.newsis.com/view/NISX20211119_0001657691"
+   ],
+   "badgesNote": "천연기념물 지정번호는 적지 않는다(2021년 11월부터 표기하지 않음).",
+   "storyCheckedOn": "2026-11-30"
+  },
+  {
+   "id": "reed",
+   "zone": "coast",
+   "name": "갈대",
+   "sci": "Phragmites australis",
+   "sciChecked": true,
+   "tier": "often",
+   "kind": "plant",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "짐작 (풀은 늘 있다)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (염생식물 조사 387지점)",
+   "likes": [
+    {
+     "tile": "mud",
+     "weight": "some",
+     "why": "펄에서 자란다",
+     "from": "짐작"
+    },
+    {
+     "tile": "mixed",
+     "weight": "some",
+     "why": "자랄 바닥이 된다",
+     "from": "짐작"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "싹이 튼다",
+    "stay": "자란다",
+    "settle": "무리를 이루고 긴 이삭이 늘어진다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 단계. 기획서 11.4)",
+    "stay": "짐작 (게임 단계. 기획서 11.4)",
+    "settle": "문헌: https://encykorea.aks.ac.kr/Article/E0000630"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (풀은 번진다. 흔적 없음)",
+   "story": {
+    "text": "습지와 갯가에 크게 무리 지어 자란다. 바닷가에서는 갯벌 위쪽에도 자라고, 강물과 바닷물이 섞이는 곳에서는 큰 풀밭을 이룬다. 8~9월에 꽃이 피고, 가을에는 긴 이삭이 늘어진다.",
+    "sources": [
+     "https://encykorea.aks.ac.kr/Article/E0000630",
+     "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10534"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://koreascience.or.kr/article/JAKO201125954285938.page"
+  },
+  {
+   "id": "suaeda",
+   "zone": "coast",
+   "name": "칠면초",
+   "sci": "Suaeda japonica",
+   "sciChecked": true,
+   "tier": "often",
+   "kind": "plant",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "짐작 (풀은 늘 있다)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (염생식물 조사 113지점)",
+   "likes": [
+    {
+     "tile": "mud",
+     "weight": "strong",
+     "why": "펄에서 자란다",
+     "from": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10534"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "싹이 튼다",
+    "stay": "자란다",
+    "settle": "무리를 이뤄 붉게 물든다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (게임 단계. 기획서 11.4)",
+    "stay": "짐작 (게임 단계. 기획서 11.4)",
+    "settle": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10534"
+   },
+   "traces": [],
+   "tracesFrom": "짐작 (풀은 번진다. 흔적 없음)",
+   "story": {
+    "text": "바닷물이 드나드는 펄 갯벌에서 자라는 짠물 풀이다. 자라면서 붉어지고, 가을에는 붉게 물든다. 순천만에서는 새로 쌓인 갯벌에 먼저 자리를 잡은 풀 가운데 하나였다.",
+    "sources": [
+     "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10534",
+     "https://encykorea.aks.ac.kr/Article/E0031976"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://koreascience.kr/article/JAKO201912964892908.page"
+  },
+  {
+   "id": "mudcrab",
+   "zone": "coast",
+   "name": "칠게",
+   "sci": "Macrophthalmus japonicus",
+   "sciChecked": true,
+   "tier": "often",
+   "kind": "crab",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "day"
+   ],
+   "dayPartFrom": "짐작 (물이 빠질 때 나오는 것만 확인함)",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "기획서 11.4 (갯벌 바닥 동물 조사)",
+   "likes": [
+    {
+     "tile": "mud",
+     "weight": "strong",
+     "why": "펄에서 85%",
+     "from": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10524 , 조사 비율은 기획서 11.4"
+    },
+    {
+     "tile": "mixed",
+     "weight": "strong",
+     "why": "섞인 바닥에서 76%",
+     "from": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10524 , 조사 비율은 기획서 11.4"
+    },
+    {
+     "tile": "sand",
+     "weight": "some",
+     "why": "모래에서는 22%",
+     "from": "기획서 11.4"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "눈을 높이 세워 살피다가 얼른 숨는다",
+    "stay": "갯벌 위로 나와 먹는다",
+    "settle": "구멍이 늘고 무리가 퍼진다"
+   },
+   "stagesFrom": {
+    "visit": "문헌: https://www.incheonilbo.com/news/articleView.html?idxno=942905",
+    "stay": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10524 , https://www.incheonilbo.com/news/articleView.html?idxno=942905",
+    "settle": "짐작 (게임 연출)"
+   },
+   "traces": [
+    "footprint",
+    "burrow"
+   ],
+   "tracesFrom": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10524",
+   "story": {
+    "text": "갯벌 위쪽의 펄과 모래 섞인 펄에 비스듬한 굴을 파고 산다. 물이 빠지면 나와 먹다가 작은 흔들림에도 얼른 굴로 숨고, 겨울에는 거의 움직이지 않는다. 갯벌 개발과, 낙지나 문어를 잡는 미끼로 쓰려고 불법으로 마구 잡는 일이 위협이다.",
+    "sources": [
+     "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10524",
+     "https://www.incheonilbo.com/news/articleView.html?idxno=942905",
+     "https://www.kyeonggi.com/article/20240608580048"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10524"
+  },
+  {
+   "id": "heron",
+   "zone": "coast",
+   "name": "왜가리",
+   "sci": "Ardea cinerea",
+   "sciChecked": true,
+   "tier": "often",
+   "kind": "bird",
+   "badges": [],
+   "badgesChecked": true,
+   "badgeDetail": {},
+   "dayPart": [
+    "dawn",
+    "day",
+    "dusk",
+    "night"
+   ],
+   "dayPartFrom": "밤 썰물에도 먹는다는 것은 문헌: https://www.jstage.jst.go.jp/article/jjo1986/39/2/39_2_45/_article (1990년, 일본). 나머지는 짐작",
+   "hidden": false,
+   "hiddenFrom": "1차 기획서 6.4",
+   "basis": "model",
+   "basisFrom": "짐작 (새 조사에 있을 것으로 봄)",
+   "likes": [
+    {
+     "tile": "channel",
+     "weight": "some",
+     "why": "물가에서 먹이를 기다린다",
+     "from": "문헌: https://museucienciesjournals.cat/en/abc/issue/34-2-2011-abc/modelling-the-feeding-behavior-of-grey-heron-ardea-cinerea-in-a-coastal-wetland-of-nw-iberian-peninsula-during-the-wintering-season (스페인, 물)"
+    },
+    {
+     "tile": "mud",
+     "weight": "some",
+     "why": "갯벌에서 먹이를 찾는다",
+     "from": "문헌: https://museucienciesjournals.cat/en/abc/issue/34-2-2011-abc/modelling-the-feeding-behavior-of-grey-heron-ardea-cinerea-in-a-coastal-wetland-of-nw-iberian-peninsula-during-the-wintering-season (스페인, 진흙)"
+    }
+   ],
+   "dislikes": [
+    {
+     "tile": "farmflat",
+     "weight": "some",
+     "why": "갯벌이 막히고 덮인다",
+     "from": "기획서 11.4"
+    }
+   ],
+   "stages": {
+    "visit": "경계가 잦다. 먹다가 자주 고개를 든다",
+    "stay": "물가를 천천히 걷는다",
+    "settle": "물가에서 가만히 기다린다"
+   },
+   "stagesFrom": {
+    "visit": "짐작 (기획서 5.5의 모든 종의 틀)",
+    "stay": "문헌: https://daegu.grandculture.net/daegu/toc/GC40000912 , https://www.jstage.jst.go.jp/article/jjo1986/39/2/39_2_45/_article",
+    "settle": "문헌: https://daegu.grandculture.net/daegu/toc/GC40000912"
+   },
+   "traces": [
+    "footprint",
+    "feather"
+   ],
+   "tracesFrom": "짐작",
+   "story": {
+    "text": "논, 강, 갯벌 같은 물가에 산다. 천천히 걷거나 기다리다가 물고기를 잡는다. 흔히 여름새로 알려져 있지만 겨울에도 남는 왜가리가 있다.",
+    "sources": [
+     "https://encykorea.aks.ac.kr/Article/E0039193",
+     "https://daegu.grandculture.net/daegu/toc/GC40000912"
+    ],
+    "checked": true
+   },
+   "badgesCheckedOn": "2026-11-30",
+   "badgesSources": [
+    "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
+   ],
+   "storyCheckedOn": "2026-11-30",
+   "sciFrom": "https://www.jstage.jst.go.jp/article/jjo1986/39/2/39_2_45/_article"
+  }
+ ]
+}
