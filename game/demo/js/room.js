@@ -8,12 +8,12 @@
    - 창으로 바깥의 때가 보인다. 낮에는 겨울 햇빛이 바닥에 창살 그림자를 드리우고, 해 질 녘에는 붉은 빛이 길게 들고, 밤에는 난로와 등불이 방을 데운다. */
 (function () {
   const CFG = GD.CFG, HC = CFG.house, W3 = GD.w3, H = GD.hex, U = GD.util;
-  const RM = GD.room = { on: false, near: false, built: false, t: 0 };
+  const RM = GD.room = { on: false, near: false, built: false, t: 0, dim: 0, dimAt: 0, resting: null, wakeIn: false };
   const RD = HC.room, W = RD.w, D = RD.d, EH = RD.eave, RH = RD.ridge;
   const X0 = -W / 2, X1 = W / 2, Z0 = -D / 2, Z1 = D / 2, WT = .14;          // 벽 두께(창의 깊이)
   const WIN = { x: -.2, w: .82, y0: .96, y1: 1.74 };                           // 뒷벽의 창
   const STOVE = { x: X0 + .52, z: Z0 + .5, ry: .72 };                          // 왼쪽 뒤 구석의 화목난로. 앞이 방 가운데를 본다
-  const BED = { x0: X1 - .98, x1: X1 - .04, z0: Z0 + .02, z1: Z0 + 1.98 };   // 오른쪽 벽의 침대(머리가 뒷벽)
+  const BED = { x0: X1 - .98, x1: X1 - .04, z0: Z0 + .02, z1: Z0 + 1.94 };   // 오른쪽 벽의 침대(머리가 뒷벽)
   const CHAIR = { x: -.3, z: -.36, ry: -2.05 };                              // 흔들의자: 난로 앞, 창 왼쪽 아래
   const PHOTO = { x0: X1 - 1.02, x1: X1 - .1, y: [1.62, 1.28] };               // 사진을 걸 자리: 침대 머리 위 뒷벽의 줄 둘
   let scene = null, root = null, mats = [], own = [], L = {}, fire = null, ready = null;
@@ -55,12 +55,14 @@
   // then: 'tend' 이면 나온 뒤 가꾸는 화면으로 간다
   RM.leave = function (then) {
     if (!RM.on || busy) return false;
+    stopRest();
     busy = true; GD.ui.fadeTo(() => { busy = false; RM.exitNow(); if (then === 'tend') GD.setMode('tend'); });
     return true;
   };
   // 페이드 없이 바로 나온다(아침, 구역 옮김)
   RM.exitNow = function () {
     if (!RM.on) return;
+    RM.wakeIn = false;
     show(false);
     const d = RM.doorSpot(), WK = GD.walk;
     if (d) { WK.pos.x = d.x; WK.pos.z = d.z; WK.yaw = d.yaw + Math.PI; WK.pitch = -.04; WK.ensure(); }
@@ -69,7 +71,8 @@
     if (on) build();
     RM.on = on; W3.alt = on ? { scene } : null;
     document.body.classList.toggle('room', on);
-    if (on) { RM.t = 0; mouse.x = mouse.y = mouse.sx = mouse.sy = 0; }
+    if (on) { RM.t = 0; mouse.x = mouse.y = mouse.sx = mouse.sy = 0; RM.setView('main', true); RM.dim = 0; RM.dimAt = 0; refreshWall(); }
+    else { stopRest(); hover(null); }
     GD.emit('room', on); GD.ui.dirty();
   }
 
@@ -85,14 +88,26 @@
     mouse.sx += (mouse.x - mouse.sx) * Math.min(1, dt * 2.2); mouse.sy += (mouse.y - mouse.sy) * Math.min(1, dt * 2.2);
     light(GD.S.clock / CFG.dayLen, dt);
   };
-  // 카메라: 정해 둔 자리에서 정해 둔 곳을 본다. 창이 좁으면 가로 시야(hfov)를 지키도록 세로 시야를 넓힌다.
+  /* 카메라: 정해 둔 자리에서 정해 둔 곳을 본다. 창이 좁으면 가로 시야(hfov)를 지키도록 세로 시야를 넓힌다.
+     보는 곳은 넷이다. main 문간에서 방 전체, wall 사진 벽 가까이, rest 흔들의자 뒤에서 난로, bed 잠들 때 침대 머리와 벽. 바뀔 때는 천천히 옮겨 간다. */
+  const VIEWS = {
+    main: () => HC.cam,
+    wall: () => ({ pos: [.62, 1.5, .25], at: [1.0, 1.38, -1.35], fov: 46, hfov: 60 }),
+    rest: () => ({ pos: [.62, 1.55, .55], at: [-.95, .5, -.85], fov: 46, hfov: 66 }),
+    bed: () => ({ pos: [.3, 1.32, .75], at: [1.0, 1.1, -1.3], fov: 48, hfov: 66 })
+  };
+  RM.view = 'main';
+  const cur = { p: new THREE.Vector3(), a: new THREE.Vector3(), f: 50, set: false };
   const dummy = new THREE.PerspectiveCamera(), _p = new THREE.Vector3(), _t = new THREE.Vector3();
-  RM.camPose = function (toP, toQ) {
-    const c = HC.cam; _p.fromArray(c.pos); _t.fromArray(c.at);
-    dummy.position.copy(_p); dummy.lookAt(_t); dummy.rotateY(-mouse.sx * .045); dummy.rotateX(-mouse.sy * .028);
-    toP.copy(_p); toQ.copy(dummy.quaternion);
-    const asp = (window.innerWidth || 1) / (window.innerHeight || 1), need = 2 * Math.atan(Math.tan(c.hfov / 2 * Math.PI / 180) / asp) * 180 / Math.PI;
-    return Math.max(c.fov, need);
+  const vfov = c => { const asp = (window.innerWidth || 1) / (window.innerHeight || 1); return Math.max(c.fov, 2 * Math.atan(Math.tan(c.hfov / 2 * Math.PI / 180) / asp) * 180 / Math.PI); };
+  RM.setView = function (v, instant) { RM.view = v; if (instant) cur.set = false; };
+  RM.camPose = function (toP, toQ, dt) {
+    const c = VIEWS[RM.view](); _p.fromArray(c.pos); _t.fromArray(c.at);
+    if (!cur.set) { cur.p.copy(_p); cur.a.copy(_t); cur.f = vfov(c); cur.set = true; }
+    const k = 1 - Math.exp(-(dt || 0) * 1.6); cur.p.lerp(_p, k); cur.a.lerp(_t, k); cur.f += (vfov(c) - cur.f) * k;
+    dummy.position.copy(cur.p); dummy.lookAt(cur.a); dummy.rotateY(-mouse.sx * .045); dummy.rotateX(-mouse.sy * .028);
+    toP.copy(cur.p); toQ.copy(dummy.quaternion);
+    return cur.f;
   };
 
   /* ================= 빛: 바깥의 때를 따른다 ================= */
@@ -132,25 +147,28 @@
     L.skyTop.copy(C(sk[0], sk[1], sk[2])); L.skyBot.copy(C(sh[0], sh[1], sh[2])); L.paintSky();
     L.land.color.setRGB(ld[0], ld[1], ld[2]);
     L.stars.opacity = M(a.star, b.star);
-    W3.R.toneMappingExposure = M(a.ex, b.ex);
+    if (RM.dimAt) RM.dim = Math.min(1, (performance.now() - RM.dimAt) / (HC.sleepScene * 800)); const dim = RM.dim;      // 잠들 때: 등불을 끄고 난로가 사그라든다(장면의 8할 동안. 실제 시간으로 센다)
+    W3.R.toneMappingExposure = M(a.ex, b.ex) * (1 - .22 * dim);
     // 창으로 드는 빛이 커튼에 비친다
     L.curtain.emissive.copy(C(sc[0], sc[1], sc[2])).multiplyScalar(si * .045);
     // 난로: 늘 타고 있다. 흔들리는 빛
     const T = RM.t, fl = 1 + .1 * Math.sin(T * 9.1) + .07 * Math.sin(T * 15.7 + 1) + .05 * Math.sin(T * 23.3 + 2);
-    L.fire.intensity = M(a.fire, b.fire) * HC.fireI * fl; L.bounce.intensity = L.fire.intensity * .22; L.fireGlow.material.opacity = .32 + .12 * (fl - 1) * 4;
+    L.fire.intensity = M(a.fire, b.fire) * HC.fireI * fl * (1 - .6 * dim); L.bounce.intensity = L.fire.intensity * .22; L.fireGlow.material.opacity = .32 + .12 * (fl - 1) * 4;
     fire.forEach((p, k) => { const s = 1 + .14 * Math.sin(T * (6 + k * 1.7) + k) + .08 * Math.sin(T * (13 + k) + k * 2); p.scale.set(p.userData.sx * (1 + .06 * Math.sin(T * 7 + k)), p.userData.sy * s, 1); p.position.x = p.userData.x + .006 * Math.sin(T * 5 + k * 3); });
     L.ember.emissiveIntensity = 1.6 + .5 * Math.sin(T * 2.3) + .3 * Math.sin(T * 5.1);
     // 등불: 해 질 녘부터 켠다
     const lp = M(a.lamp, b.lamp);
-    L.lamp.intensity = lp * HC.lampI * (1 + .03 * Math.sin(T * 11)); L.lampFlame.visible = lp > .05; L.lampGlass.emissiveIntensity = lp * 1.4;
+    const lq = lp * (1 - dim); L.lamp.intensity = lq * HC.lampI * (1 + .03 * Math.sin(T * 11)); L.lampFlame.visible = lq > .05; L.lampGlass.emissiveIntensity = lq * 1.4;
+    fire.forEach(p => { p.material.opacity = .95 * (1 - .75 * dim); });
+    // 쉬는 동안 흔들의자가 천천히 흔들린다
+    if (RM.chair) RM.chair.rotation.x = RM.resting ? .045 * Math.sin(T * 1.6) : RM.chair.rotation.x * .9;
   }
 
-  // 바깥 농막의 창: 낮에는 하늘이 비치는 어두운 유리, 해 질 녘부터는 방의 불빛
-  const gDay = new THREE.Color(.13, .16, .2), gNight = new THREE.Color(2.2, 1.35, .5);
+  // 바깥 농막의 창과 문 옆 등: 낮에는 하늘이 비치는 어두운 유리, 해 질 녘부터 방의 불빛(objects3d.js 의 house)
   function glowOut(t) {
-    const m = W3.houseGlow && W3.houseGlow(); if (!m) return;
-    const k = t < .1 ? .8 : t < .16 ? .8 - (t - .1) / .06 * .65 : t < .6 ? .15 : t < .72 ? .15 + (t - .6) / .12 * .85 : 1;
-    m.color.copy(gDay).lerp(gNight, k);
+    const X = W3.houseGlow && W3.houseGlow(); if (!X) return;
+    const k = t < .1 ? .8 : t < .16 ? .8 - (t - .1) / .06 * .7 : t < .6 ? .1 : t < .72 ? .1 + (t - .6) / .12 * .9 : 1;
+    X.glass.emissiveIntensity = k * 1.6; X.lamp.emissiveIntensity = k > .5 ? (k - .5) * 4 : 0;
   }
 
   /* ================= 그림(캔버스) ================= */
@@ -417,6 +435,42 @@
     return ctex(k, false);
   }
 
+  /* ---------- 바깥 농막의 그림(objects3d.js 의 house 가 쓴다). 방과 같은 나무와 회벽 ---------- */
+  let EXT = null;
+  RM.extTex = function () {
+    if (EXT) return EXT;
+    const P2 = 320;
+    // 벽: 아래는 세로 널판(방의 징두리와 같은 빛깔, 바깥이라 조금 바랬다), 위는 회벽
+    const wk = canvas(2.4 * P2, 2.1 * P2), g = wk.getContext('2d'), rnd = U.rng(201), cw = wk.width, ch = wk.height, top = ch - .82 * P2;
+    g.fillStyle = css([.9, .86, .78]); g.fillRect(0, 0, cw, ch);
+    mottle(g, cw, ch, rnd, 140, 20, 110, [[.95, .92, .86], [.8, .75, .66], [.86, .8, .7]], .06, .18); speck(g, cw, ch, rnd, 2200, [[.58, .54, .48], [1, 1, .96]], .05, .18, 1.2);
+    for (let x = -rnd() * 40; x < cw; x += .12 * P2) board(g, x, top, .12 * P2, ch - top, [.5, .36, .24], rnd, true, { vary: .18, knot: .15, gap: .6 });
+    g.fillStyle = css([.42, .29, .19]); g.fillRect(0, top - .045 * P2, cw, .045 * P2); soft(g, 0, top, cw, 4, 8, .45);
+    const dirt = g.createLinearGradient(0, ch - .3 * P2, 0, ch); dirt.addColorStop(0, 'rgba(60,44,30,0)'); dirt.addColorStop(1, 'rgba(60,44,30,.35)'); g.fillStyle = dirt; g.fillRect(0, ch - .3 * P2, cw, .3 * P2);
+    edge(g, 0, 0, cw, ch, 't', .22 * P2, .3);
+    // 문: 세로 널 넷과 Z 자 띠장
+    const dk = canvas(256, 576), d = dk.getContext('2d'), r2 = U.rng(203);
+    for (let x = 0; x < 256; x += 64) board(d, x, 0, 64, 576, [.5, .34, .21], r2, true, { vary: .14, knot: .25, gap: .7 });
+    d.fillStyle = css([.42, .28, .17]); [70, 470].forEach(y => { soft(d, 8, y + 4, 240, 46, 10, .5); d.fillRect(8, y, 240, 46); });
+    d.save(); d.translate(128, 293); d.rotate(-.9); soft(d, -225, -20, 450, 42, 10, .45); d.fillRect(-225, -23, 450, 42); d.restore();
+    // 지붕: 검푸른 기와 줄
+    const rk = canvas(512, 512), q = rk.getContext('2d'), r3 = U.rng(205);
+    q.fillStyle = css([.25, .27, .3]); q.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 32) { const gr = q.createLinearGradient(0, y, 0, y + 32); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(.7, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); q.fillStyle = gr; q.fillRect(0, y, 512, 32); for (let x = (y / 32 % 2) * 21; x < 512; x += 42) { q.fillStyle = 'rgba(0,0,0,.25)'; q.fillRect(x, y, 2, 32); } }
+    speck(q, 512, 512, r3, 3000, [[.4, .42, .46], [.15, .16, .18]], .1, .3, 1.2);
+    // 창: 안에서 비치는 불빛과 양옆의 커튼(바깥에서 본 방)
+    const gk = canvas(256, 224), w2 = gk.getContext('2d');
+    const gl = w2.createRadialGradient(128, 130, 10, 128, 120, 170); gl.addColorStop(0, '#fff1c8'); gl.addColorStop(.5, '#f2b768'); gl.addColorStop(1, '#8a4a22'); w2.fillStyle = gl; w2.fillRect(0, 0, 256, 224);
+    w2.fillStyle = 'rgba(250,236,210,.9)'; for (const s of [0, 1]) { w2.beginPath(); const x0 = s ? 256 : 0, k = s ? -1 : 1; w2.moveTo(x0, 0); w2.lineTo(x0 + k * 62, 0); w2.quadraticCurveTo(x0 + k * 30, 120, x0 + k * 40, 224); w2.lineTo(x0, 224); w2.fill(); }
+    w2.fillStyle = 'rgba(70,40,22,.55)'; w2.fillRect(0, 178, 256, 46);       // 창턱 그늘
+    // 연기
+    const sk = canvas(128, 128), m2 = sk.getContext('2d'), sg = m2.createRadialGradient(64, 64, 0, 64, 64, 64); sg.addColorStop(0, 'rgba(255,255,255,.55)'); sg.addColorStop(.5, 'rgba(255,255,255,.22)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); m2.fillStyle = sg; m2.fillRect(0, 0, 128, 128);
+    EXT = { wall: ctex(wk), door: ctex(dk), roof: ctex(rk), glow: ctex(gk), smoke: ctex(sk), bark: barkTex(), ring: ringTex() };
+    EXT.roof.repeat.set(1.6, 1);
+    return EXT;
+  };
+  RM.rbox = (w, h, d, r, seg) => rbox(w, h, d, r, seg);
+
   /* ================= 모양 ================= */
   // 모서리가 둥근 상자. 각진 상자보다 빛을 받는 가장자리가 생겨 덜 투박하다
   function rbox(w, h, d, r, seg) {
@@ -484,7 +538,7 @@
       twine: sm({ color: C(.74, .62, .44), roughness: 1 }),
       pot: sm({ color: C(.62, .36, .24), roughness: .8 }),
       leaf: sm({ color: C(.32, .44, .26), roughness: .8 }),
-      paper: sm({ color: C(.9, .86, .76), roughness: .9 }),
+      paper: sm({ color: C(.9, .86, .76), roughness: .9 }), paper2: sm({ color: C(.95, .93, .88), roughness: .85 }),
       book1: sm({ color: C(.44, .2, .16), roughness: .8 }), book2: sm({ color: C(.24, .32, .36), roughness: .8 }), book3: sm({ color: C(.6, .52, .34), roughness: .8 }),
       glass: sm({ color: C(.8, .88, .92), roughness: .05, transparent: true, opacity: .1, depthWrite: false }),
       curtain: sm({ map: linenTex([.88, .82, .7], 55), roughness: 1, side: THREE.DoubleSide })
@@ -672,6 +726,7 @@
     L.lampFlame = put(new THREE.PlaneGeometry(.02, .04), basic({ map: flT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 0, .07, 0, lm, { cast: false, recv: false });
     /* ---------- 사진을 걸 자리: 침대 머리 위 뒷벽에 무명실 두 줄과 나무 집게 ---------- */
     const pw = grp(0, 0, Z0 + .012); RM.photoWall = pw;
+    RM.wallHit = new THREE.Mesh(new THREE.PlaneGeometry(PHOTO.x1 - PHOTO.x0 + .1, .62), basic({ visible: false })); RM.wallHit.position.set((PHOTO.x0 + PHOTO.x1) / 2, 1.38, Z0 + .03); root.add(RM.wallHit);
     PHOTO.y.forEach((y, r) => {
       const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, x = PHOTO.x0 + (PHOTO.x1 - PHOTO.x0) * t; pts.push(new THREE.Vector3(x, y - .05 * Math.sin(t * Math.PI), .008)); }
       const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .0025, 5); own.push(tg); put(tg, M.twine, 0, 0, 0, pw, { cast: true });
@@ -706,15 +761,156 @@
   }
   RM.build = build;
 
+  /* ================= 방에서 하는 일 =================
+     누를 수 있는 것은 셋이다. 사진 벽(사진 걸기), 흔들의자와 난로(쉬기), 침대(잠자리). 마우스를 올리면 이름이 뜬다. */
+  const ray = new THREE.Raycaster(), _m = new THREE.Vector2();
+  let hot = null, tipEl = null;
+  function targets() { return [['wall', RM.wallHit], ['rest', RM.chair], ['rest', RM.stove], ['bed', RM.bed]].filter(t => t[1]); }
+  function pick(e) {
+    if (!RM.on || RM.busy() || GD.ui.modalOpen() || e.target !== W3.canvas) return null;
+    _m.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(_m, W3.cam);
+    let best = null; for (const [id, o] of targets()) { const h = ray.intersectObject(o, true)[0]; if (h && (!best || h.distance < best.d)) best = { id, d: h.distance }; }
+    return best && best.id;
+  }
+  function label(id) {
+    if (id === 'wall') return '사진 벽';
+    if (id === 'rest') { if (RM.resting) return '일어나기'; const n = nextPhase(); return n ? '쉬기 · ' + n.name + '까지' : '밤이 깊었어요'; }
+    if (id === 'bed') return GD.sim.canSleep() ? '잠자리에 들기' : '잠자리 · 해 질 녘부터';
+    return '';
+  }
+  function hover(id, e) {
+    hot = id; W3.canvas.style.cursor = id ? 'pointer' : '';
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'rtip'; tipEl.className = 'card'; document.body.appendChild(tipEl); }
+    tipEl.style.display = id ? 'block' : 'none';
+    if (id && e) { tipEl.textContent = label(id); tipEl.style.left = (e.clientX + 14) + 'px'; tipEl.style.top = (e.clientY + 12) + 'px'; }
+  }
+  window.addEventListener('mousemove', e => { if (RM.on) hover(pick(e), e); });
+  window.addEventListener('mousedown', e => { if (e.button !== 0 || !RM.on || e.target !== W3.canvas) return; const id = pick(e); if (!id) { if (RM.resting) stopRest(); return; } hover(null); RM.act(id); });
+  RM.act = function (id) {
+    if (id === 'wall') return RM.wallOpen();
+    if (id === 'rest') return RM.resting ? stopRest() : RM.rest();
+    if (id === 'bed') { if (!GD.sim.canSleep()) { GD.ui.toast('해가 지면 잘 수 있어요', '흔들의자에서 쉬면 시간이 빨리 가요.'); return; } stopRest(); GD.ui.sleep(false); }
+  };
+  RM.busy = () => busy;
+
+  /* ---------- 난로 앞에서 쉬기 ----------
+     다음 때(새벽에서 낮, 낮에서 해 질 녘, 해 질 녘에서 밤)까지 시간이 빨리 흐른다(HC.restSpeed). 건너뛰지 않으므로
+     그 사이에 일어날 일(때가 바뀜, 이웃이 오고 감, 구경꾼)은 평소와 똑같이 일어난다. 이웃을 바라보지 않으므로 바깥에서 앉아 있는 것보다 얻는 것이 없다. */
+  function nextPhase() { const ph = GD.sim.phase(), P = CFG.phases, i = P.indexOf(ph); return i >= 0 && i < P.length - 1 ? P[i + 1] : null; }
+  RM.rest = function () {
+    if (!RM.on || RM.resting) return false;
+    const n = nextPhase(); if (!n) { GD.ui.toast('밤이 깊었어요', '침대에서 하루를 마무리해요.'); return false; }
+    RM.resting = n.id; GD.sim.speed = HC.restSpeed; RM.setView('rest'); GD.emit('rest', true); GD.ui.dirty(); return true;
+  };
+  function stopRest() { if (!RM.resting) return; RM.resting = null; GD.sim.speed = 1; if (RM.view === 'rest') RM.setView('main'); GD.emit('rest', false); GD.ui.dirty(); }
+  RM.stopRest = stopRest;
+  GD.on('phase', ph => { if (RM.resting && ph === RM.resting) stopRest(); });
+
+  /* ---------- 잠자리 ----------
+     어디서든 자는 단추(Z)는 그대로다. 집 안에서 잠들면 덤으로 장면이 하나 있다: 침대 머리와 사진 벽 쪽으로 다가가며 등불이 꺼지고 난로가 사그라든다.
+     다음 날 아침에는 집 안에서 깬다. 창으로 새벽빛이 든다. 숫자(돈, 편안함, 단계)는 어디서 자든 같다. */
+  RM.sleepScene = function (next) {
+    if (!RM.on) return false;
+    stopRest(); GD.sim.paused = true; RM.setView('bed'); RM.dimAt = performance.now(); RM.wakeIn = true;
+    setTimeout(next, HC.sleepScene * 1000); return true;
+  };
+  RM.wake = function () {
+    if (!RM.on || !RM.wakeIn) return false;
+    RM.wakeIn = false; RM.dim = 0; RM.dimAt = 0; RM.setView('bed', true);
+    setTimeout(() => { if (RM.on && RM.view === 'bed') RM.setView('main'); }, 2600);
+    return true;
+  };
+
+  /* ---------- 벽에 사진 걸기 ----------
+     그날 찍은 사진(photo.js 의 PH.today) 가운데 한 장을 골라 침대 머리 위의 실에 건다. 하루에 한 장이다. 같은 날 다시 고르면 그날의 사진을 바꾼다.
+     벽에는 두 줄에 HC.perRow 장씩 걸린다. 다 차면 내릴 사진을 하나 고른다(가장 오래된 것을 먼저 권한다). 저장은 GD.S.house.wall 에 칸마다 작게 한다. */
+  const CAP = () => HC.perRow * 2;
+  const W_ = () => { const s = GD.S; if (!s.house || !Array.isArray(s.house.wall)) s.house = { wall: [] }; return s.house.wall; };
+  const isToday = r => r && r.y === GD.S.year && r.d === GD.S.day;
+  function slotPos(i) {
+    const row = i < HC.perRow ? 0 : 1, k = i % HC.perRow, t = (k + .5) / HC.perRow, y = PHOTO.y[row];
+    return { x: PHOTO.x0 + (PHOTO.x1 - PHOTO.x0) * t, y: y - .05 * Math.sin(t * Math.PI) - .022, rz: ((i * 7919) % 11 - 5) * .012 };
+  }
+  const texCache = {};
+  function photoTex(id) {
+    if (texCache[id]) return texCache[id];
+    const src = GD.photo.img(id); if (!src) return null;
+    const im = new Image(), t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    im.onload = () => { t.needsUpdate = true; }; im.src = src; texCache[id] = t; return t;
+  }
+  let cards = null, cardG = null;
+  function refreshWall() {
+    if (!RM.built) return;
+    if (!cards) { cards = new THREE.Group(); root.add(cards); cardG = { b: rbox(.168, .128, .004, .002, 1), p: new THREE.PlaneGeometry(.15, .1) }; }
+    cards.children.slice().forEach(c => { cards.remove(c); c.traverse(o => { if (o.material && o.material.userData.own) o.material.dispose(); }); });
+    W_().forEach((r, i) => {
+      if (!r) return;
+      const q = slotPos(i), g = grp(q.x, q.y, Z0 + .022, 0, cards); g.rotation.z = q.rz;
+      put(cardG.b, RM.M.paper2, 0, -.064, 0, g, { cast: false });
+      const t = photoTex(r.id), m = sm({ map: t || null, color: t ? 0xffffff : C(.62, .66, .7), roughness: .55 }); m.userData.own = 1;
+      put(cardG.p, m, 0, -.056, .0025, g, { cast: false });
+      g.userData.slot = i;
+    });
+  }
+  RM.refreshWall = refreshWall;
+  function hang(r, slot) {
+    const w = W_(), rec = { id: r.id, sp: r.sp, sc: r.sc, st: r.st, y: GD.S.year, d: GD.S.day };
+    if (slot == null) { slot = w.findIndex(isToday); if (slot < 0) slot = w.length < CAP() ? w.length : -1; }
+    if (slot < 0) return false;
+    w[slot] = rec; GD.state.saveNow(); refreshWall();
+    RM.setView('wall'); clearTimeout(RM._back); RM._back = setTimeout(() => { if (RM.view === 'wall' && !GD.ui.modalOpen()) RM.setView('main'); }, 3800);
+    const sc = r.sc ? GD.ui.h.sceneName(r.sp, r.sc) : '';
+    GD.ui.toast('벽에 사진을 걸었어요', GD.SP[r.sp].name + (sc ? ' · ' + sc : '') + ' · ' + GD.S.year + '해째 ' + GD.S.day + '일째');
+    return true;
+  }
+  RM.hang = hang;
+  function cardHtml(r, attr, extra) {
+    const h = GD.ui.h, src = GD.photo.img(r.id), sc = r.sc ? h.sceneName(r.sp, r.sc) : '';
+    return '<div class="aslot on' + (extra || '') + '" ' + attr + '><i class="ph">' + (src ? '<img src="' + src + '" alt="">' : h.ic('cam')) + '</i><span>' + h.esc(GD.SP[r.sp].name + (sc ? ' · ' + sc : '')) + '</span>' + h.starRow(r.st, true) + '</div>';
+  }
+  function wallHtml(mode, pickId) {
+    const h = GD.ui.h, w = W_(), td = GD.photo.today(), hungToday = w.findIndex(isToday);
+    let o = '<div id="wallbox">';
+    if (mode === 'swap') {
+      const old = w.reduce((b, r, i) => r && (b < 0 || r.y * 100 + r.d < w[b].y * 100 + w[b].d) ? i : b, -1);
+      o += '<p>벽이 다 찼어요. 내릴 사진을 골라요.</p><div class="wallgrid">' + w.map((r, i) => cardHtml(r, 'data-swap="' + i + '" title="' + h.when(r) + '"', i === old ? ' due' : '')).join('') + '</div>';
+      return o + '</div>';
+    }
+    if (td.length) o += '<p>' + (hungToday >= 0 ? '오늘 건 사진을 바꿔요.' : '오늘 찍은 사진 가운데 한 장을 걸어요.') + '</p><div class="wallgrid pick">' + td.map(r => cardHtml(r, 'data-pick="' + r.id + '"', w[hungToday] && w[hungToday].id === r.id ? ' cov' : '')).join('') + '</div>';
+    else o += '<p>오늘 찍은 사진이 없어요. 걷는 화면에서 V로 찍어 와요.</p>';
+    const n = w.filter(Boolean).length;
+    o += '<h3>벽 ' + n + ' / ' + CAP() + '</h3>' + (n ? '<div class="wallgrid small">' + w.map(r => r ? cardHtml(r, 'title="' + h.when(r) + '"') + '' : '').join('') + '</div>' : '<p class="dim">아직 걸린 사진이 없어요.</p>');
+    return o + '</div>';
+  }
+  RM.wallOpen = function () {
+    if (!RM.on) return;
+    stopRest(); RM.setView('wall');
+    let chosen = null;
+    const bind = () => {
+      const box = document.getElementById('wallbox'); if (!box) return;
+      box.onclick = e => {
+        const pk = e.target.closest('[data-pick]'), sw = e.target.closest('[data-swap]');
+        if (pk) {
+          chosen = GD.photo.today().find(r => r.id === pk.dataset.pick); if (!chosen) return;
+          const w = W_(); if (w.findIndex(isToday) < 0 && w.length >= CAP()) { document.getElementById('mb').innerHTML = wallHtml('swap'); bind(); return; }
+          GD.ui.close(); hang(chosen);
+        } else if (sw && chosen) { GD.ui.close(); hang(chosen, +sw.dataset.swap); }
+      };
+    };
+    GD.ui.modal('사진 벽', wallHtml(), [['닫기', () => { setTimeout(() => { if (RM.view === 'wall') RM.setView('main'); }, 300); }]], { wide: true, after: bind });
+  };
+
   /* ================= 글쇠 ================= */
   // R: 문 앞이면 들어가고, 방 안이면 나온다. 방 안에서는 Esc 로도 나온다. ui.js 가 부른다
   RM.key = function (code) {
+    if (RM.on && RM.resting && (code === 'Escape' || code === 'KeyC')) { stopRest(); return true; }
+    if (code === 'KeyC' && RM.on) return RM.rest() || true;
     if (code === 'KeyR') { if (RM.on) return RM.leave(); if (RM.near) return RM.enter(); return false; }
     if (code === 'Escape' && RM.on) return RM.leave();
     return false;
   };
   GD.on('zone', () => { if (RM.on) { show(false); } });
-  GD.on('morning', () => { if (RM.on) RM.exitNow(); });
+  GD.on('morning', () => { if (RM.on && !RM.wakeIn) RM.exitNow(); });
   const told = {};
   function tipOnce(id, msg, sub) { if (told[id]) return; told[id] = 1; GD.emit('toast', { msg, sub }); }
 })();

@@ -32,7 +32,8 @@
   GD.on('actors', () => A.sync());
   GD.on('phase', () => A.sync('arrive'));
   GD.on('morning', () => {
-    if (GD.room.on) GD.room.exitNow();
+    const wake = GD.room.wake();          // 집 안에서 잠들었으면 집 안에서 깬다
+    if (GD.room.on && !wake) GD.room.exitNow();
     refreshWorld('arrive');
     const z = GD.zone(GD.S.zone);
     if (z.hasWalk && GD.S.day + GD.S.year > 2) { WK.toSpawn(); setMode('walk', true); } else if (!z.hasWalk) setMode('tend', true);
@@ -87,7 +88,7 @@
     // 카메라
     const walk = view.mode === 'walk', room = GD.room.on;
     let roomF = 0;
-    if (room) roomF = GD.room.camPose(toP, toQ);
+    if (room) roomF = GD.room.camPose(toP, toQ, dt);
     else if (walk) { fpE.set(WK.pitch, WK.yaw, 0, 'YXZ'); toQ.setFromEuler(fpE); toP.set(WK.pos.x, WK.eyeY, WK.pos.z); } else TD.camPose(toP, toQ);
     const toF = room ? roomF : walk ? WK.fov : 29, cam = W3.cam;      // 쌍안경이나 사진기(렌즈)를 들면 시야가 좁아진다(당겨 보인다). walk.js 가 정한다
     if (view.tw < 1) {
