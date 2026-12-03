@@ -10,6 +10,11 @@ func _py() -> String:
 	return "python3" if OS.execute("python3", ["-c", "pass"], out, true) == 0 else ""
 
 
+## 이 시험이 쓰는 잠금 파일. 진짜 잠금($TMPDIR/gitdeul_godot_window.lock)을 건드리지 않음
+func _lock() -> String:
+	return ProjectSettings.globalize_path(DIR.path_join("window.lock"))
+
+
 func _fake(name: String, body: String) -> String:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var path := ProjectSettings.globalize_path(DIR.path_join(name))
@@ -22,6 +27,7 @@ func _fake(name: String, body: String) -> String:
 
 func _run(py: String, fake: String, extra: Array) -> Dictionary:
 	OS.set_environment("GODOT", fake)
+	OS.set_environment("GD_WINDOW_LOCK", _lock())
 	var out := []
 	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
 	var code := OS.execute(py, ["-B", script, "--visible", "--idle=0"] + extra + ["--", "--path", "x"], out, true)
@@ -48,6 +54,7 @@ func test_종료_표시를_읽음() -> bool:
 	eq(r["code"], 0, "마지막 표시를 따름")
 	_rm()
 	OS.unset_environment("GODOT")
+	OS.unset_environment("GD_WINDOW_LOCK")
 	return true
 
 
@@ -62,6 +69,7 @@ func test_시간_넘김은_124() -> bool:
 	ok(r["text"].contains("시간 넘김"), "알림")
 	_rm()
 	OS.unset_environment("GODOT")
+	OS.unset_environment("GD_WINDOW_LOCK")
 	return true
 
 
@@ -70,6 +78,7 @@ func test_손이_닿는_중이면_미룸() -> bool:
 	if py == "":
 		return true
 	OS.set_environment("GODOT", _fake("never.sh", 'echo 불리면_안됨; echo EXIT_CODE=0'))
+	OS.set_environment("GD_WINDOW_LOCK", _lock())
 	var out := []
 	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
 	# 99999999초 넘게 손을 안 대야 띄운다고 하면 늘 미룸. 1초만 기다림
@@ -82,6 +91,7 @@ func test_손이_닿는_중이면_미룸() -> bool:
 	ok(Time.get_ticks_msec() - t0 < 15000, "오래 기다리지 않음")
 	_rm()
 	OS.unset_environment("GODOT")
+	OS.unset_environment("GD_WINDOW_LOCK")
 	return true
 
 
@@ -104,6 +114,7 @@ func test_창은_한_번에_하나만() -> bool:
 	var log_path := ProjectSettings.globalize_path(DIR.path_join("order.txt"))
 	var fake := _fake("slow.sh", 'echo start >> "%s"; sleep 1; echo end >> "%s"; echo EXIT_CODE=0' % [log_path, log_path])
 	OS.set_environment("GODOT", fake)
+	OS.set_environment("GD_WINDOW_LOCK", _lock())
 	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
 	var cmd := '"%s" -B "%s" --visible --idle=0 -- --path x >/dev/null & "%s" -B "%s" --visible --idle=0 -- --path x >/dev/null & wait' % [py, script, py, script]
 	OS.execute("sh", ["-c", cmd], [], true)
@@ -111,4 +122,72 @@ func test_창은_한_번에_하나만() -> bool:
 	eq(Array(lines), ["start", "end", "start", "end"], "두 호출이 겹치지 않고 차례로 돎")
 	_rm()
 	OS.unset_environment("GODOT")
+	OS.unset_environment("GD_WINDOW_LOCK")
+	return true
+
+
+## 손 안 댈 때를 기다리는 동안 잠금을 쥐지 않음: 기다리는 run_window를 띄워 두고, 그사이 다른 프로세스가 같은 잠금 파일을 바로 얻을 수 있어야 함
+func test_기다리는_동안_잠금을_안_쥠() -> bool:
+	var py := _py()
+	if py == "":
+		return true
+	DirAccess.make_dir_recursive_absolute(DIR)
+	OS.set_environment("GODOT", _fake("never2.sh", "echo EXIT_CODE=0"))
+	OS.set_environment("GD_WINDOW_LOCK", _lock())
+	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
+	var orch := """
+import fcntl, subprocess, sys, time
+w = subprocess.Popen([sys.executable, '-B', sys.argv[1], '--visible', '--idle=99999999', '--wait=5', '--', '--path', 'x'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+time.sleep(1.5)
+f = open(sys.argv[2], 'a+')
+try:
+    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    print('FREE')
+except OSError:
+    print('HELD')
+w.wait()
+print('rc=%d' % w.returncode)
+"""
+	var out := []
+	OS.execute(py, ["-B", "-c", orch, script, _lock()], out, true)
+	var text := "".join(out)
+	ok(text.contains("FREE"), "기다리는 동안 잠금이 비어 있음: " + text)
+	ok(text.contains("rc=75"), "끝내 못 띄우면 75: " + text)
+	_rm()
+	OS.unset_environment("GODOT")
+	OS.unset_environment("GD_WINDOW_LOCK")
+	return true
+
+
+## 다른 프로세스가 진짜 잠금을 쥐고 있어도 이 시험들은 바로 끝남(시험은 따로 둔 잠금 파일만 씀)
+func test_진짜_잠금을_쥐어도_시험은_빠름() -> bool:
+	var py := _py()
+	if py == "":
+		return true
+	DirAccess.make_dir_recursive_absolute(DIR)
+	OS.set_environment("GODOT", _fake("quick.sh", "echo EXIT_CODE=0"))
+	OS.set_environment("GD_WINDOW_LOCK", _lock())
+	var script := ProjectSettings.globalize_path("res://tools/run_window.py")
+	# 진짜 잠금(기본 자리 $TMPDIR/gitdeul_godot_window.lock)을 쥔 프로세스를 흉내 냄. 시험 전용 TMPDIR을 줘서 진짜 파일은 건드리지 않음.
+	# 자식에게는 GD_WINDOW_LOCK(시험이 따로 둔 잠금)도 가므로, 진짜 자리를 읽지 않으면 막히지 않음
+	var tmp := ProjectSettings.globalize_path(DIR)
+	var held := tmp.path_join("gitdeul_godot_window.lock")
+	var orch := """
+import fcntl, os, subprocess, sys, time
+f = open(sys.argv[2], 'a+')
+fcntl.flock(f, fcntl.LOCK_EX)
+t0 = time.time()
+env = dict(os.environ, TMPDIR=os.path.dirname(sys.argv[2]))
+r = subprocess.run([sys.executable, '-B', sys.argv[1], '--visible', '--idle=0', '--', '--path', 'x'], capture_output=True, text=True, env=env, timeout=20)
+print('rc=%d %.1f' % (r.returncode, time.time() - t0))
+"""
+	var out := []
+	OS.execute(py, ["-B", "-c", orch, script, held], out, true)
+	var text := "".join(out).strip_edges()
+	ok(text.begins_with("rc=0"), "다른 잠금이 잡혀 있어도 호출이 끝남: " + text)
+	var secs := float(text.split(" ")[-1]) if text.contains(" ") else 99.0
+	ok(secs < 5.0, "몇 초 안에 끝남: " + text)
+	_rm()
+	OS.unset_environment("GODOT")
+	OS.unset_environment("GD_WINDOW_LOCK")
 	return true
