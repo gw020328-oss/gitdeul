@@ -40,16 +40,26 @@ func _fill(b: VBoxContainer) -> void:
 		if not bool(mo.get("on", true)):
 			continue
 		b.add_child(UiKit.para(str(mo.get("what", "")) + ": " + str(mo.get("line", "")) + (" " + str(mo.url) if str(mo.get("url", "")) != "" else ""), "Small"))
-	# 글꼴
+	# 글꼴: 이름, 라이선스, 저작권 줄(OFL.txt 의 첫머리), 줄였는지. 라이선스 전문은 글꼴마다 접음
 	_head(b, "글꼴")
+	var ofl := {}
+	var lf := str(d.get("font_license_file", ""))
+	if lf != "" and FileAccess.file_exists(lf):
+		var j = JSON.parse_string(FileAccess.get_file_as_string(lf))
+		if j is Dictionary:
+			ofl = j
 	for fo in d.get("fonts", []):
 		var line := str(fo.get("name", "")) + ", " + str(d.get("font_license", "SIL Open Font License 1.1"))
+		if str(fo.get("note", "")) != "":
+			line += ". " + str(fo.note)
+		var fl := UiKit.para(line, "Small")
+		fl.name = "Font_" + str(fo.get("file", "")).get_basename()
+		b.add_child(fl)
 		if str(fo.get("copyright", "")) != "":
-			line += ". " + str(fo.copyright)
-		b.add_child(UiKit.para(line, "Small"))
-	var ofl := str(d.get("font_license_file", ""))
-	if ofl != "" and FileAccess.file_exists(ofl):
-		_fold(b, "ofl", "글꼴 라이선스 전문", FileAccess.get_file_as_string(ofl))
+			b.add_child(UiKit.para(str(fo.copyright), "Small"))
+		var file := str(fo.get("file", ""))
+		if ofl.has(file):
+			_fold(b, "ofl_" + file.get_basename(), str(fo.get("name", "")).get_slice(" (", 0) + " 라이선스 전문", str(ofl[file]))
 	# 고도 엔진
 	_head(b, "엔진")
 	b.add_child(UiKit.para("Godot Engine, MIT License. godotengine.org/license", "Small"))

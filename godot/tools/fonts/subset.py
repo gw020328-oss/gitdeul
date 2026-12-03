@@ -13,6 +13,7 @@
 받는 파일과 fonttools 는 허락을 받은 뒤에 받음(README.md).
 """
 import argparse
+import json
 import os
 import re
 import shutil
@@ -22,7 +23,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 GODOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(GODOT, "assets", "fonts")
-FONTS = ["GowunDodum-Regular.ttf", "GowunBatang-Bold.ttf", "NanumPenScript-Regular.ttf"]
+## 줄이는 글꼴과 원본 그대로 넣는 글꼴.
+## 나눔손글씨 펜은 OFL 에 예약 글꼴 이름(Reserved Font Name: Nanum, NanumPen 등)이 있어서,
+## 줄이면(OFL 의 고친 판) 그 이름을 쓸 수 없음. 그래서 줄이지 않고 원본 그대로 넣음
+FONTS = {"GowunDodum-Regular.ttf": "subset", "GowunBatang-Bold.ttf": "subset", "NanumPenScript-Regular.ttf": "copy"}
+## 글꼴마다의 라이선스 글(받은 폴더의 OFL.txt)을 assets/fonts/ofl.json 하나에 모음(내보낸 앱에서도 읽히게 JSON 으로)
+OFL_JSON = "ofl.json"
 
 
 def ks_x_1001() -> set:
@@ -49,6 +55,13 @@ def used_chars() -> set:
     return {c for c in out if c.isprintable() and not c.isspace()}
 
 
+def find(root: str, name: str):
+    for d, _, files in os.walk(root):
+        if name in files:
+            return os.path.join(d, name)
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", help="받은 글꼴 파일이 있는 폴더")
@@ -70,14 +83,24 @@ def main() -> int:
         print("pyftsubset(fonttools)이 없음. 허락을 받은 뒤 pip install fonttools", file=sys.stderr)
         return 2
     os.makedirs(OUT, exist_ok=True)
-    for f in FONTS:
-        src = os.path.join(a.src, f)
-        if not os.path.exists(src):
-            print("없음:", src, file=sys.stderr)
+    licenses = {}
+    for f, how in FONTS.items():
+        src = find(a.src, f)
+        if src is None:
+            print("없음:", f, file=sys.stderr)
             continue
         dst = os.path.join(OUT, f)
-        subprocess.run([tool, src, f"--text-file={path}", f"--output-file={dst}", "--layout-features=*", "--no-hinting"], check=True)
-        print(f"{f}: {os.path.getsize(src) // 1024}KB -> {os.path.getsize(dst) // 1024}KB")
+        if how == "copy":
+            shutil.copyfile(src, dst)
+        else:
+            subprocess.run([tool, src, f"--text-file={path}", f"--output-file={dst}", "--layout-features=*", "--no-hinting"], check=True)
+        ofl = os.path.join(os.path.dirname(src), "OFL.txt")
+        if os.path.exists(ofl):
+            with open(ofl, encoding="utf-8") as fh:
+                licenses[f] = fh.read()
+        print(f"{f}: {os.path.getsize(src):,}바이트 -> {os.path.getsize(dst):,}바이트 ({'줄임' if how == 'subset' else '원본 그대로'})")
+    with open(os.path.join(OUT, OFL_JSON), "w", encoding="utf-8") as fh:
+        json.dump(licenses, fh, ensure_ascii=False, indent=1)
     return 0
 
 
