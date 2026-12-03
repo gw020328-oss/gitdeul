@@ -16,6 +16,7 @@ func test_렌더러_설정() -> bool:
 	eq(ProjectSettings.get_setting("rendering/renderer/rendering_method"), "mobile", "PC는 Mobile(README의 렌더러)")
 	eq(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile"), "mobile", "폰은 Mobile")
 	eq(ProjectSettings.get_setting("importer_defaults/scene")["import_script/path"], "res://tools/import/glb_import.gd", "glb 가져오기 스크립트")
+	eq(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc"), true, "ETC2/ASTC 압축 켬(없으면 아이폰과 안드로이드 내보내기가 이유 글 없이 거절됨)")
 	return true
 
 

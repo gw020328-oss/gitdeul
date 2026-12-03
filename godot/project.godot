@@ -1,6 +1,7 @@
 ; 깃들 고도 프로젝트 설정. 함께 쓰는 파일이라 통합 차례에서만 고침(godot/README.md).
 ; 고도 편집기에서 프로젝트 설정을 바꾸면 이 파일이 다시 쓰이므로, 바꾼 줄을 커밋 전에 꼭 확인함.
 ; 렌더러: PC와 폰은 Mobile, 웹은 Compatibility(웹은 이것뿐). 까닭은 godot/README.md의 "렌더러".
+; 텍스처의 ETC2/ASTC 압축(import_etc2_astc)은 아이폰과 안드로이드 내보내기에 꼭 있어야 함. 없으면 내보내기가 이유 글 없이 거절됨(docs/내보내기.md).
 ; 입력: 조작 이름마다 웹 판의 키와 마우스를 닮. 손가락은 input/의 몸짓 읽개가 같은 이름으로 넘김(설계 5장).
 
 config_version=5
@@ -211,3 +212,4 @@ renderer/rendering_method.mobile="mobile"
 renderer/rendering_method.web="gl_compatibility"
 scaling_3d/mode=0
 scaling_3d/scale=1.0
+textures/vram_compression/import_etc2_astc=true
