@@ -40,17 +40,21 @@ except ImportError:  # 윈도우에는 없음. 잠금 없이 돎
     fcntl = None
 from pathlib import Path
 
-LOCK_PATH = Path(os.environ.get("TMPDIR", "/tmp")) / "gitdeul_godot_window.lock"
+def lock_path() -> Path:
+    """잠금 파일의 자리. 시험은 GD_WINDOW_LOCK으로 시험마다 따로 둔 파일을 씀(진짜 잠금을 건드리지 않게)"""
+    env = os.environ.get("GD_WINDOW_LOCK")
+    return Path(env) if env else Path(os.environ.get("TMPDIR", "/tmp")) / "gitdeul_godot_window.lock"
 
 
 @contextlib.contextmanager
 def window_lock(what: str = ""):
     """창을 띄우는 일은 한 번에 하나만. 여러 세션이 함께 부르면 차례를 서서 기다림(잠금 파일 $TMPDIR/gitdeul_godot_window.lock의 flock).
-    run()이 늘 이것을 거치므로 shots, bench, snap 모두 한 문을 지남. 잠금은 프로세스가 죽으면 저절로 풀림"""
+    run()이 늘 이것을 거치므로 shots, bench, snap 모두 한 문을 지남. 잠금은 프로세스가 죽으면 저절로 풀림.
+    잠금은 창이 실제로 뜨는 동안만 쥠. 손 안 댈 때를 기다리는 동안에는 쥐지 않음(run() 참고)"""
     if fcntl is None:
         yield
         return
-    f = open(LOCK_PATH, "a+")
+    f = open(lock_path(), "a+")
     waited = False
     try:
         while True:
@@ -189,15 +193,24 @@ def run(godot_args, timeout: float = 60.0, visible: bool = False):
     사용자의 손이 닿는 중이면 기다리고, 끝내 못 띄우면 (75, 설명)"""
     min_idle = float(os.environ.get("GD_IDLE_MIN", "300"))
     max_wait = float(os.environ.get("GD_IDLE_WAIT", "3600"))
-    with window_lock(" ".join(a for a in godot_args if a.startswith("--scene=") or a.startswith("--set="))):
-        if not wait_idle(min_idle, max_wait):
+    what = " ".join(a for a in godot_args if a.startswith("--scene=") or a.startswith("--set="))
+    deadline = time.time() + max_wait
+    while True:
+        # 1) 손을 안 댈 때까지 기다림. 이 동안에는 잠금을 쥐지 않음(다른 세션의 확인 명령이 막히지 않게)
+        if not wait_idle(min_idle, max(0.0, deadline - time.time())):
             return DEFERRED, "미뤘음: %d초를 기다렸으나 사용자가 계속 컴퓨터를 씀(손을 안 댄 지 %d초 넘어야 창을 띄움). 아무것도 띄우지 않았음\n" % (max_wait, min_idle)
-        guard = FrontGuard()
-        guard.start()
-        try:
-            code, out = _run(godot_args, timeout, visible)
-        finally:
-            guard.stop()
+        # 2) 잠금을 얻고(다른 창이 뜨는 중이면 차례를 기다림), 그사이 사용자가 돌아왔는지 다시 봄. 돌아왔으면 잠금을 놓고 1)로
+        with window_lock(what):
+            idle = idle_seconds()
+            if min_idle > 0 and idle is not None and idle < min_idle:
+                continue
+            guard = FrontGuard()
+            guard.start()
+            try:
+                code, out = _run(godot_args, timeout, visible)
+            finally:
+                guard.stop()
+            break
     return code, out + "FRONT_RESTORED=%d\n" % guard.restores + ("FRONT_LOG=%s\n" % " | ".join(guard.log) if os.environ.get("GD_FRONT_DEBUG") else "")
 
 
