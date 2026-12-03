@@ -53,6 +53,8 @@ static func zone_color(zone_id: String) -> Color:
 
 
 ## 글꼴 셋: "body", "title", "note"
+## 파일(assets/fonts/)이 있으면 그것. 남긴 글자(tools/fonts/chars.txt) 밖의 글자(이름 짓기 칸에 친 것 등)는
+## 대체 글꼴로 넘어감: 제목과 손글씨는 본문 글꼴로, 본문은 시스템 글꼴로
 static func font(which: String) -> Font:
 	if _fonts.has(which):
 		return _fonts[which]
@@ -61,13 +63,28 @@ static func font(which: String) -> Font:
 	if ResourceLoader.exists(path):
 		f = load(path)
 	if f == null:
-		var sf := SystemFont.new()
-		sf.font_names = PackedStringArray({"body": SYS_BODY, "title": SYS_TITLE, "note": SYS_NOTE}[which])
-		sf.font_weight = 700 if which == "title" else 400
-		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-		f = sf
+		f = _system(which)
+	else:
+		var fb: Array[Font] = []
+		if which != "body":
+			fb.append(font("body"))
+		fb.append(_system("body"))
+		f.fallbacks = fb
 	_fonts[which] = f
 	return f
+
+
+## 글꼴 파일이 쓰이는가(시험이 봄)
+static func is_file_font(which: String) -> bool:
+	return font(which) is FontFile
+
+
+static func _system(which: String) -> SystemFont:
+	var sf := SystemFont.new()
+	sf.font_names = PackedStringArray({"body": SYS_BODY, "title": SYS_TITLE, "note": SYS_NOTE}[which])
+	sf.font_weight = 700 if which == "title" else 400
+	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	return sf
 
 
 ## 종이 판(웹 판 .card): 종이빛 바탕, 줄 빛 테두리, 둥근 모서리, 옅은 그림자
