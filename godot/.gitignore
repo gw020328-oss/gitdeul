@@ -1,0 +1,14 @@
+# 고도의 가져오기 캐시. 작업 사본마다 --import로 다시 만듦
+.godot/
+
+# 내보낸 것
+build/
+*.apk
+*.aab
+*.idsig
+*.pck
+*.zip
+
+# 개발 중에 남는 것
+*.tmp
+*.translation

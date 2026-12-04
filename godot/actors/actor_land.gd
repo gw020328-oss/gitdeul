@@ -1,0 +1,50 @@
+class_name ActorLand
+extends RefCounted
+## 이웃이 땅을 묻는 곳. 웹 판 actors.js 의 isWater, isLand 와 W3.sample, tileAt, inZone.
+## 자리는 미터. world 는 WorldRoot(world/world.gd) 또는 height_at, in_zone, tile_at, zone_radius 를 가진 것(시험의 대역).
+## 길 위인가(on_path)와 나무 위 자리(perches)는 있으면 씀.
+
+var world: Object
+## 물낯의 높이(m). 규칙(Content)의 값(웹 판 GD.vis.WL, 땅 단위)에 2.7 을 곱함
+var water_y := Game.content.vis_wl() * ActorCfg.U
+
+
+func _init(w: Object = null) -> void:
+	world = w
+
+
+func sample(x: float, z: float) -> float:
+	return world.height_at(x, z)
+
+
+func in_zone(x: float, z: float) -> bool:
+	return world.in_zone(x, z)
+
+
+func tile_at(x: float, z: float) -> String:
+	return world.tile_at(x, z)
+
+
+## 판의 반지름(m). 날아가는 이웃이 이만큼 + 9 땅 단위 넘게 나가면 사라짐
+func zone_r() -> float:
+	return world.zone_radius()
+
+
+## 물인가: 판 안이고 땅이 물낯보다 depth(m) 넘게 낮음
+func is_water(x: float, z: float, depth: float = 0.035 * ActorCfg.U) -> bool:
+	return in_zone(x, z) and sample(x, z) < water_y - depth
+
+
+## 마른땅인가: 판 안이고 물낯 아래 wade(m) 안쪽이며 집, 비닐하우스, 정자 칸이 아님
+func is_land(x: float, z: float, wade: float = 0.02 * ActorCfg.U) -> bool:
+	if not in_zone(x, z) or sample(x, z) < water_y - wade:
+		return false
+	var t := tile_at(x, z)
+	return t != "house" and t != "greenhouse" and t != "pavilion"
+
+
+## 나무 위에 앉는 자리들(칸 열쇠). 없으면 빈 배열. Vector3(x, 가지 높이, z)
+func perches(cell: String) -> Array:
+	if world != null and world.get("scatter") != null and world.scatter.get("perches") != null:
+		return world.scatter.perches.get(cell, [])
+	return []

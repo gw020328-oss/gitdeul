@@ -1,0 +1,343 @@
+class_name WorldRoot
+extends Node3D
+## 땅, 물, 하늘, 빛, 흩뿌리기를 하나로 쥐는 뿌리 (world.tscn 의 World). 웹 판 world3d.js 의 W3 몫.
+##
+## 밖에서 쓰는 것 (자리는 모두 미터, 높이는 땅의 높이)
+##   build(zone_id)                구역의 땅을 처음부터 지음. 칸은 Game.state 에서(없으면 대역의 처음 땅)
+##   update_cells(keys)            칸이 바뀌었을 때. 닿은 꼭짓점과 그 칸과 이웃 칸의 흩뿌림만 다시 함. 걸린 ms 를 돌려줌
+##   set_time(t)                   하루 가운데의 자리(0~1, 웹 판 clock / dayLen)
+##   set_mode("tend" | "walk")     Bus.mode 를 받아 저절로 부름
+##   height_at(x, z), snow_at(x, z), tile_at(x, z), in_zone(x, z), walkable(x, z), on_path(x, z), field_pace(x, z), hide_at(x, z)
+##   solids_near(x, z)             걸어서 못 지나가는 것 Vector3(x, z, 반지름)
+##   zone_radius(), field_radius(), board_extent()
+## 알림: 다 지으면 Bus.built(zone_id). Bus.land 를 받아 칸을 다시 그림.
+
+
+## 품질 단계마다 칸 반지름을 몇 조각으로 나누나(땅 그물의 촘촘함)
+const SUB := {"phone_low": 3, "phone_mid": 4, "pc_low": 4, "pc_mid": 5, "pc_high": 6}
+
+@export var zone_id := "field"
+## 참이면 Game.state 의 clock 을 따라 하루의 빛을 바꿈. 찍기 도구는 끄고 set_time 을 직접 부름
+@export var follow_clock := true
+
+var terrain: Terrain
+var scatter: Scatter
+var far: FarLand
+var env: Environment
+var world_env: WorldEnvironment
+var sun: DirectionalLight3D
+var sky_mat: ShaderMaterial
+var tier := "pc_mid"
+var q: Dictionary = {}
+var mode := "tend"
+var time_of_day := 0.36
+var keys_now: Dictionary = {}
+var built_ms := 0.0
+
+
+func _ready() -> void:
+	tier = Game.quality_tier()
+	q = Quality.values(tier)
+	_setup_env()
+	build(zone_id)
+	if not Bus.mode.is_connected(set_mode):
+		Bus.mode.connect(set_mode)
+	if not Bus.land.is_connected(_on_land):
+		Bus.land.connect(_on_land)
+	if not Bus.settings_changed.is_connected(_on_settings):
+		Bus.settings_changed.connect(_on_settings)
+	set_mode(Game.mode)
+	set_time(time_of_day)
+
+
+func _process(_dt: float) -> void:
+	if follow_clock and Game.state.has("clock"):
+		var t := fmod(float(Game.state["clock"]) / Cfg.num("dayLen"), 1.0)
+		if absf(t - time_of_day) > 0.0005:
+			set_time(t)
+
+
+# ---------------------------------------------------------------- 하늘과 빛
+
+func _setup_env() -> void:
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = preload("res://world/sky.gdshader")
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	# 그늘의 보랏빛은 바닥 빛으로 냄. 바닥 빛은 sky.gdshader 의 빛 셈용 하늘(위 밝고 아래 어두운 보랏빛)에서 받아, 그늘에서도 덩이의 꼴이 읽힘. 하늘 비침은 쓰지 않음(무광이라 필요 없고, 밤에 낮 하늘이 비치는 일도 없음)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# 해가 낮아 땅에 닿는 빛이 적으므로 해를 세게 하고 필믹으로 밝은 곳을 눌러 담음. 필믹이 빼는 빛깔은 채도로 조금 돌려줌
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 2.6
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.18
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_sky_affect = 0.0
+	world_env = WorldEnvironment.new()
+	world_env.name = "Env"
+	world_env.environment = env
+	add_child(world_env)
+	sun = DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.light_specular = 0.0
+	sun.shadow_enabled = bool(q.get("shadows", true))
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if int(q.get("shadow_splits", 2)) >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_blur = 1.5
+	sun.shadow_bias = 0.08
+	sun.shadow_normal_bias = 2.2
+	sun.directional_shadow_blend_splits = true
+	add_child(sun)
+
+
+## 하루의 빛을 t(0~1)에 맞춤
+func set_time(t: float) -> void:
+	time_of_day = t
+	var k := LightKeys.at(t)
+	keys_now = k
+	var sd: Vector3 = k["sun_dir"]
+	sun.transform = Transform3D(Basis.looking_at(-sd, Vector3.UP if absf(sd.y) < 0.99 else Vector3.FORWARD), Vector3.ZERO)
+	sun.light_color = k["sun"]
+	sun.light_energy = k["sun_energy"]
+	var amb: Color = k["amb"]
+	env.ambient_light_color = amb
+	sky_mat.set_shader_parameter("amb_top", amb.lerp(k["top"], 0.2) * 1.12)
+	sky_mat.set_shader_parameter("amb_side", amb * 0.88)
+	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("b08a5c"), 0.3) * 0.5)
+	env.ambient_light_energy = k["ae"]
+	env.tonemap_exposure = k["ex"]
+	var fog: Color = k["fog"]
+	env.fog_light_color = fog
+	env.fog_sun_scatter = 0.18 * k["glow"]
+	sky_mat.set_shader_parameter("top_color", k["top"])
+	sky_mat.set_shader_parameter("horizon_color", k["hor"])
+	sky_mat.set_shader_parameter("ground_color", fog)
+	sky_mat.set_shader_parameter("sun_dir", sd)
+	sky_mat.set_shader_parameter("sun_glow", (k["sun"] as Color).lerp(Color(1, 0.8, 0.6), 0.3))
+	sky_mat.set_shader_parameter("glow_amt", k["glow"])
+	sky_mat.set_shader_parameter("disk_amt", 1.0 if sd.y > -0.02 and float(k["stars"]) < 0.5 else 0.0)
+	sky_mat.set_shader_parameter("cloud_lit", k["cl"])
+	sky_mat.set_shader_parameter("cloud_shade", k["cs"])
+	sky_mat.set_shader_parameter("stars", k["stars"])
+	if terrain:
+		terrain.material.set_shader_parameter("fade_color", fog)
+		if terrain.rim_line:
+			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 옅게
+			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.9, 0.3 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
+		for m: ShaderMaterial in [terrain.water_material, terrain.ice_material]:
+			m.set_shader_parameter("sky_color", (k["hor"] as Color).lerp(k["top"], 0.4))
+
+
+# ---------------------------------------------------------------- 짓기
+
+## 구역과 칸의 내용(G1). Game 이 만든 것을 씀. 없으면(땅만 띄운 시험) 새로 만듦
+func content() -> Content:
+	if Game.content == null:
+		if _own_content == null:
+			_own_content = Content.new()
+		return _own_content
+	return Game.content
+
+
+var _own_content: Content = null
+
+
+func _tiles_from_state() -> Array:
+	var z: Dictionary = Game.state.get("z", {}).get(zone_id, {}) if Game.state.has("z") else {}
+	var tiles: Dictionary = z.get("tiles", {})
+	if tiles.is_empty():
+		tiles = TileLooks.start_tiles(content(), zone_id)
+	var items: Dictionary = z.get("items", {})
+	return [tiles, items]
+
+
+func build(zid: String) -> void:
+	var t0 := Time.get_ticks_usec()
+	zone_id = zid
+	for nm in ["Terrain", "Scatter", "Far"]:
+		var old := get_node_or_null(nm)
+		if old:
+			old.free()
+	terrain = Terrain.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	var ti := _tiles_from_state()
+	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)))
+	scatter = Scatter.new()
+	scatter.name = "Scatter"
+	add_child(scatter)
+	scatter.setup(terrain, q)
+	scatter.build_all()
+	far = FarLand.new()
+	far.name = "Far"
+	add_child(far)
+	far.build(terrain)
+	built_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	set_mode(mode)
+	set_time(time_of_day)
+	Bus.built.emit(zid)
+
+
+## 칸이 바뀌었을 때. changed 가 비면 Game.state 에서 keys 의 칸을 읽음
+func update_cells(keys: PackedStringArray, changed: Dictionary = {}) -> float:
+	var t0 := Time.get_ticks_usec()
+	var ch := changed
+	if ch.is_empty():
+		var ti := _tiles_from_state()
+		terrain.items = ti[1]
+		for k in keys:
+			ch[k] = ti[0].get(k, terrain.tiles.get(k, "grass"))
+	terrain.update_cells(ch)
+	scatter.update_board(keys)
+	return (Time.get_ticks_usec() - t0) / 1000.0
+
+
+func _on_land(zid: String, keys: PackedStringArray, all: bool) -> void:
+	if zid != zone_id:
+		return
+	if all:
+		build(zid)
+	else:
+		update_cells(keys)
+
+
+func _on_settings(key: String, _v: Variant) -> void:
+	if key == "graphics/quality":
+		apply_quality(Game.quality_tier())
+
+
+## 품질 단계를 바꿈: 그림자, 흩뿌림, 땅 그물의 촘촘함이 달라지므로 다시 지음
+func apply_quality(t: String) -> void:
+	tier = t
+	q = Quality.values(t)
+	sun.shadow_enabled = bool(q.get("shadows", true))
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if int(q.get("shadow_splits", 2)) >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	build(zone_id)
+
+
+## 가꾸는 화면: 판이 주인공. 둘레는 바탕빛으로 사라지고 먼 것은 그리지 않음. 걷는 화면: 다 보임
+func set_mode(m: String) -> void:
+	mode = m
+	if terrain == null:
+		return
+	var walk := m == "walk"
+	terrain.material.set_shader_parameter("fade_on", 0.0 if walk else 1.0)
+	terrain.material.set_shader_parameter("fade_r0", terrain.fade0 * Terrain.U)
+	terrain.material.set_shader_parameter("fade_r1", terrain.fade1 * Terrain.U)
+	for mi in terrain.ring_chunks:
+		mi.visible = walk or terrain.ring_near.has(mi)
+	if terrain.ring_water:
+		terrain.ring_water.visible = walk
+	if terrain.rim_line:
+		terrain.rim_line.visible = not walk
+	scatter.ring_root.visible = walk
+	scatter.far_root.visible = walk
+	far.visible = walk
+	# 걷는 화면은 공기 원근(먼 산이 겹마다 옅어짐). 가꾸는 화면은 바탕이 안개 빛 하나
+	env.fog_density = 0.0033 if walk else 0.0012
+	env.fog_sky_affect = 0.0 if walk else 1.0
+	sun.directional_shadow_max_distance = 40.0 if walk else 95.0
+	sun.directional_shadow_split_1 = 0.25 if walk else 0.5
+
+
+# ---------------------------------------------------------------- 묻기 (미터)
+
+func height_at(x: float, z: float) -> float:
+	return terrain.height_at(x, z)
+
+
+func snow_at(x: float, z: float) -> float:
+	return terrain.snow_at_u(x / Terrain.U, z / Terrain.U)
+
+
+## 그 자리의 칸 id. 판 밖이면 ""
+func tile_at(x: float, z: float) -> String:
+	return terrain.tiles.get(WorldHex.at_k(x / Terrain.U, z / Terrain.U), "")
+
+
+func cell_key_at(x: float, z: float) -> String:
+	return WorldHex.at_k(x / Terrain.U, z / Terrain.U)
+
+
+func in_zone(x: float, z: float) -> bool:
+	return terrain.in_zone_u(x / Terrain.U, z / Terrain.U)
+
+
+## 걸을 수 있는 곳: 둘레의 들까지 (웹 판 W3.walkable)
+func walkable(x: float, z: float) -> bool:
+	var r := terrain.field_r * Terrain.U
+	return x * x + z * z < r * r
+
+
+## 길 위인가: 판의 길 칸, 둘레의 둑길 (웹 판 W3.onPath)
+func on_path(x: float, z: float) -> bool:
+	if tile_at(x, z) == "path":
+		return true
+	if in_zone(x, z):
+		return false
+	terrain.field_at(x / Terrain.U, z / Terrain.U)
+	return terrain.fo_path > 0.5
+
+
+## 둘레의 들에서 걷는 빠르기 배율. 들의 끝에 가까울수록 느려지다가 멈춤 (웹 판 W3.fieldPace)
+func field_pace(x: float, z: float) -> float:
+	if in_zone(x, z):
+		return 1.0
+	var r := Vector2(x, z).length() / Terrain.U
+	return 1.0 - 0.8 * WorldNoise.sstep(terrain.field_r - 1.4, terrain.field_r, r)
+
+
+## 둘레의 들의 그 자리가 무엇인가: paddy, flood, bund, ditch, road, plain
+func field_kind_at(x: float, z: float) -> String:
+	terrain.field_at(x / Terrain.U, z / Terrain.U)
+	return terrain.fo_kind
+
+
+## 탐조대 안인가: "pavilion", "hide", "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
+func hide_at(x: float, z: float) -> String:
+	var r := 0.3 * Terrain.U
+	if tile_at(x, z) == "pavilion":
+		var c := WorldHex.center_k(cell_key_at(x, z)) * Terrain.U
+		if Vector2(x, z).distance_to(c) < r:
+			return "pavilion"
+	for h in terrain.hides:
+		if Vector2(x, z).distance_to(h * Terrain.U) < r * 0.85:
+			return "hide"
+	return ""
+
+
+## 탐조대 자리(미터)
+func hide_spots() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for h in terrain.hides:
+		out.append(h * Terrain.U)
+	return out
+
+
+func solids_near(x: float, z: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var k := cell_key_at(x, z)
+	for kk in [k] + Array(WorldHex.neighbors(k)):
+		out.append_array(scatter.board_solids.get(kk, []))
+	for s in scatter.ring_solids:
+		if absf(s.x - x) < 6.0 and absf(s.y - z) < 6.0:
+			out.append(s)
+	return out
+
+
+func zone_radius() -> float:
+	return terrain.zone_r * Terrain.U
+
+
+func field_radius() -> float:
+	return terrain.field_r * Terrain.U
+
+
+func board_extent() -> float:
+	return WorldHex.extent(terrain.rings) * Terrain.U + 0.6 * Terrain.U

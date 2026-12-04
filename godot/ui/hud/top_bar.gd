@@ -1,0 +1,198 @@
+class_name UiTopBar
+extends Control
+## 위 띠(웹 판 #topbar): 왼쪽 위 화면 바꾸기 단추, 구역과 날, 하루의 때, 돈. 오른쪽에 잠자리와 창 단추.
+## 폰: 구역 이름은 빼고 기호만, 날은 손글씨, 단추는 기호만(잠자리만 글을 붙임).
+
+var ui: GameUi
+var m: Dictionary
+var mode_btn: Button
+var info: PanelContainer
+var zmark: TextureRect
+var ttl: Label
+var day: Label
+var clock: UiClock
+var phase: Label
+var sun: TextureRect
+var money: Label
+var coin_box: Control
+var right: HBoxContainer
+var sleep_btn: Button
+var screen_btns := {}
+
+
+func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
+	ui = u
+	m = metrics
+	name = "TopBar"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_TOP_WIDE)
+	offset_left = mg.position.x
+	offset_right = -mg.size.x
+	offset_top = mg.position.y
+	offset_bottom = mg.position.y + float(m.top_h)
+	var phone := ui.is_phone()
+	var h := float(m.btn)
+
+	var row := UiKit.hbox(m.gap)
+	row.name = "Row"
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(row)
+
+	# 화면 바꾸기(설계 5장: 왼쪽 위 단추). 걷는 화면에서는 "가꾸기"
+	var walk := Game.mode == Game.MODE_WALK
+	mode_btn = UiKit.button("가꾸기" if walk else "걷기", "hex" if walk else "walk", m)
+	mode_btn.name = "ModeButton"
+	mode_btn.tooltip_text = "땅 가꾸러 가기 (M)" if walk else "걸으러 가기 (M)"
+	mode_btn.custom_minimum_size = Vector2(h * (2.0 if phone else 2.6), h)
+	if not phone and not UiLayout.touch():
+		mode_btn.text += "  M"
+	mode_btn.pressed.connect(_toggle_mode)
+	mode_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(mode_btn)
+
+	# 구역, 날, 때, 돈을 담은 종이 한 장
+	info = PanelContainer.new()
+	info.name = "Info"
+	info.theme_type_variation = "Card"
+	info.mouse_filter = Control.MOUSE_FILTER_STOP
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.custom_minimum_size.y = h
+	row.add_child(info)
+	var ir := UiKit.hbox(float(m.gap) * 1.6)
+	info.add_child(ir)
+	var zb := UiKit.hbox(float(m.gap) * 0.6)
+	ir.add_child(zb)
+	zmark = UiKit.icon(UiKit.ZONE_ICON.get(ui.zone_id(), "hex"), float(m.icon), NotebookTheme.zone_color(ui.zone_id()))
+	zmark.name = "ZoneMark"
+	zb.add_child(zmark)
+	ttl = UiKit.label("", "Title")
+	ttl.name = "ZoneName"
+	ttl.visible = not phone
+	zb.add_child(ttl)
+	day = UiKit.label("", "Note")
+	day.name = "Day"
+	day.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	zb.add_child(day)
+
+	var tb := UiKit.hbox(float(m.gap) * 0.6)
+	ir.add_child(tb)
+	sun = UiKit.icon("sun", float(m.icon) * 0.85, NotebookTheme.C.ink_2)
+	tb.add_child(sun)
+	clock = UiClock.new()
+	clock.name = "Clock"
+	clock.custom_minimum_size = Vector2(float(m.btn) * (2.2 if phone else 3.4), float(m.small) * 0.6)
+	clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tb.add_child(clock)
+	phase = UiKit.label("", "Note")
+	phase.name = "Phase"
+	phase.custom_minimum_size.x = float(m.note) * 2.6
+	tb.add_child(phase)
+
+	coin_box = UiKit.hbox(float(m.gap) * 0.5)
+	coin_box.name = "Money"
+	coin_box.mouse_filter = Control.MOUSE_FILTER_PASS
+	ir.add_child(coin_box)
+	coin_box.add_child(UiKit.icon("coin", float(m.icon), NotebookTheme.C.coin))
+	money = UiKit.label("", "Big")
+	money.name = "MoneyValue"
+	money.mouse_filter = Control.MOUSE_FILTER_PASS
+	coin_box.add_child(money)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+
+	right = UiKit.hbox(m.gap)
+	right.name = "Right"
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(right)
+	sleep_btn = UiKit.button("잠자리" if phone else "잠자리에 들기", "moon", m)
+	sleep_btn.name = "SleepButton"
+	sleep_btn.tooltip_text = "오늘의 결산을 보고 잠들어요 (Z)"
+	sleep_btn.pressed.connect(func(): ui.open_settlement(false))
+	right.add_child(sleep_btn)
+	# 도감, 설정 같은 창(G11)은 이름이 올라왔을 때만 단추를 보임. 지도는 첫 판에서 뺌(출시 계획 2장)
+	for sid in [["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
+		if not ui.screens.has(sid[0]):
+			continue
+		var b := UiKit.button("", sid[1], m, "")
+		b.name = "Screen_" + sid[0]
+		b.tooltip_text = sid[2]
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var id: String = sid[0]
+		b.pressed.connect(func(): ui.open_screen(id))
+		right.add_child(b)
+		screen_btns[id] = b
+
+
+func _toggle_mode() -> void:
+	var w = ui.walk_node()
+	if w != null and w.get("switch") != null:
+		w.switch.toggle()
+	else:
+		Game.set_mode(Game.MODE_TEND if Game.mode == Game.MODE_WALK else Game.MODE_WALK)
+
+
+func refresh() -> void:
+	var s: Dictionary = Game.state
+	var zid := ui.zone_id()
+	var z: Dictionary = Game.content.zone(zid)
+	var Z: Dictionary = s.z[zid]
+	var ph: Dictionary = Game.sim.phase()
+	var keeper := ""
+	if Game.is_zone_done(zid):
+		keeper = " · " + str(z.get("keeper", "")) + (" " + str(s.keeper) if Num.truthy(s.get("keeper")) else "")
+	ttl.text = str(z.name) + keeper
+	day.text = Num.js_str(s.day) + "일째"
+	day.tooltip_text = Num.js_str(s.year) + "해째 " + str(z.season) + " · " + Num.js_str(s.day) + "일째 / " + Num.js_str(Game.cfg.yearDays)
+	phase.text = str(ph.name)
+	sun.texture = UiKit.tex("moon" if ph.id in ["dusk", "night"] else "sun")
+	money.text = Num.js_str(s.money)
+	var L = s.today.get("income") if s.get("today") != null else null
+	var tip := "돈"
+	if L != null and L is Dictionary:
+		tip += "\n오늘 아침 +" + Num.js_str(L.get("sum", 0)) + "\n기본 " + Num.js_str(L.get("base", 0))
+		if Num.truthy(L.get("big")):
+			tip += " · 돈 되는 칸 " + Num.js_str(L.big)
+		if Num.truthy(L.get("stay")):
+			tip += " · 보전 " + Num.js_str(L.stay)
+		if Num.truthy(L.get("crop")):
+			tip += " · 수확 " + Num.js_str(L.crop)
+	coin_box.tooltip_text = tip
+	money.tooltip_text = tip
+	var can: bool = Game.sim.can_sleep()
+	sleep_btn.visible = can
+	clock.sleep = can
+
+
+## 장면마다: 시계 막대의 바늘
+func tick() -> void:
+	if clock != null and Game.sim != null and Game.state.get("clock") != null:
+		clock.at = float(Game.state.clock) / float(Game.cfg.dayLen)
+		clock.queue_redraw()
+
+
+## 하루의 때 막대(웹 판 #clk): 새벽, 낮, 해 질 녘, 밤의 띠와 지금 바늘
+class UiClock:
+	extends Control
+	var at := 0.0
+	var sleep := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var C := NotebookTheme.C
+		var w := size.x
+		var h := size.y
+		var a := 0.0
+		var cols := {"dawn": C.t_dawn, "day": C.t_day, "dusk": C.t_dusk, "night": C.t_night}
+		for p in Game.cfg.phases:
+			var b := float(p.until)
+			draw_rect(Rect2(w * a, 0, w * (b - a), h), cols.get(p.id, C.line))
+			a = b
+		draw_rect(Rect2(0, 0, w, h), C.line, false, 1.0)
+		var x := w * clampf(at, 0.0, 1.0)
+		var nw := maxf(3.0, h * 0.4)
+		draw_rect(Rect2(x - nw * 0.5, -h * 0.45, nw, h * 1.9), C.accent if sleep else C.ink)

@@ -1,0 +1,216 @@
+class_name UiNewsBox
+extends VBoxContainer
+## 오늘의 소식(웹 판 #news)과 손님(#guest). 왼쪽, 위 띠 아래.
+## PC: 펼친 종이 한 장(머리를 누르면 접힘). 폰: 접힌 단추(새 기호와 온 이웃 수)만, 누르면 펼침.
+## 손님이 기다리면 손님 종이는 접지 않음(정할 일이라서).
+
+var ui: GameUi
+var m: Dictionary
+var head_btn: Button
+var card: PanelContainer
+var who: Label
+var line_box: HBoxContainer
+var line: Label
+var pager: HBoxContainer
+var page_lbl: Label
+var guest: PanelContainer
+
+
+func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
+	ui = u
+	m = metrics
+	name = "News"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", int(m.gap))
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	position = Vector2(mg.position.x, mg.position.y + float(m.top_h) + float(m.gap) * 1.5)
+	var phone := ui.is_phone()
+
+	head_btn = UiKit.button("오늘의 소식", "bird", m)
+	head_btn.name = "NewsButton"
+	head_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head_btn.pressed.connect(_toggle)
+	head_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(head_btn)
+
+	card = PanelContainer.new()
+	card.name = "NewsCard"
+	card.theme_type_variation = "Card"
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.custom_minimum_size.x = float(m.news_w)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(card)
+	var v := UiKit.vbox(float(m.gap) * 0.6)
+	card.add_child(v)
+	who = UiKit.para("", "")
+	who.name = "Who"
+	v.add_child(who)
+	line_box = UiKit.hbox(float(m.gap) * 0.6)
+	v.add_child(line_box)
+	line = UiKit.para("", "Small")
+	line.name = "Line"
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line_box.add_child(line)
+	pager = UiKit.hbox(2)
+	line_box.add_child(pager)
+	var prev := UiKit.button("", "prev", m, "Flat")
+	prev.custom_minimum_size = Vector2(float(m.btn) * 0.8, float(m.btn))
+	prev.pressed.connect(func(): _page(-1))
+	pager.add_child(prev)
+	page_lbl = UiKit.label("", "Small")
+	page_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pager.add_child(page_lbl)
+	var nxt := UiKit.button("", "next", m, "Flat")
+	nxt.custom_minimum_size = Vector2(float(m.btn) * 0.8, float(m.btn))
+	nxt.pressed.connect(func(): _page(1))
+	pager.add_child(nxt)
+
+	guest = PanelContainer.new()
+	guest.name = "Guest"
+	guest.theme_type_variation = "Card"
+	guest.mouse_filter = Control.MOUSE_FILTER_STOP
+	guest.custom_minimum_size.x = float(m.news_w)
+	guest.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(guest)
+	if phone:
+		head_btn.text = ""
+
+
+func _open() -> bool:
+	return bool(ui.state.news_open) if ui.is_phone() else bool(ui.state.news_pc_open)
+
+
+func _toggle() -> void:
+	if ui.is_phone():
+		# 폰은 좁아 서랍을 하나만 펼침(AI를 접음)
+		ui.state.news_open = not ui.state.news_open
+		if ui.state.news_open:
+			ui.state.ai_open = false
+	else:
+		ui.state.news_pc_open = not ui.state.news_pc_open
+	ui.refresh()
+
+
+func _page(d: int) -> void:
+	var N: int = maxi(1, (Game.state.today.get("news", []) as Array).size())
+	ui.state.news_idx = (int(ui.state.news_idx) + d + N) % N
+	refresh()
+
+
+func refresh() -> void:
+	var s: Dictionary = Game.state
+	var T: Dictionary = s.today
+	var zid := ui.zone_id()
+	var came: Array = T.get("came", {}).get(zid, [])
+	var news: Array = T.get("news", [])
+	var N := news.size()
+	if int(ui.state.news_idx) >= N:
+		ui.state.news_idx = 0
+	var open := _open()
+	if ui.is_phone():
+		head_btn.text = Num.js_str(came.size()) if came.size() > 0 else ""
+		head_btn.tooltip_text = "오늘의 소식"
+	else:
+		head_btn.text = "오늘의 소식"
+	card.visible = open
+	who.text = (Text.josa(ui.name_list(came, 3), "이/가") + " 왔어요") if came.size() > 0 else "아무도 오지 않았어요"
+	who.tooltip_text = ", ".join(PackedStringArray(came.map(func(id): return Game.content.sp[id].name)))
+	# 소식 줄 앞의 단계 기호(머무는 이웃, 깃든 이웃)
+	for c in line_box.get_children():
+		if c is UiKit.Stage:
+			c.queue_free()
+	if N > 0:
+		var cur: Dictionary = news[int(ui.state.news_idx)]
+		line.text = str(cur.text)
+		var k := 2 if cur.id == "stay" else (3 if cur.id == "settled" else 0)
+		if k > 0:
+			var z: Dictionary = Game.content.zone(zid)
+			var Z: Dictionary = s.z[zid]
+			var due := false
+			for sp in GameUi.shown_species(zid):
+				if Z.here.has(sp.id) and Game.sim.stage(sp.id) == k and float(s.rec.get(sp.id, 0)) < k:
+					due = true
+			var st := UiKit.Stage.new(k, "due" if due else "done", float(m.stg))
+			line_box.add_child(st)
+			line_box.move_child(st, 0)
+		line_box.visible = true
+		pager.visible = N > 1
+		page_lbl.text = str(int(ui.state.news_idx) + 1) + "/" + str(N)
+	else:
+		line_box.visible = false
+	_guest()
+
+
+func _guest() -> void:
+	for c in guest.get_children():
+		c.queue_free()
+	var s: Dictionary = Game.state
+	var zid := ui.zone_id()
+	var z: Dictionary = Game.content.zone(zid)
+	var Z: Dictionary = s.z[zid]
+	var v := UiKit.vbox(float(m.gap) * 0.6)
+	var any := false
+	var g = Z.get("guest")
+	if g is Dictionary and g.get("state") == "waiting":
+		any = true
+		var gd: Dictionary = z.get("earn", {}).get("guest", {"name": "손님"})
+		var hit = Game.sim.guest_hit_preview(zid)
+		var n: Dictionary = Game.rules.counts(zid)
+		# 아이템 id 는 내용을 읽을 때 sign(푯말), blind(가림막)로 바뀜(core/content.gd). 규칙(sim.gd)도 이 이름으로 봄
+		var has_sign := Rules.g(n, "@sign") > 0
+		var has_blind := Rules.g(n, "@blind") > 0
+		v.add_child(UiKit.label(Text.josa(str(gd.name), "이/가") + " 왔어요", "Title"))
+		if zid == "field":
+			var said := "푯말이나 가림막이 있으면 덜 깎여요."
+			if has_sign and has_blind:
+				said = "푯말과 가림막 덕에 덜 깎여요."
+			elif has_sign:
+				said = "푯말 덕에 덜 깎여요."
+			elif has_blind:
+				said = "가림막 덕에 덜 깎여요."
+			v.add_child(UiKit.para(said, "Small"))
+		else:
+			v.add_child(UiKit.para("내버려 둬도 편안함이 깎여요.", "Small"))
+		var row := UiKit.hbox(m.gap)
+		var send := UiKit.button("돌려보낸다", "", m, "Primary")
+		send.name = "GuestSend"
+		send.pressed.connect(func(): _answer(false))
+		row.add_child(send)
+		var take := UiKit.button("받는다 · 돈 +" + Num.js_str(Game.cfg.income.guest) + ", 편안함 -" + Num.js_str(hit), "", m)
+		take.name = "GuestTake"
+		take.pressed.connect(func(): _answer(true))
+		row.add_child(take)
+		v.add_child(row)
+	var it = Z.get("intruder")
+	if it is Dictionary and it.has("id"):
+		any = true
+		var idef: Dictionary = Game.content.intruder.get(it.id, {})
+		var zi: Dictionary = z.get("intruder", {}) if z.get("intruder") is Dictionary else {}
+		v.add_child(UiKit.label("불청객: " + str(idef.get("name", it.id)), "Title"))
+		v.add_child(UiKit.para(str(idef.get("harm", zi.get("harm", "이웃의 편안함이 깎인다"))) + ".", "Small"))
+		var fix := UiKit.button("걷어 낸다 · 돈 " + Num.js_str(Game.cfg.intruderFixCost), "", m, "Primary")
+		fix.name = "IntruderFix"
+		fix.pressed.connect(_fix)
+		v.add_child(fix)
+	guest.visible = any
+	if any:
+		guest.add_child(v)
+	else:
+		v.free()
+
+
+func _answer(take: bool) -> void:
+	var r = Game.sim.answer_guest(ui.zone_id(), take)
+	if r != null and r is Dictionary:
+		if Num.truthy(r.get("take")):
+			Bus.toast.emit("손님을 받았어요 · 돈 +" + Num.js_str(Game.cfg.income.guest), "오늘 이웃들은 조금 불편해해요.", 0)
+		else:
+			Bus.toast.emit("손님을 돌려보냈어요", "이웃이 조용히 지내요.", 0)
+		Bus.actors.emit()
+	Bus.ui.emit()
+
+
+func _fix() -> void:
+	var r: Dictionary = Game.sim.fix_intruder(ui.zone_id())
+	Bus.toast.emit(str(r.get("msg", "")), str(r.get("sub", "")), 0)
+	Bus.ui.emit()

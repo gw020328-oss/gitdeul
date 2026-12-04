@@ -1,0 +1,138 @@
+class_name UiToasts
+extends VBoxContainer
+## 잠깐 뜨는 알림(웹 판 #notes). PC는 위 띠 아래 가운데에 셋까지, 폰은 위 띠 줄의 빈자리에 하나만.
+## 폰은 글을 줄여 첫 줄만 보이고, 누르면 둘째 줄(sub)이 펼쳐짐. 다시 누르면 닫힘.
+## Bus.toast(msg, sub, ms) 를 GameUi 가 받아 push 를 부름. ms 가 0 이면 5.2초(웹 판과 같음)
+
+const DEFAULT_MS := 5200
+
+var ui: GameUi
+var m: Dictionary
+var _mg: Rect2
+
+
+func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
+	ui = u
+	m = metrics
+	_mg = mg
+	name = "Toasts"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", int(m.gap) / 2)
+	alignment = BoxContainer.ALIGNMENT_BEGIN
+	set_anchors_preset(Control.PRESET_CENTER_TOP)
+	custom_minimum_size.x = float(m.toast_w)
+	_place.call_deferred()
+
+
+## PC: 위 띠 아래 가운데. 폰: 위 띠의 줄에서 정보 종이 오른쪽 빈자리(아래의 서랍과 겹치지 않게)
+func _place() -> void:
+	if not is_inside_tree():
+		return
+	var vp := get_viewport_rect().size
+	var w := float(m.toast_w)
+	var x := (vp.x - w) * 0.5
+	var y := _mg.position.y + float(m.top_h) + float(m.gap) * 1.5
+	if ui.is_phone() and ui.top != null and ui.top.info != null:
+		var left := ui.top.info.get_global_rect().end.x + float(m.gap) * 2.0
+		var right := vp.x - _mg.size.x
+		if ui.top.right != null and ui.top.right.get_global_rect().size.x > 1.0:
+			right = ui.top.right.get_global_rect().position.x - float(m.gap) * 2.0
+		w = maxf(float(m.btn) * 4.0, minf(w, right - left))
+		x = left
+		y = _mg.position.y
+	custom_minimum_size.x = w
+	size.x = w
+	position = Vector2(x, y)
+
+
+## 알림 하나. kind: "", "morning", "rec". stage: 도감에 적은 단계(rec)
+func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: int = 0) -> Control:
+	var card := PanelContainer.new()
+	card.name = "Toast"
+	card.theme_type_variation = "Card"
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.set_meta("msg", msg)
+	card.set_meta("sub", sub)
+	card.set_meta("kind", kind)
+	card.set_meta("stage", stage)
+	var phone := ui.is_phone()
+	var row := UiKit.hbox(m.gap)
+	card.add_child(row)
+	if stage > 0:
+		row.add_child(UiKit.Stage.new(stage, "done", float(m.stg) * 1.3))
+	var v := UiKit.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(v)
+	var head := UiKit.para(msg, "")
+	head.name = "Msg"
+	head.add_theme_font_override("font", NotebookTheme.font("title"))
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if kind == "morning" or stage > 0 else HORIZONTAL_ALIGNMENT_CENTER
+	if phone:
+		# 폰은 위 띠 줄에 한 줄로(아래의 서랍과 겹치지 않게). 넘치면 줄임표, 누르면 둘째 줄과 함께 펼침
+		head.autowrap_mode = TextServer.AUTOWRAP_OFF
+		head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		head.clip_text = true
+		head.custom_minimum_size.x = 1
+	v.add_child(head)
+	var sl: Label = null
+	if sub != "":
+		sl = UiKit.para(sub, "Small")
+		sl.name = "Sub"
+		sl.horizontal_alignment = head.horizontal_alignment
+		sl.visible = not phone
+		v.add_child(sl)
+	add_child(card)
+	var life := float(ms if ms > 0 else DEFAULT_MS) / 1000.0
+	var timer := get_tree().create_timer(life, false)
+	card.set_meta("until", Time.get_ticks_msec() + int(life * 1000.0))
+	timer.timeout.connect(func():
+		if is_instance_valid(card) and card.get_meta("hold", false) == false:
+			_kill(card))
+	card.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			card.accept_event()
+			if phone and head.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				head.clip_text = false
+				if sl != null:
+					sl.visible = true
+				card.set_meta("hold", true)
+			elif sl != null and not sl.visible:
+				sl.visible = true
+				card.set_meta("hold", true)
+			else:
+				_kill(card))
+	var mx := int(m.toasts)
+	while get_child_count() > mx:
+		var c := get_child(0)
+		remove_child(c)
+		c.queue_free()
+	card.modulate.a = 0.0
+	create_tween().tween_property(card, "modulate:a", 1.0, 0.3)
+	_place.call_deferred()
+	return card
+
+
+func _kill(card: Control) -> void:
+	if not is_instance_valid(card) or card.is_queued_for_deletion():
+		return
+	var tw := create_tween()
+	tw.tween_property(card, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(card.queue_free)
+
+
+## 다시 지을 때 남은 알림을 옮김
+func snapshot() -> Array:
+	var out := []
+	for c in get_children():
+		if c.is_queued_for_deletion():
+			continue
+		var left := int(c.get_meta("until", 0)) - Time.get_ticks_msec()
+		if left > 300:
+			out.append([c.get_meta("msg"), c.get_meta("sub"), left, c.get_meta("kind"), c.get_meta("stage")])
+	return out
+
+
+func restore(items: Array) -> void:
+	for it in items:
+		push(it[0], it[1], it[2], it[3], it[4])

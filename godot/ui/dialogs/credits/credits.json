@@ -1,0 +1,69 @@
+{
+	"_안내": "만든 사람과 출처 화면의 자료. 줄을 바꾸려면 이 파일만 고침(ui/dialogs/credits/credits.gd 가 읽음). 비운 칸과 on 이 false 인 줄은 화면에 안 나옴.",
+	"team": {
+		"title": "만든 사람",
+		"lines": [
+			"깃들 팀 (데이터사이언스와 AI 학회 INSIGHT)"
+		]
+	},
+	"records": {
+		"title": "AI가 배운 기록",
+		"lines": [
+			"겨울 들녘 이웃의 올 가능성은 탐조 기록으로 배운 모델이 판단해요.",
+			"GBIF.org (23 November 2026) GBIF Occurrence Download https://doi.org/10.15468/dl.mkjcs3",
+			"eBird를 비롯해 GBIF에 모인 관찰 기록이에요. CC BY 4.0."
+		]
+	},
+	"models": [
+		{
+			"on": true,
+			"what": "두루미, 황새, 큰고니 모형",
+			"line": "Model created with Meshy – CC BY 4.0 License",
+			"url": "https://www.meshy.ai"
+		},
+		{
+			"on": true,
+			"what": "그 밖의 모형, 땅과 하늘",
+			"line": "깃들 팀이 만들었어요.",
+			"url": ""
+		}
+	],
+	"fonts": [
+		{
+			"name": "고운바탕 (Gowun Batang)",
+			"file": "GowunBatang-Bold.ttf",
+			"copyright": "Copyright 2021 The Gowun Batang Project Authors (https://github.com/yangheeryu/Gowun-Batang)",
+			"note": "쓰는 글자만 남겨 줄였어요.",
+			"url": "https://github.com/google/fonts/tree/main/ofl/gowunbatang"
+		},
+		{
+			"name": "고운돋움 (Gowun Dodum)",
+			"file": "GowunDodum-Regular.ttf",
+			"copyright": "Copyright 2021 The Gowun Dodum Project Authors (https://github.com/yangheeryu/Gowun-Dodum)",
+			"note": "쓰는 글자만 남겨 줄였어요.",
+			"url": "https://github.com/google/fonts/tree/main/ofl/gowundodum"
+		},
+		{
+			"name": "나눔손글씨 펜 (Nanum Pen Script)",
+			"file": "NanumPenScript-Regular.ttf",
+			"copyright": "Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com), with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver NanumBrush, NanumPen, Naver NanumPen.",
+			"note": "고치지 않은 원본이에요.",
+			"url": "https://github.com/google/fonts/tree/main/ofl/nanumpenscript"
+		}
+	],
+	"font_license": "SIL Open Font License 1.1",
+	"font_license_file": "res://assets/fonts/ofl.json",
+	"source_names": {
+		"nie.re.kr": "국립생태원",
+		"nibr.go.kr": "국립생물자원관",
+		"korea.kr": "대한민국 정책브리핑",
+		"encykorea.aks.ac.kr": "한국민족문화대백과사전",
+		"koreascience.or.kr": "KoreaScience",
+		"scienceon.kisti.re.kr": "ScienceON",
+		"kci.go.kr": "한국학술지인용색인",
+		"rspb.org.uk": "RSPB",
+		"cambridge.org": "Cambridge University Press",
+		"ko.wikipedia.org": "위키백과",
+		"천연기념물 목록 natural_monuments_20250926.csv": "국가유산청 천연기념물 목록(2025년 9월 26일)"
+	}
+}
