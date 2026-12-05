@@ -22,29 +22,30 @@ def sea_rock():
 
 
 def saltwort():
-    """칠면초 포기. 가을 갯벌을 붉게 물들이는 염생식물. 가는 줄기가 촘촘히 선 붉은 덩이. 높이 0.3m."""
-    p = Prop('saltwort', seed=811, ao=(0, 0.2, 0.75), tint_noise=0.0)
+    """칠면초 포기. 가을 갯벌을 붉게 물들이는 염생식물. 짧은 줄기 끝에 작은 붉은 덩이가 여럿 달려 둥근 포기를 이룬다. 높이 0.25m."""
+    p = Prop('saltwort', seed=811, ao=(0, 0.15, 0.78), tint_noise=0.0)
     rng = p.rng
-    for i in range(8):
-        a = i / 8 * math.tau + rng.uniform(-0.3, 0.3)
-        d = Vector((math.cos(a), math.sin(a), 0))
-        h = rng.uniform(0.18, 0.3)
-        p.tube([d * 0.02, d * 0.06 + Vector((0, 0, h * 0.6)), d * 0.1 + Vector((0, 0, h))], [0.03, 0.028, 0.018], sides=3, tip=True,
-               color=P['saltwort'] if i % 3 else P['accent'], grad=0.25)
-    return p.finish(budget=120)
+    for i in range(6):
+        a = i / 6 * math.tau + rng.uniform(-0.3, 0.3)
+        r = rng.uniform(0.03, 0.09)
+        h = rng.uniform(0.12, 0.22)
+        p.blob(0.06, loc=(math.cos(a) * r, math.sin(a) * r, h), scale=(1, 1, 0.85), subdiv=1, wobble=0.15, color=P['saltwort'] if i % 3 else P['accent'], grad=0.2)
+        p.tube([(0, 0, 0), (math.cos(a) * r * 0.9, math.sin(a) * r * 0.9, h - 0.04)], [0.012, 0.009], sides=3, tip=False, color=P['saltwort'], grad=0)
+    return p.finish(budget=160)
 
 
 def glasswort():
-    """퉁퉁마디 포기. 마디진 통통한 줄기가 위로 갈수록 붉어지는 염생식물. 칠면초 사이에 섞는다. 높이 0.25m."""
+    """퉁퉁마디 포기. 마디진 통통한 줄기가 위로 갈수록 붉어지는 염생식물. 칠면초 사이에 섞는다. 끝이 둥글다. 높이 0.22m."""
     p = Prop('glasswort', seed=821, ao=(0, 0.2, 0.75), tint_noise=0.0)
     rng = p.rng
     for i in range(5):
         a = i / 5 * math.tau + rng.uniform(-0.3, 0.3)
         d = Vector((math.cos(a), math.sin(a), 0))
-        h = rng.uniform(0.16, 0.26)
-        p.tube([d * 0.02, d * 0.04 + Vector((0, 0, h * 0.5)), d * 0.07 + Vector((0, 0, h))], [0.04, 0.035, 0.03], sides=4, tip=True,
-               color=P['glasswort'] if i % 2 else P['saltwort'], grad=0.4)
-    return p.finish(budget=120)
+        h = rng.uniform(0.13, 0.21)
+        top = d * 0.06 + Vector((0, 0, h))
+        p.tube([d * 0.02, d * 0.035 + Vector((0, 0, h * 0.5)), top], [0.028, 0.026, 0.024], sides=5, tip=False, color=P['glasswort'] if i % 2 else P['saltwort'], grad=0.45)
+        p.blob(0.026, loc=top, scale=(1, 1, 0.9), subdiv=1, wobble=0, color=P['saltwort'], ao=False, grad=0)
+    return p.finish(budget=160)
 
 
 def sea_aster():
@@ -105,7 +106,7 @@ def black_pine():
     for i, (c, r) in enumerate((((1.4, 0.1, 6.1), 1.15), ((2.1, 0.2, 5.3), 0.85), ((0.6, 0.3, 5.4), 0.8), ((1.3, -0.7, 4.9), 0.7))):
         base = Vector((1.15, 0.1, 4.8))
         p.tube([base, Vector(c) - Vector((0, 0, 0.15))], [0.09, 0.05], sides=5, color=P['bark'])
-        p.blob(r, loc=c, scale=(1.35, 1.2, 0.42), subdiv=2, wobble=0.2, color=P['pine'] if i % 2 == 0 else P['rock_dark'], grad=0.3)
+        p.blob(r, loc=c, scale=(1.35, 1.2, 0.42), subdiv=2, wobble=0.2, color=P['pine'] if i % 2 == 0 else P['pine_dark'], grad=0.3)
     p.collider((0.6, 0.6, 2.5))
     return p.finish(budget=700)
 
@@ -149,7 +150,7 @@ def salt_pile():
     """소금 더미. 염전 칸(saltpan)에 긁어모은 흰 소금 고깔과 나무 고무래. 높이 0.6m."""
     p = Prop('salt_pile', seed=901, ao=(0, 0.2, 0.85))
     p.lathe([(0, 0), (0.55, 0), (0.5, 0.08), (0.3, 0.35), (0.12, 0.55), (0, 0.6)], sides=12, color=P['salt'], wave=(0.03, 5, 0.4), grad=0.12)
-    p.cyl(0.02, 0.02, 1.3, loc=(0.4, 0.45, 0.06), rot=(0, math.pi / 2 - 0.12, 0.6), sides=5, bevel=0, color=P['wood'])
+    p.cyl(0.02, 0.02, 0.8, loc=(0.4, 0.45, 0.06), rot=(0, math.pi / 2 - 0.12, 0.6), sides=5, bevel=0, color=P['wood'])
     p.box((0.4, 0.05, 0.1), loc=(0.42, 0.42, 0.0), rot=(0, 0, 0.6), bevel=0.015, seg=1, color=P['wood_dark'])
     return p.finish(budget=260)
 
@@ -180,6 +181,31 @@ def mud_sled():
     return p.finish(budget=260)
 
 
+def crab_hole():
+    """게 구멍. 펄에 난 작은 구멍과 둘레에 둥글게 쌓인 펄 알갱이. 지름 0.12m(둘레까지 0.3m). 게가 드나드는 자리, 흔적으로도 씀.
+    구멍 바닥은 땅보다 조금 낮고(-0.03m), 둘레 턱은 0.04m 높이다."""
+    p = Prop('crab_hole', seed=931, ao=(-0.05, 0.03, 0.55), tint_noise=0.0)
+    p.lathe([(0.0, -0.03), (0.055, -0.03), (0.062, 0.02), (0.09, 0.04), (0.13, 0.03), (0.16, 0.005), (0.17, 0.0), (0.0, 0.0)], sides=12, color=P['ground_dark'], grad=0.3)
+    rng = p.rng
+    for k in range(7):                                          # 둘레의 펄 알갱이
+        a = k / 7 * math.tau + rng.uniform(-0.2, 0.2)
+        r = rng.uniform(0.15, 0.2)
+        p.blob(0.018, loc=(math.cos(a) * r, math.sin(a) * r, 0.008), scale=(1, 1, 0.7), subdiv=1, wobble=0.1, color=P['mud'], grad=0)
+    return p.finish(budget=160)
+
+
+def seal_rock():
+    """물범 바위. 점박이물범이 올라와 누워 쉬는 넓적한 갯바위. 위가 완만하고 넓어 몸을 뉠 수 있다. 길이 2.5m, 높이 0.6m.
+    눕는 자리는 manifest 의 perches 에 적는다(가운데 윗면)."""
+    p = Prop('seal_rock', seed=941, ao=(0, 0.3, 0.72))
+    p.blob(1.0, loc=(0, 0, 0.26), scale=(1.08, 0.6, 0.34), subdiv=3, wobble=0.1, flat_bottom=-0.22, color=P['rock'], grad=0.25)
+    p.blob(0.42, loc=(1.05, -0.35, 0.14), scale=(1.1, 0.9, 0.5), subdiv=2, wobble=0.2, flat_bottom=-0.12, color=P['rock_dark'], grad=0.2)
+    p.blob(0.32, loc=(-1.1, 0.3, 0.1), scale=(1.15, 1, 0.5), subdiv=2, wobble=0.2, flat_bottom=-0.09, color=P['rock_dark'], grad=0.2)
+    p.perch((0.0, 0.0, 0.6))
+    p.collider((2.5, 1.25, 0.55))
+    return p.finish(budget=500)
+
+
 PROPS = [
     ('sea_rock', sea_rock, '갯바위', '바닷가 가장자리와 둑 아래. 걸어서 막힘'),
     ('saltwort', saltwort, '칠면초 포기', '펄과 섞인 바닥에 많이 흩뿌림. 가을 갯벌의 붉은빛'),
@@ -194,4 +220,6 @@ PROPS = [
     ('salt_pile', salt_pile, '소금 더미', '염전 칸(saltpan). 큰 벌이 "염전"'),
     ('sand_fence', sand_fence, '모래 울타리', '아이템 "모래 울타리"'),
     ('mud_sled', mud_sled, '뻘배', '펄 가장자리의 소품. 손님(갯벌 체험객) 둘레'),
+    ('crab_hole', crab_hole, '게 구멍', '펄과 모래에 흩뿌림. 게가 드나드는 자리, 흔적'),
+    ('seal_rock', seal_rock, '물범 바위', '바다 가장자리. 점박이물범이 누워 쉬는 자리(perches)'),
 ]
