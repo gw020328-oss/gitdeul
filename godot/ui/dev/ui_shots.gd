@@ -28,8 +28,10 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		for zid in zs:
 			game.state.z[zid].open = true
 			game.state.flags["opened_" + zid] = true
-	if str(a.get("here", "")) != "":
-		game.sim.set_zone(str(a.here))
+	# 장면이 한 과정 안에서 이어 찍히므로 구역을 늘 장면의 구역으로 맞춤
+	var here := str(a.get("here", scene.get("zone", "field")))
+	if Num.truthy(game.state.z.get(here, {}).get("open")) and game.state.zone != here:
+		game.sim.set_zone(here)
 	if int(a.get("paint", 0)) > 0:
 		game.state.money = 200
 		var n := 0

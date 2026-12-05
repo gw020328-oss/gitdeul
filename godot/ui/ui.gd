@@ -333,9 +333,22 @@ func walk_node() -> Node:
 	return get_tree().get_first_node_in_group("walk_mode")
 
 
-## 칸의 견본 빛깔(가꾸는 화면이 그리는 빛깔과 같게)
+## 웹 판 visuals.js 의 칸 견본 빛깔(sw). 가꾸는 화면(G3)의 표에 없는 칸(들녘 밖)에만 씀
+const WEB_SWATCH := {
+	"riffle": "a9c7c9", "pool": "4f8496", "bankwood": "6f9a5c", "farm": "c9b56a", "village": "c2b6a2", "weir": "9a9a96",
+	"broadleaf": "5f9a4e", "conifer": "3f6f4c", "valley": "7fb0b8", "rock": "9d978c", "clearing": "bfa56f",
+	"mud": "8a7b6c", "mixed": "b9a888", "sand": "e2cf9f", "channel": "6f9fb0", "dune": "ead9a8", "farmflat": "8fa3a8",
+}
+
+
+## 칸의 견본 빛깔(가꾸는 화면이 그리는 빛깔과 같게). 그 표에 없는 칸은 웹 판의 빛깔
 func swatch(id: String) -> Color:
 	var t = tend_node()
+	var known = t.get_script().get_script_constant_map().get("SWATCH") if t != null and t.get_script() != null else null
+	if t != null and t.has_method("swatch") and (not (known is Dictionary) or (known as Dictionary).has(id)):
+		return t.swatch(id)
+	if WEB_SWATCH.has(id):
+		return Color(WEB_SWATCH[id])
 	if t != null and t.has_method("swatch"):
 		return t.swatch(id)
 	return NotebookTheme.C.line

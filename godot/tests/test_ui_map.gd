@@ -186,6 +186,8 @@ func test_네_구역이면_열리고_넘어감() -> bool:
 	for c in ui.tools.chips.get_children():
 		got.append(str(c.name))
 	eq(got, want, "도구 칸의 칸이 냇가의 칸")
+	for t in game.content.zone("stream").paintTiles:
+		ok(ui.swatch(str(t.id)) != Color("bbbbbb"), "냇가 칸의 견본 빛깔이 회색이 아님: " + str(t.id))
 	var field_names: Array = GameUi.shown_species("field").map(func(x): return str(x.name))
 	ui.state.ai_pc_open = true
 	ui.state.ai_open = true
