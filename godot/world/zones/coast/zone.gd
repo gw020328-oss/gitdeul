@@ -379,7 +379,7 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		var yaw := PI * 0.5 + zz * 0.1
 		s.bag_put(bag, "seal_rock", p.x, s.h_at(p) - 0.01, p.y, yaw, Vector3.ONE)
 		s.ring_solids.append(Vector3(p.x * U, p.y * U, 1.3))
-		seal_spots.append(Vector3(p.x * U, s.h_at(p) * U, yaw))
+		seal_spots.append(Vector3(p.x * U, p.y * U, yaw))  # (x, z, 방향) 미터. 이웃(actors)이 읽는 꼴
 	# 갯바위와 뻘배, 어구 더미
 	var rs := WorldNoise.NoiseRng.new(4242)
 	for i in 3:

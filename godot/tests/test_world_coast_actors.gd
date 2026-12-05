@@ -14,6 +14,7 @@ func _rig() -> Dictionary:
 	var w: Node = main.get_node("World")
 	w.follow_clock = false
 	w.build("coast")
+	w.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0)  # 썰물로 붙박음(밀물에는 게가 구멍에 숨고 물범이 물로 들어감)
 	var root: ActorsRoot = (load("res://actors/actors.tscn") as PackedScene).instantiate()
 	root.anim_enabled = false
 	root.throttle = false
@@ -38,7 +39,12 @@ func test_이웃이_바닷가_땅_위에_섬() -> bool:
 		var a := root.spawn_one(e[0], e[1], ActorCfg.move_of(e[0], e[1]), String(cells[0]), 0, 3)
 		total += 1
 		ok(is_finite(a.p.x) and is_finite(a.p.y), "%s 자리가 셈 가능" % e[0])
-		ok(w.in_zone(a.p.x, a.p.y), "%s 가 판 안에 섬" % e[0])
+		if e[0] == "seal":
+			# 물범은 둘레의 갯벌 바위(판 밖)에 눕고, 썰물에는 바위가 드러나 있어야 함
+			ok(w.zone.seal_spots.any(func(rk: Vector3) -> bool: return Vector2(rk.x, rk.y).distance_to(a.p) < 0.5), "물범이 바위 자리에 섬")
+			ok(not root.land.covered(a.p, 0.05), "썰물에 바위가 드러나 있음")
+		else:
+			ok(w.in_zone(a.p.x, a.p.y), "%s 가 판 안에 섬" % e[0])
 		if not root.land.is_land(a.p.x, a.p.y):
 			bad += 1
 	ok(bad <= 1, "마른땅이 아닌 곳에 선 이웃 %d / %d" % [bad, total])
@@ -76,6 +82,7 @@ func _walk_rig() -> Dictionary:
 	var world: Node = main.get_node("World")
 	world.follow_clock = false
 	world.build("coast")
+	world.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0)  # 썰물로 붙박음(밀물에는 게가 구멍에 숨고 물범이 물로 들어감)
 	var root: ActorsRoot = main.get_tree().get_first_node_in_group("actors_root")
 	return {"w": w, "world": world, "root": root}
 
