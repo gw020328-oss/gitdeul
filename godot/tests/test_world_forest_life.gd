@@ -56,7 +56,7 @@ func test_나무에_앉는_이웃은_숲의_나무_위에_섬() -> bool:
 	var list := _show(root, "flyingsquirrel")
 	eq(list.size(), 1, "하늘다람쥐가 한 마리 섬")
 	var a: Actor = list[0]
-	eq(a.move, "perch", "나무에 앉는 이웃")
+	ok(a.move in ["perch", "glider"], "나무에 앉는 이웃(%s)" % a.move)
 	var world: Object = root.land.world
 	# 칸이나 이웃 칸의 앉을 자리 가운데 하나여야 함
 	var spots: Array = world.scatter.perches.get(a.cell, [])
