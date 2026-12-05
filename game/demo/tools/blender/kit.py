@@ -139,6 +139,21 @@ class Prop:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         return self.add(bm, color, **kw)
 
+    def prism(self, pts, depth, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.02, color='#888888', **kw):
+        """옆모습 다각형(pts: (y, z) 점들, 반시계)을 x 방향으로 depth 만큼 밀어낸 덩이(박공 벽, 쐐기). loc 은 가운데."""
+        bm = bmesh.new()
+        a = [bm.verts.new((-depth / 2, y, z)) for y, z in pts]
+        b = [bm.verts.new((depth / 2, y, z)) for y, z in pts]
+        n = len(pts)
+        bm.faces.new(list(reversed(a)))
+        bm.faces.new(b)
+        for i in range(n):
+            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        if bevel > 0:
+            bmesh.ops.bevel(bm, geom=bm.verts[:] + bm.edges[:], offset=bevel, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+        return self.add(bm, color, mat=_mat(loc, rot), **kw)
+
     def lathe(self, profile, sides=12, loc=(0, 0, 0), rot=(0, 0, 0), color='#888888', wave=None, **kw):
         """옆모습(반지름, 높이)을 돌려 만든 덩이(낟가리, 애자, 새 몸통).
         wave=(높이, 물결 수, 어긋남): 둘레를 따라 높이를 물결치게 한다(소나무 가지 끝, 흘러내린 눈)."""

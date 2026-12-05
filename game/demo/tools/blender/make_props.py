@@ -21,7 +21,9 @@ os.makedirs(out, exist_ok=True)
 
 kit.reset()
 built, manifest = [], []
-for pid, fn, label in mod.PROPS:
+for row in mod.PROPS:
+    pid, fn, label = row[:3]
+    use = row[3] if len(row) > 3 else ''
     if only and pid not in only:
         continue
     col = bpy.data.collections.new(pid)
@@ -33,7 +35,7 @@ for pid, fn, label in mod.PROPS:
     kit.export_glb(ob, path)
     lo, hi = kit.bounds(ob)
     bad = kit.check(ob)
-    info = dict(id=pid, name=label, tris=kit.tris(ob), verts=len(ob.data.vertices), glbKB=round(os.path.getsize(path) / 1024, 1),
+    info = dict(id=pid, name=label, use=use, tris=kit.tris(ob), verts=len(ob.data.vertices), glbKB=round(os.path.getsize(path) / 1024, 1),
                 size=[round(hi[0] - lo[0], 2), round(hi[1] - lo[1], 2), round(hi[2] - lo[2], 2)],
                 colliders=list(ob.get('gd_colliders', [])), source='깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_%s.py)' % zone,
                 license='팀 저작물. 바깥 그림이나 모형을 쓰지 않음', technical_checks_passed=not bad, problems=bad)
@@ -46,7 +48,7 @@ mp = os.path.join(out, 'manifest.json')
 if only and os.path.exists(mp):        # 몇 개만 다시 만들 때는 나머지의 기록을 지킨다
     old = {d['id']: d for d in json.load(open(mp, encoding='utf-8'))['props']}
     old.update({d['id']: d for d in manifest})
-    manifest = [old[pid] for pid, fn, label in mod.PROPS if pid in old]
+    manifest = [old[r[0]] for r in mod.PROPS if r[0] in old]
 json.dump(dict(zone=zone, props=manifest), open(mp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
 if not render_dir:
