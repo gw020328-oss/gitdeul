@@ -94,3 +94,14 @@ func test_먼_풍경() -> bool:
 	w.zone.process(w, w.zone_extra, 0.0)
 	ok(f.visible, "걷는 화면에서는 보임")
 	return true
+
+
+func test_물범_바위_자리는_x_z_방향_꼴() -> bool:
+	# 이웃(actors)이 Vector3(x, z, 방향)으로 읽음. 둘째 값이 높이면 물범이 엉뚱한 자리에 눕는다
+	var w = _world()
+	eq(w.zone.seal_spots.size(), 2, "바위 둘")
+	for rk: Vector3 in w.zone.seal_spots:
+		var h: float = w.height_at(rk.x, rk.y)
+		ok(h > Tide.level(1, 0.4 * 420.0, 420.0) * U, "썰물에 드러나는 높이 (%.2f m)" % h)
+		ok(h < Tide.level(2, 0.4 * 420.0, 420.0) * U, "밀물에는 잠기는 높이 (%.2f m)" % h)
+	return true
