@@ -162,8 +162,84 @@ func test_꽃잎과_빛() -> bool:
 	var x0: float = p.petals[0].x
 	p.step(1.0)
 	ok(p.petals[0].x > x0 or p.petals[0].x < -p.span + 1.0, "꽃잎이 흐르는 쪽으로 감")
-	var k := StreamLight.at(0.36)
+	var k := LightKeys.at(0.36, StreamLight.KEYS)
 	ok((k["top"] as Color).b > (k["top"] as Color).r, "봄 낮 하늘은 푸름")
-	eq(StreamLight.KEYS.size(), LightKeys.KEYS.size(), "빛 마디 수가 들녘과 같음")
-	eq(StreamLight.RIDGES.size(), FarLand.RIDGES.size(), "먼 산 겹 수가 들녘과 같음")
+	eq(StreamLight.KEYS.size(), FieldZone.KEYS.size(), "빛 마디 수가 들녘과 같음")
+	eq(StreamLight.RIDGES.size(), FieldZone.RIDGES.size(), "먼 산 겹 수가 들녘과 같음")
+	return true
+
+
+func _world() -> Node:
+	var w = (load("res://world/world.tscn") as PackedScene).instantiate()
+	w.follow_clock = false
+	w.zone_id = "stream"
+	return add_node(w)
+
+
+func test_땅에_끼운_냇가() -> bool:
+	var w = _world()
+	await frames(1)
+	w.build("stream")  # 저장된 구역(Game.state.zone)이 앞서므로 냇가로 다시 지음
+	await frames(1)
+	ok(w.zone is StreamZone, "냇가 구역 객체 (%s)" % w.zone)
+	eq(w.zone.fallback_from, "", "들녘으로 물러나지 않음")
+	var t: Terrain = w.terrain
+	var l: StreamLand = w.zone.land
+	ok(t.board_water == null and t.ring_water == null, "땅의 기본 물은 짓지 않음")
+	var extra: Node3D = w.zone_extra
+	ok(extra.get_node_or_null("BrookBoard") != null, "판의 냇물")
+	ok(extra.get_node_or_null("BrookRing") != null, "둘레의 냇물")
+	ok(extra.get_node_or_null("Petals") != null, "꽃잎")
+	# 냇물이 판을 가로지름: 판의 가운데 줄을 따라 물 높이 아래
+	var wl_m: float = w.water_level()
+	var under := 0
+	for i in 21:
+		var x := -10.0 + i
+		var zc := l.brook.z_at(x / 2.7) * 2.7
+		if w.height_at(x, zc) < wl_m:
+			under += 1
+	ok(under >= 20, "판과 둘레를 지나는 물줄기 (%d / 21)" % under)
+	# 물에서 먼 둔치는 물 위
+	ok(w.height_at(0.0, 5.0) > wl_m, "둔치는 물 위")
+	# 땅이 이어짐(판 가장자리에서 둘레로)
+	var prev: float = w.height_at(-30, 1.5)
+	var worst := 0.0
+	for i in range(1, 200):
+		var h: float = w.height_at(-30 + i * 0.3, 1.5)
+		worst = maxf(worst, absf(h - prev))
+		prev = h
+	ok(worst < 0.4, "땅이 이어짐 (가장 큰 차이 %.3fm)" % worst)
+	# 물과 걷기와 물고기
+	var mid := Vector2(0.0, l.brook.z_at(0.0) * 2.7)
+	var wa: Dictionary = w.water_at(mid.x, mid.y)
+	ok(wa.depth > 0.05, "물 깊이(m) %.3f" % wa.depth)
+	var pool := WorldHex.center_k("0,0") * 2.7
+	eq(w.field_pace(pool.x, pool.y), 0.0, "깊은 소에는 못 들어감")
+	ok(w.field_pace(0.0, 5.0) > 0.99, "둔치는 그냥 걸음")
+	var fl: Dictionary = w.zone.fish_look(mid.x, mid.y, wl_m - 0.1)
+	ok(fl.has("tint") and fl.visible, "물고기 물빛")
+	# 흩뿌림: 진짜 물건
+	var names := {}
+	for k in w.scatter.cell_items:
+		for it in w.scatter.cell_items[k]:
+			names[it[0]] = true
+	for nm in ["willow", "pebbles", "village_house", "river_grass"]:
+		ok(names.has(nm), "판에 %s (%s)" % [nm, names.keys()])
+	ok(w.scatter.board_solids.get("-2,-1", []).size() > 0, "버드나무가 걸음을 막음")
+	ok(w.scatter.ring_solids.size() > 0, "둘레에도 막는 것")
+	# 칸 바꾸기: 둔치를 깊은 물로 바꾸면 판의 냇물이 다시 지어짐
+	var before: Mesh = extra.get_node("BrookBoard").mesh
+	var ms: float = w.update_cells(PackedStringArray(["1,0"]), {"1,0": "pool"})
+	ok(ms < 30.0, "칸 바꾸기 %.1fms" % ms)
+	var after = extra.get_node_or_null("BrookBoard")
+	ok(after != null and after.mesh != before, "판의 냇물을 다시 지음")
+	# 화면 오가기
+	w.set_mode("walk")
+	w.zone.process(w, extra, 0.5)
+	ok(extra.get_node("Petals").visible, "걷는 화면에 꽃잎")
+	w.set_mode("tend")
+	w.zone.process(w, extra, 0.5)
+	ok(not extra.get_node("Petals").visible, "가꾸는 화면에는 꽃잎 없음")
+	w.set_time(0.71)
+	ok(true, "때 바꾸기")
 	return true

@@ -13,9 +13,6 @@ const U := 2.7
 ## 물고기가 비쳐 보이는 가장 깊은 곳(물 위에서 아래로 m). 이보다 깊으면 물빛에 거의 묻힘
 const FISH_VISIBLE_DEPTH_M := 0.6
 
-static var _ripple: ImageTexture = null
-
-
 ## 물의 재질 하나(판과 둘레가 함께 씀). caustics 가 거짓이면 어른거리는 빛을 끔(폰 낮음)
 static func material(caustics := true) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -30,10 +27,9 @@ static func material(caustics := true) -> ShaderMaterial:
 	return m
 
 
-## 물결 잡음 그림(64x64, 이음매 없이 되풀이됨). 파일이 아니라 처음 부를 때 한 번 만듦. R 과 G 가 서로 다른 잡음
+## 물결 잡음 그림(64x64, 이음매 없이 되풀이됨). 파일이 아니라 재질을 만들 때 지음(구역을 지을 때 한 번).
+## 정적 변수에 붙들어 두면 끝날 때 새므로 두지 않음. R 과 G 가 서로 다른 잡음
 static func ripple_texture() -> ImageTexture:
-	if _ripple != null:
-		return _ripple
 	var n := 64
 	var img := Image.create(n, n, true, Image.FORMAT_RGB8)
 	for y in n:
@@ -42,8 +38,7 @@ static func ripple_texture() -> ImageTexture:
 			var g := _tile_noise(x, y, n, 8, 53.0) * 0.65 + _tile_noise(x, y, n, 16, 71.0) * 0.35
 			img.set_pixel(x, y, Color(r, g, 0.5))
 	img.generate_mipmaps()
-	_ripple = ImageTexture.create_from_image(img)
-	return _ripple
+	return ImageTexture.create_from_image(img)
 
 
 ## 이음매 없는 값 잡음: 격자 cells 칸이 그림 한 장에 꼭 맞게 되풀이됨

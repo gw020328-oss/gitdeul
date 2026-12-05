@@ -178,6 +178,10 @@ func field_at(x: float, z: float) -> void:
 		var t2 := 1.0 - fade
 		h = lerpf(h, far_y(x, z, maxf(r, r_in)) + 0.006, t2)
 		c = c.lerp(StreamLooks.FAR, t2)
+	if h < wl:
+		# 물에 잠긴 바닥은 젖어서 짙음(판의 shape_vertex 와 같은 셈)
+		var w := 1.0 - 0.3 * WorldNoise.sstep(wl, wl - 0.06, h)
+		c = Color(c.r * w, c.g * w * 1.02, c.b * w * 0.98)
 	c.a = 1.0
 	fo_h = h
 	fo_c = c

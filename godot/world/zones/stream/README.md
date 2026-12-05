@@ -3,8 +3,9 @@
 판을 가로질러 흐르는 냇물, 속이 비치는 물, 봄의 들과 빛. 웹 판 냇가 다시 잡기(가지 `feature/GD-40-stream-design`, 615df0a)를 고도로 옮김. 계획과 까닭은 `계획.md`.
 
 - 주인: 냇가 세션(G12). 시험은 `tests/test_world_zone_stream*.gd`
-- 지금(12월 6일): 셈과 시험은 섰고, 땅에 끼우는 `zone.gd`는 G2의 구역 약속(`world/zones/README.md`)이 통합 가지에 들어오면 `dev/zone_draft.gd.txt`를 옮겨 씀. 그 전에는 `WorldZone`이 없어 읽히지 않으므로 `.txt`로 둠
-- 물건: 그림 방향 세션의 `assets/props/stream/*.glb` 12개(b053ee3). 그 가지가 들어오기 전에는 이 가지에 glb가 없음. 시험은 이름과 자리만 봄
+- 지금(12월 6일): `zone.gd`(`StreamZone`)가 G2의 구역 약속(`world/zones/README.md`)대로 땅에 끼워져 있음. 게임의 구역은 `godot/data/release.json`이 정하므로 냇가는 시험과 찍기 장면에서만 섬
+- 물건: 그림 방향 세션의 `assets/props/stream/*.glb` 12개(b053ee3)를 흩뿌림에 씀
+- 찍기: `tools/shots/sets.json`의 `stream` 묶음(`python3 godot/tools/shots/run.py --set=stream --out=...`). 카메라 자리는 `계획.md`의 자리를 미터로 바꾼 것(눈은 땅이나 물 위 1.35m)
 
 ## 파일
 
@@ -17,7 +18,7 @@
 | `stream_scatter.gd` (`StreamScatter`) | 판의 칸과 둘레에 무엇을 어디에 놓나(목록만) |
 | `stream_petals.gd` (`StreamPetals`) | 떠내려가는 꽃잎(MultiMesh 하나) |
 | `stream_light.gd` (`StreamLight`) | 봄 하루의 빛 일곱 마디, 먼 산 네 겹, 너른 들 빛 |
-| `dev/zone_draft.gd.txt` | 약속에 맞춘 `StreamZone` 초안 |
+| `zone.gd` (`StreamZone`) | 구역 약속의 함수들. 위 클래스들을 땅에 이음(땅 다듬기, 물 끼우기, 걷기 빠르기, 흩뿌림 넘기기, 물고기 물빛 꽂기) |
 | `dev/brook_golden.js`, `.json` | 웹 판 원문을 node로 돌려 뽑은 금본 값 |
 
 ## 물
@@ -34,23 +35,26 @@
 var look := StreamWater.fish_look(brook, height_fn, x_m, z_m, y_m)
 ```
 
-- `brook`: 지금 구역의 `StreamBrook`(약속이 들어오면 `WorldRoot.zone.land.brook`)
+이웃이 따로 부르지 않아도 됨. `StreamZone`이 지어질 때 이웃의 `ActorLand.fish_look_fn`(무리 `actors_root`의 `land`)에 `StreamZone.fish_look(x_m, z_m, y_m)`을 꽂음. 이웃이 늦게 서면 1초마다 다시 해 봄. 구역이 냇가가 아니면 빈 사전을 돌려줌. 아래는 그 속의 셈임.
+
+- `brook`: 지금 구역의 `StreamBrook`(`WorldRoot.zone.land.brook`)
 - `height_fn`: 땅 높이(m)를 돌려주는 것. `world.height_at`
 - 자리와 높이는 미터
 - 돌려주는 것: `water_y` 물 높이(m, -0.135), `bed_y` 바닥 높이, `depth` 물고기가 물 위에서 얼마나 아래인가, `room` 그 자리 물의 깊이(바닥에서 물 위까지), `tint` 물고기 빛깔에 섞을 물빛(sRGB), `amount` 섞는 양(0~0.75), `visible` 물빛에 묻히지 않고 보이는가
 - 보이는 가장 깊은 곳: 물 위에서 0.6m(`StreamWater.FISH_VISIBLE_DEPTH_M`). 그보다 깊으면 거의 물빛
 - 바라는 것: 물고기 재질의 빛깔에 `tint`를 `amount`만큼 섞음(모형 재질의 albedo를 바꾸거나 인스턴스마다 빛깔을 곱함). 물고기는 바닥에서 0.08m 넘게, 물 위에서 0.05m 넘게 아래에 둠. 그림자는 바닥에 짐(물은 그림자를 드리우지 않음)
 
-## G2에 바람 (구역 약속 29031de 초안을 읽고)
+## G2에 바랐던 것 (모두 마지막 약속에 들어옴)
 
-1. `water(t)`에 땅의 물을 끄는 열쇠(`"hide": true` 같은 것). 냇가는 땅의 물(`water.gdshader`)을 쓰지 않고 `build_extra`로 제 물을 붙이는데, 지금 약속으로는 땅의 물이 함께 그려짐
-2. `build_extra`, `cells_changed`에서 땅의 꼭짓점과 세모(`vx`, `vz`, `vh`, `in_idx`, `out_idx`, `board_tris`)를 지금처럼 읽을 수 있게 둠. 냇물의 물 그물을 이것으로 지음. 칸을 바꾼 뒤 `cells_changed`가 땅의 높이를 다시 셈한 뒤에 불려야 함
-3. `board_vertex`는 칸 셈(평균, 논둑) 뒤에 불림. 판 가장자리 띠(판 그물에 든 둘레 꼭짓점)에도 불러 주면 판 안과 둘레의 냇물이 이어짐. 웹 판은 모든 꼭짓점에 불렀음
-4. `field_cell`, `extras`가 막히는 것(`ring_solids`)과 앉는 자리를 넣을 길. 초안은 `s.ring_solids.append_array`로 직접 넣음
-5. 흩뿌림의 `s.density`를 읽을 수 있게(냇바닥 자갈 수를 품질에 맞춤)
+1. 땅의 물 끄기: `replaces_water()`
+2. 땅의 꼭짓점과 세모 읽기: `build_extra`, `cells_changed`에서 `vx`, `vz`, `vh`, `in_idx`, `out_idx`, `board_tris`
+3. 판 가장자리 띠의 꼭짓점: `board_vertex`가 판에 닿는 꼭짓점 모두에 불림
+4. 막히는 것과 앉는 자리: `s.ring_solids`, `s.perches`
+5. 흩뿌림의 `s.density`
 
 ## 아직 못 한 것
 
-- 땅에 끼워 화면에서 본 것은 없음(약속이 들어오면)
-- 목표 그림과 같은 자리에서 찍기, 폰 보통 단계 빠르기 재기
+- 걷는 눈높이가 물 위에서 어떻게 되는지는 걷는 화면(G4)의 몫. 지금은 `walk_pace`로 깊은 소(0.43m 넘게)에 못 들어가게만 함
+- 이웃(G6)의 `ActorLand.water_y`는 아직 한 값(-0.135m)이라 냇가의 물 높이와 같음. 물 높이가 자리마다 달라지면 `water_at`을 읽게 바꿔야 함
+- 물고기 가까이 그림(계획의 7번)은 이웃 놓기가 필요해 찍지 않음
 - 다슬기(작은 벌이, `smallOn: riffle`)의 모습. 웹 판도 볏단 대역이었음. 물건이 오면 여울 칸에 놓음

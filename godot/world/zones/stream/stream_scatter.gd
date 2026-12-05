@@ -29,7 +29,7 @@ const PROPS := {
 var land: StreamLand
 var height_fn: Callable  # (x, z) 땅 단위 -> 높이(땅 단위)
 var density := 1.0
-## 걸어서 못 지나가는 것: 칸 열쇠 -> [Vector3(x, z, 반지름) 미터]. 둘레는 "ring"
+## 걸어서 못 지나가는 것: 칸 열쇠 -> [Vector3(x, z, 반지름) 미터]. 둘레의 큰 것(extras)은 "ring"
 var solids := {}
 ## 나무 위에 앉는 자리: 칸 열쇠 -> [Vector3 미터]
 var perches := {}
@@ -259,6 +259,8 @@ func _brook_cell(key: String, tile: String, r: WorldNoise.NoiseRng, c: Vector2) 
 ## 둘레의 들 한 칸(판 밖의 칸 열쇠). 실제 크기. far 이면 큰 나무를 빼고 성기게
 func field_cell(key: String, far := false) -> Array:
 	var list := []
+	solids.erase(key)
+	perches.erase(key)
 	var c := WorldHex.center_k(key)
 	var rc := c.length()
 	if rc > land.field_r + 1.4:
@@ -295,9 +297,9 @@ func field_cell(key: String, far := false) -> Array:
 	var lz := StreamBrook.lev_z(c.x)
 	var dl := absf(absf(c.y - lz) - land.lc)
 	if not far and b.ad > b.hw + 0.5 and b.ad < b.hw + 1.7 and path < 0.2 and r.next() < 0.3:
-		_willow(list, "ring", _rnd_in(key, r, 0.25), 1.6 + r.next() * 0.6, r, true)  # 물가의 버드나무
+		_willow(list, key, _rnd_in(key, r, 0.25), 1.6 + r.next() * 0.6, r, true)  # 물가의 버드나무
 	if not far and dl > 0.5 and dl < 1.0 and absf(c.y - lz) < land.lc and path < 0.2 and r.next() < 0.45:
-		_cherry(list, "ring", _rnd_in(key, r, 0.3), r)  # 둑 아래의 벚나무
+		_cherry(list, key, _rnd_in(key, r, 0.3), r)  # 둑 아래의 벚나무
 	if kind == "levee" and r.next() < 0.5:
 		for a in 2:
 			var p := _rnd_in(key, r, 0.2)
@@ -310,11 +312,11 @@ func field_cell(key: String, far := false) -> Array:
 		if land.fo_path > 0.3 or land.fo_kind in ["flood", "river"]:
 			continue
 		if land.fo_kind == "gravel":
-			_rock(list, "ring", p, 0.03 + r.next() * 0.05, r, true)
+			_rock(list, key, p, 0.03 + r.next() * 0.05, r, true)
 		elif r.next() < 0.55:
 			_bush(list, p, 0.05 + r.next() * 0.05, r)
 		else:
-			_rock(list, "ring", p, 0.025 + r.next() * 0.04, r, true)
+			_rock(list, key, p, 0.025 + r.next() * 0.04, r, true)
 	return list
 
 
