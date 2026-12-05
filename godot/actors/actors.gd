@@ -207,13 +207,14 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	a.spot = a.p
 	_model(a)
 	# 나무 위에 앉는 이웃: 그 칸이나 이웃 칸의 나무에 앉힘. 나무가 없으면 땅에 앉음
-	if mv == "perch":
+	if mv == "perch" or mv == "glider":
 		var ts := land.perches(cell)
 		if ts.is_empty():
 			for nk in WorldHex.neighbors(cell):
 				ts = land.perches(nk)
 				if not ts.is_empty():
 					break
+		a.perches = ts.duplicate()
 		if not ts.is_empty():
 			var tr: Vector3 = ts[int(r.next() * ts.size())]
 			a.p = Vector2(tr.x, tr.z)

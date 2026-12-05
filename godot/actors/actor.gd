@@ -273,6 +273,8 @@ func tick(dt: float, P: Dictionary) -> void:
 				GaitHover.update(self, dt)
 			"amphibian":
 				GaitAmphibian.update(self, dt, P)
+			"perch", "glider":
+				GaitPerch.update(self, dt, P)
 			_:
 				GaitStill.update(self, dt)
 	if gone:
