@@ -33,6 +33,8 @@
 | `dialogs/credits/credits.gd`, `credits.json` | 만든 사람과 출처. 줄은 자료 파일에서(모형의 줄은 그 파일만 고침). 이웃 이야기의 출처는 `Game.visible_species()`에서 |
 | `dialogs/ending/ending.gd` | 구역 완성의 맺음(솟대, 맺는 글, 계속 가꾸기) |
 | `dialogs/name_spot/name_spot.gd` | 깃든 자리에 이름 짓기 |
+| `dialogs/map/map.gd` (`UiMap`) | 지도. 열린 구역만 그림과 카드로(안 열린 구역은 이름도 없음). 가기 단추 |
+| `dialogs/zone_open/zone_open.gd` (`UiZoneOpen`) | 다음 구역이 열렸다는 창(웹 판 글). 지도 보기 |
 | `ui_hit.gd` (`UiHit`) | 화면의 한 점 위에 누르는 UI가 있는지(손가락이 땅으로 가지 않게) |
 | `dev/ui_shots.gd` | 그림 찍기 차림(`tools/shots/sets.json`의 `ui` 묶음) |
 
@@ -71,7 +73,10 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 - 맺음: `Game.zone_completed(구역)`이 오면 `Game.ending_shown`이 거짓일 때만 띄움. "계속 가꾸기"로 닫으면 `Game.ending_seen`. 이어 하기에서 완성됐는데 안 본 맺음이 있으면 다시 띄움. 글은 `Game.release.ending_title`, `ending_text`가 채워져 있으면 그것, 비면 웹 판 글("겨울 들녘을 완성했어요", "어려운 발길의 이웃이 모두 깃들었어요. …")
 - 시작 화면, 한 해의 끝, 맺음, 이름 짓기는 내용만큼의 작은 창(`UiSheet.compact`)이라 뒤의 들녘이 보임
 - 창이 열려 있으면 다음 창은 그 뒤에 뜸(`GameUi.queue_sheet`)
-- 첫 판에서 뺀 것: 지도, 사진첩, 다른 구역의 탭과 이름, "준비 중". 웹 판의 설정에 있던 파일 내보내기와 "이 데모에 대하여"도 뺌
+- 지도: `Game.has_map()`이 참이면 창 이름이 올라오고, 열린 구역이 둘 이상이고 첫 아침이 끝났을 때 위 띠의 단추와 T 키가 들음(`GameUi.map_available`). 열린 구역은 `GameUi.open_zone_ids()`(이 판에 든 구역 가운데 열린 것). 지도, 도감의 구역 갈래, 결산의 다른 구역 줄이 이것만 씀
+- 구역 넘어가기 `GameUi.go_zone(구역)`: 덮는 막(구역 기호와 이름), `Game.sim.set_zone`, World가 아직 그 구역이 아니면 `World.build`, "…에 왔어요" 알림, 막 걷기
+- AI 패널: "모름" 뒤 세 문장 자리(`Unknown`)와 절충 한 줄 자리(`Tradeoff`). 규칙에 `unknown_detail(구역, 이웃, 칸 수)`({similar, why, source}), `tradeoff(구역, 이웃, 칸 수)`가 서면 채워짐
+- 뺀 것: 사진첩, 안 열린 구역의 이름과 잠긴 칸, "준비 중". 웹 판의 설정에 있던 파일 내보내기와 "이 데모에 대하여"도 뺌
 - 첫 아침의 여덟째 차례는 웹 판이 지도(T)를 열게 했지만 지도가 없어 18초 뒤 끝남. 글은 "둘째 아침이에요. 이제 마음껏 가꿔요."
 - 첫 아침의 글은 PC면 웹 판 그대로, 손가락이면 같은 뜻의 손가락 말(끌어, 눌러, 왼쪽 위 '걷기'). AI 패널이 오른쪽이라 "왼쪽 AI"를 "오른쪽 AI"로, 소식이 왼쪽 위라 한 줄 알림의 자리 말을 바꿈
 - 글꼴은 `tools/fonts/README.md`. 파일이 없으면 시스템 글꼴
@@ -95,4 +100,5 @@ python3 godot/tools/shots/run.py --set=ui --out=/절대/자리
 - `tests/test_ui_layout.gd`: 폰 1200x540, 1280x720(노치 흉내), PC 1920x1080, 1280x720에서 조각이 안전 영역 안이고 서로 겹치지 않음, 가장 작은 글자와 단추 높이, 잘린 글 없음, 손가락과 PC로 바꾸면 단추와 안내가 바뀜
 - `tests/test_ui_first_path.gd`: 처음 온 사람이 밟는 길 여덟 차례를 폰 배치(1200x540, 노치 흉내)에서. 건너뛰기, 처음 한 번 한 줄, 도감 일곱 종, 설정의 걷는 방식, 한 해의 끝, 다른 구역과 "준비 중"이 안 보임, 화면 글자 수(첫 아침 66, 결산 340, 도감 421 안)
 - `tests/test_ui_release_text.gd`: 스크립트의 글, 첫 판 구역의 내용 자료, 끝까지 놀며(어려운 발길 셋이 깃들어 구역 완성) 화면과 알림에 나온 글에서 다른 구역 이름과 "준비 중"이 0건. 맺음, 출처 화면, 처리방침 줄, 손님 안내
+- `tests/test_ui_map.gd`: 한 구역 설정이면 지도가 없음, 네 구역 설정이면 열림 창, 지도, 넘어가기, 구역마다 위 띠 기호와 도구 칸과 AI 패널과 도감이 바뀜, 네 크기에서 지도와 열림 창과 도감이 화면 안
 - `tests/test_ui_panels.gd`: 결산 줄이 `Game.sim.settlement()`와 같고 덧붙이는 말이 웹 판 `ui.js`에 있음, AI 패널의 단계와 까닭이 규칙과 같음, 살펴보는 중, 귀띔 칩, 도구 칸과 되돌리기, 알림

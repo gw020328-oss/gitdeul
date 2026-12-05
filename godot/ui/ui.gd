@@ -36,6 +36,12 @@ var year_end: UiYearEnd
 var credits: UiCredits
 var ending: UiEnding
 var name_spot: UiNameSpot
+var map: UiMap
+var zone_open: UiZoneOpen
+## 구역을 넘어가는 동안(땅이 다시 서는 동안) 덮는 막
+var cover: Control
+var _going := false
+var _going_to := ""
 ## 창이 열려 있을 때 뒤에 띄울 창(겹쳐 띄우지 않음, 웹 판 UI.modal 의 queue)
 var _queue: Array = []
 var fade: ColorRect
@@ -135,8 +141,9 @@ func relayout() -> void:
 	var sett_forced := settlement != null and settlement.forced
 	var keep := {
 		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title",
-		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "",
+		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "", "dex_zone": dex.dex_zone if dex != null else "",
 		"settings": settings != null and settings.visible,
+		"map": map != null and map.visible,
 		"year_end": year_end != null and year_end.visible, "summary": year_end.summary if year_end != null else {},
 	}
 	# 창 이름을 먼저 올려 위 띠에 단추가 생기게 함(첫 판: 도감, 설정. 지도와 사진첩은 다음 판)
@@ -145,6 +152,11 @@ func relayout() -> void:
 	screens["year_end"] = func(): year_end.show_summary(Game.sim.year_summary())
 	screens["intro"] = func(): intro.show_intro()
 	screens["credits"] = func(): credits.open()
+	# 지도는 이 판이 지도를 둘 때만(Game.has_map). 단추는 열린 구역이 둘 이상일 때 보임(map_available)
+	if Game.has_map():
+		screens["map"] = func(): open_map()
+	else:
+		screens.erase("map")
 	for c in root.get_children():
 		root.remove_child(c)
 		c.queue_free()
@@ -207,11 +219,19 @@ func relayout() -> void:
 	name_spot.name = "NameSpot"
 	root.add_child(name_spot)
 	name_spot.setup(self, m, mg)
+	map = UiMap.new()
+	map.name = "Map"
+	root.add_child(map)
+	map.setup(self, m, mg)
+	zone_open = UiZoneOpen.new()
+	zone_open.name = "ZoneOpen"
+	root.add_child(zone_open)
+	zone_open.setup(self, m, mg)
 	intro = UiIntro.new()
 	intro.name = "Intro"
 	root.add_child(intro)
 	intro.setup(self, m, mg)
-	for sh in [dex, settings, year_end, credits, ending, name_spot, intro]:
+	for sh in [dex, settings, year_end, credits, ending, name_spot, map, zone_open, intro]:
 		(sh as UiSheet).closed.connect(_next_queued)
 
 	fade = ColorRect.new()
@@ -220,6 +240,8 @@ func relayout() -> void:
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade)
+	cover = _make_cover()
+	root.add_child(cover)
 
 	_quiet_dev_bars()
 	_dirty = false
@@ -228,8 +250,13 @@ func relayout() -> void:
 		open_settlement(sett_forced)
 	if keep.dex:
 		dex.open_dex(keep.dex_sel)
+		if keep.dex_zone != "" and keep.dex_zone != dex.dex_zone:
+			dex.dex_zone = keep.dex_zone
+			dex.rebuild()
 	if keep.settings:
 		settings.open()
+	if keep.map:
+		open_map()
 	if keep.year_end:
 		year_end.show_summary(keep.summary)
 	if keep.intro:
@@ -275,6 +302,12 @@ func _started() -> bool:
 ## 화면에 보이는 구역 id. 이 판에 든 구역은 G1의 Game.visible_zones() 한 곳에서만 읽음(첫 판은 들녘)
 static func shown_zone_ids() -> Array:
 	return Game.visible_zones().map(func(z): return z.id)
+
+
+## 이 판에 든 구역 가운데 열린 것(지도, 도감의 구역 갈래, 결산의 다른 구역). 안 열린 구역은 어디에도 그리지 않음
+static func open_zone_ids() -> Array:
+	var zs: Dictionary = Game.state.get("z", {})
+	return shown_zone_ids().filter(func(id): return zs.has(id) and Num.truthy(zs[id].get("open")))
 
 
 ## 지금 구역에서 화면에 보이는 이웃(Game.visible_species() 가운데 그 구역 것)
@@ -381,6 +414,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("open_dex", false, true) and not modal_open():
 		dex.open_dex()
 		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("open_map", false, true) and not modal_open() and map_available():
+		open_map()
+		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("back", false, true) and settlement != null and settlement.visible and not settlement.forced:
 		settlement.close()
 		get_viewport().set_input_as_handled()
@@ -467,9 +503,14 @@ func _on_record(o: Dictionary) -> void:
 		sub += " " + str(Game.content.words.TIER_LINE[sp.tier]) + "."
 	if toasts:
 		toasts.push(sp.name + "의 " + str(Game.content.words.STG[k]) + "을 도감에 적었어요", sub, 8000, "rec", k)
-	# 깃든 자리에 이름 짓기, 구역 완성의 맺음. 다른 구역이 열리는 알림은 첫 판에 띄우지 않음(G15)
+	# 깃든 자리에 이름 짓기, 다음 구역이 열림(이 판에 든 구역이고 자료가 있을 때만. 첫 판은 규칙이 열지 않음)
 	if o.get("name") is Dictionary:
 		queue_sheet(func(): name_spot.ask(o))
+	for ev in o.get("events", []):
+		if ev is Dictionary and ev.has("open") and Num.truthy(ev.get("ready")) and str(ev.open) in shown_zone_ids():
+			var nz := str(ev.open)
+			var spid := str(o.sp)
+			queue_sheet(func(): zone_open.show_open(nz, spid))
 	# 구역 완성의 맺음은 Game.zone_completed 로 옴(_on_zone_completed)
 
 
@@ -522,3 +563,95 @@ func _quiet_dev_bars() -> void:
 		var sw = w.get("switch")
 		if sw != null and sw.get("button") is Button:
 			(sw.button as Button).visible = false
+
+
+# ---------------------------------------------------------------- 지도와 구역 넘어가기
+
+## 지도 단추와 T 키가 듣는가: 이 판이 지도를 두고(Game.has_map), 열린 구역이 둘 이상이고, 첫 아침이 끝났을 때
+func map_available() -> bool:
+	if not Game.has_map() or not _started():
+		return false
+	if tutorial != null and tutorial.active():
+		return false
+	return open_zone_ids().size() > 1
+
+
+func open_map() -> void:
+	if map != null and not modal_open():
+		map.open_map()
+
+
+## 다른 구역으로 넘어감(웹 판 GD.goZone): 어둡게 덮고, 구역을 바꾸고, 땅을 다시 지은 뒤 걷어 냄
+func go_zone(zid: String) -> void:
+	if _going or zid == zone_id() or not (zid in open_zone_ids()):
+		return
+	_going = true
+	_going_to = zid
+	Game.sim.paused = true
+	var z: Dictionary = Game.content.zone(zid)
+	_fill_cover(cover)
+	cover.visible = true
+	cover.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(cover, "modulate:a", 1.0, 0.35)
+	await tw.finished
+	await get_tree().process_frame
+	if Game.mode != Game.MODE_TEND:
+		Game.set_mode(Game.MODE_TEND)
+	Game.sim.set_zone(zid)
+	# 땅을 다시 지음. 구역이 바뀌면 G2의 World가 스스로 짓게 되면(Bus.zone) 여기는 건너뜀
+	var w = get_node_or_null("/root/Main/World")
+	if w != null and w.has_method("build") and str(w.get("zone_id")) != zid:
+		w.build(zid)
+	await get_tree().process_frame
+	Bus.toast.emit(str(z.name) + "에 왔어요", "", 0)
+	_mark_dirty()
+	var tw2 := create_tween()
+	tw2.tween_property(cover, "modulate:a", 0.0, 0.35)
+	await tw2.finished
+	cover.visible = false
+	Game.sim.paused = modal_open()
+	_going = false
+	_going_to = ""
+
+
+func going() -> bool:
+	return _going
+
+
+## 넘어가는 동안의 막: 어두운 바탕 가운데 구역 기호와 이름
+func _make_cover() -> Control:
+	var c := Control.new()
+	c.name = "ZoneCover"
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.visible = _going
+	var bg := ColorRect.new()
+	bg.color = Color(0.09, 0.08, 0.07, 1.0)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(bg)
+	var box := UiKit.vbox(m.gap)
+	box.name = "Box"
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.add_child(box)
+	var ic := UiKit.icon("hex", float(m.btn) * 1.2, NotebookTheme.C.paper)
+	ic.name = "Icon"
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(ic)
+	var nm := UiKit.label("", "Title", NotebookTheme.C.paper)
+	nm.name = "Name"
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(nm)
+	_fill_cover(c)
+	return c
+
+
+func _fill_cover(c: Control) -> void:
+	if _going_to == "":
+		return
+	var ic := c.get_node("Box/Icon") as TextureRect
+	ic.texture = UiKit.tex(UiKit.ZONE_ICON.get(_going_to, "hex"))
+	ic.self_modulate = NotebookTheme.zone_color(_going_to).lightened(0.3)
+	(c.get_node("Box/Name") as Label).text = str(Game.content.zone(_going_to).name)

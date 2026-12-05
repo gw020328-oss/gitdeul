@@ -1,12 +1,14 @@
 class_name UiDex
 extends UiSheet
-## 도감(웹 판 UI.dex). 첫 판은 겨울 들녘 일곱 종만(구역 탭, 사진첩 탭은 없음).
+## 도감(웹 판 UI.dex). 열린 구역이 둘 이상이면 위에 구역 갈래(열린 구역만). 첫 판은 겨울 들녘 일곱 종만(갈래 없음). 사진첩 탭은 없음.
 ## 왼쪽: 이웃 목록(세 단계 표시, 이름, 와 있음). 오른쪽: 고른 이웃의 표지와 단계마다의 기록, 머묾을 적으면 실제 이야기.
 ## 까닭과 그날의 땅, 실제 이야기는 접어 둠(웹 판과 같음).
 
 const STK := ["", "visit", "stay", "settle"]
 
 var sel := ""
+## 보는 구역(비면 지금 구역)
+var dex_zone := ""
 var _open := {}
 
 
@@ -20,10 +22,17 @@ func title() -> String:
 	return park + " 도감" + (" · 지킴이 " + str(s.keeper) if Num.truthy(s.get("keeper")) else "")
 
 
-## 지금 구역(첫 판은 들녘). 이웃은 이 판에 든 것만(Game.visible_species)
+## 보는 구역. 열린 구역이 아니면 지금 구역
+func _zid() -> String:
+	if dex_zone != "" and dex_zone in GameUi.open_zone_ids():
+		return dex_zone
+	return ui.zone_id()
+
+
+## 보는 구역(첫 판은 들녘). 이웃은 이 판에 든 것만(Game.visible_species)
 func _zone() -> Dictionary:
-	var z: Dictionary = Game.content.zone(ui.zone_id()).duplicate()
-	z.species = GameUi.shown_species(ui.zone_id())
+	var z: Dictionary = Game.content.zone(_zid()).duplicate()
+	z.species = GameUi.shown_species(_zid())
 	return z
 
 
@@ -33,6 +42,20 @@ func _fill(b: VBoxContainer) -> void:
 	var total := 0.0
 	for sp in z.species:
 		total += float(s.rec.get(sp.id, 0))
+	var zs := GameUi.open_zone_ids()
+	if zs.size() > 1:
+		var tabs := UiKit.hbox(float(m.gap) * 0.5)
+		tabs.name = "ZoneTabs"
+		b.add_child(tabs)
+		for zid in zs:
+			var t := UiKit.button(str(Game.content.zone(zid).name), UiKit.ZONE_ICON.get(zid, "hex"), m, "ChipOn" if zid == _zid() else "Flat")
+			t.name = "ZoneTab_" + zid
+			var id: String = zid
+			t.pressed.connect(func():
+				dex_zone = id
+				sel = ""
+				rebuild())
+			tabs.add_child(t)
 	var cnt := UiKit.label("적은 기록 " + Num.js_str(total) + " / " + str(z.species.size() * 3), "Small")
 	cnt.name = "Count"
 	b.add_child(cnt)
@@ -43,7 +66,7 @@ func _fill(b: VBoxContainer) -> void:
 	lst.name = "List"
 	lst.custom_minimum_size.x = float(m.body) * (9.0 if phone else 11.0)
 	row.add_child(lst)
-	var Z: Dictionary = s.z[ui.zone_id()]
+	var Z: Dictionary = s.z[_zid()]
 	for sp in z.species:
 		lst.add_child(_list_row(sp, Z))
 	var det := UiKit.vbox(m.gap)
@@ -126,7 +149,7 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 		det.add_child(bh)
 	var bl := UiKit.hbox(float(m.gap) * 0.5)
 	bl.add_child(UiKit.label("올", "Small"))
-	for kk in ui.ai._sp_basis(sp.id, ui.zone_id()):
+	for kk in ui.ai._sp_basis(sp.id, _zid()):
 		bl.add_child(UiKit.stamp(kk, m))
 	bl.add_child(UiKit.label("머묾", "Small"))
 	bl.add_child(UiKit.stamp("model", m))
@@ -236,6 +259,10 @@ func buttons() -> Array:
 
 
 func open_dex(sp_id: String = "") -> void:
+	# 열 때는 지금 구역. 이웃을 집어 열면 그 이웃의 구역
+	dex_zone = ""
 	if sp_id != "":
 		sel = sp_id
+		if Game.content.sp.has(sp_id):
+			dex_zone = str(Game.content.sp[sp_id].zone)
 	open()
