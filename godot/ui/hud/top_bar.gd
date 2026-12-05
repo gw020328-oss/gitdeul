@@ -112,8 +112,8 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	sleep_btn.tooltip_text = "오늘의 결산을 보고 잠들어요 (Z)"
 	sleep_btn.pressed.connect(func(): ui.open_settlement(false))
 	right.add_child(sleep_btn)
-	# 도감, 설정 같은 창(G11)은 이름이 올라왔을 때만 단추를 보임. 지도는 첫 판에서 뺌(출시 계획 2장)
-	for sid in [["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
+	# 도감, 설정 같은 창(G11)은 이름이 올라왔을 때만 단추를 보임. 지도는 이 판이 지도를 둘 때만 올라오고, 열린 구역이 둘 이상일 때 보임
+	for sid in [["map", "map", "지도 (T)"], ["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
 		if not ui.screens.has(sid[0]):
 			continue
 		var b := UiKit.button("", sid[1], m, "")
@@ -161,6 +161,12 @@ func refresh() -> void:
 			tip += " · 수확 " + Num.js_str(L.crop)
 	coin_box.tooltip_text = tip
 	money.tooltip_text = tip
+	# 구역 기호와 빛(구역을 넘어가면 바뀜)
+	zmark.texture = UiKit.tex(UiKit.ZONE_ICON.get(zid, "hex"))
+	zmark.self_modulate = NotebookTheme.zone_color(zid)
+	zmark.tooltip_text = str(z.name)
+	if screen_btns.has("map"):
+		(screen_btns.map as Button).visible = ui.map_available()
 	var can: bool = Game.sim.can_sleep()
 	sleep_btn.visible = can
 	clock.sleep = can
