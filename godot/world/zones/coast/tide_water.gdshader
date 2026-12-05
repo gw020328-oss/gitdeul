@@ -28,6 +28,7 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.0, edge_width, depth);
 	c = mix(c, foam_color, edge * 0.55);
 	ALBEDO = c;
+	EMISSION = c * 0.3;   // 물은 낮은 해에도 칙칙하지 않게 조금 스스로 밝음
 	ALPHA = mix(0.55, 0.92, smoothstep(0.0, 0.2, depth));
 	ROUGHNESS = 0.4;
 	SPECULAR = 0.3;

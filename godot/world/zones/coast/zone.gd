@@ -249,7 +249,7 @@ func board_cell(s: Scatter, key: String) -> Array:
 				var p := s.rnd_in(key, r)
 				var sc := 2.0 + r.next() * 1.2
 				s.put(list, "saltwort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.4), sc), Color(0.95 + r.next() * 0.1, 0.95, 0.95))
-			for i in 4:
+			for i in 3:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.2 + r.next() * 0.4
 				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
@@ -258,9 +258,9 @@ func board_cell(s: Scatter, key: String) -> Array:
 				var p := s.rnd_in(key, r, 0.2)
 				s.put(list, "glasswort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (2.5 + r.next()))
 		"mixed":
-			for i in roundi(9 * d):
-				s.stone(list, s.rnd_in(key, r, 0.08), r, 0.7)
-			for i in 2:
+			for i in roundi(4 * d):
+				s.stone(list, s.rnd_in(key, r, 0.08), r, 0.6)
+			for i in 1:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.1 + r.next() * 0.3
 				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
@@ -273,7 +273,7 @@ func board_cell(s: Scatter, key: String) -> Array:
 				var p := s.rnd_in(key, r)
 				var sc := 1.3 + r.next() * 0.7
 				s.put(list, "dune_grass", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc, sc, sc))
-			for i in 3:
+			for i in 2:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.0 + r.next() * 0.3
 				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
