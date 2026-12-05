@@ -49,12 +49,15 @@ void sky() {
 		c = mix(c, sun_glow * 1.6 + vec3(0.25), smoothstep(0.9993, 0.9997, s) * disk_amt * above);
 		// 구름: 둥근 덩이 몇 개. 가장자리는 부드럽지만 안은 고른 빛깔(그림처럼)
 		if (e > 0.005) {
-			vec2 p = d.xz / (e + 0.18) * 0.9 + vec2(drift, 0.0);
-			float n = fbm(p * 0.8);
-			float cl = smoothstep(0.56, 0.66, n) * smoothstep(0.01, 0.12, e);
+			// 구름은 하늘 높이의 평평한 판에 있다고 보고 그 자리를 셈(d.xz / e). 수평선 쪽은 판이 멀어 잘게 모이고,
+			// 너무 낮은 곳(e < 0.04)은 그리지 않고 옅게 사라지게 함. 예전 셈(d.xz / (e + 0.18))은 수평선과 해 쪽에서
+			// 덩이가 위아래로 길게 늘어져 흰 줄기처럼 보였음(바닷가 세션이 찾음, 12월 6일). 덩이 하나가 화면을 덮지 않게 조금 잘게(1.3)
+			vec2 p = d.xz / max(e, 0.04) * 0.55 + vec2(drift, 0.0);
+			float n = fbm(p * 1.3);
+			float cl = smoothstep(0.56, 0.66, n) * smoothstep(0.04, 0.22, e);
 			// 해 쪽으로 조금 옮긴 자리의 잡음으로 안쪽의 밝고 어두움을 흉내 냄
-			float n2 = fbm(p * 0.8 + sd.xz * 0.12);
-			float lit = clamp(0.55 + (n - n2) * 6.0 + pow(s, 3.0) * 0.4, 0.0, 1.0);
+			float n2 = fbm(p * 1.3 + sd.xz * 0.12);
+			float lit = clamp(0.55 + (n - n2) * 6.0 + pow(s, 3.0) * 0.2, 0.0, 1.0);
 			vec3 cc = mix(cloud_shade, cloud_lit, lit);
 			c = mix(c, cc, cl * cloud_amt);
 		}
