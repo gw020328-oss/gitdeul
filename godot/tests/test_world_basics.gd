@@ -43,8 +43,8 @@ func test_처음_땅과_생김새() -> bool:
 	eq(l["h"], c.vis_h("water"), "칸의 높이는 Content 에서")
 	ok(l.has("c") and l.has("veg"), "생김새는 땅 쪽 표에서")
 	ok(TileLooks.look(c, "없는칸").has("h"), "모르는 칸도 높이와 생김새가 있음")
-	for id in TileLooks.LOOKS:
-		ok(not TileLooks.LOOKS[id].has("h"), "땅 쪽 표에는 높이를 두지 않음 %s" % id)
+	for id in FieldZone.LOOKS:
+		ok(not FieldZone.LOOKS[id].has("h"), "땅 쪽 표에는 높이를 두지 않음 %s" % id)
 	return true
 
 

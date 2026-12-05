@@ -18,18 +18,11 @@ const BUND_H := 0.062
 const OUT := 2
 const RING_SECTORS := 8
 
-## 빛깔 (sRGB). 들녘 빛깔표(docs/그림_방향.md)의 볏짚 빛 둘레
-const C_BUND := Color("b8a676")
-const C_SNOW := Color("f0ebe3")
-const C_PADDY := Color("c8a76c")
-const C_FLOOD := Color("7d7262")
-const C_BUND_F := Color("b4a175")
-const C_DITCH := Color("7b6e58")
-const C_ROAD := Color("ab9a7d")
-const C_RUT := Color("8c7a60")
-const C_FAR := Color("c6ae78")
 
 var zone_id := "field"
+## 이 구역이 땅에 주는 것(world/world_zone.gd). build 에서 정함
+var zone: WorldZone
+var c_bund := Color("b8a676")
 var content: Content
 var wl := WL  # 물의 높이(땅 단위). Content.vis_wl()
 var tiles := {}  # "q,r" -> 칸 id
@@ -47,7 +40,6 @@ var fade1 := 0.0
 var view_a := -0.6  # 구역의 바라보는 쪽
 var ca := 0.0
 var sa := 0.0
-var ub := 0.0
 var base_h := 0.0
 var base_c := Color()
 var base_snow := 0.0
@@ -103,6 +95,7 @@ var fo_c := Color()
 var fo_snow := 0.0
 var fo_path := 0.0
 var fo_kind := ""
+var fo_fk := 0.0  # 숲 밀도(숲 구역)
 
 
 func _init() -> void:
@@ -118,8 +111,10 @@ func _init() -> void:
 # ---------------------------------------------------------------- 짓기
 
 ## 구역의 땅을 처음부터 지음. t는 칸 열쇠에서 칸 id, it는 칸 열쇠에서 아이템 묶음
-func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int) -> void:
+func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int, zn: WorldZone = null) -> void:
 	var t0 := Time.get_ticks_usec()
+	zone = zn if zn != null else WorldZone.load_zone(zid)
+	c_bund = zone.colors()["bund"]
 	content = c
 	wl = c.vis_wl()
 	zone_id = zid
@@ -141,9 +136,17 @@ func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int) -
 	var t3 := Time.get_ticks_usec()
 	stats = {"verts": n, "tris": (in_idx.size() + out_idx.size()) / 3, "board_tris": board_tris.size() / 3,
 		"ms_topology": (t1 - t0) / 1000.0, "ms_land": (t2 - t1) / 1000.0, "ms_mesh": (t3 - t2) / 1000.0}
-	material.set_shader_parameter("road_u", ub)
-	material.set_shader_parameter("view_ca", ca)
-	material.set_shader_parameter("view_sa", sa)
+	material.shader = zone.terrain_shader()
+	var tp := zone.terrain_params(self)
+	for k in tp:
+		material.set_shader_parameter(k, tp[k])
+	material.set_shader_parameter("water_level", wl * U)
+	# 물빛 따위는 구역이 준 것만 넣음(주지 않으면 water.gdshader 의 기본값)
+	var wp := zone.water(self)
+	for k in wp:
+		if k != "ring_ice":
+			water_material.set_shader_parameter(k, wp[k])
+			ice_material.set_shader_parameter(k, wp[k])
 
 
 func _layout_field(z: Dictionary) -> void:
@@ -152,27 +155,18 @@ func _layout_field(z: Dictionary) -> void:
 	r_in = field_r + 1.6
 	fade0 = zone_r * 1.15
 	fade1 = zone_r * 1.9
-	view_a = -0.6
-	ca = cos(view_a)
-	sa = sin(view_a)
-	var bt := TileLooks.look(content, z.base)
+	var bt := look(z.base)
 	base_h = bt["h"]
 	base_c = Color(bt["c"])
 	base_snow = bt["snow"]
-	ub = zone_r + 2.5
-	hides = [_uv(road_u(1.9) - 0.75, 1.9), _uv(-(zone_r + 1.7), road_v(-(zone_r + 1.7)) - 0.78)]
+	zone.layout(self)
+	ca = cos(view_a)
+	sa = sin(view_a)
 
 
-func _uv(u: float, v: float) -> Vector2:
-	return Vector2(u * ca - v * sa, u * sa + v * ca)
-
-
-func road_v(u: float) -> float:
-	return 0.55 * sin(u * 0.16 + 0.7) + 0.25 * sin(u * 0.37 + 2.0) - 0.55 * sin(0.7) - 0.25 * sin(2.0)
-
-
-func road_u(v: float) -> float:
-	return ub + 0.4 * sin(v * 0.21 + 1.0)
+## 칸의 생김새(구역의 표)에 높이(Content)를 붙임
+func look(tile: String) -> Dictionary:
+	return TileLooks.look(content, tile, zone.looks(), zone.fallback_look())
 
 
 func _cell_index(p: Vector2i) -> int:
@@ -337,8 +331,8 @@ func _look_of(ci: int) -> Dictionary:
 	var k := cell_keys[ci]
 	var t: String = tiles.get(k, "grass")
 	if t == "paddy" and items.has(k) and items[k].get("watergate", false):
-		return TileLooks.look(content, "paddy+watergate")
-	return TileLooks.look(content, t)
+		return look("paddy+watergate")
+	return look(t)
 
 
 func _cell_height(v: Dictionary, x: float, z: float) -> float:
@@ -360,6 +354,7 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 			looks[ci] = _look_of(ci)
 			var t: String = tiles.get(cell_keys[ci], "")
 			padd[ci] = 1 if t == "paddy" or t == "farmland" else 0
+	var hook := zone.has_board_hook()
 	var list: PackedInt32Array = only
 	if only.is_empty():
 		list = PackedInt32Array()
@@ -401,8 +396,14 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 		pth /= kk
 		if bund and kk > 1:
 			h = maxf(h, BUND_H)
-			c = C_BUND
+			c = c_bund
 			sb = -0.05
+		if hook and dyn[i]:
+			var hv := {"h": h, "c": c, "sb": sb}
+			zone.board_vertex(self, x, z, hv)
+			h = hv["h"]
+			c = hv["c"]
+			sb = hv["sb"]
 		# 눈: 꼭짓점에는 눈 잡음의 값(raw)만 넣고, 경계는 셰이더가 화소마다 그음(세모 모양으로 각지지 않게).
 		# 빛깔(c)은 눈 없는 흙빛 그대로. 높이와 묻기(snow_at)에는 웹 판과 같은 셈을 씀
 		var raw := -1.0
@@ -449,104 +450,21 @@ func _normals_some(verts: PackedInt32Array) -> void:
 		vnor[v] = acc.normalized() if acc.length_squared() > 0.0 else Vector3.UP
 
 
-# ---------------------------------------------------------------- 넓은 들 (들녘)
+# ---------------------------------------------------------------- 둘레의 들 (구역이 줌)
 
-func _und(x: float, z: float, r: float) -> float:
+## 판에서 멀어질수록 살짝 오르내림. 판 가까이는 0 (웹 판 und). 구역의 field_at 이 씀
+func und(x: float, z: float, r: float) -> float:
 	return (WorldNoise.fbm(x * 0.16 + 4.0, z * 0.16 + 9.0) - 0.5) * 0.26 * WorldNoise.sstep(zone_r + 1.2, field_r, r)
 
 
+## 들 너머 너른 들의 높이(구역의 far_y)
 func far_y(x: float, z: float, d: float) -> float:
-	return base_h - 0.012 + (WorldNoise.fbm(x * 0.15 + 2.0, z * 0.15) - 0.5) * 0.3 * WorldNoise.sstep(r_in + 1.0, r_in + 8.0, d)
+	return zone.far_y(self, x, z, d)
 
 
-## 둘레의 들의 한 자리(땅 단위): 높이, 빛깔, 눈, 길인지, 무엇인지. 결과는 fo_ 값들에 (웹 판 fieldAt의 들녘 몫)
+## 둘레의 들의 한 자리(땅 단위): 높이, 빛깔, 눈, 길인지, 무엇인지. 결과는 fo_ 값들에 (구역의 field_at)
 func field_at(x: float, z: float) -> void:
-	var r := sqrt(x * x + z * z)
-	var u := x * ca + z * sa
-	var v := -x * sa + z * ca
-	var zr := zone_r
-	# 웹 판의 0.94~1.06 얼룩(지름 1.2m)은 털 결처럼 보여서 넓고 옅게 바꿈
-	var jit := 0.975 + 0.05 * WorldNoise.vnoise(x * 0.8, z * 0.8)
-	var away := WorldNoise.sstep(zr + 0.5, zr + 3.2, r)
-	var fade := WorldNoise.sstep(field_r + 1.9, field_r + 0.3, r)
-	var lift := _und(x, z, r)
-	var ground := maxf(base_h + lift, wl + 0.03)
-	var h := ground
-	var c := base_c * jit
-	var sn := base_snow
-	var path := 0.0
-	var kind := "plain"
-	# 겨울 논: 살짝 휜 논배미. 배미마다 높이가 조금 달라 둑이 낮은 계단이 됨
-	var wu := u + (WorldNoise.fbm(x * 0.2 + 3.0, z * 0.2) - 0.5) * 1.7 + (WorldNoise.fbm(x * 0.55, z * 0.55 + 6.0) - 0.5) * 0.35
-	var wv := v + (WorldNoise.fbm(x * 0.19 + 8.0, z * 0.19 + 1.0) - 0.5) * 1.5 + (WorldNoise.fbm(x * 0.6 + 2.0, z * 0.6) - 0.5) * 0.3
-	var PU := 2.7
-	var PV := 1.9
-	var pu := wu + 0.4
-	var pv := wv + 0.2
-	var iu := floorf(pu / PU)
-	var iv := floorf(pv / PV)
-	var fu := pu - iu * PU
-	var fv := pv - iv * PV
-	var keep_u := WorldNoise.hash2(iu if fu < PU / 2.0 else iu + 1.0, iv + 50.0) > 0.22
-	var keep_v := WorldNoise.hash2(iu + 70.0, iv if fv < PV / 2.0 else iv + 1.0) > 0.22
-	var bd := minf(minf(fu, PU - fu) if keep_u else 9.0, minf(fv, PV - fv) if keep_v else 9.0)
-	var cu := (iu + 0.5) * PU - 0.4
-	var cv := (iv + 0.5) * PV - 0.2
-	var pcx := cu * ca - cv * sa
-	var pcz := cu * sa + cv * ca
-	var floor_h := maxf(base_h + _und(pcx, pcz, sqrt(pcx * pcx + pcz * pcz)) - 0.012, wl + 0.025)
-	# 배미마다 아주 조금 다른 볏짚 빛 (줄무늬 대신 넓은 빛깔 차이)
-	var tone := 0.96 + 0.08 * WorldNoise.hash2(iu + 11.0, iv + 3.0)
-	kind = "paddy"
-	h = lerpf(h, floor_h, away)
-	c = c.lerp(C_PADDY * Color(tone * jit, tone * jit, tone * jit), away)
-	sn = lerpf(sn, -0.06, away)
-	var frozen := WorldNoise.hash2(iu, iv) < 0.16 and floor_h < wl + 0.09
-	if frozen:
-		var t := WorldNoise.sstep(0.07, 0.16, bd) * away * fade
-		h = lerpf(h, wl - 0.022, t)
-		c = c.lerp(C_FLOOD, t)
-		sn = lerpf(sn, -1.0, t)
-		if t > 0.5:
-			kind = "flood"
-	var bt := (1.0 - WorldNoise.sstep(0.03, 0.085, bd)) * away * fade
-	h += 0.04 * bt
-	c = c.lerp(C_BUND_F, bt)
-	sn = lerpf(sn, -0.12, bt)
-	if bt > 0.6:
-		kind = "bund"
-	# 작은 물길: 둘째 둑길 옆을 굽이쳐 흐름
-	var dc := absf(u - road_u(v) - 0.9 - 0.28 * sin(v * 0.43))
-	var ct := (1.0 - WorldNoise.sstep(0.09, 0.19, dc)) * away * fade
-	if ct > 0.0:
-		h = lerpf(h, wl - 0.06, ct)
-		c = c.lerp(C_DITCH, ct)
-		sn = lerpf(sn, -1.0, ct)
-		if ct > 0.5:
-			kind = "ditch"
-	# 둑길 둘: 살짝 굽은 흙길. 판까지 이어짐. 바퀴 자국은 셰이더가 그림(꼭짓점보다 가늘어서)
-	var da := absf(v - road_v(u))
-	var db := absf(u - road_u(v))
-	var rt := maxf(WorldNoise.dike(da, 0.26, 0.2), WorldNoise.dike(db, 0.24, 0.18)) * fade
-	if rt > 0.0:
-		var top := ground + 0.045 * away
-		h = lerpf(h, top, rt)
-		c = c.lerp(C_ROAD, rt)
-		sn = lerpf(sn, -0.45, rt)
-		if rt > 0.6:
-			kind = "road"
-	path = maxf(1.0 - WorldNoise.sstep(0.24, 0.3, da), 1.0 - WorldNoise.sstep(0.22, 0.28, db)) * fade
-	# 들의 끝: 멀리 보이는 너른 들의 높이와 빛깔로 섞음
-	if fade < 1.0:
-		var t2 := 1.0 - fade
-		h = lerpf(h, far_y(x, z, maxf(r, r_in)) + 0.006, t2)
-		c = c.lerp(C_FAR, t2)
-	c.a = 1.0
-	fo_h = h
-	fo_c = c
-	fo_snow = sn
-	fo_path = path
-	fo_kind = kind
+	zone.field_at(self, x, z)
 
 
 # ---------------------------------------------------------------- 그물
@@ -703,6 +621,8 @@ func _build_rim() -> void:
 
 ## 물: 물 높이보다 낮은 꼭짓점이 있는 세모만 평평한 물로. 판의 물은 칸을 바꿀 때마다, 둘레의 물(얼음)은 처음 한 번
 func _build_water(first: bool) -> void:
+	if zone.replaces_water():
+		return
 	var wl_m := wl * U
 	if board_water:
 		board_water.free()
@@ -717,7 +637,7 @@ func _build_water(first: bool) -> void:
 		ring.append_array(out_idx)
 		for i in range(in_idx.size(), board_tris.size()):
 			ring.append(board_tris[i])
-		ring_water = _water_mesh(ring, ice_material if snowy else water_material, "RingWater")
+		ring_water = _water_mesh(ring, ice_material if bool(zone.water(self).get("ring_ice", snowy)) else water_material, "RingWater")
 	if board_water:
 		board_water.position.y = 0.0
 	if ring_water:
