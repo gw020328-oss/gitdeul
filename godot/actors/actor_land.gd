@@ -5,8 +5,14 @@ extends RefCounted
 ## 길 위인가(on_path)와 나무 위 자리(perches)는 있으면 씀.
 
 var world: Object
-## 물낯의 높이(m). 규칙(Content)의 값(웹 판 GD.vis.WL, 땅 단위)에 2.7 을 곱함
-var water_y := Game.content.vis_wl() * ActorCfg.U
+## 물낯의 높이(m). 땅 뿌리가 water_level() 을 내놓으면(바닷가는 물때로 -0.31 ~ +0.04m 오르내림) 그것을 읽고,
+## 없으면 규칙(Content)의 값(웹 판 GD.vis.WL, 땅 단위)에 2.7 을 곱한 상수
+var water_y: float:
+	get:
+		if world != null and world.has_method("water_level"):
+			return world.water_level()
+		return _fixed_wl
+var _fixed_wl := Game.content.vis_wl() * ActorCfg.U
 
 
 func _init(w: Object = null) -> void:
@@ -101,3 +107,24 @@ func fish_look(x: float, z: float, y: float) -> Dictionary:
 	if fish_look_fn.is_valid():
 		return fish_look_fn.call(x, z, y)
 	return {}
+
+
+## 이 칸의 게 구멍 자리들(미터). 바닷가 땅(zone.crab_holes)이 주고, 없으면 빈 배열
+func crab_holes(cell: String) -> Array:
+	var z: Variant = world.get("zone") if world != null else null
+	if z != null and z.get("crab_holes") != null:
+		return z.crab_holes.get(cell, [])
+	return []
+
+
+## 물범이 누울 바위 자리들 Vector3(x, z, 방향)(미터). 바닷가 땅(zone.seal_spots)이 주고, 없으면 빈 배열
+func seal_spots() -> Array:
+	var z: Variant = world.get("zone") if world != null else null
+	if z != null and z.get("seal_spots") != null:
+		return z.seal_spots
+	return []
+
+
+## 그 자리가 지금 물에 잠겼는가(밀물에 구멍이나 바위가 잠김)
+func covered(p: Vector2, min_depth: float = 0.03) -> bool:
+	return depth(p.x, p.y) > min_depth

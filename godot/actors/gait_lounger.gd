@@ -19,7 +19,9 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	var in_water := a.land.is_water(a.p.x, a.p.y, 0.03 * U)
 	var go := Vector2.ZERO
 	var speed := 0.0
-	if d < r_b or a.state == "flee":
+	# 밀물에 누운 바위가 잠기면 물로 들어가 물이 빠질 때까지 나오지 않음
+	var rock_flooded := a.hole != Vector2.ZERO and a.land.covered(a.hole, 0.05)
+	if d < r_b or a.state == "flee" or rock_flooded:
 		if a.state != "flee":
 			ActorMove.spook(a)
 			a.state = "flee"
@@ -40,7 +42,7 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 		a.state = "alert"
 		var to := ActorMove.person(P) - a.p
 		ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y), dt, 2.0)
-	elif in_water and a.p.distance_to(a.hole) > 0.5 and a.state != "haul":
+	elif in_water and a.p.distance_to(a.hole) > 0.5 and a.state != "haul" and not rock_flooded:
 		a.state = "haul"  # 물에서 나와 누웠던 자리로
 	elif a.state == "haul":
 		var e := a.hole - a.p
