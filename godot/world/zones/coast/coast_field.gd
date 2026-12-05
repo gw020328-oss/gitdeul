@@ -36,6 +36,11 @@ static func far_y(p: Dictionary, x: float, z: float, d: float) -> float:
 	return base * (1.0 - sk) - 0.7 * sk
 
 
+## 첫째 갯골의 자리 x (땅 단위)
+static func creek_x1(z: float, zr: float) -> float:
+	return -(zr + 3.1) + 1.1 * sin(z * 0.42 + 0.5) + 0.45 * sin(z * 1.05 + 2.0)
+
+
 ## 탐조대 자리 둘(땅 단위. 웹 판 layoutField coast 줄)
 static func hides(zr: float) -> Array[Vector2]:
 	var xd0 := zr + 1.6

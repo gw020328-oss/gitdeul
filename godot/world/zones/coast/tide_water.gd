@@ -3,7 +3,8 @@ extends MeshInstance3D
 ## 바닷가의 오르내리는 물(바닷가 세션). 납작한 면 하나를 물높이에 둠. 땅의 기본 물(Terrain._build_water)은 물높이가 하나라
 ## 물때를 못 그리므로 바닷가에서는 숨기고 이것을 씀.
 ##   var w := TideWater.new(); parent.add_child(w)
-##   w.build(ground_fn, x_min_m, x_max_m, z_half_m)   ground_fn: Callable(x_m, z_m) -> 땅 높이(미터)
+##   w.build(ground_fn, x_min_m, x_max_m, z_half_m, cell_m, clip)   ground_fn: Callable(x_m, z_m) -> 땅 높이(미터)
+##                                                    clip: Callable(x_m, z_m) -> bool. 거짓인 칸은 면을 깔지 않음(들 바깥 모서리가 밀물에 잠기지 않게). 없으면 다 깜
 ##   w.set_level(level_u)                              물높이(땅 단위). 물때마다 부름
 ##   w.refresh_ground()                                칸이 바뀌어 땅 높이가 달라졌을 때
 ## 면은 x_max_m(갯벌 둑 바로 뒤)까지만 덮어 둑 뒤 뭍이 밀물에 잠기지 않게 함. 서쪽은 먼바다까지 큰 판 하나.
@@ -16,6 +17,7 @@ var _x0 := 0.0
 var _x1 := 0.0
 var _zh := 0.0
 var _cell := 1.35
+var _clip := Callable()
 var level_u := -0.05
 var tris := 0
 
@@ -28,8 +30,9 @@ func _init() -> void:
 	material_override = m
 
 
-func build(ground_fn: Callable, x_min_m: float, x_max_m: float, z_half_m: float, cell_m := 1.35) -> void:
+func build(ground_fn: Callable, x_min_m: float, x_max_m: float, z_half_m: float, cell_m := 1.35, clip := Callable()) -> void:
 	_ground_fn = ground_fn
+	_clip = clip
 	_x0 = x_min_m
 	_x1 = x_max_m
 	_zh = z_half_m
@@ -58,6 +61,11 @@ func refresh_ground() -> void:
 			var b := a + 1
 			var c := a + (nz + 1)
 			var d := c + 1
+			if _clip.is_valid():
+				var cx := lerpf(_x0, _x1, (i + 0.5) / nx)
+				var cz := lerpf(-_zh, _zh, (j + 0.5) / nz)
+				if not bool(_clip.call(cx, cz)):
+					continue
 			idx.append_array([a, b, c, b, d, c])
 	# 서쪽 먼바다: 큰 판 하나(땅이 깊음)
 	var base := pos.size()
