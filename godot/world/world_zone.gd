@@ -69,7 +69,8 @@ func layout(t: Terrain) -> void:
 	t.hides = []
 
 
-## 둘레의 들 한 자리(웹 판 fieldAt 의 그 구역 몫). t.fo_h(높이), t.fo_c(빛깔), t.fo_snow(눈 정도), t.fo_path(길 0~1), t.fo_kind(무엇인지)를 채움
+## 둘레의 들 한 자리(웹 판 fieldAt 의 그 구역 몫). t.fo_h(높이), t.fo_c(빛깔), t.fo_snow(눈 정도), t.fo_path(길 0~1), t.fo_kind(무엇인지),
+## t.fo_fk(숲 밀도 0~1, 웹 판 fk)를 채움
 func field_at(t: Terrain, x: float, z: float) -> void:
 	var r := sqrt(x * x + z * z)
 	var fade := WorldNoise.sstep(t.field_r + 1.9, t.field_r + 0.3, r)
@@ -78,6 +79,7 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 	t.fo_snow = t.base_snow
 	t.fo_path = 0.0
 	t.fo_kind = "plain"
+	t.fo_fk = 0.0
 
 
 ## 들 너머 너른 들의 높이(웹 판 farY)
@@ -90,7 +92,7 @@ func has_board_hook() -> bool:
 	return false
 
 
-## 판 꼭짓점 하나를 고침. v: {"h": 높이, "c": 빛깔(sRGB), "raw": 눈 잡음 값(-1 이면 눈 없음)}. 고친 값을 v 에 다시 넣음
+## 판 꼭짓점 하나를 고침(칸 셈 뒤, 눈 셈 앞). v: {"h": 높이, "c": 빛깔(sRGB), "sb": 눈이 쌓이는 정도}. 고친 값을 v 에 다시 넣음
 func board_vertex(_t: Terrain, _x: float, _z: float, _v: Dictionary) -> void:
 	pass
 
@@ -100,16 +102,42 @@ func terrain_shader() -> Shader:
 	return preload("res://world/terrain.gdshader")
 
 
-## 땅 셰이더에 넣을 값(이름 -> 값)
+## 땅 셰이더에 넣을 값(이름 -> 값). world/terrain.gdshader 라면: ruts(둑길 바퀴 자국 0 또는 1), road_u, view_ca, view_sa,
+## snow_color, warm_tint, cool_tint, wet_color. 주지 않은 것은 셰이더의 기본값(들녘의 값)
 func terrain_params(_t: Terrain) -> Dictionary:
 	return {"ruts": 0.0}
 
 
 # ---------------------------------------------------------------- 물
 
-## 물 셰이더(world/water.gdshader)의 값. ring_ice 가 참이면 둘레의 물이 얼음
+## 물. ring_ice 가 참이면 둘레의 물이 얼음. 그 밖의 열쇠는 물 셰이더(world/water.gdshader)의 값으로 넣음:
+## deep_color(물빛), ice_color, sky_mix. 주지 않으면 셰이더의 기본값
 func water(t: Terrain) -> Dictionary:
-	return {"deep": Color(0.36, 0.50, 0.53), "ring_ice": t.snowy}
+	return {"ring_ice": t.snowy}
+
+
+## 참이면 땅의 기본 물(판의 물, 둘레의 물과 얼음)을 짓지 않음. 구역이 build_extra 로 제 물을 붙일 때(냇물, 물때의 바다)
+func replaces_water() -> bool:
+	return false
+
+
+## 지금의 물 높이(땅 단위). 물때처럼 때에 따라 바뀌면 구역이 다시 씀. 기본은 Content.vis_wl()
+## 걷기와 이웃은 Terrain.WL 대신 WorldRoot.water_level() 로 읽음
+func water_level(t: Terrain) -> float:
+	return t.wl
+
+
+## 한 자리의 물(땅 단위): {level 물 높이, bed 바닥 높이, depth 깊이(0 이면 물 아님), color 물빛(sRGB, 물고기에 섞을 빛)}
+## 물고기(G6)와 걷기(G4)가 WorldRoot.water_at(x, z)(미터)로 읽음
+func water_at(t: Terrain, x: float, z: float) -> Dictionary:
+	var lv := water_level(t)
+	var bed := t.sample_u(x, z)
+	return {"level": lv, "bed": bed, "depth": maxf(lv - bed, 0.0), "color": Color(0.36, 0.50, 0.53)}
+
+
+## 걷는 빠르기에 곱할 값(0 이면 못 들어감. 깊은 소 따위). WorldRoot.field_pace 가 곱함
+func walk_pace(_t: Terrain, _x: float, _z: float) -> float:
+	return 1.0
 
 
 ## 땅이 다 선 뒤 덧붙일 것(판을 지나는 냇물, 물때의 바다, 구역만의 연출). parent 아래에 노드를 붙임. 구역이 바뀌면 parent 째 지워짐
@@ -134,13 +162,14 @@ func process(_world: Node3D, _parent: Node3D, _dt: float) -> void:
 
 # ---------------------------------------------------------------- 흩뿌림
 
-## 흩뿌릴 물건: 이름 -> {path glb 자리, vis "small"|"mid"|"big"|"far", shadow 그림자를 드리우나}.
+## 흩뿌릴 물건: 이름 -> {path glb 자리, vis "small"|"mid"|"big"|"far", shadow 그림자를 드리우나, chunk 둘레 조각의 한 변(m, 없으면 12)}.
 ## 이름이 "wire" 면 glb 대신 가는 상자(전깃줄)
 func props() -> Dictionary:
 	return {}
 
 
-## 판의 칸 하나에 놓을 것: [[물건 이름, Transform3D(미터), Color(곱할 빛깔)], ...]. s.board_solids[key], s.perches[key]도 채움
+## 판의 칸 하나에 놓을 것: [[물건 이름, Transform3D(미터), Color(곱할 빛깔)], ...]. s.board_solids[key], s.perches[key]도 채움.
+## 앉을 자리에 가지 방향이 있으면 s.perch_yaw[key] 에 perches[key] 와 같은 차례로 방향(라디안)을 넣음(없으면 아무 쪽)
 func board_cell(_s: Scatter, key: String) -> Array:
 	return []
 
