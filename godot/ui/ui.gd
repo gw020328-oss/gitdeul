@@ -338,6 +338,7 @@ const WEB_SWATCH := {
 	"riffle": "a9c7c9", "pool": "4f8496", "bankwood": "6f9a5c", "farm": "c9b56a", "village": "c2b6a2", "weir": "9a9a96",
 	"broadleaf": "5f9a4e", "conifer": "3f6f4c", "valley": "7fb0b8", "rock": "9d978c", "clearing": "bfa56f",
 	"mud": "8a7b6c", "mixed": "b9a888", "sand": "e2cf9f", "channel": "6f9fb0", "dune": "ead9a8", "farmflat": "8fa3a8",
+	"riparian": "6f9a5c", "farmland": "c9b56a", "bank": "cdc6a0", "meadow": "a9c26a", "creek": "6f9fb0", "saltpan": "dcdedb",
 }
 
 
