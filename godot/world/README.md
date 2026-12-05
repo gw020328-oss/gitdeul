@@ -4,7 +4,7 @@
 
 - 주인: G2(겨울 들녘). 구역별 몫은 `world/zones/<구역>/`에: 냇가 G12, 숲과 바닷가 G14
 - 시험: `tests/test_world_*.gd`
-- 웹 판(`game/demo/js/world3d.js`)의 높이와 칸 빛깔 셈(`computeLand`, `fieldAt`의 들녘 몫), 둘레의 흩뿌림(`genFieldCell`, `genFieldExtras`), 먼 풍경(`buildFar`), 하루의 빛(`KEYS`)을 옮겼고, 그리는 쪽은 그림 방향(`docs/그림_방향.md`)대로 새로 씀
+- 12월 6일부터 구역마다 다른 것(둘레의 들, 칸의 생김새, 흩뿌림, 하루의 빛, 먼 산, 물)은 구역 폴더의 `zone.gd`가 줌(`zones/README.md`). 웹 판(`game/demo/js/world3d.js`)의 높이와 칸 빛깔 셈(`computeLand`, `fieldAt`의 들녘 몫), 둘레의 흩뿌림(`genFieldCell`, `genFieldExtras`), 먼 풍경(`buildFar`), 하루의 빛(`KEYS`)을 옮겼고, 그리는 쪽은 그림 방향(`docs/그림_방향.md`)대로 새로 씀
 
 ## 단위
 
@@ -26,6 +26,7 @@
 | `scatter.gd` | 흩뿌리기. 물건마다 MultiMesh. 판은 물건마다 하나, 둘레는 12m 조각마다 하나 |
 | `far_land.gd` | 들 너머의 너른 들과 먼 산 네 겹 |
 | `world_noise.gd`, `world_hex.gd` | 웹 판 `util.js`의 잡음, 난수, 육각 셈 (웹 판과 같은 값, 시험이 지킴) |
+| `world_zone.gd`, `zones/` | 구역마다 갈아 끼우는 몫의 약속(`WorldZone`)과 구역 폴더. 들녘은 `zones/field/zone.gd`(`FieldZone`). 글은 `zones/README.md` |
 | `tile_looks.gd` | 칸의 생김새 가운데 규칙에 없는 것(흙빛, 자라는 것, 눈, 울퉁불퉁함). 높이, 물 높이, 처음 땅은 G1의 `Content`에서 읽음 |
 | `dev/world_shots.gd` | 땅만 띄워 그림을 찍고 빠르기를 재는 도구. G8의 `tools/shots/`가 서면 그쪽으로 옮겨도 됨 |
 
