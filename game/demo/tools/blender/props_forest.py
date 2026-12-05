@@ -21,7 +21,8 @@ def oak_tree():
     낮은 가지 하나를 옆으로 내어 소쩍새와 솔부엉이가 앉을 자리로 쓴다(웹 판과 같음)."""
     p = Prop('oak_tree', seed=601, ao=(0, 0.9, 0.7))
     p.tube([(0, 0, 0), (0.05, 0, 1.2), (0.1, 0.05, 2.6), (0.12, 0.05, 3.4)], [0.5, 0.36, 0.3, 0.25], sides=9, tip=False, color=P['bark'])
-    p.tube([(0.08, 0.02, 2.1), (0.9, 0.1, 2.5), (1.5, 0.15, 2.6)], [0.15, 0.1, 0.06], sides=6, color=P['bark'])          # 앉을 가지
+    p.tube([(0.08, 0.02, 2.2), (0.8, 0.08, 2.45), (1.7, 0.12, 2.55), (2.0, 0.12, 2.62)], [0.2, 0.15, 0.11, 0.08], sides=7, color=P['bark'])     # 앉을 가지: 옆으로 길고 굵게
+    p.perch((1.45, 0.11, 2.64))
     top = Vector((0.12, 0.05, 3.2))
     for a in (0.6, 2.6, 4.5):
         d = Vector((math.cos(a), math.sin(a), 0))
@@ -76,6 +77,7 @@ def dead_tree():
         d = Vector((math.cos(a), math.sin(a), 0))
         s = Vector((0.08, 0.05, z))
         p.tube([s, s + d * L * 0.6 + Vector((0, 0, L * 0.35)), s + d * L + Vector((0, 0, L * 0.5))], [0.12, 0.08, 0.05], sides=6, color=P['dead'])
+    p.perch((0.66, 0.37, 2.98))          # 아래 가지의 가운데
     p.blob(0.11, loc=(0.06, -0.3, 2.3), scale=(0.8, 0.5, 1.2), subdiv=2, wobble=0.05, color=P['bark'], ao=False, grad=0)          # 구멍
     p.blob(0.2, loc=(0.25, 0.1, 0.9), scale=(1, 0.6, 0.35), subdiv=2, wobble=0.2, color=P['moss'], ao=False, grad=0.1)            # 이끼
     p.collider((0.8, 0.8, 3.0))
@@ -104,16 +106,17 @@ def forest_bush():
 
 
 def fern():
-    """고사리 포기. 숲 바닥에 흩뿌리는 것. 휘어진 넓은 잎 여섯 장. 높이 0.55m."""
+    """고사리 포기. 숲 바닥에 흩뿌리는 것. 길쭉한 잎 여섯 장이 둥글게 펼쳐져 끝이 처진다. 높이 0.4m."""
     p = Prop('fern', seed=671, ao=(0, 0.3, 0.72), tint_noise=0.0)
     rng = p.rng
     for i in range(6):
         a = i / 6 * math.tau + rng.uniform(-0.2, 0.2)
         d = Vector((math.cos(a), math.sin(a), 0))
-        L = rng.uniform(0.45, 0.6)
-        p.tube([d * 0.03, d * L * 0.25 + Vector((0, 0, 0.35)), d * L * 0.7 + Vector((0, 0, 0.5)), d * L + Vector((0, 0, 0.32))], [0.03, 0.09, 0.08, 0.03],
-               sides=3, flat=0.18, tip=True, color=P['fern'] if i % 2 else P['leaf_light'], grad=0.3)
-    return p.finish(budget=150)
+        L = rng.uniform(0.28, 0.36)
+        p.blob(L, loc=d * L * 0.85 + Vector((0, 0, 0.14)), scale=(0.95, 0.24, 0.07), rot=(0, -0.3, a), subdiv=1, wobble=0.08,
+               color=P['fern'] if i % 2 else P['leaf_light'], grad=0.0)
+        p.tube([Vector((0, 0, 0)), d * 0.08 + Vector((0, 0, 0.2))], [0.015, 0.012], sides=3, tip=False, color=P['leaf_dark'], grad=0)
+    return p.finish(budget=200)
 
 
 def mossy_rock():
@@ -131,9 +134,10 @@ def stone_cairn():
     p = Prop('stone_cairn', seed=691, ao=(0, 0.2, 0.75))
     z = 0.0
     for i, r in enumerate((0.36, 0.3, 0.25, 0.2, 0.15, 0.1)):
-        h = r * 0.55
-        p.blob(r, loc=(0.02 * (i % 2), -0.015 * (i % 3), z + h * 0.5), scale=(1.15, 1.0, 0.5), subdiv=2, wobble=0.1, color=P['rock'] if i % 2 else P['rock_dark'], grad=0.2)
-        z += h * 0.92
+        h = r * 0.5                                           # 납작하게 누른 돌의 반 높이
+        p.blob(r, loc=(0.02 * (i % 2), -0.015 * (i % 3), z + h), scale=(1.15, 1.0, 0.5), subdiv=2, wobble=0.1, flat_bottom=-h * 0.8 if i == 0 else None,
+               color=P['rock'] if i % 2 else P['rock_dark'], grad=0.2)
+        z += h * 1.7
     return p.finish(budget=500)
 
 

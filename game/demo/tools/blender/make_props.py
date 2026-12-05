@@ -37,7 +37,7 @@ for row in mod.PROPS:
     bad = kit.check(ob)
     info = dict(id=pid, name=label, use=use, tris=kit.tris(ob), verts=len(ob.data.vertices), glbKB=round(os.path.getsize(path) / 1024, 1),
                 size=[round(hi[0] - lo[0], 2), round(hi[1] - lo[1], 2), round(hi[2] - lo[2], 2)],
-                colliders=list(ob.get('gd_colliders', [])), source='깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_%s.py)' % zone,
+                colliders=list(ob.get('gd_colliders', [])), perches=[list(v) for v in ob.get('gd_perches', [])], source='깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_%s.py)' % zone,
                 license='팀 저작물. 바깥 그림이나 모형을 쓰지 않음', technical_checks_passed=not bad, problems=bad)
     if bad:
         print('확인 필요', pid, bad)

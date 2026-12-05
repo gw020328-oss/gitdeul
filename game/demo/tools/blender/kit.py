@@ -58,6 +58,11 @@ class Prop:
         self.parts.append(dict(bm=bm, color=color, grad=self.grad if grad is None else grad, ao=ao, glow=glow))
         return bm
 
+    def perch(self, loc):
+        """가지에 앉는 이웃이 앉을 자리(블렌더 좌표, 미터). manifest 의 perches 에 고도 좌표(x, 위 y, 앞 z)로 적힌다."""
+        self.perches = getattr(self, 'perches', [])
+        self.perches.append((round(loc[0], 2), round(loc[2], 2), round(-loc[1], 2)))
+
     def collider(self, size, loc=(0, 0, 0), rot=(0, 0, 0)):
         """걸어서 못 지나가는 자리(상자). 고도는 이름이 '-colonly' 로 끝나는 물체를 보이지 않는 충돌 모양으로 읽는다.
         three.js 묶음(build_props.py)에는 들어가지 않는다."""
@@ -232,6 +237,7 @@ class Prop:
             ob.data.materials.clear()
             ob.data.materials.append(used)
         ob['gd_float'] = bool(getattr(self, 'float_ok', False))     # 벽에 거는 것: 바닥이 원점 높이에 있지 않아도 된다
+        ob['gd_perches'] = [list(v) for v in getattr(self, 'perches', [])]
         ob['gd_colliders'] = []
         for j, (size, loc, rot) in enumerate(getattr(self, 'cols', [])):
             bm = bmesh.new()

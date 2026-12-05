@@ -50,7 +50,7 @@ COAST = {        # 가을 바닷가: 잿빛 갯벌, 밝은 모래, 붉은 칠면
     'ground': '#8B7768', 'ground_dark': '#6E5F57', 'ground_light': '#E2C99B', 'sand': '#E5CD9E',
     'water': '#6C97A2', 'water_deep': '#4D7586', 'saltwort': '#B4544A', 'reed': '#D8B67A',
     'pine': '#4C6A57', 'bark': '#6A5446', 'rock': '#9A8F8E', 'wood': '#9B7759', 'roof': '#6B6F82', 'accent': '#C9663F',
-    'rock_dark': '#6F6572', 'aster': '#9C8BC4', 'dune_grass': '#B9B47E', 'net': '#5F7A7E', 'float': '#E0904A',
+    'rock_dark': '#6F6572', 'pine_dark': '#3A5446', 'aster': '#9C8BC4', 'dune_grass': '#B9B47E', 'net': '#5F7A7E', 'float': '#E0904A',
     'salt': '#F3F1EB', 'mud': '#7A6A60', 'wood_dark': '#6E5546', 'shell': '#E8DCCB', 'glasswort': '#8EA35A',
     'sky_top': '#A9B9D2', 'sky_low': '#F2CFA6', 'sun_day': '#FFE6C2', 'sun_dusk': '#FFA66E',
     'fog_day': '#EAD3B9', 'fog_dusk': '#E6AD8E', 'shade': '#6E6489',
