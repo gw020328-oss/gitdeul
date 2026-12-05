@@ -3,14 +3,14 @@ extends Node3D
 ## 땅, 물, 하늘, 빛, 흩뿌리기를 하나로 쥐는 뿌리 (world.tscn 의 World). 웹 판 world3d.js 의 W3 몫.
 ##
 ## 밖에서 쓰는 것 (자리는 모두 미터, 높이는 땅의 높이)
-##   build(zone_id)                구역의 땅을 처음부터 지음. 칸은 Game.state 에서(없으면 대역의 처음 땅)
+##   build(zone_id)                구역의 땅을 처음부터 지음. 구역마다 다른 것은 world/zones/<구역>/zone.gd(없으면 들녘). 칸은 Game.state 에서(없으면 처음 땅)
 ##   update_cells(keys)            칸이 바뀌었을 때. 닿은 꼭짓점과 그 칸과 이웃 칸의 흩뿌림만 다시 함. 걸린 ms 를 돌려줌
 ##   set_time(t)                   하루 가운데의 자리(0~1, 웹 판 clock / dayLen)
 ##   set_mode("tend" | "walk")     Bus.mode 를 받아 저절로 부름
 ##   height_at(x, z), snow_at(x, z), tile_at(x, z), in_zone(x, z), walkable(x, z), on_path(x, z), field_pace(x, z), hide_at(x, z)
 ##   solids_near(x, z)             걸어서 못 지나가는 것 Vector3(x, z, 반지름)
 ##   zone_radius(), field_radius(), board_extent()
-## 알림: 다 지으면 Bus.built(zone_id). Bus.land 를 받아 칸을 다시 그림.
+## 알림: 다 지으면 Bus.built(zone_id). Bus.land 를 받아 칸을 다시 그리고, Bus.zone 을 받아 구역을 바꿔 다시 지음.
 
 
 ## 품질 단계마다 칸 반지름을 몇 조각으로 나누나(땅 그물의 촘촘함)
@@ -20,6 +20,10 @@ const SUB := {"phone_low": 3, "phone_mid": 4, "pc_low": 4, "pc_mid": 5, "pc_high
 ## 참이면 Game.state 의 clock 을 따라 하루의 빛을 바꿈. 찍기 도구는 끄고 set_time 을 직접 부름
 @export var follow_clock := true
 
+## 지금 구역이 땅에 주는 것(world/world_zone.gd. world/zones/<구역>/zone.gd)
+var zone: WorldZone
+## 구역이 덧붙인 노드(build_extra)를 담는 곳. 구역이 바뀌면 통째로 지워짐
+var zone_extra: Node3D
 var terrain: Terrain
 var scatter: Scatter
 var far: FarLand
@@ -39,7 +43,10 @@ func _ready() -> void:
 	tier = Game.quality_tier()
 	q = Quality.values(tier)
 	_setup_env()
-	build(zone_id)
+	var sz: String = str(Game.state.get("zone", "")) if Game.state.has("zone") else ""
+	build(sz if sz != "" else zone_id)
+	if not Bus.zone.is_connected(_on_zone):
+		Bus.zone.connect(_on_zone)
 	if not Bus.mode.is_connected(set_mode):
 		Bus.mode.connect(set_mode)
 	if not Bus.land.is_connected(_on_land):
@@ -50,7 +57,9 @@ func _ready() -> void:
 	set_time(time_of_day)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if zone != null and zone_extra != null:
+		zone.process(self, zone_extra, dt)
 	if follow_clock and Game.state.has("clock"):
 		var t := fmod(float(Game.state["clock"]) / Cfg.num("dayLen"), 1.0)
 		if absf(t - time_of_day) > 0.0005:
@@ -99,7 +108,7 @@ func _setup_env() -> void:
 ## 하루의 빛을 t(0~1)에 맞춤
 func set_time(t: float) -> void:
 	time_of_day = t
-	var k := LightKeys.at(t)
+	var k := LightKeys.at(t, zone.light_keys() if zone != null else [])
 	keys_now = k
 	var sd: Vector3 = k["sun_dir"]
 	sun.transform = Transform3D(Basis.looking_at(-sd, Vector3.UP if absf(sd.y) < 0.99 else Vector3.FORWARD), Vector3.ZERO)
@@ -111,7 +120,7 @@ func set_time(t: float) -> void:
 	sky_mat.set_shader_parameter("amb_side", amb * 0.88)
 	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("b08a5c"), 0.3) * 0.5)
 	env.ambient_light_energy = k["ae"]
-	env.tonemap_exposure = k["ex"]
+	env.tonemap_exposure = k["ex"] * float(zone.env_values().get("exposure", 1.0) if zone != null else 1.0)
 	var fog: Color = k["fog"]
 	env.fog_light_color = fog
 	env.fog_sun_scatter = 0.18 * k["glow"]
@@ -132,6 +141,8 @@ func set_time(t: float) -> void:
 			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.9, 0.3 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
 		for m: ShaderMaterial in [terrain.water_material, terrain.ice_material]:
 			m.set_shader_parameter("sky_color", (k["hor"] as Color).lerp(k["top"], 0.4))
+	if zone != null and zone_extra != null:
+		zone.time_changed(self, zone_extra, t)
 
 
 # ---------------------------------------------------------------- 짓기
@@ -157,18 +168,20 @@ func _tiles_from_state() -> Array:
 	return [tiles, items]
 
 
-func build(zid: String) -> void:
+## zn 을 주면 그 구역 객체로 지음(시험과 대역 장면용). 없으면 world/zones/<zid>/zone.gd(없으면 들녘)
+func build(zid: String, zn: WorldZone = null) -> void:
 	var t0 := Time.get_ticks_usec()
 	zone_id = zid
-	for nm in ["Terrain", "Scatter", "Far"]:
+	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra"]:
 		var old := get_node_or_null(nm)
 		if old:
 			old.free()
+	zone = zn if zn != null else WorldZone.load_zone(zid)
 	terrain = Terrain.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
 	var ti := _tiles_from_state()
-	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)))
+	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)), zone)
 	scatter = Scatter.new()
 	scatter.name = "Scatter"
 	add_child(scatter)
@@ -178,6 +191,10 @@ func build(zid: String) -> void:
 	far.name = "Far"
 	add_child(far)
 	far.build(terrain)
+	zone_extra = Node3D.new()
+	zone_extra.name = "ZoneExtra"
+	add_child(zone_extra)
+	zone.build_extra(self, zone_extra)
 	built_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	set_mode(mode)
 	set_time(time_of_day)
@@ -195,16 +212,22 @@ func update_cells(keys: PackedStringArray, changed: Dictionary = {}) -> float:
 			ch[k] = ti[0].get(k, terrain.tiles.get(k, "grass"))
 	terrain.update_cells(ch)
 	scatter.update_board(keys)
+	zone.cells_changed(self, zone_extra, keys)
 	return (Time.get_ticks_usec() - t0) / 1000.0
 
 
+## 칸이 바뀜. 판 전체(all)면 그 구역으로 다시 지음. 다른 구역의 칸 몇 개는 지금 보이지 않으니 건너뜀
 func _on_land(zid: String, keys: PackedStringArray, all: bool) -> void:
-	if zid != zone_id:
-		return
 	if all:
 		build(zid)
-	else:
+	elif zid == zone_id:
 		update_cells(keys)
+
+
+## 구역을 옮김(Bus.zone). 땅이 그 구역으로 다시 섬
+func _on_zone(zid: String) -> void:
+	if zid != zone_id or terrain == null:
+		build(zid)
 
 
 func _on_settings(key: String, _v: Variant) -> void:
@@ -240,7 +263,8 @@ func set_mode(m: String) -> void:
 	scatter.far_root.visible = walk
 	far.visible = walk
 	# 걷는 화면은 공기 원근(먼 산이 겹마다 옅어짐). 가꾸는 화면은 바탕이 안개 빛 하나
-	env.fog_density = 0.0033 if walk else 0.0012
+	var ev := zone.env_values()
+	env.fog_density = float(ev.get("walk_fog", 0.0033)) if walk else float(ev.get("tend_fog", 0.0012))
 	env.fog_sky_affect = 0.0 if walk else 1.0
 	sun.directional_shadow_max_distance = 40.0 if walk else 95.0
 	sun.directional_shadow_split_1 = 0.25 if walk else 0.5
@@ -287,13 +311,25 @@ func on_path(x: float, z: float) -> bool:
 
 ## 둘레의 들에서 걷는 빠르기 배율. 들의 끝에 가까울수록 느려지다가 멈춤 (웹 판 W3.fieldPace)
 func field_pace(x: float, z: float) -> float:
+	var zp := zone.walk_pace(terrain, x / Terrain.U, z / Terrain.U)
 	if in_zone(x, z):
-		return 1.0
+		return zp
 	var r := Vector2(x, z).length() / Terrain.U
-	return 1.0 - 0.8 * WorldNoise.sstep(terrain.field_r - 1.4, terrain.field_r, r)
+	return zp * (1.0 - 0.8 * WorldNoise.sstep(terrain.field_r - 1.4, terrain.field_r, r))
 
 
-## 둘레의 들의 그 자리가 무엇인가: paddy, flood, bund, ditch, road, plain
+## 지금의 물 높이(미터). 바닷가처럼 물때가 있으면 때에 따라 바뀜. 걷기와 이웃은 Terrain.WL 대신 이것을 씀
+func water_level() -> float:
+	return zone.water_level(terrain) * Terrain.U
+
+
+## 한 자리의 물(미터): {level, bed, depth(0 이면 물 아님), color 물빛}. 물고기(G6)가 깊이와 물빛을 읽음
+func water_at(x: float, z: float) -> Dictionary:
+	var w := zone.water_at(terrain, x / Terrain.U, z / Terrain.U)
+	return {"level": float(w["level"]) * Terrain.U, "bed": float(w["bed"]) * Terrain.U, "depth": float(w["depth"]) * Terrain.U, "color": w["color"]}
+
+
+## 둘레의 들의 그 자리가 무엇인가: 구역의 field_at 이 정한 fo_kind 그대로(들녘은 paddy, flood, bund, ditch, road, plain. 이름은 구역마다 다름)
 func field_kind_at(x: float, z: float) -> String:
 	terrain.field_at(x / Terrain.U, z / Terrain.U)
 	return terrain.fo_kind

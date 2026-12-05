@@ -1,18 +1,10 @@
 class_name FarLand
 extends Node3D
 ## 들 너머의 너른 들과 먼 산 (웹 판 buildFar). 걷는 화면에서만 보임.
-## 먼 산은 네 겹. 겹마다 빛깔표의 먼 산 빛(가까이부터 BBA2AE, A08DAA, C8BBCC)을 쓰고, 안개가 겹마다 옅게 물러나게 함(공기 원근).
+## 먼 산의 겹과 빛깔은 구역이 줌(zone.ridges(), plain_color()). 들녘은 네 겹, 빛깔표의 먼 산 빛을 쓰고, 안개가 겹마다 옅게 물러나게 함(공기 원근).
 ## 웹 판은 누런 한 빛깔이었음. 실제 지형 자료는 쓰지 않음(내려받기라 따로 정함). 대신 능선을 잡음으로 지음.
 
 const U := Terrain.U
-
-## 겹마다: 안쪽 반지름, 바깥 반지름, 가장 높은 곳(땅 단위), 씨앗, 아래 빛, 위 빛, 꼭대기 눈
-const RIDGES := [
-	[12.5, 20.0, 2.0, 3, "9c8a7c", "bca99c", 0.0],
-	[21.0, 31.0, 6.0, 1, "9a8698", "b9a6b6", 0.3],
-	[34.0, 50.0, 13.0, 2, "8f7ea2", "c2b4cc", 0.55],
-	[54.0, 76.0, 22.0, 5, "a99cbc", "ddd5e4", 0.85],
-]
 
 var mat: StandardMaterial3D
 var tris := 0
@@ -32,7 +24,7 @@ func build(t: Terrain) -> void:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_plain(t)
 	var o := t.r_in - 10.0  # 넓은 들이 있으면 능선을 들 바깥으로 밂 (웹 판과 같음)
-	for rd in RIDGES:
+	for rd in t.zone.ridges():
 		_ridge(rd[0] + o, rd[1] + o, rd[2], rd[3], Color(rd[4]), Color(rd[5]), rd[6], t.snowy)
 
 
@@ -40,6 +32,8 @@ func build(t: Terrain) -> void:
 func _plain(t: Terrain) -> void:
 	var SEG := 72
 	var RING := 22
+	var pc: Color = t.zone.plain_color()
+	var snow_c: Color = t.zone.colors()["snow"]
 	var pos := PackedVector3Array()
 	var col := PackedColorArray()
 	var idx := PackedInt32Array()
@@ -54,7 +48,7 @@ func _plain(t: Terrain) -> void:
 			pos.append(Vector3(x, y, z) * U)
 			var sn := WorldNoise.sstep(0.46, 0.62, WorldNoise.fbm(x * 0.21 + 3.0, z * 0.21 + 7.0)) if t.snowy else 0.0
 			var k := 0.97 + 0.06 * WorldNoise.vnoise(x * 0.3, z * 0.3)
-			col.append((Terrain.C_FAR * k).lerp(Terrain.C_SNOW, sn * 0.9))
+			col.append((pc * k).lerp(snow_c, sn * 0.9))
 	for j in RING:
 		for i in SEG:
 			var a := j * (SEG + 1) + i

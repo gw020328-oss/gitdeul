@@ -6,6 +6,7 @@ render_mode diffuse_lambert_wrap, specular_disabled;
 
 uniform float unit = 2.7;
 uniform float water_level = -0.135;      // 미터 (땅 단위 -0.05)
+uniform float ruts = 1.0;                 // 둑길의 바퀴 자국을 그리나(들녘 1). 구역의 terrain_params 가 정함
 uniform float road_u = 6.26;              // 둘째 둑길의 자리(땅 단위)
 uniform float view_ca = 0.825;
 uniform float view_sa = -0.565;
@@ -48,7 +49,7 @@ void fragment() {
 	c *= mix(cool_tint, warm_tint, smoothstep(0.25, 0.75, big));
 	// 둑길의 바퀴 자국: 꼭짓점보다 가늘어서 여기서 그림 (웹 판 fieldAt 의 rut 셈)
 	float path = UV.x;
-	if (path > 0.01) {
+	if (ruts > 0.5 && path > 0.01) {
 		vec2 p = wpos.xz / unit;
 		float u = p.x * view_ca + p.y * view_sa;
 		float v = -p.x * view_sa + p.y * view_ca;

@@ -102,7 +102,8 @@ func test_세계_뿌리() -> bool:
 		eq(w.hide_at(h.x, h.y), "hide", "탐조대 안")
 	# 판으로 들어오는 둑길 위
 	var t: Terrain = w.terrain
-	var p := Vector2((t.zone_r + 2.0) * t.ca - t.road_v(t.zone_r + 2.0) * t.sa, (t.zone_r + 2.0) * t.sa + t.road_v(t.zone_r + 2.0) * t.ca) * U
+	var fz: FieldZone = w.zone
+	var p := Vector2((t.zone_r + 2.0) * t.ca - fz.road_v(t.zone_r + 2.0) * t.sa, (t.zone_r + 2.0) * t.sa + fz.road_v(t.zone_r + 2.0) * t.ca) * U
 	ok(w.on_path(p.x, p.y), "둑길 위는 길")
 	# 화면 오가기: 걷는 화면에서만 먼 땅과 둘레의 흩뿌림이 보임
 	w.set_mode("walk")

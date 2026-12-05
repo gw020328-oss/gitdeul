@@ -1,13 +1,17 @@
 """깃들 물건을 처음부터 다시 만든다. 한 줄이면 된다.
 
-  python3 game/demo/tools/blender/build_props.py field
-  python3 game/demo/tools/blender/build_props.py field --render <그림 폴더>     시안 그림(하나씩 크게, 실제 크기 줄)도 그린다
-  python3 game/demo/tools/blender/build_props.py field --pack-only              블렌더 없이 glb 에서 묶음 파일만 다시 만든다
+  python3 game/demo/tools/blender/build_props.py stream
+  python3 game/demo/tools/blender/build_props.py stream --render <그림 폴더>     시안 그림(하나씩 크게, 실제 크기 줄)도 그린다
+  python3 game/demo/tools/blender/build_props.py stream --only willow,river_rock 몇 개만 다시 만든다
+  python3 game/demo/tools/blender/build_props.py field --web                    웹 판(three.js)이 읽는 묶음 파일도 만든다(웹 판은 얼려 둠)
+  python3 game/demo/tools/blender/build_props.py field --pack-only              블렌더 없이 glb 에서 웹 묶음 파일만 다시 만든다
+구역: field(겨울 들녘), room(농막의 방), stream(봄 냇가), forest(여름 숲), coast(가을 바닷가)
 
 하는 일
-  1. 블렌더를 화면 없이 띄워 props_<구역>.py 의 물건을 만들고 game/demo_models/props/<구역>/*.glb 로 뽑는다.
+  1. 블렌더를 화면 없이 띄워 props_<구역>.py 의 물건을 만들고 고도 판의 자리 godot/assets/props/<구역>/*.glb 로 바로 뽑는다.
+     고도가 들일 때 godot/tools/import/glb_import.gd(프로젝트 기본)를 거친다. .import 파일은 고도의 가져오기(godot/tools/check.sh)가 만든다.
      블렌더의 자리는 BLENDER 환경 변수, 없으면 /opt/homebrew/bin/blender, 그다음 PATH 의 blender.
-  2. glb 를 읽어 game/demo/models/props_<구역>.js 를 만든다. 지금의 models/*.js 처럼 window 에 자료를 붙이는 한 파일이라
+  2. --web 일 때만: glb 를 읽어 game/demo/models/props_<구역>.js 를 만든다. 지금의 models/*.js 처럼 window 에 자료를 붙이는 한 파일이라
      build.py 가 그대로 묶을 수 있다. 읽는 쪽은 game/demo/js/props3d.js.
      자리는 16비트 정수, 법선은 8비트 정수, 빛깔은 8비트 sRGB 로 줄인다. 무늬 그림은 없다.
   python3 만 쓴다(따로 깔 것 없음).
@@ -17,6 +21,7 @@ import base64, json, os, shutil, struct, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEMO = os.path.dirname(os.path.dirname(HERE))
 GAME = os.path.dirname(DEMO)
+PROPS = os.path.join(os.path.dirname(GAME), 'godot', 'assets', 'props')      # 고도 판의 물건 자리. 원본은 여기 한 곳
 
 
 def blender_bin():
@@ -82,7 +87,7 @@ def to_srgb(x):
 
 
 def pack(zone):
-    src = os.path.join(GAME, 'demo_models', 'props', zone)
+    src = os.path.join(PROPS, zone)
     man = json.load(open(os.path.join(src, 'manifest.json'), encoding='utf-8'))
     items, rows = {}, []
     for m in man['props']:
@@ -100,7 +105,7 @@ def pack(zone):
         rows.append((m['id'], m['name'], len(I) // 3, len(P), m['size'], kb))
     out = os.path.join(DEMO, 'models', 'props_%s.js' % zone)
     with open(out, 'w', encoding='utf-8') as f:
-        f.write('// 깃들 %s 의 물건. tools/blender/build_props.py 가 game/demo_models/props/%s/*.glb 에서 만든다. 손으로 고치지 않는다.\n' % (zone, zone))
+        f.write('// 깃들 %s 의 물건. tools/blender/build_props.py 가 godot/assets/props/%s/*.glb 에서 만든다. 손으로 고치지 않는다.\n' % (zone, zone))
         f.write('// 읽는 쪽은 js/props3d.js. 자리 p(16비트, s 를 곱하면 미터), 법선 n(8비트), 빛깔 c(sRGB 8비트), 세모 i.\n')
         f.write('window.GD_PROPS = window.GD_PROPS || {};\nwindow.GD_PROPS[%s] = %s;\n' % (json.dumps(zone), json.dumps(items, ensure_ascii=False, separators=(',', ':'))))
     print('묶음 파일:', os.path.relpath(out, GAME), '%.1f KB' % (os.path.getsize(out) / 1024))
@@ -117,7 +122,7 @@ if __name__ == '__main__':
     zone = args[0]
     if '--pack-only' not in args:
         cmd = [blender_bin(), '--background', '--factory-startup', '--python', os.path.join(HERE, 'make_props.py'), '--', zone,
-               os.path.join(GAME, 'demo_models', 'props', zone)]
+               os.path.join(PROPS, zone)]
         if '--render' in args:
             cmd += ['--render', os.path.abspath(args[args.index('--render') + 1])]
         if '--only' in args:
@@ -129,4 +134,5 @@ if __name__ == '__main__':
         if r.returncode != 0 or 'Traceback' in r.stdout + r.stderr:
             print(r.stderr[-3000:])
             sys.exit('블렌더에서 실패했다')
-    pack(zone)
+    if '--web' in args or '--pack-only' in args:
+        pack(zone)

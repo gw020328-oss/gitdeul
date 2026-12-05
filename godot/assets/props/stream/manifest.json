@@ -1,0 +1,233 @@
+{
+ "zone": "stream",
+ "props": [
+  {
+   "id": "willow",
+   "name": "버드나무",
+   "use": "강둑과 물가 숲 칸(riparian, bankwood)의 나무. 둘레 강둑에 줄지어",
+   "tris": 970,
+   "verts": 513,
+   "glbKB": 24.1,
+   "size": [
+    3.26,
+    3.02,
+    5.22
+   ],
+   "colliders": [
+    "willow_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "cherry_tree",
+   "name": "벚나무",
+   "use": "둑과 마을 둘레에 드문드문. 봄의 눈길이 머무는 곳",
+   "tris": 546,
+   "verts": 291,
+   "glbKB": 14.7,
+   "size": [
+    4.04,
+    3.58,
+    4.87
+   ],
+   "colliders": [
+    "cherry_tree_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "spring_bush",
+   "name": "봄 덤불",
+   "use": "둑과 빈 땅, 물가 숲 칸의 아래층",
+   "tris": 640,
+   "verts": 360,
+   "glbKB": 16.1,
+   "size": [
+    1.66,
+    1.31,
+    0.93
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "river_grass",
+   "name": "물가 풀 포기",
+   "use": "땅에 흩뿌리는 작은 것(둔치, 둑, 논밭 가)",
+   "tris": 154,
+   "verts": 91,
+   "glbKB": 4.9,
+   "size": [
+    0.47,
+    0.4,
+    0.38
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "wildflower",
+   "name": "들꽃 포기",
+   "use": "둑과 풀밭에 풀 포기 사이로 조금씩",
+   "tris": 166,
+   "verts": 103,
+   "glbKB": 5.3,
+   "size": [
+    0.28,
+    0.28,
+    0.42
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "pebbles",
+   "name": "자갈 무더기",
+   "use": "여울 칸(riffle)과 자갈 여울에 흩뿌림",
+   "tris": 196,
+   "verts": 108,
+   "glbKB": 5.7,
+   "size": [
+    0.44,
+    0.41,
+    0.09
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "river_rock",
+   "name": "둥근 바위",
+   "use": "물가와 여울의 큰 돌. 걸어서 막힘",
+   "tris": 254,
+   "verts": 129,
+   "glbKB": 7.9,
+   "size": [
+    1.0,
+    0.75,
+    0.45
+   ],
+   "colliders": [
+    "river_rock_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "stepping_stone",
+   "name": "징검돌",
+   "use": "냇물을 건너는 자리에 줄지어",
+   "tris": 176,
+   "verts": 90,
+   "glbKB": 5.0,
+   "size": [
+    0.66,
+    0.55,
+    0.29
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "bank_sedge",
+   "name": "물가 풀숲",
+   "use": "물가 가장자리. 아이템 \"물가 풀숲\"의 모습",
+   "tris": 242,
+   "verts": 143,
+   "glbKB": 7.0,
+   "size": [
+    0.6,
+    0.61,
+    0.9
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "weir",
+   "name": "보",
+   "use": "보 칸(weir). 큰 벌이 \"보를 막아 논밭에 물 대기\"",
+   "tris": 696,
+   "verts": 364,
+   "glbKB": 17.8,
+   "size": [
+    2.6,
+    1.45,
+    0.57
+   ],
+   "colliders": [
+    "weir_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": false,
+   "problems": [
+    "바닥 가운데가 원점에서 벗어났다 (0.00, -0.33)"
+   ]
+  },
+  {
+   "id": "fishway",
+   "name": "물고기 길",
+   "use": "아이템 \"물고기 길\". 보 옆에",
+   "tris": 490,
+   "verts": 269,
+   "glbKB": 12.4,
+   "size": [
+    0.98,
+    1.62,
+    0.44
+   ],
+   "colliders": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "village_house",
+   "name": "마을 집",
+   "use": "마을 칸(village)에 둘씩, 둘레의 먼 마을",
+   "tris": 686,
+   "verts": 363,
+   "glbKB": 18.5,
+   "size": [
+    2.5,
+    2.11,
+    2.94
+   ],
+   "colliders": [
+    "village_house_1-colonly"
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  }
+ ]
+}
