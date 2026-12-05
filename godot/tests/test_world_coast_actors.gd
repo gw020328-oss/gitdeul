@@ -42,6 +42,7 @@ func test_이웃이_바닷가_땅_위에_섬() -> bool:
 		if not root.land.is_land(a.p.x, a.p.y):
 			bad += 1
 	ok(bad <= 1, "마른땅이 아닌 곳에 선 이웃 %d / %d" % [bad, total])
+	Game.new_game("", "")  # 구역을 들녘으로 되돌려 뒤 시험에 새지 않게
 	return true
 
 
@@ -55,4 +56,88 @@ func test_이웃의_물때_어림이_물때와_같음() -> bool:
 			Game.state.clock = clock
 			var want := Tide.fraction(Tide.level(day, clock, 420.0))
 			near(land.tide_level(), want, 1e-5, "날 %d 때 %.0f" % [day, clock])
+	return true
+
+
+# ---------------------------------------------------------------- 걸어서 만나고 도감에 적힘
+
+const DT := 1.0 / 30.0
+
+
+func _walk_rig() -> Dictionary:
+	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	Game.new_game("", "")
+	Game.state.zone = "coast"
+	Game.set_mode(Game.MODE_WALK)
+	await frames(2)
+	var w: WalkMode = main.get_node("Modes/Walk")
+	w.switch.finish()
+	w.set_process(false)
+	var world: Node = main.get_node("World")
+	world.follow_clock = false
+	world.build("coast")
+	var root: ActorsRoot = main.get_tree().get_first_node_in_group("actors_root")
+	return {"w": w, "world": world, "root": root}
+
+
+func _come(sp_id: String, cell: String) -> void:
+	Game.state.z.coast.here = {sp_id: {"cell": cell}}  # 한 번에 한 종만(가장 가까운 이웃이 바라보기의 대상이라)
+	Game.state.met[sp_id] = true
+	Game.state.comfort[sp_id] = float(Game.cfg.comfort.stay)
+	var parts: Array = Game.content.sp[sp_id].dayPart
+	Game.state.clock = Game.sim.phase_start(String(parts[0])) + 5.0
+	Game.sim.reset_phase()
+
+
+## 이웃 a 가까이 서고 그쪽을 바라보게 함. 마른땅에서 선 자리를 찾지 못하면 거짓
+func _face(w: WalkMode, a: Actor, dist: float) -> bool:
+	for i in 24:
+		var d := Vector2.from_angle(TAU * i / 24.0)
+		var p := a.p + d * dist
+		if w.body.ok_spot(p.x, p.y):
+			w.pos = p
+			var f := (a.p - p).normalized()
+			w.yaw = atan2(-f.x, -f.y)
+			w.pitch = -0.05
+			return true
+	return false
+
+
+func test_걸어서_만나면_도감에_적힘() -> bool:
+	var r := await _walk_rig()
+	var w: WalkMode = r["w"]
+	var world: Node = r["world"]
+	var root: ActorsRoot = r["root"]
+	ok(world.zone is CoastZone, "바닷가 땅")
+	var cell := ""
+	for k in world.zone.crab_holes:
+		if not (world.zone.crab_holes[k] as Array).is_empty() and ["mud", "mixed", "sand"].has(String(Game.state.z.coast.tiles.get(k, ""))):
+			cell = String(k)
+			break
+	ok(cell != "", "게 칸이 있음")
+	var got := {}
+	for sp in ["fiddler", "mudcrab", "seal", "spoonbill"]:
+		_come(sp, cell)
+		root.sync()
+		await frames(2)  # 앞 종의 이웃이 지워지길 기다림(지우기는 한 장면 뒤)
+		var list := root.of_species(sp)
+		ok(list.size() > 0, "%s 가 와서 섬" % sp)
+		if list.is_empty():
+			continue
+		var a: Actor = list[0]
+		ok(Game.sim.can_record("coast", sp), "%s 를 적을 수 있음" % sp)
+		ok(_face(w, a, 4.0), "%s 에게 4m 앞에 설 마른땅이 있음" % sp)
+		var rec0 := float(Game.state.rec[sp])
+		for i in int(15.0 / DT):  # 쉬는 동안은 안 보이는 게도 있어 넉넉히
+			root.update(DT, {"on": true, "x": w.pos.x, "z": w.pos.y, "still": 5.0, "fast": false, "hide": false, "k": 1.0})
+			var f := (a.p - w.pos).normalized()  # 걸으며 움직이는 이웃을 눈으로 따라감
+			w.yaw = atan2(-f.x, -f.y)
+			w.step(DT)
+			if float(Game.state.rec[sp]) > rec0:
+				break
+		got[sp] = float(Game.state.rec[sp]) - rec0
+		eq(got[sp], 1.0, "%s 가 바라보면 도감에 적힘" % sp)
+	Game.set_mode(Game.MODE_TEND)
+	w.release_mouse()
+	Game.new_game("", "")  # 구역을 들녘으로 되돌려 뒤 시험에 새지 않게
 	return true
