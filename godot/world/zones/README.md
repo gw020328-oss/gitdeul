@@ -38,14 +38,14 @@
 | `walk_pace(t, x, z)` | 걷는 빠르기에 곱할 값. 0이면 못 들어감 | 냇가의 깊은 소 |
 | `build_extra(world, parent)` | 땅이 선 뒤 덧붙일 노드(판을 지나는 냇물, 바다와 물때, 꽃잎). `parent` 아래에 붙임 | 냇가 가지 `buildWater`의 냇물, `buildFar`의 바다 |
 | `cells_changed`, `time_changed`, `process` | 덧붙인 것을 칸, 때, 장면마다 맞춤 | 물때, 흐름 |
-| `props() -> Dictionary` | 흩뿌릴 물건 이름 -> `{path, vis, shadow, chunk}`. `vis`는 `small`, `mid`, `big`, `far`(멀면 끄는 거리, 품질 단계가 정함). `chunk`는 둘레 조각의 한 변(m, 없으면 12. 숲의 나무는 24처럼) | |
+| `props() -> Dictionary` | 흩뿌릴 물건 이름 -> `{path 또는 mesh, vis, shadow, chunk, begin, end}`. `path`는 glb, `mesh`는 코드로 지은 Mesh(대역 물건). `vis`는 `small`, `mid`, `big`, `far`(멀면 끄는 거리, 품질 단계가 정함). `end`(m)를 주면 그 거리로 끔, `begin`(m)을 주면 그보다 가까울 때 끔(가까운 나무와 먼 나무 갈아 끼우기). `chunk`는 둘레 조각의 한 변(m, 없으면 12. 숲의 큰 나무는 24처럼) | |
 | `board_cell(s, key) -> Array` | 판 칸 하나의 물건 `[[이름, Transform3D(미터), Color], ...]`. `s.board_solids[key]`(못 지나가는 원), `s.perches[key]`(앉는 자리, `[Vector3 미터]`)도 채움. 가지 방향이 있으면 `s.perch_yaw[key]`에 같은 차례로 라디안 | `genCell` |
 | `field_cell(s, key, bag)` | 둘레의 들 한 칸의 물건 | `genFieldCell`의 그 구역 몫 |
 | `extras(s, bag)` | 칸과 상관없는 둘레의 큰 것 | `genFieldExtras` |
 | `far(s, bag)` | 들 너머의 먼 숲 | `buildFar`의 소나무 |
 | `ridges() -> Array`, `plain_color()` | 먼 산 겹들, 너른 들의 빛깔 | `buildFar`의 `ridge` |
 
-흩뿌림에서 쓰는 도우미(`Scatter`): `s.rnd_in(key, r, margin)` 칸 안의 아무 곳, `s.h_at(p)` 땅 높이, `s.put(list, 이름, x, y, z, yaw, scale, color, tilt)`, `s.bag_put(bag, ...)` 둘레의 12m 조각에 넣기, `s.bag_add(bag, list)` 목록째 넣기, `s.tuft(list, p, r, "dry"|"stub"|"marsh")`, `s.stone(list, p, r)`, `s.uv(u, v)` 바라보는 쪽 좌표에서 땅 자리로. 난수는 `WorldNoise.NoiseRng.new(씨앗)`(웹 판 `U.rng`와 같은 값), 잡음은 `WorldNoise.fbm`, `vnoise`, `sstep`, `dike`, `hash2`(웹 판과 같은 값).
+흩뿌림에서 쓰는 도우미(`Scatter`): `s.rnd_in(key, r, margin)` 칸 안의 아무 곳, `s.h_at(p)` 땅 높이, `s.put(list, 이름, x, y, z, yaw, scale, color, tilt)`, `s.bag_put(bag, 이름, x, y, z, yaw, scale, color, tilt, chunk)` 둘레 조각에 넣기(`chunk`를 주면 그 크기 m, 없으면 물건의 `chunk`, 그것도 없으면 12m), `s.density` 품질 단계의 흩뿌림 양(0.3~1), `s.ring_solids.append(Vector3(x, z, 반지름))` 둘레의 못 지나가는 것(미터), `s.perches[칸 열쇠]` 앉는 자리, `s.bag_add(bag, list)` 목록째 넣기, `s.tuft(list, p, r, "dry"|"stub"|"marsh")`, `s.stone(list, p, r)`, `s.uv(u, v)` 바라보는 쪽 좌표에서 땅 자리로. 난수는 `WorldNoise.NoiseRng.new(씨앗)`(웹 판 `U.rng`와 같은 값), 잡음은 `WorldNoise.fbm`, `vnoise`, `sstep`, `dike`, `hash2`(웹 판과 같은 값).
 
 땅에서 읽을 수 있는 것(`Terrain`, 땅 단위): `zone_r` 판 반지름, `field_r` 걸을 수 있는 둘레, `r_in` 너른 들이 시작되는 곳, `base_h`, `base_c`, `base_snow` 바탕 칸, `wl` 물 높이, `snowy`, `tiles`, `items`, `sample_u(x, z)`, `snow_at_u(x, z)`, `und(x, z, r)` 판에서 멀수록 살짝 오르내림, `ca`, `sa`(바라보는 쪽의 cos, sin).
 
@@ -108,5 +108,20 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 | 매 장면 부를 것(꽃잎, 물때) | 냇가, 바닷가 | 있음: `process`, `time_changed`, `cells_changed` |
 | 앉을 자리의 방향 `perch_yaw` | 숲 | 넣음: `s.perch_yaw[key]`(없으면 아무 쪽). `perches`의 꼴은 그대로라 G6의 지금 코드가 깨지지 않음. 읽는 쪽은 G6 |
 | 구역을 정해 찍는 장면 | 셋 다 | `tools/shots/sets.json`은 G8의 파일. 그 파일의 안내대로 줄 하나씩 더함 |
+
+### 숲의 두 번째 바람과 냇가의 바람 (12월 6일)
+
+| 바람 | 누가 | 답 |
+|---|---|---|
+| 코드로 지은 그물(대역 물건)을 흩뿌림 | 숲 | 넣음: `props()`의 `mesh` |
+| 보이는 거리의 시작(가까운 나무와 먼 나무 갈아 끼우기) | 숲 | 넣음: `props()`의 `begin`, `end`. 둘을 같은 거리로 맞물리게 줌. 그 거리에서 툭 바뀌므로 잎 모양이 비슷한 둘끼리 쓰기를 권함 |
+| `s.bag_put`에 조각 크기 | 숲 | 넣음: 마지막 인자 `chunk`. 물건마다 정하려면 `props()`의 `chunk`. 둘레의 큰 나무는 24m 조각으로 그리기 횟수를 줄임 |
+| `perch_yaw` | 숲 | 있음(ce263b6) |
+| `world.gd`가 들녘 이름(`paddy`, `bund`)만 읽는지 | 숲 | 아님. `field_kind_at`은 구역의 `fo_kind`를 그대로 돌려주고, `on_path`는 `fo_path`(0~1), `field_pace`는 둘레 끝 늦추기와 구역의 `walk_pace`만 씀. `hide_at`의 `pavilion`은 모든 구역의 꾸밈 칸(정자)이라 그대로 둠 |
+| 땅의 물을 끄는 열쇠 | 냇가 | 있음: `replaces_water()`가 참이면 땅의 기본 물을 짓지 않음(`water(t)`의 열쇠가 아니라 함수 하나로 둠) |
+| 땅의 꼭짓점과 세모를 읽게 둠, `cells_changed`는 땅을 다시 셈한 뒤 | 냇가 | 그대로 둠: `t.vx`, `t.vz`, `t.vh`, `t.in_idx`, `t.out_idx`, `t.board_tris`(땅 단위). `WorldRoot.update_cells`는 땅, 흩뿌림, `cells_changed` 차례로 부름 |
+| `board_vertex`를 판 가장자리 띠에도 | 냇가 | 판의 칸에 닿은 꼭짓점(판 안과, 판과 둘레가 만나는 꼭짓점) 모두에 불림. 그보다 바깥의 둘레 꼭짓점은 구역의 `field_at`이 셈하니, 냇물을 `field_at`에서도 같은 셈(`brookAt`)으로 파면 판 안과 둘레가 이어짐. 둘레 꼭짓점에 `board_vertex`를 또 부르면 같은 셈이 두 번 들어가 두지 않음 |
+| 막히는 것과 앉는 자리를 넣을 길 | 냇가 | 있음: `s.ring_solids.append(...)`, `s.perches[key]`(둘레 칸 열쇠도 됨) |
+| `s.density` | 냇가 | 있음(위 도우미) |
 
 넣지 않은 것: 땅의 셈을 구역이 통째로 바꾸는 길(격자, 칸 바꾸기, 법선)은 두지 않았음. 판과 둘레가 한 그물이라는 틀과 칸 바꾸기 16ms를 지키려는 것임. 구역은 꼭짓점 값(`board_vertex`, `field_at`)으로만 끼어듦.

@@ -162,7 +162,8 @@ func process(_world: Node3D, _parent: Node3D, _dt: float) -> void:
 
 # ---------------------------------------------------------------- 흩뿌림
 
-## 흩뿌릴 물건: 이름 -> {path glb 자리, vis "small"|"mid"|"big"|"far", shadow 그림자를 드리우나, chunk 둘레 조각의 한 변(m, 없으면 12)}.
+## 흩뿌릴 물건: 이름 -> {path glb 자리 또는 mesh 코드로 지은 Mesh, vis "small"|"mid"|"big"|"far", shadow 그림자를 드리우나,
+## chunk 둘레 조각의 한 변(m, 없으면 12), begin 이보다 가까우면 끔(m), end 이보다 멀면 끔(m, 없으면 vis 갈래의 거리)}.
 ## 이름이 "wire" 면 glb 대신 가는 상자(전깃줄)
 func props() -> Dictionary:
 	return {}

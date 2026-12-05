@@ -329,7 +329,7 @@ func water_at(x: float, z: float) -> Dictionary:
 	return {"level": float(w["level"]) * Terrain.U, "bed": float(w["bed"]) * Terrain.U, "depth": float(w["depth"]) * Terrain.U, "color": w["color"]}
 
 
-## 둘레의 들의 그 자리가 무엇인가: paddy, flood, bund, ditch, road, plain
+## 둘레의 들의 그 자리가 무엇인가: 구역의 field_at 이 정한 fo_kind 그대로(들녘은 paddy, flood, bund, ditch, road, plain. 이름은 구역마다 다름)
 func field_kind_at(x: float, z: float) -> String:
 	terrain.field_at(x / Terrain.U, z / Terrain.U)
 	return terrain.fo_kind

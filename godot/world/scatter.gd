@@ -46,7 +46,8 @@ func setup(t: Terrain, q: Dictionary) -> void:
 		if nm == "wire":
 			continue
 		if not meshes.has(nm):
-			meshes[nm] = _load_mesh(props[nm]["path"])
+			# 코드로 지은 그물(대역 물건)은 mesh 로, glb 는 path 로
+			meshes[nm] = props[nm]["mesh"] if props[nm].has("mesh") else _load_mesh(props[nm]["path"])
 	if not meshes.has("wire"):
 		var bm := BoxMesh.new()
 		bm.size = Vector3(1, 1, 1)
@@ -222,9 +223,14 @@ func _new_mmi(nm: String, node_name: String, use_range: bool) -> MultiMeshInstan
 	var p: Dictionary = props[nm]
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (shadows and p["shadow"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if use_range:
-		var e: float = vis_end[p["vis"]]
+		# 끄는 거리: 물건의 end(m)가 있으면 그것, 없으면 vis 갈래(품질 단계가 정함). begin 이 있으면 그보다 가까울 때도 끔
+		# (가까운 나무와 먼 나무를 갈아 끼울 때. 둘을 같은 거리로 맞물리게 줌)
+		var e: float = p.get("end", vis_end.get(p.get("vis", "big"), 0.0))
 		if e > 0.0:
 			mmi.visibility_range_end = e
+		var b: float = p.get("begin", 0.0)
+		if b > 0.0:
+			mmi.visibility_range_begin = b
 	return mmi
 
 
@@ -261,8 +267,9 @@ func _fill_chunks(bag: Dictionary, parent: Node3D) -> void:
 	counts[parent.name + "_nodes"] = bag.size()
 
 
-func bag_put(bag: Dictionary, nm: String, x: float, y: float, z: float, yaw: float, sc: Vector3, col := Color(1, 1, 1), tilt := Vector2.ZERO) -> void:
-	var ch: float = props.get(nm, {}).get("chunk", CHUNK)
+## chunk 를 주면 그 조각 크기(m)로, 없으면 물건의 chunk(없으면 12m)
+func bag_put(bag: Dictionary, nm: String, x: float, y: float, z: float, yaw: float, sc: Vector3, col := Color(1, 1, 1), tilt := Vector2.ZERO, chunk := 0.0) -> void:
+	var ch: float = chunk if chunk > 0.0 else float(props.get(nm, {}).get("chunk", CHUNK))
 	var cx := floori(x * U / ch)
 	var cz := floori(z * U / ch)
 	var k := "%s|%d|%d" % [nm, cx, cz]

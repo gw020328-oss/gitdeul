@@ -112,3 +112,38 @@ func test_구역_몫이_끼어드는_자리() -> bool:
 	ok(w.zone_extra.get_node_or_null("Brook") == null, "구역이 바뀌면 덧붙임이 지워짐")
 	ok(w.terrain.ring_water != null, "들녘은 땅의 기본 물(얼음)")
 	return true
+
+
+## 코드로 지은 그물과 보이는 거리의 시작과 끝, 조각 크기를 주는 구역
+class PropZone extends FieldZone:
+	func props() -> Dictionary:
+		var p := super.props()
+		var bm := BoxMesh.new()
+		p["test_tree_near"] = {"mesh": bm, "vis": "big", "shadow": false, "end": 30.0, "chunk": 24.0}
+		p["test_tree_far"] = {"mesh": bm, "vis": "big", "shadow": false, "begin": 30.0}
+		return p
+
+	func far(s: Scatter, bag: Dictionary) -> void:
+		s.bag_put(bag, "test_tree_near", 1.0, 0.0, 1.0, 0.0, Vector3.ONE)
+		s.bag_put(bag, "test_tree_far", 1.0, 0.0, 1.0, 0.0, Vector3.ONE)
+		s.bag_put(bag, "test_tree_far", 20.0, 0.0, 1.0, 0.0, Vector3.ONE, Color(1, 1, 1), Vector2.ZERO, 48.0)
+
+
+func test_흩뿌림의_물건과_거리와_조각() -> bool:
+	var w = _world("field")
+	await frames(1)
+	w.build("field", PropZone.new())
+	var near: MultiMeshInstance3D = null
+	var far_n := 0
+	for c in w.scatter.far_root.get_children():
+		if c.name.begins_with("test_tree_near"):
+			near = c
+		if c.name.begins_with("test_tree_far"):
+			far_n += 1
+			eq(c.visibility_range_begin, 30.0, "먼 나무는 30m 안에서 끔")
+	ok(near != null, "코드로 지은 그물을 흩뿌림")
+	eq(near.visibility_range_end, 30.0, "가까운 나무는 30m 밖에서 끔")
+	ok(near.multimesh.mesh is BoxMesh, "glb 대신 준 그물")
+	eq(str(near.name), "test_tree_near_0_0", "물건의 조각 크기 24m")
+	eq(far_n, 2, "bag_put 의 조각 크기 인자(48m, x 54m)로 다른 조각")
+	return true
