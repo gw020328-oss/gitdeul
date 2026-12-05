@@ -18,7 +18,7 @@ python3 game/demo/tools/blender/build_props.py field
 | `props_room.py` | 농막의 방 가구 |
 | `check_glb.py` | 뽑은 glb 가 고도와 three.js 에 그대로 쓰이는지 파일만 읽어 확인(위 +Y, 미터, 원점, 꼭짓점 빛깔, 재질과 물체 이름, 충돌 모양) |
 | `sheet.py` | 시안표, 빛깔표, 견줌 그림(보여 주기용, Pillow 필요) |
-| `godot/gd_props_import.gd` | 고도 프로젝트에 넣는 가져오기 스크립트. 고도 4.7.2 가 첫 재질에서 꼭짓점 빛깔을 끄는 것을 바로잡는다 |
+| (고도 가져오기) | 고도 판의 `godot/tools/import/glb_import.gd`(프로젝트 기본)가 맡는다. 이 틀은 `godot/assets/props/<구역>/`으로 바로 뽑는다 |
 
 새 물건을 더하는 법
 
