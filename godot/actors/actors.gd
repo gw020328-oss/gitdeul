@@ -207,18 +207,24 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	a.spot = a.p
 	_model(a)
 	# 나무 위에 앉는 이웃: 그 칸이나 이웃 칸의 나무에 앉힘. 나무가 없으면 땅에 앉음
-	if mv == "perch":
+	if mv == "perch" or mv == "glider":
 		var ts := land.perches(cell)
 		if ts.is_empty():
 			for nk in WorldHex.neighbors(cell):
 				ts = land.perches(nk)
 				if not ts.is_empty():
 					break
+		a.perches = ts.duplicate()
 		if not ts.is_empty():
 			var tr: Vector3 = ts[int(r.next() * ts.size())]
 			a.p = Vector2(tr.x, tr.z)
 			a.perch_y = tr.y
 			a.yaw = r.next() * TAU
+	if ActorCfg.SCHOOL.has(sp_id):  # 무리 짓는 물고기는 같은 칸의 첫째를 따름
+		for o in list:
+			if o.sp == sp_id and o.cell == cell and o != a:
+				a.leader = o.leader if o.leader != null else o
+				break
 	a.alerted.connect(_on_actor_alerted.bind(a))
 	add_child(a)
 	a.build_model(anim_enabled)
@@ -230,6 +236,8 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 ## 같은 칸에 먼저 선 이웃과 몸이 겹치지 않는 자리인가(웹 판에는 없던 것. 기러기 서넛이 한 덩이로 겹쳐 보였음).
 ## 몸 크기는 모형이 정해지기 전이라 종 표의 어림(0.5m)으로 봄. 14번 찾아도 없으면 겹쳐도 그 자리에 섬
 func _roomy(a: Actor, px: float, pz: float) -> bool:
+	if a.move == "swim":
+		return true  # 물고기는 무리로 붙어 헤엄침
 	for o in list:
 		if o.cell == a.cell and not o.gone and o.p.distance_to(Vector2(px, pz)) < 0.55 * (1.0 + 0.8 * float(a.kind == "bird" and a.move == "walker")):
 			return false

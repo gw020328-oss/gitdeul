@@ -164,4 +164,8 @@ static func update_gone(a: Actor, dt: float, P: Dictionary) -> void:
 		a.state = "idle"
 		a.base_y = NAN
 		a.place()
-		start_land(a)
+		if a.flies():
+			start_land(a)
+		else:
+			a.visible = true  # 날지 못하는 이웃(잠수한 수달, 숨은 게, 물로 들어간 물범)은 그 자리에서 다시 나옴
+			a.t = 1.0 + a.rand() * 2.0
