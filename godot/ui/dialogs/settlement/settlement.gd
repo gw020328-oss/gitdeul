@@ -128,13 +128,13 @@ func _build() -> void:
 			chg = "오름" if t.lv > t.lv0 else ("내림" if t.lv < t.lv0 else "")
 		tg.add_child(UiKit.label(chg, "Small"))
 
-	# 다른 구역(첫 판은 한 구역이라 보통 없음)
-	var others: Array = Game.visible_zones().filter(func(o): return o.id != zid)
+	# 다른 구역(열린 것만. 첫 판은 한 구역이라 없음)
+	var others: Array = GameUi.open_zone_ids().filter(func(o): return o != zid)
 	if others.size() > 0:
 		var hi := 0
 		for o in others:
 			for t in st.tomorrow:
-				if t.zone == o.id and not Num.truthy(t.get("silent")) and int(t.lv) == 2:
+				if t.zone == o and not Num.truthy(t.get("silent")) and int(t.lv) == 2:
 					hi += 1
 		body.add_child(UiKit.label("다른 구역에서 높음 " + str(hi) + "종", "Small"))
 

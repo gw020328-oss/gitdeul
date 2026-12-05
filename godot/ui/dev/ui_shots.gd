@@ -18,6 +18,20 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	game.sim.paused = true
 	game.sim.speed = 0
 	var ui: GameUi = main.get_node("UI")
+	# zones: 네 구역 설정(이 찍기 안에서만)으로 바꾸고 그 구역들을 엶. here: 그 구역에 가 있음
+	var zs: Array = a.get("zones", [])
+	if zs.size() > 0:
+		var r := Release.all_open()
+		r.on = true
+		game.release = r
+		game.sim.release = r
+		for zid in zs:
+			game.state.z[zid].open = true
+			game.state.flags["opened_" + zid] = true
+	# 장면이 한 과정 안에서 이어 찍히므로 구역을 늘 장면의 구역으로 맞춤
+	var here := str(a.get("here", scene.get("zone", "field")))
+	if Num.truthy(game.state.z.get(here, {}).get("open")) and game.state.zone != here:
+		game.sim.set_zone(here)
 	if int(a.get("paint", 0)) > 0:
 		game.state.money = 200
 		var n := 0
@@ -69,6 +83,10 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.credits.open()
 		"ending":
 			ui.ending.show_done("field")
+		"map":
+			ui.open_map()
+		"zone_open":
+			ui.zone_open.show_open("stream", "crane")
 		"name":
 			ui.name_spot.ask({"sp": "crane", "name": {"suggest": "두루미 쉼터"}})
 		"year_end":
