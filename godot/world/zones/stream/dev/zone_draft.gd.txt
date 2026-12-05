@@ -1,0 +1,168 @@
+class_name StreamZone
+extends WorldZone
+## 봄 냇가(G12). G2의 구역 약속(world/zones/README.md, 29031de 초안)에 맞춘 것.
+## 약속이 통합 가지에 들어오면 이 파일을 world/zones/stream/zone.gd 로 옮겨 씀(그 전에는 WorldZone 이 없어 읽히지 않으므로 .txt 로 둠).
+## 셈은 모두 이 폴더의 클래스에 있음: StreamBrook(냇물), StreamLand(땅), StreamWater(물), StreamScatter(흩뿌림), StreamPetals(꽃잎), StreamLight(빛)
+
+var land: StreamLand
+var _scatter: StreamScatter
+var _water_mat: ShaderMaterial
+var _board_water: MeshInstance3D
+var _ring_water: MeshInstance3D
+var _petals: StreamPetals
+var _t: Terrain
+
+
+func light_keys() -> Array:
+	return StreamLight.KEYS
+
+
+func looks() -> Dictionary:
+	var out := {}
+	for k in StreamLooks.LOOKS:
+		var l: Dictionary = StreamLooks.LOOKS[k].duplicate()
+		l["snow"] = -1.0
+		out[k] = l
+	return out
+
+
+func fallback_look() -> String:
+	return "bank"
+
+
+func colors() -> Dictionary:
+	return {"snow": Color("f0ebe3"), "bund": StreamLooks.FIELD_BUND, "far": StreamLooks.FAR}
+
+
+func layout(t: Terrain) -> void:
+	_t = t
+	land = StreamLand.new(t.zone_r, t.wl, t.base_h)
+	land.base_c = t.base_c
+	t.view_a = 2.75  # 웹 판 layoutField 의 stream
+	t.hides = land.hides
+
+
+func field_at(t: Terrain, x: float, z: float) -> void:
+	land.field_at(x, z)
+	t.fo_h = land.fo_h
+	t.fo_c = land.fo_c
+	t.fo_snow = -1.0
+	t.fo_path = land.fo_path
+	t.fo_kind = land.fo_kind
+
+
+func far_y(_t2: Terrain, x: float, z: float, d: float) -> float:
+	return land.far_y(x, z, d)
+
+
+func has_board_hook() -> bool:
+	return true
+
+
+func board_vertex(_t2: Terrain, x: float, z: float, v: Dictionary) -> void:
+	var r := land.shape_vertex(x, z, v.h, v.c)
+	v.h = r[0]
+	v.c = r[1]
+	v.raw = -1.0
+
+
+func terrain_params(_t2: Terrain) -> Dictionary:
+	return {"ruts": 0.0}
+
+
+## 땅의 물(water.gdshader)은 냇가에서 쓰지 않음. 아래 build_extra 가 냇물을 붙임(G2에 바람: 땅의 물을 끄는 열쇠)
+func water(_t2: Terrain) -> Dictionary:
+	return {"ring_ice": false, "hide": true}
+
+
+func build_extra(world: Node3D, parent: Node3D) -> void:
+	_water_mat = StreamWater.material(Game.quality_tier() != "phone_low")
+	_rebuild_water(parent)
+	_petals = StreamPetals.new()
+	_petals.setup(land.brook, _t.field_r, float(Quality.values(Game.quality_tier()).get("scatter", 1.0)))
+	parent.add_child(_petals)
+
+
+func _rebuild_water(parent: Node3D) -> void:
+	for mi in [_board_water, _ring_water]:
+		if mi != null and is_instance_valid(mi):
+			mi.free()
+	var ring := PackedInt32Array(_t.out_idx)
+	for i in range(_t.in_idx.size(), _t.board_tris.size()):
+		ring.append(_t.board_tris[i])
+	_board_water = _water_node(parent, "BrookBoard", StreamWater.build_mesh(land.brook, _t.vx, _t.vz, _t.vh, _t.in_idx))
+	_ring_water = _water_node(parent, "BrookRing", StreamWater.build_mesh(land.brook, _t.vx, _t.vz, _t.vh, ring))
+
+
+func _water_node(parent: Node3D, nm: String, m: ArrayMesh) -> MeshInstance3D:
+	if m == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = m
+	mi.material_override = _water_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func cells_changed(_world: Node3D, parent: Node3D, _keys: PackedStringArray) -> void:
+	# 판의 물만 다시(둘레는 바뀌지 않음)
+	if _board_water != null and is_instance_valid(_board_water):
+		_board_water.free()
+	_board_water = _water_node(parent, "BrookBoard", StreamWater.build_mesh(land.brook, _t.vx, _t.vz, _t.vh, _t.in_idx))
+
+
+func time_changed(_world: Node3D, _parent: Node3D, t: float) -> void:
+	var k := StreamLight.at(t)
+	if _water_mat:
+		_water_mat.set_shader_parameter("sky_color", (k["hor"] as Color).lerp(k["top"], 0.4))
+
+
+func process(world: Node3D, _parent: Node3D, dt: float) -> void:
+	if _petals == null:
+		return
+	_petals.visible = world.mode == "walk"
+	if _petals.visible:
+		_petals.step(dt)
+
+
+func props() -> Dictionary:
+	return StreamScatter.props()
+
+
+func _sc(s: Scatter) -> StreamScatter:
+	if _scatter == null:
+		_scatter = StreamScatter.new(land, func(x: float, z: float) -> float: return _t.sample_u(x, z), s.density)
+	return _scatter
+
+
+func board_cell(s: Scatter, key: String) -> Array:
+	var sc := _sc(s)
+	var list := sc.board_cell(key, _t.tiles.get(key, "bank"), _t.items.get(key, {}))
+	s.board_solids[key] = sc.solids.get(key, [])
+	if sc.perches.has(key):
+		s.perches[key] = sc.perches[key]
+	return list
+
+
+func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
+	var sc := _sc(s)
+	s.bag_add(bag, sc.field_cell(key))
+	s.ring_solids.append_array(sc.solids.get("ring", []))
+	sc.solids.erase("ring")
+
+
+func extras(s: Scatter, bag: Dictionary) -> void:
+	var sc := _sc(s)
+	s.bag_add(bag, sc.extras())
+	s.ring_solids.append_array(sc.solids.get("ring", []))
+	sc.solids.erase("ring")
+
+
+func ridges() -> Array:
+	return StreamLight.RIDGES
+
+
+func plain_color() -> Color:
+	return StreamLight.PLAIN
