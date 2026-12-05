@@ -7,11 +7,11 @@ extends RefCounted
 ## t 는 하루 가운데의 자리(0 새벽 시작, 1 밤 끝)이고 마디의 t 는 들녘과 같음.
 
 const KEYS := [
-	{"t": 0.00, "el": 0.13, "az": -2.5, "sun": "ffd2a8", "si": 1.50, "amb": "6f8a9a", "ae": 0.58, "top": "8fb4d2", "hor": "ecd9c0", "fog": "cfd9c6", "glow": 0.65, "cl": "fff0dc", "cs": "93a6b6", "stars": 0.15, "ex": 1.0},
-	{"t": 0.15, "el": 0.30, "az": -2.9, "sun": "ffeccc", "si": 1.92, "amb": "6c8c9c", "ae": 0.66, "top": "9cc6e2", "hor": "e3eed8", "fog": "d5e3d0", "glow": 0.45, "cl": "fffaf0", "cs": "b3c4cc", "stars": 0.0, "ex": 1.0},
-	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "fff0d8", "si": 2.06, "amb": "6a8c9c", "ae": 0.70, "top": "9cc6e2", "hor": "e3eed8", "fog": "d5e3d0", "glow": 0.35, "cl": "ffffff", "cs": "b8c8d0", "stars": 0.0, "ex": 1.0},
-	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffe2bc", "si": 1.95, "amb": "6c8896", "ae": 0.66, "top": "98bede", "hor": "ecdcbe", "fog": "dccfba", "glow": 0.55, "cl": "fff2e0", "cs": "b0b8c6", "stars": 0.0, "ex": 1.0},
-	{"t": 0.74, "el": 0.12, "az": -4.6, "sun": "ffc99c", "si": 2.04, "amb": "76809a", "ae": 0.64, "top": "9aa8cc", "hor": "f0c9a0", "fog": "e2c7a2", "glow": 0.85, "cl": "ffdcb8", "cs": "9a92aa", "stars": 0.0, "ex": 1.0},
+	{"t": 0.00, "el": 0.13, "az": -2.5, "sun": "ffd2a8", "si": 1.50, "amb": "6f8a9a", "ae": 0.72, "top": "8fb4d2", "hor": "ecd9c0", "fog": "cfd9c6", "glow": 0.65, "cl": "fff0dc", "cs": "93a6b6", "stars": 0.15, "ex": 1.0},
+	{"t": 0.15, "el": 0.30, "az": -2.9, "sun": "ffeccc", "si": 1.92, "amb": "6c8c9c", "ae": 0.80, "top": "9cc6e2", "hor": "e3eed8", "fog": "d5e3d0", "glow": 0.45, "cl": "fffaf0", "cs": "b3c4cc", "stars": 0.0, "ex": 1.0},
+	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "fff0d8", "si": 2.06, "amb": "6a8c9c", "ae": 0.84, "top": "9cc6e2", "hor": "e3eed8", "fog": "d5e3d0", "glow": 0.35, "cl": "ffffff", "cs": "b8c8d0", "stars": 0.0, "ex": 1.0},
+	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffe2bc", "si": 1.95, "amb": "6c8896", "ae": 0.80, "top": "98bede", "hor": "ecdcbe", "fog": "dccfba", "glow": 0.55, "cl": "fff2e0", "cs": "b0b8c6", "stars": 0.0, "ex": 1.0},
+	{"t": 0.74, "el": 0.12, "az": -4.6, "sun": "ffc99c", "si": 2.04, "amb": "76809a", "ae": 0.78, "top": "9aa8cc", "hor": "f0c9a0", "fog": "e2c7a2", "glow": 0.85, "cl": "ffdcb8", "cs": "9a92aa", "stars": 0.0, "ex": 1.0},
 	{"t": 0.82, "el": 0.42, "az": -1.2, "sun": "aebeea", "si": 0.75, "amb": "506a86", "ae": 0.62, "top": "26365c", "hor": "46587a", "fog": "3a4c68", "glow": 0.25, "cl": "5a6e92", "cs": "384868", "stars": 0.8, "ex": 1.15},
 	{"t": 1.00, "el": 0.55, "az": -1.8, "sun": "a6b8e8", "si": 0.70, "amb": "485f80", "ae": 0.60, "top": "1e2c52", "hor": "3a4c6c", "fog": "33445f", "glow": 0.2, "cl": "4a5e84", "cs": "303f60", "stars": 1.0, "ex": 1.15},
 ]

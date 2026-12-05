@@ -13,8 +13,20 @@ extends RefCounted
 
 const U := 2.7
 ## 같은 이름의 대역 물건(forest_props.gd)이거나 들녘의 glb(stone_big, stone_small, bird_hide, pavilion)
-const BOARD_OAK := "oak_board"
-const BOARD_FIR := "fir_board"
+## 활엽 칸과 침엽 칸의 나무. 그림 방향 세션의 glb(assets/props/forest/). 모형 안의 앉을 자리(manifest 의 perches)는 미터
+const OAK := "oak_tree"
+const HORNBEAM := "hornbeam_tree"
+const PINES := ["red_pine", "fir_tree"]
+## 모형(배율 1)의 줄기 반지름과 앉을 자리(미터). 앉을 자리가 없으면 잎 가운데 쪽으로 어림
+const TREE := {
+	"oak_tree": {"trunk": 0.3, "perch": Vector3(1.45, 2.64, -0.11), "height": 6.92},
+	"hornbeam_tree": {"trunk": 0.22, "perch": Vector3(0.9, 2.4, 0.0), "height": 7.93},
+	"red_pine": {"trunk": 0.25, "perch": Vector3.ZERO, "height": 7.72},
+	"fir_tree": {"trunk": 0.25, "perch": Vector3.ZERO, "height": 7.5},
+	"dead_tree": {"trunk": 0.2, "perch": Vector3(0.66, 2.98, -0.37), "height": 4.56},
+}
+## 판의 나무는 칸(폭 2.9m)에 맞춰 줄임(판은 5km 풍경을 줄여 그린 것). 둘레의 나무는 모형 그대로의 키
+const BOARD_K := 0.32
 
 var land: ForestLand
 var tiles: Dictionary
@@ -66,16 +78,16 @@ func _tone(r: WorldNoise.NoiseRng, spread := 0.14) -> Color:
 	return Color(t, t, t * 1.01)
 
 
-## 나무 한 그루를 놓고 막힘과 앉을 자리를 채움. 판의 나무는 world 단위가 작으니 scale 로 키를 맞춤
-func _tree(out: Dictionary, nm: String, p: Vector2, yaw: float, s: float, col: Color, trunk_r: float, branch_y: float, branch_dx: float) -> void:
+## 나무 한 그루를 놓고 막힘과 앉을 자리를 채움. s 는 배율, 앉을 자리가 모형에 있으면 yaw 만큼 돌려 월드의 자리로
+func _tree(out: Dictionary, nm: String, p: Vector2, yaw: float, s: float, col: Color) -> void:
 	var h := _h(p)
+	var spec: Dictionary = TREE[nm]
 	_put(out["list"], nm, p, h - 0.01, yaw, Vector3.ONE * s, col)
-	out["solids"].append(Vector3(p.x * U, p.y * U, trunk_r * s))
-	if branch_y > 0.0:
-		# 가지는 +x 쪽(모형 안)으로 뻗음. yaw 만큼 돌려 월드의 자리를 얻음
-		var dir := Vector2(cos(yaw), -sin(yaw))
-		var tip := Vector2(p.x * U, p.y * U) + dir * branch_dx * s
-		out["perches"].append(Vector3(tip.x, h * U + branch_y * s, tip.y))
+	out["solids"].append(Vector3(p.x * U, p.y * U, float(spec["trunk"]) * s))
+	var pr: Vector3 = spec["perch"]
+	if pr != Vector3.ZERO:
+		var off := Basis(Vector3.UP, yaw) * (pr * s)
+		out["perches"].append(Vector3(p.x * U + off.x, h * U + off.y, p.y * U + off.z))
 		out["yaws"].append(yaw)
 
 
@@ -98,35 +110,38 @@ func board_cell(key: String) -> Dictionary:
 	var has_tree := false
 	match veg:
 		"tree":
-			for i in 4:
+			for i in 3:
 				var p := rnd_in(key, r, 0.28)
-				var s := 0.9 + r.next() * 0.4
+				var s := (0.9 + r.next() * 0.4) * BOARD_K
 				var yaw := r.next() * TAU
 				var tone := _tone(r)
+				var pick := r.next()
 				if _h(p) < wl:
 					continue
-				_tree(out, BOARD_OAK, p, yaw, s, tone, 0.34 * 0.3, 1.9 * 0.3, 1.0 * 0.3)
+				_tree(out, OAK if pick < 0.7 else HORNBEAM, p, yaw, s, tone)
 				stats["board_trees"] += 1
 				if not has_tree:
 					first_tree = p
 					has_tree = true
-			_ferns(list, key, r, roundi(4 * density), 0.9)
+			_ferns(list, key, r, roundi(4 * density), 0.4)
 		"fir":
 			for i in 5:
 				var p := rnd_in(key, r, 0.22)
-				var s := 0.85 + r.next() * 0.3
+				var s := (0.85 + r.next() * 0.3) * BOARD_K
 				var yaw := r.next() * TAU
 				var tone := _tone(r)
+				var pick := r.next()
 				if _h(p) < wl:
 					continue
-				_tree(out, BOARD_FIR, p, yaw, s, tone, 0.3 * 0.27, 1.6 * 0.27, 0.0)
-				out["perches"].append(Vector3(p.x * U, _h(p) * U + 1.9 * 0.27 * s, p.y * U))  # 하늘다람쥐가 줄기에 붙는 높이
+				_tree(out, PINES[0] if pick < 0.5 else PINES[1], p, yaw, s, tone)
+				# 하늘다람쥐가 줄기에 붙는 높이
+				out["perches"].append(Vector3(p.x * U, _h(p) * U + 5.0 * s, p.y * U))
 				out["yaws"].append(yaw)
 				stats["board_trees"] += 1
 				if not has_tree:
 					first_tree = p
 					has_tree = true
-			_ferns(list, key, r, roundi(3 * density), 0.8)
+			_ferns(list, key, r, roundi(3 * density), 0.35)
 		"creek":
 			for i in 4:
 				var p := rnd_in(key, r, 0.08)
@@ -135,38 +150,36 @@ func board_cell(key: String) -> Dictionary:
 			if r.next() < 0.55:
 				var q := rnd_in(key, r, 0.25)
 				var s2 := 0.5 + r.next() * 0.3
-				_put(list, "stone_big", q, maxf(_h(q), wl) - 0.02, r.next() * TAU, Vector3.ONE * s2, Color(0.86, 0.92, 0.84))
-				out["solids"].append(Vector3(q.x * U, q.y * U, 0.45 * s2))
+				_put(list, "mossy_rock", q, maxf(_h(q), wl) - 0.05, r.next() * TAU, Vector3.ONE * s2, Color(0.95, 1.0, 0.95))
+				out["solids"].append(Vector3(q.x * U, q.y * U, 0.7 * s2))
 		"crag":
 			for i in 4:
 				var p := rnd_in(key, r, 0.22)
-				var s := 0.55 + r.next() * 0.5
-				_put(list, "stone_big", p, _h(p) - 0.02, r.next() * TAU, Vector3(s * 1.1, s, s * 1.1), _tone(r, 0.16))
-				out["solids"].append(Vector3(p.x * U, p.y * U, 0.55 * s))
-			_ferns(list, key, r, roundi(2 * density), 0.8)
+				var s := 0.7 + r.next() * 0.6
+				_put(list, "mossy_rock", p, _h(p) - 0.05, r.next() * TAU, Vector3(s * 1.1, s, s * 1.1), _tone(r, 0.16))
+				out["solids"].append(Vector3(p.x * U, p.y * U, 0.7 * s))
+			_ferns(list, key, r, roundi(2 * density), 0.35)
 		"cut":
 			for i in 5:
 				var p := rnd_in(key, r, 0.2)
-				var s := 0.8 + r.next() * 0.45
+				var s := 0.4 + r.next() * 0.25
 				_put(list, "stump", p, _h(p) - 0.01, r.next() * TAU, Vector3.ONE * s, _tone(r, 0.12))
-				out["solids"].append(Vector3(p.x * U, p.y * U, 0.28 * s))
-			if r.next() < 0.7:
-				var q := rnd_in(key, r, 0.3)
-				_put(list, "log_pile", q, _h(q) - 0.01, r.next() * TAU, Vector3.ONE * 0.9)
-				out["solids"].append(Vector3(q.x * U, q.y * U, 0.7))
+				out["solids"].append(Vector3(p.x * U, p.y * U, 0.6 * s))
 		"path":
-			for i in 6:
+			for i in 5:
 				var p := rnd_in(key, r, 0.1)
 				var s := 0.35 + r.next() * 0.3
 				_put(list, "stone_small", p, _h(p) - 0.01, r.next() * TAU, Vector3(s, s * 0.7, s), _tone(r, 0.2))
+			if r.next() < 0.6:
+				_put(list, "stone_cairn", c, _h(c) - 0.01, r.next() * TAU, Vector3.ONE * 0.9)
 		"yard":
 			_put(list, "pavilion", c, _h(c) - 0.01, 0.677, Vector3.ONE * 0.75)
 	# 아이템: 둥지 상자는 활엽과 침엽 칸의 첫 나무 줄기에, 샛길 막이는 칸 가운데에
 	var it: Dictionary = items.get(key, {})
 	if it.get("nestbox", false) and has_tree:
-		_put(list, "nest_box", first_tree + Vector2(0.03, 0.0), _h(first_tree) + 0.42, 0.0, Vector3.ONE * 0.5)
+		_put(list, "nest_box", first_tree + Vector2(0.12, 0.0), _h(first_tree) - 0.01, 0.0, Vector3.ONE * 0.6)
 	if it.get("pathblock", false):
-		_put(list, "path_block", c, _h(c) - 0.01, 0.4, Vector3.ONE * 0.9)
+		_put(list, "path_block", c, _h(c) - 0.01, 0.4, Vector3.ONE * 0.8)
 		out["solids"].append(Vector3(c.x * U, c.y * U, 0.9))
 	return out
 
@@ -210,23 +223,24 @@ func ring_cell(key: String) -> Dictionary:
 			continue
 		if _near_hide(p):
 			continue
-		var s := (1.3 + sz * 1.1) * (0.75 + 0.25 * fk)  # 웹 판의 크기. 아래에서 미터의 배율로
-		var k := 0.62 + (s - 0.975) / (2.4 - 0.975) * 0.7  # 0.62~1.32 (키 5~10.5m)
+		var k := 0.8 + sz * 0.55 * (0.75 + 0.25 * fk)  # 모형 키의 0.8~1.35배
 		if _h(p) < wl + 0.02:
 			continue
+		var nm := OAK
 		if kind_roll < 0.22:
-			_tree(out, "fir_near", p, yaw, k * 0.9, tone, 0.3, 0.0, 0.0)
-			_put(list, "fir_mid", p, _h(p) - 0.01, yaw, Vector3.ONE * k * 0.9, tone)
-		else:
-			_tree(out, "oak_near", p, yaw, k, tone, 0.34, 1.9, 1.0)
-			_put(list, "oak_mid", p, _h(p) - 0.01, yaw, Vector3.ONE * k, tone)
+			nm = PINES[0] if kind_roll < 0.11 else PINES[1]
+		elif kind_roll < 0.62:
+			nm = HORNBEAM
+		elif kind_roll > 0.97:
+			nm = "dead_tree"
+		_tree(out, nm, p, yaw, k, tone)
 		stats["ring_trees"] += 1
 	# 숲 가장자리의 덤불
 	land.sample(c.x, c.y)
 	if land.fo_fk > 0.2 and land.fo_fk < 0.6 and r.next() < 0.4 and not far:
 		var p := rnd_in(key, r, 0.2)
 		if _h(p) > wl + 0.02:
-			_put(list, "shrub_green", p, _h(p) - 0.01, r.next() * TAU, Vector3.ONE * (0.8 + r.next() * 0.5), _tone(r, 0.2))
+			_put(list, "forest_bush", p, _h(p) - 0.01, r.next() * TAU, Vector3.ONE * (0.8 + r.next() * 0.5), _tone(r, 0.2))
 	# 숲 바닥의 고사리: 숲이 짙은 곳에서만, 길 위에는 두지 않음
 	if fk_c > 0.3 and not far:
 		for i in roundi(3 * density):

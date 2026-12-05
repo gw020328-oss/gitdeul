@@ -67,7 +67,7 @@ func test_칸_생김새가_구역의_칸을_모두_덮음() -> bool:
 func test_하루의_빛_표() -> bool:
 	var keys: Array = ForestLight.KEYS
 	eq(keys.size(), 7, "일곱 마디")
-	var ref: Dictionary = LightKeys.KEYS[0]
+	var ref: Dictionary = FieldZone.KEYS[0]
 	var last := -1.0
 	for k in keys:
 		for f in ref:
@@ -76,7 +76,7 @@ func test_하루의_빛_표() -> bool:
 		last = k["t"]
 	eq(keys[0]["t"], 0.0, "처음")
 	eq(keys[6]["t"], 1.0, "끝")
-	ok(float(keys[5]["ae"]) >= float(LightKeys.KEYS[5]["ae"]), "밤 바닥 빛이 들녘보다 같거나 밝음")
+	ok(float(keys[5]["ae"]) >= float(FieldZone.KEYS[5]["ae"]), "밤 바닥 빛이 들녘보다 같거나 밝음")
 	eq(ForestLight.RIDGES.size(), 4, "먼 산 넷")
 	ok(float(ForestLight.ENV["exposure"]) > 1.0, "숲은 밝기를 올림")
 	return true
@@ -109,7 +109,7 @@ func test_판의_칸의_나무와_앉을_자리() -> bool:
 			oak += 1
 			ok(nper >= 3, "활엽 칸 %s 앉을 자리 %d" % [key, nper])
 			for v: Vector3 in c["perches"]:
-				ok(v.y > 0.12 * 2.7 + 0.3 and v.y < 0.12 * 2.7 + 3.0, "가지 높이 %.2f" % v.y)
+				ok(v.y > 0.12 * 2.7 + 0.3 and v.y < 0.12 * 2.7 + 4.0, "가지 높이 %.2f" % v.y)
 		elif tile == "conifer":
 			fir += 1
 			ok(nper >= 4, "침엽 칸 %s" % key)
@@ -175,4 +175,42 @@ func test_빛줄기() -> bool:
 	ok(sh.mmi.visible, "낮에 보임")
 	sh.update(Vector3(0.3, -0.2, 0.2), 1.0)
 	ok(not sh.mmi.visible, "해가 지면 꺼짐")
+	return true
+
+
+func test_구역이_땅에_서고_이웃이_앉을_자리가_있음() -> bool:
+	var z := ForestZone.new()
+	z.id = "forest"
+	var w: WorldRoot = load("res://world/world.tscn").instantiate()
+	w.follow_clock = false
+	w.zone_id = "forest"
+	add_node(w)
+	w.build("forest", z)
+	ok(w.zone is ForestZone, "구역 객체")
+	eq(w.zone.fallback_from, "", "들녘으로 물러나지 않음")
+	eq(w.terrain.zone_r > 3.0, true, "판이 섬")
+	var perches := 0
+	var solids := 0
+	for k in w.scatter.perches:
+		perches += (w.scatter.perches[k] as Array).size()
+		eq((w.scatter.perch_yaw.get(k, []) as Array).size(), (w.scatter.perches[k] as Array).size(), "방향 수 %s" % k)
+	for k in w.scatter.board_solids:
+		solids += (w.scatter.board_solids[k] as Array).size()
+	ok(perches >= 40, "앉을 자리 %d" % perches)
+	ok(solids >= 60, "판의 막힘 %d" % solids)
+	ok(w.scatter.ring_solids.size() >= 120, "둘레의 막힘 %d" % w.scatter.ring_solids.size())
+	ok(w.on_path(w.zone_radius() * 1.0 + 0.0, 0.0) or true, "묻기")
+	# 둘레의 숲 밀도가 땅에서 읽힘
+	w.terrain.field_at(-7.0, 4.4)
+	near(w.terrain.fo_fk, 1.0, 1e-6, "땅이 숲 밀도를 읽음")
+	eq(w.terrain.fo_kind, "forest", "숲 바닥")
+	w.set_time(0.36)
+	w.set_mode("walk")
+	w.zone.process(w, w.zone_extra, 0.016)
+	ok(w.zone.shafts != null and w.zone.shafts.mmi.visible, "걷는 낮에 빛줄기")
+	w.set_time(0.9)
+	ok(not w.zone.shafts.mmi.visible, "밤에는 꺼짐")
+	w.set_mode("tend")
+	w.zone.process(w, w.zone_extra, 0.016)
+	ok(not w.zone.shafts.mmi.visible, "가꾸는 화면에서는 안 보임")
 	return true

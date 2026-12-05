@@ -53,18 +53,26 @@ func update(sun_dir: Vector3, strength: float) -> void:
 		mmi.multimesh.set_instance_color(i, Color(1.0, 0.95, 0.78, clampf(strength, 0.0, 1.0) * (0.55 + 0.45 * float(i % 3) / 2.0)))
 
 
-## 십자로 세운 판 둘. 위쪽 끝이 투명하고 아래로 갈수록 짙음
+## 십자로 세운 판 둘. 가운데가 짙고 가장자리가 투명한 세 줄 꼭짓점, 위아래 끝도 투명(모서리가 안 보이게)
 func _mesh() -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var col := PackedColorArray()
 	var idx := PackedInt32Array()
+	var rows := [-0.5, -0.3, 0.1, 0.5]
+	var row_a := [0.0, 0.14, 0.14, 0.0]
 	for k in 2:
 		var ax := Vector3(1, 0, 0) if k == 0 else Vector3(0, 0, 1)
 		var base := pos.size()
-		var hw := 0.7
-		pos.append_array([ax * -hw + Vector3(0, -HEIGHT * 0.5, 0), ax * hw + Vector3(0, -HEIGHT * 0.5, 0), ax * hw + Vector3(0, HEIGHT * 0.5, 0), ax * -hw + Vector3(0, HEIGHT * 0.5, 0)])
-		col.append_array([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.16)])
-		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+		var hw := 0.8
+		for ri in rows.size():
+			for ci in 3:
+				var x := (ci - 1) * hw
+				pos.append(ax * x + Vector3(0, rows[ri] * HEIGHT, 0))
+				col.append(Color(1, 1, 1, row_a[ri] * (1.0 if ci == 1 else 0.0)))
+		for ri in rows.size() - 1:
+			for ci in 2:
+				var a := base + ri * 3 + ci
+				idx.append_array([a, a + 1, a + 4, a, a + 4, a + 3])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pos
@@ -78,7 +86,6 @@ func _mesh() -> ArrayMesh:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.no_depth_test = false
 	mat.disable_receive_shadows = true
 	m.surface_set_material(0, mat)
 	return m

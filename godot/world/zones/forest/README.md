@@ -1,0 +1,41 @@
+# 여름 숲 구역 (world/zones/forest/)
+
+구역 id 는 `forest`. `world/world_zone.gd` 의 약속을 따르고, `world/` 의 파일은 고치지 않음. 계획과 까닭은 `계획.md` 에 있음.
+
+## 파일
+
+- `zone.gd`: 약속을 채우는 얇은 겉(`ForestZone`). 셈은 아래 클래스가 함
+- `forest_land.gd`: 판 둘레의 땅(고리 길, 바라보는 쪽 샛길, 숲 밀도). 웹 판 `fieldAt` 의 숲 갈래와 같은 값
+- `forest_looks.gd`: 칸 생김새(활엽, 침엽, 계곡, 바위, 벤 자리, 길, 정자)
+- `forest_light.gd`: 하루 빛 일곱 마디, 안개, 먼 산 네 겹
+- `forest_trees.gd`: 판 칸과 둘레의 나무 놓기, 앉을 자리와 막힘, 먼 숲, 탐조대
+- `forest_shafts.gd`: 걷는 화면의 빛줄기
+- `forest_props.gd`: 먼 숲용 낮은 판 대역(`oak_mid`, `fir_mid`)과 실제 물건이 없을 때의 대역
+
+## 물건
+
+가까운 나무와 바위 같은 물건은 `assets/props/forest/*.glb`. 들녘의 `stone_small`, `bird_hide`, `pavilion` 은 들녘 것을 그대로 씀. 큰 나무는 24m 조각으로 묶어 그리기를 줄임.
+
+## 이웃이 앉는 자리 (G6가 읽음)
+
+- 나무 칸마다 `scatter.perches[칸]` 에 가지 자리(미터, `Vector3`), `scatter.perch_yaw[칸]` 에 같은 차례로 가지가 뻗은 쪽(라디안)을 넣음
+- 방향 규약: 가지 쪽은 `(cos yaw, -sin yaw)`
+- 활엽 칸은 세 곳 이상, 침엽 칸은 네 곳 이상. 계곡 칸은 없음
+- 둘레의 큰 나무는 `ring_solids` 로 막고 앉을 자리도 줌
+
+## 시험과 그림
+
+- 시험: `godot/tools/check.sh --only=zone_forest`, `--only=world_forest_life`
+- 그림: `python3 godot/tools/shots/run.py shoot --set=forest` (가꾸는 낮, 해 질 녘, 걷는 낮, 밤, 폰 보통 둘)
+- 숲은 `data/release.json` 의 `zones` 에 없어서 첫 판에는 열리지 않음. 시험과 그림 장면에서만 엶
+
+## 재 본 값 (폰 보통, 12월 6일)
+
+- 가꾸기: 그리기 160, 세모 약 3.3만
+- 걷기: 그리기 138, 세모 약 9.4만
+- 예산(그리기 150, 세모 30만) 가운데 걷기는 안, 가꾸기는 들녘(155)과 같은 바탕에서 5가 더 듦
+
+## 알아 둘 것
+
+- 첫 판 기준의 위쪽 표시줄은 아직 "겨울 들녘" 으로 나옴(화면 쪽 일)
+- 숨은 이웃(규칙의 hidden)은 한 번 기록하기 전에는 서지 않음(`Sim.visible`). 숲에 오는 아홉 종 가운데 올빼미 둘, 오소리, 산양은 시계를 때에 맞춰도 시험에서 서지 않았음
