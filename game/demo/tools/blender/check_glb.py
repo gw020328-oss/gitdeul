@@ -1,6 +1,6 @@
 """만든 glb 가 고도(Godot 4)와 three.js 에 그대로 쓰이는지 파일만 읽어 본다. 블렌더도 고도도 없어도 돈다.
 
-  python3 game/demo/tools/blender/check_glb.py [구역 ...]        (구역을 빼면 game/demo_models/props/ 아래 모두)
+  python3 game/demo/tools/blender/check_glb.py [구역 ...]        (구역을 빼면 godot/assets/props/ 아래 모두)
 
 보는 것
   - 위가 +Y 이고 단위가 미터인가: 가장 낮은 점이 0 가까이(벽에 거는 것은 빼고), 크기가 manifest 와 같은가
@@ -14,6 +14,7 @@ import json, os, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+PROPS = os.path.join(os.path.dirname(GAME), 'godot', 'assets', 'props')
 sys.path.insert(0, HERE)
 from build_props import read_glb, CT, NC
 
@@ -28,7 +29,7 @@ def load(path):
 
 
 def check(zone):
-    src = os.path.join(GAME, 'demo_models', 'props', zone)
+    src = os.path.join(PROPS, zone)
     man = {m['id']: m for m in json.load(open(os.path.join(src, 'manifest.json'), encoding='utf-8'))['props']}
     rows, bad_all = [], 0
     for pid, m in man.items():
@@ -86,7 +87,7 @@ def read_prim(js, path, pr):
 
 
 if __name__ == '__main__':
-    zones = sys.argv[1:] or sorted(d for d in os.listdir(os.path.join(GAME, 'demo_models', 'props')) if not d.startswith('.'))
+    zones = sys.argv[1:] or sorted(d for d in os.listdir(PROPS) if not d.startswith('.'))
     n = sum(check(z) for z in zones)
     print('틀린 곳', n, '건')
     sys.exit(1 if n else 0)

@@ -58,6 +58,11 @@ class Prop:
         self.parts.append(dict(bm=bm, color=color, grad=self.grad if grad is None else grad, ao=ao, glow=glow))
         return bm
 
+    def perch(self, loc):
+        """가지에 앉는 이웃이 앉을 자리(블렌더 좌표, 미터). manifest 의 perches 에 고도 좌표(x, 위 y, 앞 z)로 적힌다."""
+        self.perches = getattr(self, 'perches', [])
+        self.perches.append((round(loc[0], 2), round(loc[2], 2), round(-loc[1], 2)))
+
     def collider(self, size, loc=(0, 0, 0), rot=(0, 0, 0)):
         """걸어서 못 지나가는 자리(상자). 고도는 이름이 '-colonly' 로 끝나는 물체를 보이지 않는 충돌 모양으로 읽는다.
         three.js 묶음(build_props.py)에는 들어가지 않는다."""
@@ -139,6 +144,21 @@ class Prop:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         return self.add(bm, color, **kw)
 
+    def prism(self, pts, depth, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.02, color='#888888', **kw):
+        """옆모습 다각형(pts: (y, z) 점들, 반시계)을 x 방향으로 depth 만큼 밀어낸 덩이(박공 벽, 쐐기). loc 은 가운데."""
+        bm = bmesh.new()
+        a = [bm.verts.new((-depth / 2, y, z)) for y, z in pts]
+        b = [bm.verts.new((depth / 2, y, z)) for y, z in pts]
+        n = len(pts)
+        bm.faces.new(list(reversed(a)))
+        bm.faces.new(b)
+        for i in range(n):
+            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        if bevel > 0:
+            bmesh.ops.bevel(bm, geom=bm.verts[:] + bm.edges[:], offset=bevel, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+        return self.add(bm, color, mat=_mat(loc, rot), **kw)
+
     def lathe(self, profile, sides=12, loc=(0, 0, 0), rot=(0, 0, 0), color='#888888', wave=None, **kw):
         """옆모습(반지름, 높이)을 돌려 만든 덩이(낟가리, 애자, 새 몸통).
         wave=(높이, 물결 수, 어긋남): 둘레를 따라 높이를 물결치게 한다(소나무 가지 끝, 흘러내린 눈)."""
@@ -217,6 +237,7 @@ class Prop:
             ob.data.materials.clear()
             ob.data.materials.append(used)
         ob['gd_float'] = bool(getattr(self, 'float_ok', False))     # 벽에 거는 것: 바닥이 원점 높이에 있지 않아도 된다
+        ob['gd_perches'] = [list(v) for v in getattr(self, 'perches', [])]
         ob['gd_colliders'] = []
         for j, (size, loc, rot) in enumerate(getattr(self, 'cols', [])):
             bm = bmesh.new()

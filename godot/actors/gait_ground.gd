@@ -22,9 +22,20 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 		if a.kind == "bird":
 			ActorMove.start_fly(a, ActorMove.rot(dir, ((a.i % 3) - 1) * 0.35))
 			return
-		a.state = "away"
-		go = ActorMove.away(a, P, d)
-		speed = (0.5 if a.kind == "crab" else 0.9) * U
+		# 짐승마다의 버릇(ActorCfg.TRAITS, 게임 쪽 규칙): 얼어붙었다가 달아남, 지그재그, 빠르기
+		var tr: Dictionary = ActorCfg.TRAITS.get(a.sp, {})
+		var freeze := float(tr.get("freeze", 0.0))
+		if freeze > 0.0 and a.fear < freeze:
+			a.fear += dt
+			a.state = "alert"
+			var to2 := ActorMove.person(P) - a.p
+			ActorMove.turn(a, ActorMove.face_yaw(to2.x, to2.y), dt, 4.0)
+		else:
+			a.state = "away"
+			go = ActorMove.away(a, P, d)
+			if bool(tr.get("zig", false)):
+				go = go.rotated(sin(a.clock * 6.0) * 0.6)
+			speed = (0.5 if a.kind == "crab" else 0.9) * U * float(tr.get("flee", 1.0))
 		a.calm = 3.0
 	elif d < r_a or a.calm > 0.0:
 		a.calm = maxf(a.calm, 2.0) if d < r_a else a.calm - dt
@@ -33,6 +44,7 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			var to := ActorMove.person(P) - a.p
 			ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y) + (1.2 if a.kind == "bird" else 0.0), dt, 2.0)
 	else:
+		a.fear = 0.0
 		if a.state == "alert" or a.state == "away":
 			a.state = "idle"
 			a.t = 1.5
@@ -61,7 +73,13 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 				a.t = 4.0 + a.rand() * 4.0
 			else:
 				go = e / l
-				speed = (0.1 if a.kind == "crab" else 0.13) * U
+				var tr2: Dictionary = ActorCfg.TRAITS.get(a.sp, {})
+				speed = (0.1 if a.kind == "crab" else 0.13) * U * float(tr2.get("stroll", 1.0))
+				if bool(tr2.get("dash", false)):  # 달리다 멈추기: 1.2초 가운데 0.5초 달리고 쉼
+					a.phase += dt
+					speed = speed * 2.2 if fmod(a.phase, 1.2) < 0.5 else 0.0
+					if speed == 0.0:
+						go = Vector2.ZERO
 	var moving := false
 	if go != Vector2.ZERO:
 		moving = ActorMove.step(a, go.x, go.y, speed, dt, 0.08 * U)

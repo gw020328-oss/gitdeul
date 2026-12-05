@@ -1,0 +1,310 @@
+{
+ "zone": "coast",
+ "props": [
+  {
+   "id": "sea_rock",
+   "name": "갯바위",
+   "use": "바닷가 가장자리와 둑 아래. 걸어서 막힘",
+   "tris": 240,
+   "verts": 126,
+   "glbKB": 7.7,
+   "size": [
+    2.14,
+    1.21,
+    0.87
+   ],
+   "colliders": [
+    "sea_rock_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "saltwort",
+   "name": "칠면초 포기",
+   "use": "펄과 섞인 바닥에 많이 흩뿌림. 가을 갯벌의 붉은빛",
+   "tris": 156,
+   "verts": 102,
+   "glbKB": 5.2,
+   "size": [
+    0.23,
+    0.22,
+    0.27
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "glasswort",
+   "name": "퉁퉁마디 포기",
+   "use": "칠면초 사이에 섞어 흩뿌림",
+   "tris": 156,
+   "verts": 98,
+   "glbKB": 5.1,
+   "size": [
+    0.16,
+    0.16,
+    0.24
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "sea_aster",
+   "name": "해국 포기",
+   "use": "바위틈과 모래 언덕에 조금씩",
+   "tris": 193,
+   "verts": 124,
+   "glbKB": 6.1,
+   "size": [
+    0.33,
+    0.32,
+    0.34
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "coast_reed",
+   "name": "갈대 포기",
+   "use": "둑과 간척지(reclaim)",
+   "tris": 320,
+   "verts": 192,
+   "glbKB": 9.0,
+   "size": [
+    1.06,
+    1.03,
+    2.19
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "dune_grass",
+   "name": "통보리사초 포기",
+   "use": "모래와 모래 언덕(dune)에 흩뿌림",
+   "tris": 154,
+   "verts": 91,
+   "glbKB": 4.9,
+   "size": [
+    0.53,
+    0.52,
+    0.43
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "black_pine",
+   "name": "해송",
+   "use": "둑 너머 방풍림",
+   "tris": 452,
+   "verts": 244,
+   "glbKB": 12.7,
+   "size": [
+    3.52,
+    2.96,
+    6.69
+   ],
+   "colliders": [
+    "black_pine_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": false,
+   "problems": [
+    "바닥 가운데가 원점에서 벗어났다 (1.41, -0.06)"
+   ]
+  },
+  {
+   "id": "mud_stakes",
+   "name": "갯벌 말뚝",
+   "use": "펄 가장자리에 드문드문",
+   "tris": 276,
+   "verts": 146,
+   "glbKB": 8.6,
+   "size": [
+    1.55,
+    0.34,
+    1.2
+   ],
+   "colliders": [
+    "mud_stakes_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "net_floats",
+   "name": "어구 더미",
+   "use": "양식장과 갯벌 체험장 둘레",
+   "tris": 400,
+   "verts": 210,
+   "glbKB": 10.0,
+   "size": [
+    1.29,
+    1.02,
+    0.41
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "farm_frame",
+   "name": "양식장 틀",
+   "use": "양식장 칸(farmflat). 큰 벌이 \"양식장\"",
+   "tris": 490,
+   "verts": 265,
+   "glbKB": 13.5,
+   "size": [
+    2.4,
+    1.1,
+    0.9
+   ],
+   "colliders": [
+    "farm_frame_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "salt_pile",
+   "name": "소금 더미",
+   "use": "염전 칸(saltpan). 큰 벌이 \"염전\"",
+   "tris": 156,
+   "verts": 84,
+   "glbKB": 4.7,
+   "size": [
+    1.62,
+    1.46,
+    0.63
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "sand_fence",
+   "name": "모래 울타리",
+   "use": "아이템 \"모래 울타리\"",
+   "tris": 490,
+   "verts": 287,
+   "glbKB": 14.2,
+   "size": [
+    1.77,
+    0.13,
+    0.85
+   ],
+   "colliders": [
+    "sand_fence_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "mud_sled",
+   "name": "뻘배",
+   "use": "펄 가장자리의 소품. 손님(갯벌 체험객) 둘레",
+   "tris": 254,
+   "verts": 135,
+   "glbKB": 6.8,
+   "size": [
+    0.53,
+    2.0,
+    0.24
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "crab_hole",
+   "name": "게 구멍",
+   "use": "펄과 모래에 흩뿌림. 게가 드나드는 자리, 흔적",
+   "tris": 156,
+   "verts": 94,
+   "glbKB": 5.0,
+   "size": [
+    0.35,
+    0.36,
+    0.07
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "seal_rock",
+   "name": "물범 바위",
+   "use": "바다 가장자리. 점박이물범이 누워 쉬는 자리(perches)",
+   "tris": 480,
+   "verts": 246,
+   "glbKB": 12.9,
+   "size": [
+    2.97,
+    1.32,
+    0.59
+   ],
+   "colliders": [
+    "seal_rock_1-colonly"
+   ],
+   "perches": [
+    [
+     0.0,
+     0.6,
+     -0.0
+    ]
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  }
+ ]
+}

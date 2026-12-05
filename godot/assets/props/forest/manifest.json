@@ -1,0 +1,261 @@
+{
+ "zone": "forest",
+ "props": [
+  {
+   "id": "oak_tree",
+   "name": "참나무",
+   "use": "활엽수림 칸(broadleaf)의 주인공. 낮은 가지에 올빼미류가 앉음",
+   "tris": 668,
+   "verts": 356,
+   "glbKB": 17.4,
+   "size": [
+    4.6,
+    4.48,
+    6.92
+   ],
+   "colliders": [
+    "oak_tree_1-colonly"
+   ],
+   "perches": [
+    [
+     1.45,
+     2.64,
+     -0.11
+    ]
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "hornbeam_tree",
+   "name": "서어나무",
+   "use": "활엽수림 칸과 둘레 숲의 둘째 나무. 높이를 섞음",
+   "tris": 444,
+   "verts": 234,
+   "glbKB": 12.3,
+   "size": [
+    2.97,
+    2.78,
+    7.93
+   ],
+   "colliders": [
+    "hornbeam_tree_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "red_pine",
+   "name": "소나무",
+   "use": "침엽수림 칸(conifer)과 숲 가장자리",
+   "tris": 492,
+   "verts": 264,
+   "glbKB": 13.5,
+   "size": [
+    3.95,
+    3.24,
+    7.72
+   ],
+   "colliders": [
+    "red_pine_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "fir_tree",
+   "name": "전나무",
+   "use": "침엽수림 칸과 먼 숲",
+   "tris": 572,
+   "verts": 296,
+   "glbKB": 15.0,
+   "size": [
+    3.53,
+    3.53,
+    7.5
+   ],
+   "colliders": [
+    "fir_tree_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "dead_tree",
+   "name": "고사목",
+   "use": "숲 속에 드문드문. 손대지 않은 숲의 표시",
+   "tris": 368,
+   "verts": 196,
+   "glbKB": 10.7,
+   "size": [
+    1.82,
+    1.02,
+    4.56
+   ],
+   "colliders": [
+    "dead_tree_1-colonly"
+   ],
+   "perches": [
+    [
+     0.66,
+     2.98,
+     -0.37
+    ]
+   ],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "stump",
+   "name": "그루터기",
+   "use": "빈터 칸(clearing)과 \"나무 베어 팔기\" 뒤",
+   "tris": 352,
+   "verts": 188,
+   "glbKB": 10.3,
+   "size": [
+    1.26,
+    1.26,
+    0.51
+   ],
+   "colliders": [
+    "stump_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "forest_bush",
+   "name": "숲 덤불",
+   "use": "숲 가장자리와 아래층",
+   "tris": 320,
+   "verts": 168,
+   "glbKB": 8.3,
+   "size": [
+    1.97,
+    1.59,
+    1.12
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "fern",
+   "name": "고사리 포기",
+   "use": "숲 바닥에 흩뿌리는 작은 것",
+   "tris": 168,
+   "verts": 108,
+   "glbKB": 5.5,
+   "size": [
+    1.0,
+    0.92,
+    0.24
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "mossy_rock",
+   "name": "이끼 바위",
+   "use": "바위 칸(rock)과 계곡(valley). 걸어서 막힘",
+   "tris": 240,
+   "verts": 126,
+   "glbKB": 7.7,
+   "size": [
+    1.67,
+    1.18,
+    0.83
+   ],
+   "colliders": [
+    "mossy_rock_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "stone_cairn",
+   "name": "돌탑",
+   "use": "숲 샛길의 표지",
+   "tris": 480,
+   "verts": 252,
+   "glbKB": 11.8,
+   "size": [
+    0.77,
+    0.69,
+    1.14
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "nest_box",
+   "name": "둥지 상자",
+   "use": "아이템 \"둥지 상자\"",
+   "tris": 254,
+   "verts": 135,
+   "glbKB": 6.8,
+   "size": [
+    0.32,
+    0.3,
+    1.64
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "path_block",
+   "name": "샛길 막이",
+   "use": "아이템 \"샛길 막이\"",
+   "tris": 360,
+   "verts": 188,
+   "glbKB": 10.3,
+   "size": [
+    1.8,
+    0.19,
+    0.75
+   ],
+   "colliders": [
+    "path_block_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  }
+ ]
+}

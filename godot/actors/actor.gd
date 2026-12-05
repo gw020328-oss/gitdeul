@@ -65,6 +65,14 @@ var back := 0.0  # 돌아오기까지 남은 시간(초)
 var fly := {}  # fx, fz, fv, vmax, climb, ft
 var land_info := {}  # x0, z0, x1, z1, h, t, dur
 
+# --- 구역마다의 움직임(냇가, 숲, 바닷가)
+var leader: Actor = null  # 무리 짓는 물고기의 우두머리(첫째)
+var fear := 0.0  # 사람이 달아나는 거리 안에 있은 시간(얼어붙기에 씀)
+var phase := 0.0  # 갈래마다 쓰는 시계(달리다 멈추기, 물때 등)
+var hop := {}  # 가지에서 가지로 옮기는 중(x0, z0, y0, x1, z1, y1, t, dur)
+var perches: Array = []  # 앉을 수 있는 나무 자리(Vector3)
+var hole := Vector2.ZERO  # 게의 구멍
+
 var cfg: ActorCfg
 var land: ActorLand
 var rng := RandomNumberGenerator.new()
@@ -89,9 +97,13 @@ func ok(x: float, z: float) -> bool:
 		"floater":
 			return land.is_water(x, z)
 		"swim":
-			return land.is_water(x, z, 0.05 * U)
+			return land.is_water(x, z, ActorCfg.FISH_MIN_DEPTH)
 		"walker":
 			return land.is_land(x, z, 0.1 * U)
+		"shore":
+			return land.is_land(x, z, 0.12 * U)  # 갯벌의 새는 얕은 물까지 걸어 들어감
+		"amphibian", "lounger":
+			return land.is_land(x, z, 99.0)  # 수달과 물범은 물과 뭍 어디든(집 칸만 빼고)
 	return land.is_land(x, z)
 
 
@@ -213,12 +225,58 @@ func place() -> void:
 	elif move == "floater":
 		y = wy - 0.012 * U + sin(clock * 1.3) * 0.003 * U
 	elif move == "swim":
-		y = wy - size * 0.5 + sin(clock * 1.7 + i) * 0.004 * U
+		y = _fish_y(wy)
+	elif move == "amphibian" and land.is_water(p.x, p.y, 0.03 * U):
+		y = wy - size * 0.3 + sin(clock * 1.5) * 0.003 * U  # 물에서는 등만 물낯 위
 	else:
 		y = maxf(land.sample(p.x, p.y), wy - 0.01 * U if move == "plant" else -9.0) - 0.003 * U
 	position = Vector3(p.x, y + alt, p.y)
 	rotation = Vector3(pitch, yaw, 0.0)
 	y0 = y
+	if move == "swim":
+		_tint_fish()
+
+
+## 물빛에 묻힌 물고기: land.fish_look 의 tint 를 amount 만큼 섞은 빛깔을 모형 재질에 곱함(재질은 이웃마다 복제해 바꿈).
+## 0.4초마다 한 번만 물어 가볍게 함. 물빛 함수가 없으면 아무것도 안 함
+var _tint_t := 0.0
+var _tint_mats: Array[StandardMaterial3D] = []
+
+
+func _tint_fish() -> void:
+	if not land.fish_look_fn.is_valid() or model == null:
+		return
+	if clock < _tint_t:
+		return
+	_tint_t = clock + 0.4
+	var look := land.fish_look(p.x, p.y, position.y)
+	if look.is_empty():
+		return
+	if _tint_mats.is_empty():
+		for m in model.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			for k in mi.mesh.get_surface_count():
+				var src := mi.get_active_material(k) as StandardMaterial3D
+				if src != null:
+					var dup := src.duplicate() as StandardMaterial3D
+					mi.set_surface_override_material(k, dup)
+					_tint_mats.append(dup)
+	var tint: Color = look.get("tint", Color.WHITE)
+	var amount := float(look.get("amount", 0.0))
+	for m in _tint_mats:
+		m.albedo_color = Color.WHITE.lerp(tint, amount)
+
+
+## 물고기가 서는 높이: 종마다의 깊이(물낯 0 ~ 바닥 1)에 가라앉되 보이는 깊이(FISH_MAX_SINK)까지만, 바닥에서 몸 반만큼 위까지.
+## 아주 얕으면 등이 물 위로 조금 나옴(웹 판처럼). 헤엄칠 때 아래위로 조금 흔들림
+func _fish_y(wy: float) -> float:
+	var depth := land.depth(p.x, p.y)
+	var half := size * 0.5
+	var want := wy - minf(depth * float(ActorCfg.FISH_LEVEL.get(sp, 0.5)), ActorCfg.FISH_MAX_SINK)
+	var lo := land.sample(p.x, p.y) + maxf(half, 0.08)  # 바닥에서 0.08m 넘게(냇가 세션의 바람)
+	var hi := wy - maxf(half * 0.6, 0.05)  # 물 위에서 0.05m 넘게
+	var y := clampf(want, lo, maxf(lo, hi)) if lo <= hi else lo
+	return y + sin(clock * 1.7 + i) * 0.004 * U
 
 
 ## 한 번 셈. 움직임 갈래의 상태 기계를 돌리고 몸을 놓고 몸짓을 부름. P 는 사람(걷는 화면의 observer())
@@ -245,6 +303,16 @@ func tick(dt: float, P: Dictionary) -> void:
 				GaitSwim.update(self, dt, P)
 			"hover":
 				GaitHover.update(self, dt)
+			"amphibian":
+				GaitAmphibian.update(self, dt, P)
+			"perch", "glider":
+				GaitPerch.update(self, dt, P)
+			"burrower":
+				GaitBurrower.update(self, dt, P)
+			"lounger":
+				GaitLounger.update(self, dt, P)
+			"shore":
+				GaitShore.update(self, dt, P)
 			_:
 				GaitStill.update(self, dt)
 	if gone:
