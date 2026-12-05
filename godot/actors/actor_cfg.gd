@@ -12,6 +12,29 @@ const MOVE := {
 	"scopsowl": "perch", "hawkowl": "perch", "flyingsquirrel": "perch", "seal": "lounger",
 }
 const KIND_MOVE := {"bird": "ground", "mammal": "ground", "fish": "swim", "crab": "ground", "plant": "plant", "person": "stand"}
+## 냇가, 숲, 바닷가에서 웹 판 표보다 먼저 보는 움직임(웹 판의 MOVE, KIND_MOVE 는 그대로 두고 여기서 덮음).
+## amphibian 물과 뭍을 오가는 수달, glider 가지에서 가지로 미끄러지는 하늘다람쥐, burrower 구멍으로 숨는 게, shore 갯벌의 새(저어새, 왜가리, 도요)
+const ZONE_MOVE := {
+	"otter": "amphibian", "flyingsquirrel": "glider", "ghostcrab": "burrower", "fiddler": "burrower", "sandbubbler": "burrower", "mudcrab": "burrower",
+	"spoonbill": "shore", "heron": "shore", "spoonbillsandpiper": "shore",
+}
+## 물고기가 무리 짓는가(피라미, 참갈겨니, 버들치, 은어, 블루길)
+const SCHOOL := {"pirami": true, "galgyeoni": true, "beodeulchi": true, "ayu": true, "bluegill": true}
+## 물고기가 서는 깊이(0 물낯 ~ 1 바닥). 물빛이 투명하지 않아도 보이는 깊이 안에서만 가라앉음(FISH_MAX_SINK)
+const FISH_LEVEL := {"pirami": 0.25, "galgyeoni": 0.35, "ayu": 0.5, "beodeulchi": 0.85, "gamdol": 0.9, "eoreumchi": 0.95, "ssogari": 0.8, "bass": 0.5, "bluegill": 0.4}
+const FISH_MIN_DEPTH := 0.04  # m. 물고기가 들어가는 가장 얕은 물(웹 판은 0.135m 였는데 여울이 얕아 낮춤)
+const FISH_MAX_SINK := 0.45  # m. 물 속으로 가라앉는 가장 큰 깊이(그보다 깊은 물에서도 이만큼만)
+## 땅의 짐승마다의 버릇(웹 판에는 없음. 게임 쪽 규칙). stroll 걷는 빠르기 배, flee 달아나는 빠르기 배, freeze 달아나기 전에 얼어붙는 시간(초),
+## dash 달리다 멈추기를 되풀이, zig 달아날 때 지그재그
+const TRAITS := {
+	"badger": {"stroll": 0.7, "flee": 0.9, "freeze": 1.5},
+	"roedeer": {"stroll": 1.0, "flee": 1.8, "freeze": 2.0},
+	"chipmunk": {"stroll": 1.0, "flee": 2.2, "dash": true},
+	"redsquirrel": {"stroll": 1.0, "flee": 2.2, "dash": true},
+	"hare": {"stroll": 1.0, "flee": 2.4, "freeze": 2.5, "zig": true},
+	"goral": {"stroll": 0.8, "flee": 1.3, "freeze": 1.5},
+}
+
 ## 단계(들름, 머묾, 깃듦)에 따라 몇이 보이는가
 const COUNT := {
 	"crane": [2, 3, 3], "stork": [1, 1, 3], "swan": [2, 2, 3], "wfgoose": [3, 4, 6], "beangoose": [2, 3, 4], "mallard": [2, 3, 4], "kestrel": [1, 1, 1],
@@ -66,7 +89,7 @@ static func current() -> ActorCfg:
 
 ## 종 하나의 움직임 이름. sp_id 의 표, 없으면 갈래의 표, 없으면 ground
 static func move_of(sp_id: String, kind: String) -> String:
-	return String(MOVE.get(sp_id, KIND_MOVE.get(kind, "ground")))
+	return String(ZONE_MOVE.get(sp_id, MOVE.get(sp_id, KIND_MOVE.get(kind, "ground"))))
 
 
 ## 단계(1~3)에 따라 몇 마리가 보이는가

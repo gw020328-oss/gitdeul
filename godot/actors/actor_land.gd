@@ -48,3 +48,31 @@ func perches(cell: String) -> Array:
 	if world != null and world.get("scatter") != null and world.scatter.get("perches") != null:
 		return world.scatter.perches.get(cell, [])
 	return []
+
+
+## 물의 깊이(m). 물이 아니면 0
+func depth(x: float, z: float) -> float:
+	return maxf(0.0, water_y - sample(x, z))
+
+
+## 가까운 물(깊이 min_depth 넘는 곳)의 자리. 16방향으로 step m 씩 max_r 까지 살핌. 없으면 Vector2.INF
+func nearest_water(p: Vector2, max_r: float, min_depth: float = 0.1, step: float = 0.75) -> Vector2:
+	var best := Vector2.INF
+	var best_d := INF
+	for k in 16:
+		var dir := Vector2.from_angle(TAU * k / 16.0)
+		var d := step
+		while d <= max_r and d < best_d:
+			var q := p + dir * d
+			if in_zone(q.x, q.y) and depth(q.x, q.y) > min_depth:
+				best = q
+				best_d = d
+				break
+			d += step
+	return best
+
+
+## 이 자리가 물에서 얼마나 떨어졌나(m). max_r 안에 물이 없으면 max_r
+func water_distance(p: Vector2, max_r: float) -> float:
+	var w := nearest_water(p, max_r)
+	return p.distance_to(w) if w != Vector2.INF else max_r

@@ -5,9 +5,21 @@ extends RefCounted
 
 const POND := Vector2(12.0, 0.0)
 const POND_R := 5.0
+## 냇가: x 가 -22 ~ -17 인 띠. 가운데(-19.5)가 가장 깊은 소(-0.6m), 가장자리는 얕은 여울(-0.2m)
+const STREAM_X := Vector2(-22.0, -17.0)
+## 나무 위에 앉는 자리(칸 열쇠 -> Vector3 들). 숲의 시험이 씀
+var scatter := FakeScatter.new()
+
+
+class FakeScatter:
+	extends RefCounted
+	var perches := {"0,0": [Vector3(3, 6, 3), Vector3(-4, 7, 2), Vector3(5, 5, -4), Vector3(-3, 6, -5)]}
 
 
 func height_at(x: float, z: float) -> float:
+	if x > STREAM_X.x and x < STREAM_X.y:
+		var u := absf(x - (STREAM_X.x + STREAM_X.y) / 2.0) / ((STREAM_X.y - STREAM_X.x) / 2.0)  # 0 가운데 ~ 1 가장자리
+		return lerpf(-0.6, -0.2, u)
 	return -0.5 if Vector2(x, z).distance_to(POND) < POND_R else 0.0
 
 
