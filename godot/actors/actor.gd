@@ -233,6 +233,38 @@ func place() -> void:
 	position = Vector3(p.x, y + alt, p.y)
 	rotation = Vector3(pitch, yaw, 0.0)
 	y0 = y
+	if move == "swim":
+		_tint_fish()
+
+
+## 물빛에 묻힌 물고기: land.fish_look 의 tint 를 amount 만큼 섞은 빛깔을 모형 재질에 곱함(재질은 이웃마다 복제해 바꿈).
+## 0.4초마다 한 번만 물어 가볍게 함. 물빛 함수가 없으면 아무것도 안 함
+var _tint_t := 0.0
+var _tint_mats: Array[StandardMaterial3D] = []
+
+
+func _tint_fish() -> void:
+	if not land.fish_look_fn.is_valid() or model == null:
+		return
+	if clock < _tint_t:
+		return
+	_tint_t = clock + 0.4
+	var look := land.fish_look(p.x, p.y, position.y)
+	if look.is_empty():
+		return
+	if _tint_mats.is_empty():
+		for m in model.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			for k in mi.mesh.get_surface_count():
+				var src := mi.get_active_material(k) as StandardMaterial3D
+				if src != null:
+					var dup := src.duplicate() as StandardMaterial3D
+					mi.set_surface_override_material(k, dup)
+					_tint_mats.append(dup)
+	var tint: Color = look.get("tint", Color.WHITE)
+	var amount := float(look.get("amount", 0.0))
+	for m in _tint_mats:
+		m.albedo_color = Color.WHITE.lerp(tint, amount)
 
 
 ## 물고기가 서는 높이: 종마다의 깊이(물낯 0 ~ 바닥 1)에 가라앉되 보이는 깊이(FISH_MAX_SINK)까지만, 바닥에서 몸 반만큼 위까지.
@@ -241,8 +273,8 @@ func _fish_y(wy: float) -> float:
 	var depth := land.depth(p.x, p.y)
 	var half := size * 0.5
 	var want := wy - minf(depth * float(ActorCfg.FISH_LEVEL.get(sp, 0.5)), ActorCfg.FISH_MAX_SINK)
-	var lo := land.sample(p.x, p.y) + half
-	var hi := wy - half * 0.6
+	var lo := land.sample(p.x, p.y) + maxf(half, 0.08)  # 바닥에서 0.08m 넘게(냇가 세션의 바람)
+	var hi := wy - maxf(half * 0.6, 0.05)  # 물 위에서 0.05m 넘게
 	var y := clampf(want, lo, maxf(lo, hi)) if lo <= hi else lo
 	return y + sin(clock * 1.7 + i) * 0.004 * U
 

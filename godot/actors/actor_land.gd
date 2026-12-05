@@ -90,3 +90,14 @@ func tide_level() -> float:
 	var clock := float(Game.state.get("clock", 0.0)) if Game.state != null else 0.0
 	var t := (day - 1.0) * 420.0 + clock
 	return 0.5 - 0.5 * cos(TAU * (t - 168.0) / 280.0)
+
+
+## 물고기의 물빛을 묻는 함수 (x, z, y 미터) -> {tint: Color, amount: 0~0.75, visible: bool, ...}. 냇가 땅 쪽이 서면 꽂음
+## (냇가 세션의 StreamWater.fish_look(brook, height_fn, x, z, y)를 감싼 것). 없으면 물빛을 섞지 않음
+var fish_look_fn := Callable()
+
+
+func fish_look(x: float, z: float, y: float) -> Dictionary:
+	if fish_look_fn.is_valid():
+		return fish_look_fn.call(x, z, y)
+	return {}

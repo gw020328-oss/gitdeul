@@ -232,3 +232,28 @@ func test_수달이_물에서는_등만_물낯_위() -> bool:
 	o.place()
 	ok(absf(o.position.y - o.land.sample(-10.0, 0.0)) < 0.05, "뭍에서는 땅 위")
 	return true
+
+
+func test_물빛_함수를_꽂으면_물고기_재질에_섞음() -> bool:
+	var root := _rig()
+	var a := _fish(root, "pirami", 1)[0]
+	var calls := []
+	a.land.fish_look_fn = func(x: float, z: float, y: float) -> Dictionary:
+		calls.append(Vector3(x, y, z))
+		return {"tint": Color(0.2, 0.5, 0.6), "amount": 0.5, "visible": true}
+	a.place()
+	ok(calls.size() == 1, "자리를 놓을 때 물빛을 물음")
+	var mats := a._tint_mats
+	ok(mats.size() > 0, "재질을 이웃마다 복제함")
+	var c: Color = mats[0].albedo_color
+	near(c.r, lerpf(1.0, 0.2, 0.5), 1e-3, "빛깔을 섞음(r)")
+	a.place()
+	eq(calls.size(), 1, "0.4초 안에는 다시 묻지 않음")
+	a.clock += 1.0
+	a.place()
+	eq(calls.size(), 2, "0.4초 뒤에는 다시 물음")
+	a.land.fish_look_fn = Callable()
+	var b := _fish(root, "pirami", 1, STREAM + Vector2(0, 8))[0]
+	b.place()
+	eq(b._tint_mats.size(), 0, "물빛 함수가 없으면 섞지 않음")
+	return true
