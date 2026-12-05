@@ -48,3 +48,56 @@ func perches(cell: String) -> Array:
 	if world != null and world.get("scatter") != null and world.scatter.get("perches") != null:
 		return world.scatter.perches.get(cell, [])
 	return []
+
+
+## 물의 깊이(m). 물이 아니면 0
+func depth(x: float, z: float) -> float:
+	return maxf(0.0, water_y - sample(x, z))
+
+
+## 가까운 물(깊이 min_depth 넘는 곳)의 자리. 16방향으로 step m 씩 max_r 까지 살핌. 없으면 Vector2.INF
+func nearest_water(p: Vector2, max_r: float, min_depth: float = 0.1, step: float = 0.75) -> Vector2:
+	var best := Vector2.INF
+	var best_d := INF
+	for k in 16:
+		var dir := Vector2.from_angle(TAU * k / 16.0)
+		var d := step
+		while d <= max_r and d < best_d:
+			var q := p + dir * d
+			if in_zone(q.x, q.y) and depth(q.x, q.y) > min_depth:
+				best = q
+				best_d = d
+				break
+			d += step
+	return best
+
+
+## 이 자리가 물에서 얼마나 떨어졌나(m). max_r 안에 물이 없으면 max_r
+func water_distance(p: Vector2, max_r: float) -> float:
+	var w := nearest_water(p, max_r)
+	return p.distance_to(w) if w != Vector2.INF else max_r
+
+
+## 물때를 알려 주는 함수(0 썰물 ~ 1 밀물). 바닷가 땅 쪽이 서면 그 값을 꽂음(예: Tide.level). 없으면 아래 어림
+var tide_fn := Callable()
+
+
+## 지금의 물때 0(썰물) ~ 1(밀물). 어림은 바닷가 계획(2/3일마다 한 번 드나듦, 첫날 한낮에 썰물)을 따름
+func tide_level() -> float:
+	if tide_fn.is_valid():
+		return clampf(float(tide_fn.call()), 0.0, 1.0)
+	var day := float(Game.state.get("day", 1)) if Game.state != null else 1.0
+	var clock := float(Game.state.get("clock", 0.0)) if Game.state != null else 0.0
+	var t := (day - 1.0) * 420.0 + clock
+	return 0.5 - 0.5 * cos(TAU * (t - 168.0) / 280.0)
+
+
+## 물고기의 물빛을 묻는 함수 (x, z, y 미터) -> {tint: Color, amount: 0~0.75, visible: bool, ...}. 냇가 땅 쪽이 서면 꽂음
+## (냇가 세션의 StreamWater.fish_look(brook, height_fn, x, z, y)를 감싼 것). 없으면 물빛을 섞지 않음
+var fish_look_fn := Callable()
+
+
+func fish_look(x: float, z: float, y: float) -> Dictionary:
+	if fish_look_fn.is_valid():
+		return fish_look_fn.call(x, z, y)
+	return {}

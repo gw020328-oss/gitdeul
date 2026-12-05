@@ -1,0 +1,79 @@
+class_name GaitBurrower
+extends RefCounted
+## 갯벌의 게(달랑게, 농게, 엽낭게, 칠게). 웹 판은 땅의 이웃(ground)으로 걸었고, 게임 쪽으로 구멍을 더함.
+## 구멍(Actor.spot)에서 나와 가까이에서 먹이를 훑고(feed) 옆으로 걸어(scuttle) 자리를 옮기다가, 사람이 다가오면 구멍으로 달려가
+## 숨음(hide, 안 보임). 사람이 조용하면 구멍에서 다시 나옴(Actor.returns). 농게 수컷은 가끔 집게를 흔듦(claw: alert 몸짓).
+## 게는 옆으로 걸음: 몸이 가는 쪽의 직각을 봄.
+
+const U := ActorCfg.U
+const RUN_SPEED := 1.3
+
+
+static func update(a: Actor, dt: float, P: Dictionary) -> void:
+	var c := a.cfg
+	var quiet := float(P.get("still", 0.0)) > 4.0
+	var d := ActorMove.sight(a, P)
+	var r_a := 0.25 * U if quiet else c.alert * 0.8
+	var r_b := 0.2 * U if quiet else c.flee * 0.7
+	var go := Vector2.ZERO
+	var speed := 0.0
+	if d < r_b or a.state == "hide":
+		if a.state != "hide":
+			ActorMove.spook(a)
+			a.state = "hide"
+		var e := a.spot - a.p
+		if e.length() < 0.12:
+			a.state = "hidden"
+			a.gone = true
+			a.visible = false
+			a.returns = true
+			a.back = c.return_after * 0.6
+			return
+		go = e.normalized()
+		speed = RUN_SPEED
+	elif d < r_a:
+		a.state = "alert"
+		var to := ActorMove.person(P) - a.p
+		ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y), dt, 4.0)
+	else:
+		if a.state == "alert":
+			a.state = "feed"
+			a.t = 1.5
+		if a.t <= 0.0:
+			var r := a.rand()
+			if a.sp == "fiddler" and r < 0.2:
+				a.state = "claw"
+				a.t = 1.5
+			elif r < 0.55:
+				a.state = "scuttle"
+				a.t = 3.0
+				var ang := a.rand() * TAU
+				a.tgt = a.spot + Vector2.from_angle(ang) * (0.08 + a.rand() * 0.25) * U
+			else:
+				a.state = "feed"
+				a.t = 3.0 + a.rand() * 3.0
+		if a.state == "scuttle":
+			var e2 := a.tgt - a.p
+			if e2.length() < 0.05:
+				a.state = "feed"
+				a.t = 3.0
+			else:
+				go = e2.normalized()
+				speed = 0.1 * U
+	var moving := false
+	if go != Vector2.ZERO:
+		moving = ActorMove.step(a, go.x, go.y, speed, dt, 0.04 * U, 10.0)
+		if moving:
+			a.yaw = ActorMove.face_yaw(go.x, go.y) + PI / 2.0  # 옆으로 걸음
+		elif a.state == "scuttle":
+			a.state = "feed"
+			a.t = 2.0
+	if moving:
+		a.mode = "move"
+	elif a.state == "alert" or a.state == "claw":
+		a.mode = "alert"
+	elif a.state == "feed":
+		a.mode = "feed"
+	else:
+		a.mode = "idle"
+	a.mode_speed = clampf(speed / (0.1 * U), 1.0, 4.0) if moving else 1.0
