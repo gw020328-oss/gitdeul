@@ -205,6 +205,23 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	a.home = c
 	a.tgt = a.p
 	a.spot = a.p
+	# 바닷가 땅이 주는 구멍(게)과 누울 바위(물범)가 있으면 그 자리를 씀
+	if mv == "burrower":
+		var holes := land.crab_holes(cell)
+		if not holes.is_empty():
+			var h: Variant = holes[(i + int(r.next() * holes.size())) % holes.size()]
+			var hv := Vector2(h.x, h.y if h is Vector2 else h.z)
+			a.p = hv
+			a.spot = hv
+			a.tgt = hv
+	elif mv == "lounger":
+		var rocks := _free_rocks(land.seal_spots(), c)
+		if not rocks.is_empty():
+			var rk: Vector3 = rocks[0]
+			a.p = Vector2(rk.x, rk.y)  # 바위 자리 Vector3(x, z, 방향)
+			a.spot = a.p
+			a.tgt = a.p
+			a.yaw = rk.z
 	_model(a)
 	# 나무 위에 앉는 이웃: 그 칸이나 이웃 칸의 나무에 앉힘. 나무가 없으면 땅에 앉음
 	if mv == "perch" or mv == "glider":
@@ -231,6 +248,20 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	list.append(a)
 	a.place()
 	return a
+
+
+## 아직 다른 물범이 안 쓰는 바위 자리 가운데 칸 가운데에서 가까운 순서(칸이 없는 바위도 씀)
+func _free_rocks(spots: Array, c: Vector2) -> Array:
+	var free: Array = []
+	for rk: Vector3 in spots:
+		var taken := false
+		for o in list:
+			if o.move == "lounger" and o.spot.distance_to(Vector2(rk.x, rk.y)) < 0.5:
+				taken = true
+		if not taken:
+			free.append(rk)
+	free.sort_custom(func(a: Vector3, b: Vector3) -> bool: return Vector2(a.x, a.y).distance_to(c) < Vector2(b.x, b.y).distance_to(c))
+	return free
 
 
 ## 같은 칸에 먼저 선 이웃과 몸이 겹치지 않는 자리인가(웹 판에는 없던 것. 기러기 서넛이 한 덩이로 겹쳐 보였음).

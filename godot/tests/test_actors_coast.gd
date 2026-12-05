@@ -220,3 +220,104 @@ func test_갯벌_새는_다가가면_날아오름() -> bool:
 	root.update(DT, _P(0.0, 19.0))  # 2m. 달아나는 거리 2.3m 안
 	eq(h.state, "fly", "날아오름")
 	return true
+
+
+## 바닷가 땅이 물높이와 구멍, 바위 자리를 내놓는 것의 대역
+class FakeCoast:
+	extends ActorsFakeWorld
+	var level := -0.135
+	var zone := FakeZone.new()
+
+	func water_level() -> float:
+		return level
+
+
+class FakeZone:
+	extends RefCounted
+	var crab_holes := {"0,0": [Vector3(1.0, -0.05, 20.0), Vector3(-2.0, -0.05, 19.5)]}
+	var seal_spots: Array[Vector3] = [Vector3(0.0, 22.0, 1.0), Vector3(4.0, 22.5, 2.0)]
+
+
+func _rig_coast() -> Array:
+	Game.new_game("", "")
+	var root := ActorsRoot.new()
+	root.anim_enabled = false
+	root.throttle = false
+	var w := FakeCoast.new()
+	root.land = ActorLand.new(w)
+	add_node(root)
+	return [root, w]
+
+
+func test_물높이는_땅_뿌리의_값을_읽음() -> bool:
+	var r := _rig_coast()
+	var root: ActorsRoot = r[0]
+	var w: FakeCoast = r[1]
+	near(root.land.water_y, -0.135, 1e-9, "물높이 -0.135")
+	w.level = 0.04
+	near(root.land.water_y, 0.04, 1e-9, "밀물에는 오른 물높이를 읽음")
+	ok(root.land.is_water(0.0, 22.5, 0.0), "물이 오르면 낮은 갯벌이 물이 됨(밀물에 잠김)")
+	w.level = -0.31
+	ok(not root.land.is_water(0.0, 24.0, 0.0), "물이 빠지면 마른땅")
+	return true
+
+
+func test_게는_땅이_주는_구멍을_씀() -> bool:
+	var r := _rig_coast()
+	var root: ActorsRoot = r[0]
+	var c := root.spawn_one("fiddler", "crab", "burrower", "0,0", 0, 2)
+	var holes: Array = FakeZone.new().crab_holes["0,0"]
+	var hit := false
+	for h: Vector3 in holes:
+		hit = hit or Vector2(h.x, h.z).distance_to(c.spot) < 1e-6
+	ok(hit, "구멍 자리에 섬(%s)" % c.spot)
+	return true
+
+
+func test_밀물에_구멍이_잠기면_숨고_빠지면_나옴() -> bool:
+	var r := _rig_coast()
+	var root: ActorsRoot = r[0]
+	var w: FakeCoast = r[1]
+	var c := root.spawn_one("fiddler", "crab", "burrower", "0,0", 0, 2)
+	for i in 50:
+		root.update(DT, NOBODY)
+	ok(not c.gone, "마른 때는 나와 있음")
+	w.level = 0.0  # 구멍(높이 -0.05 쯤)이 잠김
+	var guard := 0
+	while not c.gone and guard < 300:
+		root.update(DT, NOBODY)
+		guard += 1
+	ok(c.gone and not c.visible, "구멍이 잠기면 들어가 숨음")
+	for i in 600:
+		root.update(DT, NOBODY)
+	ok(c.gone, "물이 차 있는 동안은 나오지 않음")
+	w.level = -0.31
+	var t := 0.0
+	while c.gone and t < 40.0:
+		root.update(DT, NOBODY)
+		t += DT
+	ok(not c.gone, "물이 빠지면 나옴 (%.1f초)" % t)
+	return true
+
+
+func test_물범은_땅이_주는_바위에_눕고_밀물에_잠기면_물로_감() -> bool:
+	var r := _rig_coast()
+	var root: ActorsRoot = r[0]
+	var w: FakeCoast = r[1]
+	var s1 := root.spawn_one("seal", "mammal", "lounger", "0,0", 0, 2)
+	var s2 := root.spawn_one("seal", "mammal", "lounger", "0,0", 1, 2)
+	ok(s1.spot.distance_to(Vector2(0.0, 22.0)) < 1e-6 or s1.spot.distance_to(Vector2(4.0, 22.5)) < 1e-6, "바위 자리에 누움")
+	ok(s1.spot.distance_to(s2.spot) > 1.0, "두 마리는 다른 바위")
+	w.level = 0.0
+	var guard := 0
+	while not (s1.gone and s2.gone) and guard < 800:
+		root.update(DT, NOBODY)
+		guard += 1
+	ok(s1.gone and s2.gone, "바위가 잠기면 물로 들어감")
+	w.level = -0.31
+	var t := 0.0
+	while (s1.gone or s2.gone) and t < 80.0:
+		root.update(DT, NOBODY)
+		t += DT
+	ok(not s1.gone and not s2.gone, "물이 빠지면 나옴 (%.1f초)" % t)
+	return true
