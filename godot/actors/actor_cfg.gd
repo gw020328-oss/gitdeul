@@ -33,6 +33,9 @@ const TRAITS := {
 	"redsquirrel": {"stroll": 1.0, "flee": 2.2, "dash": true},
 	"hare": {"stroll": 1.0, "flee": 2.4, "freeze": 2.5, "zig": true},
 	"goral": {"stroll": 0.8, "flee": 1.3, "freeze": 1.5},
+	"heron": {"stalk": true},
+	"spoonbill": {"sweep": true},
+	"spoonbillsandpiper": {"dash": true},
 }
 
 ## 단계(들름, 머묾, 깃듦)에 따라 몇이 보이는가

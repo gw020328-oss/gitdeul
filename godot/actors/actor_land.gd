@@ -76,3 +76,17 @@ func nearest_water(p: Vector2, max_r: float, min_depth: float = 0.1, step: float
 func water_distance(p: Vector2, max_r: float) -> float:
 	var w := nearest_water(p, max_r)
 	return p.distance_to(w) if w != Vector2.INF else max_r
+
+
+## 물때를 알려 주는 함수(0 썰물 ~ 1 밀물). 바닷가 땅 쪽이 서면 그 값을 꽂음(예: Tide.level). 없으면 아래 어림
+var tide_fn := Callable()
+
+
+## 지금의 물때 0(썰물) ~ 1(밀물). 어림은 바닷가 계획(2/3일마다 한 번 드나듦, 첫날 한낮에 썰물)을 따름
+func tide_level() -> float:
+	if tide_fn.is_valid():
+		return clampf(float(tide_fn.call()), 0.0, 1.0)
+	var day := float(Game.state.get("day", 1)) if Game.state != null else 1.0
+	var clock := float(Game.state.get("clock", 0.0)) if Game.state != null else 0.0
+	var t := (day - 1.0) * 420.0 + clock
+	return 0.5 - 0.5 * cos(TAU * (t - 168.0) / 280.0)

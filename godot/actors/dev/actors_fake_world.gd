@@ -20,6 +20,8 @@ func height_at(x: float, z: float) -> float:
 	if x > STREAM_X.x and x < STREAM_X.y:
 		var u := absf(x - (STREAM_X.x + STREAM_X.y) / 2.0) / ((STREAM_X.y - STREAM_X.x) / 2.0)  # 0 가운데 ~ 1 가장자리
 		return lerpf(-0.6, -0.2, u)
+	if z > 18.0 and x > -16.0:
+		return -0.02 - 0.03 * (z - 18.0)  # 갯벌: 완만히 내려가 z 25 쯤부터 바다(물)
 	return -0.5 if Vector2(x, z).distance_to(POND) < POND_R else 0.0
 
 
