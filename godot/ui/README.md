@@ -71,6 +71,8 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 - 패널은 바탕까지 `MOUSE_FILTER_STOP`이라 마우스는 패널에서 멈춤. 손가락은 고도가 3D 쪽까지 내려보내므로 땅을 쓰는 쪽이 `UiHit`으로 거름
 - 이 판에 든 것은 G1의 `Game` 한 곳에서만 읽음: 구역 `Game.visible_zones()`(화면 쪽 줄임 `GameUi.shown_zone_ids()`), 이웃 `Game.visible_species()`(`GameUi.shown_species(구역)`), 지도 `Game.has_map()`, 처리방침과 지원 주소 `Game.release.privacy_url`, `support_url`(비면 설정에 줄이 안 나옴). `Game.content.zones`, `allsp`, `state.z`를 바로 돌지 않음
 - 맺음: `Game.zone_completed(구역)`이 오면 `Game.ending_shown`이 거짓일 때만 띄움. "계속 가꾸기"로 닫으면 `Game.ending_seen`. 이어 하기에서 완성됐는데 안 본 맺음이 있으면 다시 띄움. 글은 `Game.release.ending_title`, `ending_text`가 채워져 있으면 그것, 비면 웹 판 글("겨울 들녘을 완성했어요", "어려운 발길의 이웃이 모두 깃들었어요. …")
+- 네 구역 판: 들녘을 완성하면 "봄 냇가가 열렸어요" 창이 먼저 뜨고, 닫으면 구역의 맺는 창("겨울 들녘을 완성했어요"). 판 전체의 맺는 글("보호구역이 자리 잡았어요")은 네 구역이 다 완성된 뒤에만(`Game.release.ending_title`). 구역 맺음 제목은 받침에 맞춰 을/를을 고름(웹 판은 늘 "을"이라 "봄 냇가을"이 됨)
+- 들녘만 하던 1.0.0 저장을 이어 할 때 규칙이 연 구역(`Game.opened_on_load`)은 "이어 하기" 뒤에 열렸다는 창으로 한 번 알리고 비움(`GameUi.announce_opened_on_load`)
 - 시작 화면, 한 해의 끝, 맺음, 이름 짓기는 내용만큼의 작은 창(`UiSheet.compact`)이라 뒤의 들녘이 보임
 - 창이 열려 있으면 다음 창은 그 뒤에 뜸(`GameUi.queue_sheet`)
 - 지도: `Game.has_map()`이 참이면 창 이름이 올라오고, 열린 구역이 둘 이상이고 첫 아침이 끝났을 때 위 띠의 단추와 T 키가 들음(`GameUi.map_available`). 열린 구역은 `GameUi.open_zone_ids()`(이 판에 든 구역 가운데 열린 것). 지도, 도감의 구역 갈래, 결산의 다른 구역 줄이 이것만 씀

@@ -115,6 +115,30 @@ func show_ending_if_due(zid: String) -> void:
 	queue_sheet(func(): ending.show_done(zid))
 
 
+## 저장을 읽을 때 규칙이 연 구역(Game.opened_on_load, 들녘만 하던 1.0.0 저장에서 냇가 등)을 한 번 알림.
+## 알린 뒤 비우므로 다시 이어 해도 또 뜨지 않음(규칙은 opened_ 깃발이 있으면 다시 열지 않음)
+func announce_opened_on_load() -> void:
+	var ids: Array = Game.opened_on_load.duplicate()
+	Game.opened_on_load = []
+	for nz in ids:
+		if not (str(nz) in shown_zone_ids()):
+			continue
+		var zid := str(nz)
+		var spid := _key_of(zid)
+		queue_sheet(func(): zone_open.show_open(zid, spid))
+
+
+## 그 구역을 연 이웃: 바로 앞 구역의 어려운 발길 가운데 깃든 첫 이웃
+static func _key_of(zid: String) -> String:
+	var z: Dictionary = Game.content.zone(zid)
+	for o in Game.content.zones:
+		if float(o.order) == float(z.order) - 1:
+			for h in o.hard:
+				if float(Game.state.get("rec", {}).get(h.id, 0)) >= 3:
+					return str(h.id)
+	return ""
+
+
 func _on_year_end(sum: Dictionary) -> void:
 	if year_end != null:
 		year_end.show_summary.call_deferred(sum)
