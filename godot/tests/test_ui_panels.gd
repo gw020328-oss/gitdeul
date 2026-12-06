@@ -40,7 +40,7 @@ func _web_ui() -> String:
 func _texts(n: Node) -> PackedStringArray:
 	var out := PackedStringArray()
 	for c in n.find_children("*", "Label", true, false):
-		out.append((c as Label).text)
+		out.append(UiKit.plain((c as Label).text))
 	return out
 
 
@@ -152,7 +152,7 @@ func test_고른_이웃의_까닭과_귀띔() -> bool:
 	var why: Label = ui.ai.find_child("Why", true, false)
 	ok(why != null, "까닭 한 줄")
 	if why != null:
-		eq(why.text, game.rules.why(pick, n), "까닭이 규칙(Rules.why)과 같음")
+		eq(UiKit.plain(why.text), game.rules.why(pick, n), "까닭이 규칙(Rules.why)과 같음")
 	var h = game.rules.hint(pick, n, "field")
 	var chip: Button = ui.ai.find_child("HintChip", true, false)
 	if h != null:
@@ -169,7 +169,7 @@ func test_고른_이웃의_까닭과_귀띔() -> bool:
 	# 근거의 갈래
 	var stamps := PackedStringArray()
 	for c in ui.ai.find_children("*", "Label", true, false):
-		stamps.append((c as Label).text)
+		stamps.append(UiKit.plain((c as Label).text))
 	ok("모델" in stamps, "근거 도장: 모델")
 	_done()
 	return true

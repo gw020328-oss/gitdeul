@@ -153,7 +153,7 @@ python3 godot/tools/compare.py /어디/전 /어디/후 /어디/견줌
 | `time` | 하루의 때 | `dawn`, `day`, `dusk`, `night`(위쪽 `times`) |
 | `tier` | 품질 단계 | `phone_low` ... `pc_high` |
 | `size` | 창 크기 | `pc` 1920x1080, `phone` 1200x540(위쪽 `sizes`에 더 둘 수 있음) |
-| `zone` | 구역(고르게) | 구역 id |
+| `zone` | 구역(고르게). 게임 상태의 구역과 땅이 함께 옮겨 감(지도 창이 쓰는 `Game.sim.set_zone`과 같은 길). 구역이 닫힌 판이어도 찍는 동안만 열고, 사람의 저장은 건드리지 않음. 없으면 들녘(`field`) | 구역 id |
 | `screen` | 띄울 창(고르게) | 창 id |
 | `camera` | 카메라 자리(고르게). 주면 장면 위에 카메라를 하나 얹어 씀 | `{"from": [x,y,z], "at": [x,y,z], "fov": 40}` |
 | `frames` | 찍기 전에 기다릴 장면 수(고르게) | 기본 90 |
@@ -166,7 +166,7 @@ python3 godot/tools/compare.py /어디/전 /어디/후 /어디/견줌
 장면을 차리는 일은 `shot_kit.gd`가 차례대로 함: 품질 단계, 창 크기, 메인 장면, 화면, 구역, 때, `setup`, 창(UI), 카메라, 기다림. 자기 영역이 붙이는 자리는 셋이고, 없으면 건너뛰고 manifest의 메모에 적힘(오류로 치지 않음).
 
 - 때: `World.set_time(t)`(G2가 둠). 0~1은 웹 판의 clock / dayLen과 같음. 장면의 `time`은 sets.json 위쪽 `times`의 값(새벽 0.06, 낮 0.36, 해 질 녘 0.71, 밤 0.90)으로 바뀜. 도구가 `World.follow_clock`을 꺼서 `Game.state`의 시계가 덮지 못하게 함
-- 구역: `World.set_zone(zone_id)`가 있으면 그것을, 없으면 `World.build(zone_id)`로 다시 지음(지금 구역과 같으면 건드리지 않음)
+- 구역: `Game.sim.set_zone(구역)`으로 게임 상태의 구역을 옮기면 `Bus.zone`을 받은 `World`가 땅을 다시 지음(12월 6일 고침. 예전에는 땅만 옮겨 위 띠와 AI 판단 표가 들녘 것으로 찍혔음). 규칙이 없는 틀에서만 `World.set_zone`이나 `World.build`로 땅만 옮김
 - 창: `UI`에 `func show_screen(screen_id: String)`(G7, G10, G11)
 - 그 밖에 장면을 차려야 할 것(땅 모양, 이웃 놓기, 날짜 맞추기)은 `setup`에 스크립트 경로를 줌. 그 스크립트에 `func shot_setup(main: Node, scene: Dictionary) -> void`를 두면 `await`까지 해서 불림(`scene`은 그 줄의 사전. 자기만의 값은 `args`에 담아 `scene["args"]`로 읽음. 장면 줄에는 위 표의 열쇠만 쓸 수 있음). 메인 장면 안만 고치고 치우는 것은 도구가 함
 - 같은 장면은 같은 그림이어야 함. `shot_setup`에서 난수를 쓰면 씨를 고정함(`seed(...)`, `RandomNumberGenerator.seed`). 시간이 흐르는 것은 `--fixed-fps 30`이 같게 만들어 줌

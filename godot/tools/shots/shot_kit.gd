@@ -229,15 +229,8 @@ static func build(tree: SceneTree, cat: Dictionary, scene: Dictionary) -> Dictio
 	var world: Node = main.get_node_or_null("World")
 	if world != null and "follow_clock" in world:
 		world.set("follow_clock", false)
-	if scene.has("zone"):
-		if world != null and world.has_method("set_zone"):
-			world.call("set_zone", scene["zone"])
-		elif world != null and world.has_method("build") and "zone_id" in world:
-			if world.get("zone_id") != scene["zone"]:
-				world.set("zone_id", scene["zone"])
-				world.call("build", scene["zone"])
-		else:
-			notes.append("구역 %s: World.set_zone도 build도 없어 건너뜀" % scene["zone"])
+	var prev_release: Variant = game.get("release")
+	_go_zone(game, world, str(scene.get("zone", "field")), notes)
 	if scene.has("time"):
 		if world != null and world.has_method("set_time"):
 			world.call("set_time", float(cat["times"][scene["time"]]))
@@ -273,7 +266,7 @@ static func build(tree: SceneTree, cat: Dictionary, scene: Dictionary) -> Dictio
 		await tree.process_frame
 		if force_draw:
 			RenderingServer.force_draw(false)
-	return {"main": main, "cam": cam, "notes": notes, "frames": frames, "prev_mode": prev_mode}
+	return {"main": main, "cam": cam, "notes": notes, "frames": frames, "prev_mode": prev_mode, "prev_release": prev_release}
 
 
 ## 차린 것을 치우고 설정을 되돌림
@@ -284,6 +277,45 @@ static func release(tree: SceneTree, built: Dictionary) -> void:
 		(built["main"] as Node).free()
 	if built.has("prev_mode"):
 		tree.root.get_node("Game").set_mode(built["prev_mode"])
+	if built.get("prev_release") != null:
+		var g: Node = tree.root.get_node("Game")
+		g.release = built["prev_release"]
+		if g.get("sim") != null:
+			g.sim.release = built["prev_release"]
+
+
+## 구역을 게임 상태까지 옮김(12월 6일 고침). 예전에는 땅(World)만 다시 지어 위 띠, AI 판단 표, 칸 고르기가 들녘 것으로 찍혔음.
+## 지도 창이 쓰는 길과 같음: Game.sim.set_zone(구역)이 게임 상태의 구역을 바꾸고 Bus.zone을 보내면 World가 땅을 다시 지음.
+## 판의 설정 때문에 구역이 닫혀 있어도 찍을 수 있게, 이 실행 안에서만 모두 열림 설정으로 바꾸고 그 구역을 엶(사람의 저장은 도구 실행이라 읽지도 쓰지도 않음. release()가 설정을 되돌림).
+## 장면에 zone이 없으면 들녘으로 맞춤(한 과정 안에서 장면이 이어 찍혀도 앞 장면의 구역이 남지 않게)
+static func _go_zone(game: Node, world: Node, zid: String, notes: PackedStringArray) -> void:
+	var sim: Variant = game.get("sim")
+	var state: Variant = game.get("state")
+	if sim == null or typeof(state) != TYPE_DICTIONARY or not state.has("z") or not state["z"].has(zid):
+		# 규칙(Game.sim)이 없는 예전 틀: 땅만 옮김
+		if world != null and world.has_method("set_zone"):
+			world.call("set_zone", zid)
+		elif world != null and "zone_id" in world and world.get("zone_id") != zid and world.has_method("build"):
+			world.set("zone_id", zid)
+			world.call("build", zid)
+		elif zid != "field":
+			notes.append("구역 %s: 게임 상태에 없고 World도 못 옮겨 건너뜀" % zid)
+		return
+	var rel: Variant = game.get("release")
+	if rel != null and not rel.has_zone(zid):
+		var all := Release.all_open()
+		all.on = true
+		game.release = all
+		sim.release = all
+	if not Num.truthy(state["z"][zid].get("open")):
+		state["z"][zid]["open"] = true
+		if state.has("flags"):
+			state["flags"]["opened_" + zid] = true
+	if str(state.get("zone", "field")) != zid:
+		sim.set_zone(zid)
+	# Bus.zone을 받은 World가 이미 지었으면 건너뜀
+	if world != null and "zone_id" in world and world.get("zone_id") != zid and world.has_method("build"):
+		world.call("build", zid)
 
 
 ## 지금 창의 그림을 그리고 한 장 가져옴(창 그림 그대로의 화소)

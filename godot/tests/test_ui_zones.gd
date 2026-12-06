@@ -19,7 +19,7 @@ func _text_of(n: Node) -> String:
 		if not ctl.is_visible_in_tree():
 			continue
 		if ctl is Label:
-			out.append((ctl as Label).text)
+			out.append(UiKit.plain((ctl as Label).text))
 		elif ctl is Button:
 			out.append((ctl as Button).text)
 		elif ctl is RichTextLabel:
@@ -156,6 +156,63 @@ func test_네_구역을_옮기면_화면이_그_구역_것() -> bool:
 		var wg: Array = ui.tutorial._tip_list().filter(func(tp): return tp[0] == "watergate")
 		eq(bool((wg[0][1] as Callable).call(game.state, game.state.z[zid])), zid == "field", zid + ": 물꼬 길잡이는 들녘에서만")
 		ui.tutorial.care_tab = false
+	game.release = _release0
+	game.sim.release = _release0
+	game.sim.paused = false
+	return true
+
+
+func _morning_toasts() -> Array:
+	return ui.toasts.get_children().filter(func(c): return not c.is_queued_for_deletion() and not c.get_meta("dying", false) and str(c.get_meta("kind", "")) == "morning")
+
+
+## 실제 놀이: 아침 띠(위 가운데 알림)와 왼쪽 오늘의 소식은 같은 자료(오늘 그 구역에 온 이웃)를 읽음.
+## 다른 구역으로 옮기면 앞 구역의 아침 띠는 걷음(옮긴 구역의 소식과 서로 다른 말을 하지 않게)
+func test_아침_띠와_소식이_같은_말() -> bool:
+	game = tree.root.get_node("Game")
+	_release0 = game.release
+	var r := Release.all_open()
+	game.release = r
+	game.sim.release = r
+	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	ui = main.get_node("UI")
+	await frames(2)
+	ui.intro.start_new("누리", "")
+	ui.tutorial.finish(true)
+	for zid in Release.ALL_ZONES:
+		game.state.z[zid].open = true
+		game.state.flags["opened_" + zid] = true
+	ui.relayout()
+	await frames(2)
+	for zid in ORDER:
+		await _go_by_map(zid)
+		eq(_morning_toasts().size(), 0, zid + ": 옮기면 앞 구역의 아침 띠가 없음")
+		# 그 구역에서 잠들어 아침을 맞음
+		ui.sleep_to_morning()
+		for i in 120:
+			await frames(1)
+			if ui.fade.color.a <= 0.01 and _morning_toasts().size() > 0:
+				break
+		var mt: Array = _morning_toasts()
+		ok(mt.size() == 1, zid + ": 아침 띠 하나")
+		if mt.size() == 0:
+			continue
+		var head := str(mt[-1].get_meta("msg"))
+		ui.state.news_open = true
+		ui.refresh()
+		await frames(1)
+		var who: String = ui.news.who.text
+		var came: Array = game.state.today.get("came", {}).get(zid, [])
+		if came.is_empty():
+			ok(head.ends_with("아무도 오지 않았어요"), zid + ": 아무도 안 왔으면 띠도 그 말 " + head)
+			eq(who, "아무도 오지 않았어요", zid + ": 소식도 그 말")
+		else:
+			ok(not head.ends_with("아무도 오지 않았어요"), zid + ": 이웃이 왔으면 띠도 왔다고 " + head)
+			ok(who.ends_with("왔어요") and not who.begins_with("아무도"), zid + ": 소식도 왔다고 " + who)
+			for id in came:
+				ok(who.contains(str(game.content.sp[id].name)) or who.contains(" 외 "), zid + ": 소식에 온 이웃 " + str(id))
+		var lk := _leaks(head + "\n" + who, zid)
+		eq(lk.size(), 0, zid + ": 띠와 소식에 다른 구역 이웃 없음 " + str(lk))
 	game.release = _release0
 	game.sim.release = _release0
 	game.sim.paused = false
