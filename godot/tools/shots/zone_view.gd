@@ -1,0 +1,75 @@
+extends RefCounted
+## 구역 하나의 화면(HUD, AI 판단 표 등)과 걷는 화면의 이웃 한 마리를 한 장면에 차림(G8, 12월 7일). tools/shots/sets.json 의 r1207 묶음이 "setup"으로 부름.
+## 차례: (1) 화면 틀(G7 ui_shots.gd)이 구역을 열고 그 구역에 가서 화면 틀을 맞춤 (2) 바닷가면 물때를 붙박음(바닷가 세션의 coast_shot_setup.gd, 화면 틀은 둠)
+##       (3) sp가 있으면 그 이웃을 cell에 세우고, 걷는 사람을 dist 떨어진 자리에 세워 그 이웃을 바라보게 함(actors/dev/walk_shots.gd와 같은 길)
+## args: ui_shots의 것(layout, input, notch, zones, here, open) 그대로 + tide(low, high, mid) + sp(이웃 id), cell(이웃이 설 칸 열쇠), stage(0 들름, 1 머묾, 2 깃듦), dist(m), ang(도), binoc
+## 사람의 설정 파일과 저장은 건드리지 않음(도구 실행은 저장을 쓰지 않고 UiLayout.override_*를 씀).
+
+const COAST_SETUP := "res://world/zones/coast/dev/coast_shot_setup.gd"
+
+
+func shot_setup(main: Node, scene: Dictionary) -> void:
+	var a: Dictionary = scene.get("args", {})
+	var ui_scr := load("res://ui/dev/ui_shots.gd") as GDScript
+	await ui_scr.new().call("shot_setup", main, scene)
+	if a.has("tide"):
+		var s2: Dictionary = scene.duplicate(true)
+		s2["args"] = {"tide": a["tide"], "ui": true}
+		await (load(COAST_SETUP) as GDScript).new().call("shot_setup", main, s2)
+	if str(a.get("sp", "")) != "":
+		await _neighbor(main, scene)
+
+
+func _neighbor(main: Node, scene: Dictionary) -> void:
+	var a: Dictionary = scene.get("args", {})
+	var tree := main.get_tree()
+	var game: Node = tree.root.get_node("Game")
+	var bus: Node = tree.root.get_node("Bus")
+	var zid := str(scene.get("zone", "field"))
+	var sp := str(a["sp"])
+	var Z: Dictionary = game.state.z[zid]
+	Z.here.clear()
+	Z.here[sp] = {"cell": str(a["cell"])}
+	game.state.met[sp] = true
+	game.state.comfort[sp] = [0, 0, float(game.cfg.comfort.stay), float(game.cfg.comfort.settle)][int(a.get("stage", 2))]
+	game.state.tut.done = true
+	var ui: GameUi = main.get_node("UI")
+	ui.tutorial.say("")
+	bus.actors.emit()
+	ui.relayout()
+	for i in 6:
+		await tree.process_frame
+	var w: WalkMode = main.get_node("Modes/Walk")
+	w.switch.finish()
+	var root: ActorsRoot = main.get_node("Actors")
+	var list: Array = root.of_species(sp)
+	if list.is_empty():
+		push_warning("이웃이 서지 않음: " + sp)
+		return
+	var target: Actor = list[0]
+	var dist := float(a.get("dist", 5.0))
+	var best := Vector2.INF
+	for i in 48:
+		var ang := deg_to_rad(float(a.get("ang", 45.0))) + TAU * i / 48.0
+		var p := target.p + Vector2(cos(ang), sin(ang)) * dist
+		if w.body.ok_spot(p.x, p.y) and w.world.hide_at(p.x, p.y) == "" and _clear_of_solids(w, p):
+			best = p
+			break
+	if best == Vector2.INF:
+		push_warning("서 있을 자리를 못 찾음: " + sp)
+		return
+	w.pos = best
+	var d := (target.p - best).normalized()
+	w.yaw = atan2(-d.x, -d.y)
+	w.pitch = -0.05
+	w.eye_y = w.body.ground(best.x, best.y) + w.cfg.eye
+	w.step(0.0)
+	if bool(a.get("binoc", false)):
+		w.set_binoc(true)
+
+
+func _clear_of_solids(w: WalkMode, p: Vector2) -> bool:
+	for s: Vector3 in w.world.solids_near(p.x, p.y):
+		if Vector2(s.x, s.y).distance_to(p) < s.z + 1.8:
+			return false
+	return true
