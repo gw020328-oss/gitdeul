@@ -287,6 +287,8 @@ func test_단추를_누르면_땅으로_걷지_않음() -> bool:
 	w.set_process(true)
 	Game.set_touch_emulation(false)
 	Game._set_input_kind(Game.INPUT_TOUCH)
+	ok(not w.hud.buttons.visible and not w.switch.button.visible, "개발용 단추는 처음에 꺼져 있음")
+	w.set_dev_ui(true)
 	await frames(2)
 	var b: Button = w.hud._btn.sit
 	ok(b.is_visible_in_tree(), "손가락이면 앉기 단추가 보임")
@@ -313,6 +315,10 @@ func test_단추를_누르면_땅으로_걷지_않음() -> bool:
 		w.get_viewport().push_input(e, true)
 		await frames(1)
 	ok(w.routing() or w.pos.distance_to(g) < 1.0, "땅을 누르면 걸음")
+	ok(w.switch.button.visible, "스위치 하나로 왼쪽 위 화면 바꾸기 단추도 켜짐")
+	w.set_dev_ui(false)
+	ok(not w.hud.buttons.visible and not w.switch.button.visible, "다시 끄면 둘 다 꺼짐")
+	ok(w.hud.layer.visible, "쌍안경 테와 막대를 그리는 층은 그대로 켜져 있음")
 	Game._set_input_kind(Game.INPUT_PC)
 	_done(w)
 	return true

@@ -48,6 +48,8 @@ var obs := 0.0
 var obs_sp := ""
 ## 화면 오가기의 카메라 옮김이 끝났는가(walk_switch.gd 가 정함)
 var settled := true
+## 개발용 단추가 켜져 있는가(set_dev_ui)
+var dev_ui := false
 
 ## 누른 곳으로 걷기
 var route := PackedVector2Array()
@@ -86,7 +88,23 @@ func _ready() -> void:
 	Bus.zone.connect(_on_zone)
 	Bus.phase.connect(func(ph: String): if ph == "dusk" and sit: set_sit(false))
 	_bind_world()
+	set_dev_ui(dev_ui_wanted())
 	_apply(Game.mode)
+
+
+## 개발용 단추(앉기, 쌍안경, 키 안내, 걷는 방식, 대역 이웃, 왼쪽 위 화면 바꾸기)를 켤 것인가.
+## 처음에는 끔(G7 의 화면이 같은 일을 함). 디버그 판을 `-- --walk-dev-ui` 로 열면 켬
+static func dev_ui_wanted() -> bool:
+	return OS.is_debug_build() and "--walk-dev-ui" in OS.get_cmdline_user_args()
+
+
+## 개발용 단추를 켜고 끔(스위치 하나로 둘 다: 걷는 화면의 단추들과 왼쪽 위 화면 바꾸기 단추)
+func set_dev_ui(on: bool) -> void:
+	dev_ui = on
+	if hud:
+		hud.set_dev_ui(on)
+	if switch and switch.button:
+		switch.button.visible = on
 
 
 func _bind_world() -> void:
@@ -102,6 +120,7 @@ func _bind_world() -> void:
 	if world != null:
 		zone_id = String(world.zone_id)
 		body = WalkBody.new(world, cfg)
+		body.leaves = WalkLeaves.new(world)
 		nav = WalkNav.new(body)
 		watch = WalkWatch.new(cfg)
 
@@ -163,6 +182,8 @@ func _on_zone(zid: String) -> void:
 
 
 func _nav_dirty() -> void:
+	if body and body.leaves:
+		body.leaves.dirty = true  # 다음에 물을 때 다시 읽음(땅이 칸을 다 고친 뒤)
 	if nav:
 		nav.reset()
 
@@ -413,6 +434,9 @@ func step(dt: float) -> void:
 	var mv := false
 	_look_t += dt
 	body.blockers = _blockers()
+	body.sync_water()
+	if nav != null and nav.stale():
+		nav.reset()
 	if act:
 		if Input.is_action_pressed("turn_left"):
 			yaw += dt * WalkCfg.TURN

@@ -6,7 +6,8 @@ extends Node
 ##   - 바라보는 동안 화면 가운데에 작은 진행 고리
 ##   - 누른 곳으로 걸을 때 가려는 땅에 둥근 표시(3D)
 ##   - 개발 판에서만: 걷는 방식 바꾸기, 대역 이웃 부르기
-## G7 이 같은 일을 하는 화면을 세우면 show_dev_ui 를 거짓으로 두거나 이 파일의 단추 몫을 지움(보고에 적음)
+## 단추, 키 안내, 개발용 단추는 처음에 꺼져 있음(G7 의 화면 ui/hud/walk_bar.gd 가 같은 일을 함). 켜는 법은 WalkMode.set_dev_ui.
+## 막대, 바라보기 고리, 쌍안경 테, 가려는 곳 표시는 늘 이 파일이 그림
 
 const BTN_H_PHONE := 110.0
 const BTN_H_PC := 52.0
@@ -27,7 +28,7 @@ void fragment() {
 """
 
 var walk  # WalkMode
-var show_dev_ui := true
+var show_dev_ui := false
 var layer: CanvasLayer
 var root: Control
 var buttons: VBoxContainer
@@ -93,7 +94,7 @@ func _ready() -> void:
 	root.add_child(dev_box)
 	_btn.mode = _button(dev_box, "걷는 방식", _toggle_walk_mode)
 	_btn.standin = _button(dev_box, "대역 이웃", func(): WalkStandIns.summon(walk))
-	dev_box.visible = OS.is_debug_build()
+	dev_box.visible = show_dev_ui and OS.is_debug_build()
 
 	marker = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -137,9 +138,15 @@ func _toggle_walk_mode() -> void:
 	Game.settings.set_value("controls/walk_mode", m)
 
 
+## 개발용 단추와 키 안내를 켜고 끔
+func set_dev_ui(on: bool) -> void:
+	show_dev_ui = on
+	_layout()
+
+
 func set_on(on: bool) -> void:
 	if layer:
-		layer.visible = on and show_dev_ui
+		layer.visible = on
 	if not on:
 		hide_goal()
 
@@ -156,12 +163,13 @@ func _layout() -> void:
 		b.add_theme_font_size_override("font_size", fs)
 	_btn.mode.custom_minimum_size = Vector2(h * 2.6, h * 0.8)
 	_btn.standin.custom_minimum_size = Vector2(h * 2.6, h * 0.8)
-	buttons.visible = touch
+	buttons.visible = touch and show_dev_ui
+	dev_box.visible = show_dev_ui and OS.is_debug_build()
 	buttons.offset_right = -48
 	buttons.offset_bottom = -48
 	dev_box.offset_right = -36
 	dev_box.offset_top = 36
-	hint.visible = not touch
+	hint.visible = not touch and show_dev_ui
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.offset_bottom = -22
 	hint.text = "W A S D 걷기 · Shift 뛰기 · 누르면 둘러보기(Esc 풂) · C 앉기 · F 쌍안경 · M 가꾸는 화면"

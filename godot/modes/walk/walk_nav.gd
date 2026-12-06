@@ -4,10 +4,11 @@ extends RefCounted
 ## 고도의 AStarGrid2D(C++)로 길을 찾음. 얕은 물과 갯벌처럼 느린 곳은 그만큼 멀게 침.
 ##
 ## 격자 짓기는 장면 몇 개에 나눠 함(build_some). 다 짓기 전에 누르면 곧장 걸어가고 막히면 멈춤.
-## 칸이 바뀌면(Bus.land) 다시 지음.
+## 칸이 바뀌면(Bus.land) 다시 지음. 물때로 물 높이가 REBUILD_WL 넘게 바뀌어도 다시 지음(WalkMode.step).
 
 const CELL := 0.5
 const PER_STEP := 2500  # 한 장면에 살필 격자 수
+const REBUILD_WL := 0.05  # 물 높이가 이만큼(m) 바뀌면 다시 지음
 
 var body: WalkBody
 var grid := AStarGrid2D.new()
@@ -15,6 +16,8 @@ var half := 0  # 격자 반 폭(칸 수)
 var ready := false
 var _next := 0
 var _total := 0
+## 지을 때의 물 높이(미터)
+var built_wl := 0.0
 
 
 func _init(b: WalkBody) -> void:
@@ -35,6 +38,8 @@ func reset() -> void:
 	grid.update()
 	ready = false
 	_next = 0
+	body.sync_water()
+	built_wl = body.water_y
 	_total = (half * 2 + 1) * (half * 2 + 1)
 
 
@@ -58,6 +63,11 @@ func build_some(n: int = PER_STEP) -> bool:
 	_next = end
 	ready = _next >= _total
 	return ready
+
+
+## 지은 뒤 물 높이가 많이 바뀌었는가(물때)
+func stale() -> bool:
+	return absf(body.water_y - built_wl) > REBUILD_WL
 
 
 func build_all() -> void:
