@@ -97,6 +97,22 @@ func refresh() -> void:
 		_place(sheet, float(m.ai_w), true)
 	else:
 		_place(sheet, float(m.ai_w), false)
+		# 줄바꿈 글의 높이는 너비가 정해진 뒤에야 맞음. 한 번 더 맞춤(판 아래가 비어 늘어나지 않게)
+		_fit_pc.call_deferred()
+
+
+func _fit_pc() -> void:
+	if not is_inside_tree() or not is_instance_valid(ui) or ui.is_queued_for_deletion() or is_queued_for_deletion():
+		return
+	if ui.is_phone() or not is_instance_valid(scroll) or not is_instance_valid(rows_box) or not is_instance_valid(sheet) or not sheet.visible:
+		return
+	var vp := get_viewport_rect().size
+	var avail := vp.y - (_mg.position.y + float(m.top_h) + float(m.gap) * 1.5) - (_mg.size.y + float(m.btn) + float(m.gap) * 3.2)
+	scroll.custom_minimum_size.y = 0.0
+	sheet.reset_size()
+	var other := sheet.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = clampf(rows_box.get_combined_minimum_size().y, 0.0, maxf(float(m.btn) * 2.0, avail - other))
+	_place(sheet, float(m.ai_w), false)
 
 
 ## 줄마다 셈(웹 판 aiPanel 의 for)
@@ -374,7 +390,8 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(t)
 	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
-	if plan_available(zid, id):
+	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
+	if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
 		box.add_child(_plan_box(r, zid, z, n, hh != null))
 	return box
 
