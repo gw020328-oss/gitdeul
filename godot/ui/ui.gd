@@ -642,6 +642,9 @@ func go_zone(zid: String) -> void:
 	if w != null and w.has_method("build") and str(w.get("zone_id")) != zid:
 		w.build(zid)
 	await get_tree().process_frame
+	# 앞 구역의 아침 띠는 걷음(옮긴 구역의 오늘의 소식과 다른 말을 하지 않게)
+	if toasts != null:
+		toasts.drop_kind("morning")
 	Bus.toast.emit(str(z.name) + "에 왔어요", "", 0)
 	_mark_dirty()
 	var tw2 := create_tween()

@@ -83,10 +83,16 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 		v.add_child(sl)
 	add_child(card)
 	var life := float(ms if ms > 0 else DEFAULT_MS) / 1000.0
-	var timer := get_tree().create_timer(life, false)
+	# 알림의 수명은 카드 안의 Timer로 잼(카드나 알림 칸이 먼저 사라져도 남은 셈이 없음)
+	var timer := Timer.new()
+	timer.name = "Life"
+	timer.one_shot = true
+	timer.wait_time = life
+	timer.autostart = true
+	card.add_child(timer)
 	card.set_meta("until", Time.get_ticks_msec() + int(life * 1000.0))
 	timer.timeout.connect(func():
-		if is_instance_valid(card) and card.get_meta("hold", false) == false:
+		if card.get_meta("hold", false) == false:
 			_kill(card))
 	card.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -113,9 +119,17 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 	return card
 
 
+## 그 갈래(kind)의 알림을 걷음. 구역을 옮기면 앞 구역의 아침 띠를 걷는 데 씀
+func drop_kind(kind: String) -> void:
+	for c in get_children():
+		if str(c.get_meta("kind", "")) == kind:
+			_kill(c)
+
+
 func _kill(card: Control) -> void:
 	if not is_instance_valid(card) or card.is_queued_for_deletion():
 		return
+	card.set_meta("dying", true)
 	var tw := create_tween()
 	tw.tween_property(card, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(card.queue_free)
@@ -125,7 +139,7 @@ func _kill(card: Control) -> void:
 func snapshot() -> Array:
 	var out := []
 	for c in get_children():
-		if c.is_queued_for_deletion():
+		if c.is_queued_for_deletion() or c.get_meta("dying", false):
 			continue
 		var left := int(c.get_meta("until", 0)) - Time.get_ticks_msec()
 		if left > 300:
