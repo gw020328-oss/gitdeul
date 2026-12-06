@@ -26,6 +26,8 @@ signal explain_ready(zone_id: String, species_id: String, text: String)
 signal explain_busy(zone_id: String, species_id: String)
 ## 구역 완성(그 구역의 어려운 발길이 모두 깃듦). 첫 판에서는 이 판의 맺음(솟대, 맺는 글, 계속 놀기). 나중에 Bus로 옮길 자리
 signal zone_completed(zone_id: String)
+## 이 판에 든 구역이 모두 완성됨(판 전체의 맺음). zone_completed 바로 뒤에 옴. 나중에 Bus로 옮길 자리
+signal all_completed
 
 ## 지금 판의 상태(웹 판 GD.S). 저장되는 JSON과 같은 꼴. store.S와 같은 것(새 판을 만들면 바뀌므로 늘 Game.state로 읽음)
 var state: Dictionary:
@@ -43,8 +45,10 @@ var rules: Rules = null
 var cfg: Dictionary = {}
 ## 저장 파일에서 이어 할 판을 읽었는가
 var loaded_save := false
-## 이번에 내는 판의 설정(data/release.json. 첫 판은 겨울 들녘 한 구역). core/release.gd
+## 이번에 내는 판의 설정(data/release.json. 지금은 네 구역 판). core/release.gd
 var release: Release = null
+## 저장을 읽을 때 이 판의 설정에 맞춰 연 구역(들녘만 있던 1.0.0의 저장에서 냇가가 열리는 때 등)
+var opened_on_load: Array = []
 ## 따로 도는 설명 셈: 열쇠 "구역|종" -> 일 번호
 var _explain_jobs := {}
 ## 기기 설정(조작, 그래픽, 배치). 게임 판과 따로 저장됨
@@ -151,7 +155,10 @@ func _boot_rules() -> void:
 	sim = Sim.new(content, store, rules)
 	release = Release.load_file()
 	sim.release = release
-	sim.zone_done.connect(func(z): zone_completed.emit(z))
+	sim.zone_done.connect(func(z):
+		zone_completed.emit(z)
+		if sim.all_zones_done():
+			all_completed.emit())
 	sim.land.connect(func(z, keys, all): Bus.land.emit(z, keys, all))
 	sim.objects.connect(func(): Bus.objects.emit())
 	sim.actors.connect(func(): Bus.actors.emit())
@@ -253,15 +260,14 @@ func explain_pending() -> bool:
 
 # ---------- 이번 판에 보이는 것 (G15, data/release.json) ----------
 
-## 이 판에 없는 구역이 저장에서 열려 있으면 닫음(웹 판에서 내보낸 저장 등). 상태의 꼴은 그대로
+## 불러온 판을 이 판의 설정에 맞춤(Sim.fit_release). 이 판에 없는 구역은 닫고, 들녘만 있던 판(TestFlight 1.0.0)의 저장에서
+## 깃든 어려운 발길이 있으면 다음 구역을 엶. 이때 연 구역은 opened_on_load에 남음(화면이 "열렸어요"를 알릴 수 있게)
 func _fit_release() -> void:
 	if not release.on:
 		return
-	for zid in state.z:
-		if not release.has_zone(zid):
-			state.z[zid].open = false
-	if not release.has_zone(state.zone) and release.zones.size() > 0:
-		state.zone = release.zones[0]
+	opened_on_load = sim.fit_release()
+	if not opened_on_load.is_empty():
+		store.save_now()
 
 # 화면은 구역과 이웃의 목록을 Game.content.zones나 allsp에서 바로 읽지 않고 아래를 씀.
 # 첫 판에서는 들녘 하나와 그 일곱 종만 나옴(다른 구역의 이름, 잠긴 칸, "준비 중"이 어디에도 보이지 않게)
@@ -289,6 +295,11 @@ func has_map() -> bool:
 ## 그 구역이 완성됐는가
 func is_zone_done(zone_id: String) -> bool:
 	return sim.zone_is_done(zone_id)
+
+
+## 이 판에 든 구역이 모두 완성됐는가(판 전체의 맺음. 이때만 Game.release.ending_title이 글을 돌려줌)
+func all_zones_done() -> bool:
+	return sim.all_zones_done()
 
 
 ## 맺는 창을 이미 보였는가. 화면이 맺는 창을 닫을 때 ending_seen()을 부름(저장에 남음)

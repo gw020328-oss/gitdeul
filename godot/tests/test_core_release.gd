@@ -1,5 +1,6 @@
 extends TestCase
-## 첫 판 설정(data/release.json, core/release.gd)과 구역 열림 스위치(일 G15).
+## 판 설정(core/release.gd)과 구역 열림 스위치(일 G15). 지금의 data/release.json은 네 구역 판(test_core_release_four.gd).
+## 여기는 들녘만 담았던 첫 판(TestFlight 1.0.0)의 설정(tests/fixtures/core/release_first.json)으로 스위치를 봄.
 ## - 첫 판은 들녘 하나. 다음 구역이 열리지 않고, 구역 완성(어려운 발길 셋이 깃듦)을 알림
 ## - 구역을 닫은 것 말고는 모두 열림(웹 판과 같은 셈)과 같음
 ## - 규칙이 내는 글(소식, AI 설명, 결산, 도감 기록, 한 해의 끝)에 다른 구역의 이름과 "준비 중"이 없음
@@ -7,32 +8,25 @@ extends TestCase
 
 const Driver := preload("res://tools/golden/driver.gd")
 const OTHER_ZONES := ["stream", "forest", "coast"]
+const FIRST := "res://tests/fixtures/core/release_first.json"
 
 
 func test_첫_판_설정_파일() -> bool:
-	var r := Release.load_file()
+	var r := Release.load_file(FIRST)
 	ok(r.on, "켜져 있음")
 	eq(r.zones, ["field"], "들녘 하나")
 	ok(not r.unlock_next, "다음 구역이 열리는 길이 꺼짐")
 	ok(not r.map and not r.album, "지도와 사진첩 없음")
 	eq(r.privacy_url, "", "개인정보 처리방침 주소는 아직 비어 있음(비면 화면에 줄이 없음)")
-	ok(r.ending_title != "", "맺는 글의 제목")
+	ok(r.final_title != "", "맺는 글의 제목")
 	var a := Release.load_file("res://없는_파일.json")
 	eq(a.zones, Release.ALL_ZONES, "파일이 없으면 모두 열림")
 	ok(a.unlock_next and not a.on, "모두 열림은 웹 판과 같음")
 	return true
 
 
-func test_보이는_구역과_이웃() -> bool:
-	eq(Game.visible_zones().map(func(z): return z.id), ["field"], "구역 목록")
-	eq(Game.visible_species().map(func(s): return s.id), ["crane", "stork", "swan", "kestrel", "beangoose", "wfgoose", "mallard"], "들녘 일곱 종")
-	ok(not Game.has_map(), "지도 없음")
-	ok(Game.sim.release.on, "Game의 규칙이 첫 판 설정을 씀")
-	return true
-
-
 func _run_release(seed: int, policy: String) -> Dictionary:
-	var dr := Driver.new(Release.load_file())
+	var dr := Driver.new(Release.load_file(FIRST))
 	var done := []
 	var opens := []
 	dr.sim.zone_done.connect(func(z): done.append(z))
@@ -104,7 +98,7 @@ func test_규칙의_글에_다른_구역이_없음() -> bool:
 func test_구역을_닫은_것_말고는_같음() -> bool:
 	for seed in [0, 3]:
 		var a := Driver.new()
-		var b := Driver.new(Release.load_file())
+		var b := Driver.new(Release.load_file(FIRST))
 		var la := []
 		var lb := []
 		a.run("field", "diligent", seed, 40, false, func(d, res, st): la.append(Num.js_json(a.store.S)))
