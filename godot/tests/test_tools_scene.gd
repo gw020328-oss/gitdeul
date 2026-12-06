@@ -96,3 +96,26 @@ func test_장면_차림_스크립트를_부름() -> bool:
 	ShotKit.release(tree, bad)
 	ShotKit.restore_settings(tree, old)
 	return true
+
+
+## zone 키는 땅만이 아니라 게임 상태의 구역도 옮김(12월 6일 고침. 위 띠와 AI 판단 표가 게임 상태를 읽으므로)
+func test_zone_키가_게임_상태의_구역도_옮김() -> bool:
+	var old: Variant = ShotKit.use_temp_settings(tree)
+	var game := _game()
+	var release_before: Variant = game.release
+	var built := await ShotKit.build(tree, _cat(), _scene({"zone": "stream"}))
+	var world: Node = built["main"].get_node("World")
+	eq(str(game.state.get("zone")), "stream", "게임 상태의 구역이 냇가")
+	eq(str(world.get("zone_id")), "stream", "땅이 냇가")
+	eq((built["main"].get_node("UI") as GameUi).zone_id(), "stream", "화면이 읽는 구역이 냇가")
+	ok(game.release.has_zone("stream"), "설정이 이 구역을 가짐(찍는 동안만)")
+	eq(Array(built["notes"]), [], "건너뛴 것 없음")
+	ShotKit.release(tree, built)
+	ok(game.release == release_before, "끝나면 설정을 되돌림")
+	# zone이 없는 다음 장면은 들녘으로 돌아옴
+	var again := await ShotKit.build(tree, _cat(), _scene({}))
+	eq(str(game.state.get("zone")), "field", "zone이 없으면 들녘")
+	eq(str(again["main"].get_node("World").get("zone_id")), "field", "땅도 들녘")
+	ShotKit.release(tree, again)
+	ShotKit.restore_settings(tree, old)
+	return true
