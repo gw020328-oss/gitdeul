@@ -115,6 +115,8 @@ func test_들녘에서_부르면_기다렸다가_답() -> bool:
 				var t := "\n".join(_lines())
 				ok(t.contains(nm), id + ": 그 이웃의 이름")
 				ok(t.contains("바꾸면"), id + ": 무엇을 무엇으로 바꾸는지")
+				var hint: Control = ui.ai.find_child("Hint", true, false)
+				ok(hint == null or not hint.visible, id + ": 찾은 계획이 귀띔을 대신함")
 				ok(t.contains("돈"), id + ": 드는 돈")
 				ok(t.ends_with("다른 이웃은 내려가지 않아요."), id + ": 다른 이웃은 내려가지 않음")
 				var chips: Node = ui.ai.find_child("PlanChips", true, false)

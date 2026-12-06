@@ -393,6 +393,9 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
 	if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
 		box.add_child(_plan_box(r, zid, z, n, hh != null))
+		# 계획을 찾았으면 그 답이 귀띔을 대신함(귀띔의 "칸 몇 개로는 부족해요"와 서로 다른 말을 하지 않게)
+		if _plan.res != null and Num.truthy(_plan.res.get("ok")):
+			row.visible = false
 	return box
 
 
