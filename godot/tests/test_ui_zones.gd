@@ -19,7 +19,7 @@ func _text_of(n: Node) -> String:
 		if not ctl.is_visible_in_tree():
 			continue
 		if ctl is Label:
-			out.append((ctl as Label).text)
+			out.append(UiKit.plain((ctl as Label).text))
 		elif ctl is Button:
 			out.append((ctl as Button).text)
 		elif ctl is RichTextLabel:
