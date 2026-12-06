@@ -6,11 +6,21 @@ extends RefCounted
 ## - 둘레의 들 밖과 깊은 물(0.45m 넘게)에는 서지 못함. 얕은 물은 깊을수록 느림. 갯벌과 습지도 조금 느림
 ## - 집, 비닐하우스, 나무 줄기, 바위는 world.solids_near 의 둥근 막힘. 부딪히면 밀려나 벽을 따라 미끄러짐
 ## - 들의 끝에 가까울수록 느려지다가(world.field_pace) 끝에서 멈춤(world.walkable)
+## - 물 높이는 구역마다 다름(world.water_level. 바닷가는 물때로 오르내림). 구역이 못 들어간다고 정한 곳(field_pace 0: 깊은 소, 갯골)에도 못 섬
+## - 물이 차올라 선 자리가 잠기면, 가장 가까운 설 자리 쪽으로만 천천히 걸어 나올 수 있음
+## - 나무 곁에서는 눈높이에 퍼진 가지 둘레까지 막음(WalkLeaves). 눈이 잎 속에 들어가지 않게
 
-var world  # WorldRoot (height_at, walkable, solids_near, tile_at, field_pace)
+const WADE_PACE := 0.35  # 물이 차올라 갇혔을 때 걸어 나오는 빠르기 배율
+
+var world  # WorldRoot (height_at, walkable, solids_near, tile_at, field_pace, water_level)
 var cfg: WalkCfg
+## 지금의 물 높이(미터). sync_water 가 world.water_level() 에서 채움(장면마다, 길 찾기 격자를 지을 때)
 var water_y := Terrain.WL * Terrain.U
+## 눈높이의 가지 둘레(없으면 줄기만 막음)
+var leaves: WalkLeaves
 var pos := Vector2.ZERO
+## 물에 갇혔을 때 걸어 나갈 곳(없으면 INF)
+var _escape := Vector2.INF
 ## 걸음을 막는 이웃의 자리(미터). 걷는 쪽이 장면마다 채움
 var blockers: Array[Vector2] = []
 
@@ -18,15 +28,31 @@ var blockers: Array[Vector2] = []
 func _init(w, c: WalkCfg) -> void:
 	world = w
 	cfg = c
+	sync_water()
+
+
+## 물 높이를 땅에서 다시 읽음. 바뀐 만큼(미터)을 돌려줌
+func sync_water() -> float:
+	var before := water_y
+	if world != null and world.has_method("water_level"):
+		water_y = float(world.water_level())
+	else:
+		water_y = Terrain.WL * Terrain.U
+	return absf(water_y - before)
+
+
+## 그 자리의 물 깊이(미터. 물이 아니면 0 이하)
+func depth(x: float, z: float) -> float:
+	return water_y - world.height_at(x, z)
 
 
 func ground(x: float, z: float) -> float:
 	return maxf(world.height_at(x, z), water_y)
 
 
-## 설 수 있는가: 둘레의 들 안이고 깊은 물이 아님
+## 설 수 있는가: 둘레의 들 안이고, 깊은 물이 아니고, 구역이 막은 곳(field_pace 0)이 아님
 func can_stand(x: float, z: float) -> bool:
-	return world.walkable(x, z) and world.height_at(x, z) >= water_y - cfg.deep
+	return world.walkable(x, z) and depth(x, z) <= cfg.deep and float(world.field_pace(x, z)) > 0.0
 
 
 ## 막힌 것(나무, 바위, 집)에 몸이 닿지 않는가
@@ -40,21 +66,32 @@ func push_out(x: float, z: float, r: float = -1.0) -> Vector2:
 	var p := Vector2(x, z)
 	for _pass in 2:
 		for s: Vector3 in world.solids_near(p.x, p.y):
-			var rr := s.z + pr
-			var d := p - Vector2(s.x, s.y)
-			var l := d.length()
-			if l < rr:
-				p = Vector2(s.x, s.y) + (d / l * rr if l > 1e-5 else Vector2(rr, 0.0))
+			p = _out_of(p, s, pr)
+		if leaves != null:
+			for s: Vector3 in leaves.near(p.x, p.y, pr + 0.1):
+				p = _out_of(p, s, pr)
+	return p
+
+
+func _out_of(p: Vector2, s: Vector3, pr: float) -> Vector2:
+	var rr := s.z + pr
+	var d := p - Vector2(s.x, s.y)
+	var l := d.length()
+	if l < rr:
+		return Vector2(s.x, s.y) + (d / l * rr if l > 1e-5 else Vector2(rr, 0.0))
 	return p
 
 
 ## 이 자리의 걷는 빠르기 배율 (웹 판 pace)
 func pace(x: float, z: float) -> float:
-	var depth: float = water_y - world.height_at(x, z)
-	var k := 1.0 - 0.5 * minf(1.0, depth / cfg.deep) if depth > 0.01 * Terrain.U else 1.0
+	var dp := depth(x, z)
+	var k := 1.0 - 0.5 * minf(1.0, dp / cfg.deep) if dp > 0.01 * Terrain.U else 1.0
 	var t: String = world.tile_at(x, z)
 	var tk := 0.72 if t == "mud" else (0.86 if t == "marsh" or t == "mixed" else 1.0)
-	return k * tk * float(world.field_pace(x, z))
+	var p := k * tk * float(world.field_pace(x, z))
+	if p <= 0.0 and world.walkable(x, z):
+		return WADE_PACE  # 물이 차올라 갇힘: 걸어 나올 만큼
+	return p
 
 
 func ok_spot(x: float, z: float) -> bool:
@@ -72,7 +109,9 @@ func move(dir: Vector2, step: float) -> bool:
 
 func _try(n: Vector2, step: float) -> bool:
 	var q := push_out(n.x, n.y)
-	if not can_stand(q.x, q.y) or q.distance_to(pos) < step * 0.05:
+	if q.distance_to(pos) < step * 0.05:
+		return false
+	if not can_stand(q.x, q.y) and not _wading_out(q):
 		return false
 	for b in blockers:
 		var d1 := b.distance_to(q)
@@ -80,6 +119,29 @@ func _try(n: Vector2, step: float) -> bool:
 			return false
 	pos = q
 	return true
+
+
+## 선 자리가 물에 잠겨(물때) 설 수 없게 되었을 때: 가장 가까운 설 자리(30m 안)에 가까워지는 걸음만 받음
+func _wading_out(q: Vector2) -> bool:
+	if can_stand(pos.x, pos.y):
+		_escape = Vector2.INF
+		return false
+	if not world.walkable(q.x, q.y):
+		return false
+	if _escape.x == INF or not ok_spot(_escape.x, _escape.y):
+		_escape = nearest_ok(pos, 30.0)
+	if _escape.x == INF:
+		return depth(q.x, q.y) < depth(pos.x, pos.y) - 1e-4
+	return q.distance_to(_escape) < pos.distance_to(_escape) - 1e-4
+
+
+## 물에 갇혔다면 걸어 나갈 곳(갇히지 않았으면 INF)
+func escape_spot() -> Vector2:
+	if can_stand(pos.x, pos.y):
+		return Vector2.INF
+	if _escape.x == INF or not ok_spot(_escape.x, _escape.y):
+		_escape = nearest_ok(pos, 30.0)
+	return _escape
 
 
 ## 지금 자리가 설 수 없으면 가까운 바깥으로 밀거나 false
@@ -102,7 +164,7 @@ func spawn_spot(tile_keys: Array, want_key: String) -> Vector2:
 	var bd := INF
 	for k in tile_keys:
 		var c := WorldHex.center_k(String(k)) * Terrain.U
-		if not ok_spot(c.x, c.y) or world.height_at(c.x, c.y) < water_y + 0.01 * Terrain.U:
+		if not ok_spot(c.x, c.y) or depth(c.x, c.y) > -0.01 * Terrain.U:
 			continue
 		var d := c.distance_to(want)
 		if d < bd:
