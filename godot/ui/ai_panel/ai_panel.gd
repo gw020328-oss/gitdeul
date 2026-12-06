@@ -385,6 +385,12 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		row.add_child(UiKit.para(Text.josa(str(sp.name), "이/가") + " '" + str(LV[mini(2, int(hh.L) + 1)]) + "'으로 올라요", ""))
 	elif L == 2 and not R.silent(id) and not r.usp and not r.unk:
 		row.add_child(UiKit.para("머물게 하려면 돌봄을 놓아 보세요.", ""))
+	elif not (r.unk or r.usp or r.silent) and L < 2 and plan_available(zid, id):
+		# 한 종류 칸 몇 개로는 안 될 때(규칙의 글은 "칸 몇 개로는 부족해요"). 잘라 말하지 않고 계획으로 이끎
+		var t := UiKit.para("한 가지 칸만 바꿔서는 어려워요. 아래 계획으로 여러 칸을 함께 바꾸는 길을 찾아봐요.", "")
+		t.name = "HintToPlan"
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(t)
 	elif not (r.unk or r.usp or r.silent):
 		var t := UiKit.para(str(_exp.text), "")
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL

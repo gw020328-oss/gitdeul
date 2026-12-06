@@ -68,7 +68,7 @@ func _pick(id: String) -> void:
 func _lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	for l in ui.ai.find_children("PlanLine*", "Label", true, false):
-		out.append((l as Label).text)
+		out.append(UiKit.plain((l as Label).text))
 	return out
 
 
@@ -249,6 +249,30 @@ func test_네_크기에서_넘치지_않음() -> bool:
 			if ctl is Button and ctl.size.y < min_btn - 0.5:
 				bad += " [낮은 단추 " + str(ctl.name) + "]"
 		ok(bad == "", tag + ": 계획 칸이 판 안이고 잘림 없음." + bad)
+		# 줄은 띄어쓰기에서만 바뀜(낱말 가운데서 끊기지 않음)
+		var split := ""
+		for c in plan.find_children("PlanLine*", "Label", true, false):
+			split += _split_words(c as Label)
+		ok(split == "", tag + ": 낱말 가운데서 줄이 안 바뀜." + split)
 		ok(_lines().size() == 5, tag + ": 다섯 줄")
 	_restore()
 	return true
+
+
+## 글 칸의 실제 너비로 줄을 나눠 보고, 낱말 가운데서 끊긴 곳을 돌려줌
+func _split_words(l: Label) -> String:
+	var p := TextParagraph.new()
+	var font: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	p.add_string(l.text, font, fs)
+	p.width = l.size.x
+	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var t := l.text
+	var out := ""
+	for i in range(1, p.get_line_count()):
+		var at := p.get_line_range(i).x
+		if at > 0 and at < t.length():
+			var prev := t[at - 1]
+			if prev != " " and prev != "\n" and t[at] != " ":
+				out += " [" + UiKit.plain(t.substr(maxi(0, at - 4), 8)) + "]"
+	return out

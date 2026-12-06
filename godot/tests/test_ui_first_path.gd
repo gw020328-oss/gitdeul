@@ -59,7 +59,7 @@ func _visible_text() -> String:
 		if not ctl.is_visible_in_tree():
 			continue
 		if ctl is Label:
-			out.append((ctl as Label).text)
+			out.append(UiKit.plain((ctl as Label).text))
 		elif ctl is Button:
 			out.append((ctl as Button).text)
 	return "\n".join(out)
@@ -269,7 +269,7 @@ func test_도감은_들녘_일곱_종() -> bool:
 	ok(_press(ui.dex, "StoryButton"), "머묾을 적어 실제 이야기가 열림")
 	await frames(1)
 	var st: Label = ui.dex.find_child("StoryText", true, false)
-	ok(st != null and st.text == str(game.content.sp.wfgoose.story.text), "실제 이야기 글은 내용 그대로")
+	ok(st != null and UiKit.plain(st.text) == str(game.content.sp.wfgoose.story.text), "실제 이야기 글은 내용 그대로")
 	var r := (ui.dex.sheet as Control).get_global_rect()
 	var vp := tree.root.get_visible_rect().size
 	ok(Rect2(Vector2.ZERO, vp).grow(0.5).encloses(r), "도감이 화면 안")
