@@ -4,6 +4,8 @@ extends Control
 ## PC: 붙박이 종이, 처음에 펼침(머리의 단추로 접음). 폰: 서랍. 처음에 접혀 높음, 보통, 낮음의 개수만 보임.
 ## 줄마다 이름, 와 있음, 단계, 어려운 발길, 올 가능성 막대. 고른 이웃만 까닭 한 줄과 귀띔(칸 기호와 한 문장).
 ## 귀띔 셈은 무거워 Game.request_explain 으로 따로 돌림. 늦으면 "살펴보는 중".
+## 예산 계획(G1의 Game.request_plan): 학생 모델이 있는 구역(들녘)에서 고른 이웃의 귀띔 아래 "계획 세우기"와 바꿀 칸 수(1~5, 기본 3).
+## 누를 때만 셈함. 답은 대조 꼴(지금은 이렇고, 이렇게 바꾸면 이렇게 됨)의 말과 칠할 칸 단추. 판을 스스로 고치지 않음
 
 var ui: GameUi
 var m: Dictionary
@@ -13,6 +15,8 @@ var rows_box: VBoxContainer
 var scroll: ScrollContainer
 var basis_box: VBoxContainer
 var _exp := {"sp": "", "key": "", "text": "", "busy": false}
+## 예산 계획: 지금 보이는 답의 열쇠(구역|이웃|칸 수|판|돈), 기다리는 중인가, 답
+var _plan := {"key": "", "busy": false, "res": null}
 var _mg: Rect2
 
 
@@ -25,6 +29,8 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Game.explain_ready.connect(_on_ready)
 	Game.explain_busy.connect(_on_busy)
+	if Game.has_signal("plan_ready"):
+		Game.plan_ready.connect(_on_plan_ready)
 
 	tab = PanelContainer.new()
 	tab.name = "Tab"
@@ -217,7 +223,13 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 		v.add_child(_basis(zid, n))
 	# 줄들의 높이에 맞추되 화면을 넘지 않게(넘으면 굴림)
 	var want := rows_box.get_combined_minimum_size().y
-	scroll.custom_minimum_size.y = want if not phone else 0.0
+	scroll.custom_minimum_size.y = 0.0
+	if not phone:
+		# PC: 고른 줄(귀띔과 계획)이 길어도 판이 도구 칸까지 내려가지 않게 굴림 칸의 높이를 남는 자리로 자름
+		var vp := get_viewport_rect().size
+		var avail := vp.y - (_mg.position.y + float(m.top_h) + float(m.gap) * 1.5) - (_mg.size.y + float(m.btn) + float(m.gap) * 3.2)
+		var other := sheet.get_combined_minimum_size().y
+		scroll.custom_minimum_size.y = clampf(want, 0.0, maxf(float(m.btn) * 2.0, avail - other))
 
 
 func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) -> Control:
@@ -274,8 +286,12 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 func _show_row(sc: ScrollContainer, row: Control) -> void:
 	if not is_instance_valid(sc) or not is_instance_valid(row) or not sc.is_inside_tree():
 		return
-	await get_tree().process_frame
-	if is_instance_valid(sc) and is_instance_valid(row):
+	# 한 장면 뒤에(자리가 잡힌 뒤) 굴림. 그사이 판이 사라지면 부르지 않음(await 대신 미룬 부름)
+	_show_row_later.call_deferred(sc, row)
+
+
+func _show_row_later(sc: ScrollContainer, row: Control) -> void:
+	if is_instance_valid(sc) and is_instance_valid(row) and sc.is_inside_tree():
 		sc.ensure_control_visible(row)
 
 
@@ -357,7 +373,200 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		var t := UiKit.para(str(_exp.text), "")
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(t)
+	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
+	if plan_available(zid, id):
+		box.add_child(_plan_box(r, zid, z, n, hh != null))
 	return box
+
+
+# ---------------------------------------------------------------- 예산 계획
+
+## 이 구역, 이 이웃에 계획을 부를 수 있는가(Game.request_plan 이 no_model 을 곧바로 돌려주는 경우는 단추를 두지 않음)
+static func plan_available(zid: String, id: String) -> bool:
+	return Game.has_method("request_plan") and Game.rules != null and Game.rules.fm != null and zid == "field" and Game.rules.is_f(id) \
+		and not Num.truthy(Game.content.sp[id].get("stub"))
+
+
+static func plan_budget() -> int:
+	return clampi(int(_budget), 1, 5)
+
+
+static var _budget := 3
+
+
+func _plan_key(zid: String, id: String, n: Dictionary) -> String:
+	return zid + "|" + id + "|" + str(plan_budget()) + "|" + Rules.n_key(n) + "|" + Num.js_str(Game.state.money)
+
+
+## 계획 칸: 단추와 바꿀 칸 수, 기다리는 표시, 답
+func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hint: bool) -> Control:
+	var id: String = r.id
+	var box := UiKit.vbox(float(m.gap) * 0.4)
+	box.name = "Plan"
+	var key := _plan_key(zid, id, n)
+	if _plan.key != key:
+		_plan = {"key": "", "busy": false, "res": null}
+	# 단추 줄: 계획 세우기, 바꿀 칸 수(- n칸 +)
+	var bar := UiKit.hbox(float(m.gap) * 0.5)
+	bar.name = "PlanBar"
+	box.add_child(bar)
+	var go := UiKit.button("계획 세우기", "", m, "Primary" if _plan.res == null else "")
+	go.name = "PlanGo"
+	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 고침을 찾아요"
+	go.disabled = _plan.busy
+	go.pressed.connect(func(): _ask_plan(zid, id))
+	bar.add_child(go)
+	var minus := UiKit.button("-", "", m, "Flat")
+	minus.name = "PlanLess"
+	minus.tooltip_text = "바꿀 칸 줄이기"
+	minus.disabled = plan_budget() <= 1 or _plan.busy
+	minus.pressed.connect(func(): _set_budget(plan_budget() - 1))
+	bar.add_child(minus)
+	var bl := UiKit.label(str(plan_budget()) + "칸", "")
+	bl.name = "PlanBudget"
+	bl.tooltip_text = "한 번에 바꿀 칸 수"
+	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bar.add_child(bl)
+	var plus := UiKit.button("+", "", m, "Flat")
+	plus.name = "PlanMore"
+	plus.tooltip_text = "바꿀 칸 늘리기"
+	plus.disabled = plan_budget() >= 5 or _plan.busy
+	plus.pressed.connect(func(): _set_budget(plan_budget() + 1))
+	bar.add_child(plus)
+	if _plan.busy:
+		var b := UiKit.label("살펴보는 중", "Note", NotebookTheme.C.ink_2)
+		b.name = "PlanBusy"
+		box.add_child(b)
+		return box
+	if _plan.res == null:
+		return box
+	var res: Dictionary = _plan.res
+	var out := UiKit.vbox(float(m.gap) * 0.3)
+	out.name = "PlanAnswer"
+	box.add_child(out)
+	var lines := plan_lines(res, zid, id, has_hint)
+	for i in lines.size():
+		var l := UiKit.para(str(lines[i]), "")
+		l.name = "PlanLine" + str(i)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		out.add_child(l)
+	# 칠할 칸을 짚어 줌: 누르면 아래 칸 고르기에서 그 칸을 듦(어느 칸을 바꿀지는 사용자가 고름)
+	if Num.truthy(res.get("ok")):
+		var adds := {}
+		for mv in res.get("moves", []):
+			adds[str(mv.to)] = int(adds.get(str(mv.to), 0)) + int(mv.n)
+		if not adds.is_empty():
+			var chips := HFlowContainer.new()
+			chips.name = "PlanChips"
+			chips.add_theme_constant_override("h_separation", int(float(m.gap) * 0.5))
+			chips.add_theme_constant_override("v_separation", int(float(m.gap) * 0.4))
+			out.add_child(chips)
+			for to in adds:
+				if not z.tile.has(to):
+					continue
+				var c := _chip(zid, z, {"T": to, "k": adds[to]})
+				c.name = "PlanChip_" + to
+				chips.add_child(c)
+	return box
+
+
+func _set_budget(k: int) -> void:
+	_budget = clampi(k, 1, 5)
+	_plan = {"key": "", "busy": false, "res": null}
+	refresh()
+
+
+func _ask_plan(zid: String, id: String) -> void:
+	var n: Dictionary = Game.rules.counts(zid)
+	_plan = {"key": _plan_key(zid, id, n), "busy": true, "res": null}
+	refresh()
+	Game.request_plan.call_deferred(zid, [id], plan_budget())
+
+
+func _on_plan_ready(zid: String, ids: Array, result: Dictionary) -> void:
+	if _plan.key == "" or ids.size() != 1 or not is_inside_tree():
+		return
+	var id := str(ids[0])
+	var n: Dictionary = Game.rules.counts(zid)
+	# 답은 청한 때의 판에 대한 것. 그사이 판이나 돈, 칸 수가 바뀌었으면 버림(단추가 다시 보임)
+	if _plan.key != _plan_key(zid, id, n) or int(result.get("budget", plan_budget())) != plan_budget():
+		return
+	_plan.busy = false
+	_plan.res = result
+	refresh()
+
+
+## 칸 이름(계획의 열쇠 marsh는 갈대밭을 더한 습지)
+static func _land(zid: String, key: String) -> String:
+	var t: Dictionary = Game.content.zone(zid).tile
+	return str(t[key].name) if t.has(key) else key
+
+
+## 계획의 답을 말로(대조 꼴). 찾았으면: 지금, 바꾸면, 드는 돈, 함께 오르는 이웃, 다른 이웃은 내려가지 않음. 못 찾았으면 이유 한 줄
+static func plan_lines(res: Dictionary, zid: String, id: String, has_hint: bool = false) -> Array:
+	var LV: Array = Game.content.words.LV
+	var nm := str(Game.content.sp[id].name)
+	var spd: Dictionary = res.get("species", {})
+	var me: Dictionary = spd.get(id, {})
+	var out := []
+	if not Num.truthy(res.get("ok")):
+		var k := str(plan_budget())
+		match str(res.get("reason", "")):
+			"already_high":
+				out.append(Text.josa(nm, "은/는") + " 지금도 올 가능성이 '" + str(LV[2]) + "'이에요. 바꾸지 않아도 돼요.")
+			"out_of_range":
+				out.append("지금 땅은 기록에 없는 모습이라 계획을 말할 수 없어요.")
+			"no_gain":
+				out.append(k + "칸 안에서, 가진 돈으로는 " + Text.josa(nm, "을/를") + " 부를 길이 없어요.")
+			"no_valid":
+				out.append(Text.josa(nm, "을/를") + " 부를 길은 있지만, 그러면 다른 이웃이 내려가요.")
+			_:
+				out.append("이 구역은 아직 계획을 세울 수 없어요.")
+		if str(res.get("reason", "")) in ["no_gain", "no_valid"]:
+			out.append("위의 귀띔처럼 한 가지씩 바꿔 보세요." if has_hint else ("칸 수를 늘려 보세요." if plan_budget() < 5 else "돌봄을 놓거나 돈을 모아 다시 세워 보세요."))
+		return out
+	var b := int(me.get("before", 0))
+	var a := int(me.get("after", b))
+	out.append("지금 " + Text.josa(nm, "은/는") + " 올 가능성이 '" + str(LV[b]) + "'이에요.")
+	# 같은 칸으로 바뀌는 것은 묶음: "풀밭 1칸과 숲 1칸을 물로, 숲 1칸을 습지로"
+	var by_to := {}
+	for mv in res.get("moves", []):
+		var to := str(mv.to)
+		if not by_to.has(to):
+			by_to[to] = []
+		by_to[to].append(_land(zid, str(mv.from)) + " " + Num.js_str(mv.n) + "칸")
+	var parts := PackedStringArray()
+	for to in by_to:
+		parts.append(Text.join_names(by_to[to]) + "을 " + Text.josa(_land(zid, to), "으로/로"))
+	var how := ", ".join(parts) + " 바꾸면"
+	if Num.truthy(res.get("up")) and a > b:
+		out.append(how + " '" + str(LV[a]) + "'으로 올라요.")
+	else:
+		out.append(how + " 조금 나아지지만 '" + str(LV[b]) + "' 그대로예요.")
+	var cost := float(res.get("cost", 0))
+	if cost > 0:
+		out.append("돈이 " + Num.js_str(cost) + " 들어요.")
+	elif cost < 0:
+		out.append("비닐하우스를 헐어 돈이 " + Num.js_str(-cost) + " 늘어요.")
+	else:
+		out.append("돈은 들지 않아요.")
+	# 함께 오르는 이웃
+	var with := []
+	var with_lv := 0
+	for o in spd:
+		if str(o) == id or not Game.content.sp.has(o):
+			continue
+		var ob := int(spd[o].get("before", 0))
+		var oa := int(spd[o].get("after", ob))
+		if oa > ob:
+			with.append(str(Game.content.sp[o].name))
+			with_lv = oa
+	if with.size() == 1:
+		out.append(str(with[0]) + "도 '" + str(LV[with_lv]) + "'으로 함께 올라요.")
+	elif with.size() > 1:
+		out.append(Text.join_names(with) + "도 함께 올라요.")
+	out.append("다른 이웃은 내려가지 않아요.")
+	return out
 
 
 ## "모름" 뒤에 붙일 문장(차례대로: 닮은 실제 땅, 낯선 까닭 한 줄, 판단의 출처). 규칙 쪽에 unknown_detail(구역, 이웃, 칸 수)이 서면

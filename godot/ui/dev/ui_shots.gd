@@ -57,6 +57,25 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			if ui.ai.find_child("Busy", true, false) == null:
 				break
 			await tree.process_frame
+	# plan: 예산 계획(G7). "busy"는 기다리는 표시를, "after"는 실제로 부른 답을 보임. money 로 가진 돈을 맞춤
+	if "plan" in a and "pick" in a:
+		if "money" in a:
+			game.state.money = float(a.money)
+		var zid := str(game.state.zone)
+		var n: Dictionary = game.rules.counts(zid)
+		UiAiPanel._budget = 3
+		ui.ai._plan = {"key": "", "busy": false, "res": null}
+		ui.refresh()
+		if str(a.plan) == "busy":
+			ui.ai._plan = {"key": ui.ai._plan_key(zid, str(a.pick), n), "busy": true, "res": null}
+			ui.refresh()
+		elif str(a.plan) == "after":
+			ui.ai._ask_plan(zid, str(a.pick))
+			for i in 600:
+				await tree.process_frame
+				if ui.ai._plan.res != null:
+					break
+		await tree.process_frame
 	if "settlement" in opens:
 		ui.open_settlement(true)
 	# 남은 창(G11): screen 은 intro, names, dex, settings, year_end. tut 는 첫 아침의 차례
