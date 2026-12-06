@@ -1,0 +1,150 @@
+extends TestCase
+## 바닷가 땅 위의 이웃(바닷가 세션): 진짜 바닷가 땅에 게, 물범, 갯벌 새가 서고 걸을 수 있는 곳에 놓이는가, 물때를 따르는가.
+## 이웃 움직임은 G6의 것. 여기서는 땅이 이웃에게 맞는지만 봄. 화면 없이.
+
+const U := Terrain.U
+const SPECIES := [["fiddler", "crab"], ["ghostcrab", "crab"], ["seal", "mammal"], ["spoonbill", "bird"], ["heron", "bird"]]
+
+
+func _rig() -> Dictionary:
+	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	Game.new_game("", "")
+	await frames(2)
+	Game.state.zone = "coast"
+	var w: Node = main.get_node("World")
+	w.follow_clock = false
+	w.build("coast")
+	w.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0)  # 썰물로 붙박음(밀물에는 게가 구멍에 숨고 물범이 물로 들어감)
+	var root: ActorsRoot = (load("res://actors/actors.tscn") as PackedScene).instantiate()
+	root.anim_enabled = false
+	root.throttle = false
+	main.add_child(root)
+	root.bind(w)
+	return {"w": w, "root": root}
+
+
+func test_이웃이_바닷가_땅_위에_섬() -> bool:
+	var r := await _rig()
+	var w: Node = r["w"]
+	var root: ActorsRoot = r["root"]
+	ok(w.zone is CoastZone, "바닷가 구역")
+	var cells: Array = []
+	for k in w.zone.crab_holes:
+		if not (w.zone.crab_holes[k] as Array).is_empty() and ["mud", "mixed", "sand"].has(String(Game.state.z.coast.tiles.get(k, ""))):
+			cells.append(k)
+	ok(cells.size() > 0, "게 구멍이 있는 펄이나 모래 칸이 있음")
+	var bad := 0
+	var total := 0
+	for e in SPECIES:
+		var a := root.spawn_one(e[0], e[1], ActorCfg.move_of(e[0], e[1]), String(cells[0]), 0, 3)
+		total += 1
+		ok(is_finite(a.p.x) and is_finite(a.p.y), "%s 자리가 셈 가능" % e[0])
+		if e[0] == "seal":
+			# 물범은 둘레의 갯벌 바위(판 밖)에 눕고, 썰물에는 바위가 드러나 있어야 함
+			ok(w.zone.seal_spots.any(func(rk: Vector3) -> bool: return Vector2(rk.x, rk.y).distance_to(a.p) < 0.5), "물범이 바위 자리에 섬")
+			ok(not root.land.covered(a.p, 0.05), "썰물에 바위가 드러나 있음")
+		else:
+			ok(w.in_zone(a.p.x, a.p.y), "%s 가 판 안에 섬" % e[0])
+		if not root.land.is_land(a.p.x, a.p.y):
+			bad += 1
+	ok(bad <= 1, "마른땅이 아닌 곳에 선 이웃 %d / %d" % [bad, total])
+	Game.new_game("", "")  # 구역을 들녘으로 되돌려 뒤 시험에 새지 않게
+	return true
+
+
+func test_이웃의_물때_어림이_물때와_같음() -> bool:
+	# 이웃(ActorLand.tide_level)의 어림과 바닷가의 Tide.fraction 이 하루 사이 어느 때나 같아야 함(둘 다 dayLen 420 가정)
+	Game.new_game("", "")
+	var land := ActorLand.new(null)
+	for day in [1, 2, 3]:
+		for clock in [0.0, 70.0, 168.0, 250.0, 330.0, 419.0]:
+			Game.state.day = day
+			Game.state.clock = clock
+			var want := Tide.fraction(Tide.level(day, clock, 420.0))
+			near(land.tide_level(), want, 1e-5, "날 %d 때 %.0f" % [day, clock])
+	return true
+
+
+# ---------------------------------------------------------------- 걸어서 만나고 도감에 적힘
+
+const DT := 1.0 / 30.0
+
+
+func _walk_rig() -> Dictionary:
+	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	Game.new_game("", "")
+	Game.state.zone = "coast"
+	Game.set_mode(Game.MODE_WALK)
+	await frames(2)
+	var w: WalkMode = main.get_node("Modes/Walk")
+	w.switch.finish()
+	w.set_process(false)
+	var world: Node = main.get_node("World")
+	world.follow_clock = false
+	world.build("coast")
+	world.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0)  # 썰물로 붙박음(밀물에는 게가 구멍에 숨고 물범이 물로 들어감)
+	var root: ActorsRoot = main.get_tree().get_first_node_in_group("actors_root")
+	return {"w": w, "world": world, "root": root}
+
+
+func _come(sp_id: String, cell: String) -> void:
+	Game.state.z.coast.here = {sp_id: {"cell": cell}}  # 한 번에 한 종만(가장 가까운 이웃이 바라보기의 대상이라)
+	Game.state.met[sp_id] = true
+	Game.state.comfort[sp_id] = float(Game.cfg.comfort.stay)
+	var parts: Array = Game.content.sp[sp_id].dayPart
+	Game.state.clock = Game.sim.phase_start(String(parts[0])) + 5.0
+	Game.sim.reset_phase()
+
+
+## 이웃 a 가까이 서고 그쪽을 바라보게 함. 마른땅에서 선 자리를 찾지 못하면 거짓
+func _face(w: WalkMode, a: Actor, dist: float) -> bool:
+	for i in 24:
+		var d := Vector2.from_angle(TAU * i / 24.0)
+		var p := a.p + d * dist
+		if w.body.ok_spot(p.x, p.y):
+			w.pos = p
+			var f := (a.p - p).normalized()
+			w.yaw = atan2(-f.x, -f.y)
+			w.pitch = -0.05
+			return true
+	return false
+
+
+func test_걸어서_만나면_도감에_적힘() -> bool:
+	var r := await _walk_rig()
+	var w: WalkMode = r["w"]
+	var world: Node = r["world"]
+	var root: ActorsRoot = r["root"]
+	ok(world.zone is CoastZone, "바닷가 땅")
+	var cell := ""
+	for k in world.zone.crab_holes:
+		if not (world.zone.crab_holes[k] as Array).is_empty() and ["mud", "mixed", "sand"].has(String(Game.state.z.coast.tiles.get(k, ""))):
+			cell = String(k)
+			break
+	ok(cell != "", "게 칸이 있음")
+	var got := {}
+	for sp in ["fiddler", "mudcrab", "seal", "spoonbill"]:
+		_come(sp, cell)
+		root.sync()
+		await frames(2)  # 앞 종의 이웃이 지워지길 기다림(지우기는 한 장면 뒤)
+		var list := root.of_species(sp)
+		ok(list.size() > 0, "%s 가 와서 섬" % sp)
+		if list.is_empty():
+			continue
+		var a: Actor = list[0]
+		ok(Game.sim.can_record("coast", sp), "%s 를 적을 수 있음" % sp)
+		ok(_face(w, a, 4.0), "%s 에게 4m 앞에 설 마른땅이 있음" % sp)
+		var rec0 := float(Game.state.rec[sp])
+		for i in int(15.0 / DT):  # 쉬는 동안은 안 보이는 게도 있어 넉넉히
+			root.update(DT, {"on": true, "x": w.pos.x, "z": w.pos.y, "still": 5.0, "fast": false, "hide": false, "k": 1.0})
+			var f := (a.p - w.pos).normalized()  # 걸으며 움직이는 이웃을 눈으로 따라감
+			w.yaw = atan2(-f.x, -f.y)
+			w.step(DT)
+			if float(Game.state.rec[sp]) > rec0:
+				break
+		got[sp] = float(Game.state.rec[sp]) - rec0
+		eq(got[sp], 1.0, "%s 가 바라보면 도감에 적힘" % sp)
+	Game.set_mode(Game.MODE_TEND)
+	w.release_mouse()
+	Game.new_game("", "")  # 구역을 들녘으로 되돌려 뒤 시험에 새지 않게
+	return true

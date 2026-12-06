@@ -155,6 +155,9 @@ static func update_gone(a: Actor, dt: float, P: Dictionary) -> void:
 		return
 	if not bool(P.get("on", false)) or float(P.get("still", 0.0)) > 1.0 or person(P).distance_to(a.spot) > 3.2 * U:
 		a.back -= dt
+	# 구멍이나 바위가 아직 물에 잠겼으면(바닷가 밀물) 나오지 않고 기다림
+	if a.back <= 0.0 and (a.move == "burrower" and a.land.covered(a.spot) or a.move == "lounger" and a.hole != Vector2.ZERO and a.land.covered(a.hole, 0.05)):
+		a.back = 0.5
 	if a.back <= 0.0:
 		a.returns = false
 		a.gone = false
@@ -164,4 +167,8 @@ static func update_gone(a: Actor, dt: float, P: Dictionary) -> void:
 		a.state = "idle"
 		a.base_y = NAN
 		a.place()
-		start_land(a)
+		if a.flies():
+			start_land(a)
+		else:
+			a.visible = true  # 날지 못하는 이웃(잠수한 수달, 숨은 게, 물로 들어간 물범)은 그 자리에서 다시 나옴
+			a.t = 1.0 + a.rand() * 2.0

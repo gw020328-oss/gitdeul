@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+PROPS = os.path.join(os.path.dirname(GAME), 'godot', 'assets', 'props')
 sys.path.insert(0, HERE)
 FONT = os.environ.get('FONT') or '/System/Library/Fonts/AppleSDGothicNeo.ttc'
 PAPER, INK, INK2 = (233, 222, 203), (44, 40, 35), (110, 98, 82)
@@ -23,7 +24,7 @@ def font(size, bold=False):
 
 
 def props_sheet(src, out, zone='field', cols=5, cell=420, title=None):
-    man = json.load(open(os.path.join(GAME, 'demo_models', 'props', zone, 'manifest.json'), encoding='utf-8'))['props']
+    man = json.load(open(os.path.join(PROPS, zone, 'manifest.json'), encoding='utf-8'))['props']
     rows = (len(man) + cols - 1) // cols
     W, H = cols * cell, rows * (cell + 70) + 90
     im = Image.new('RGB', (W, H), PAPER)

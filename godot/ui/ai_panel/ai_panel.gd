@@ -326,6 +326,17 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	var wl := UiKit.para(why, "Small")
 	wl.name = "Why"
 	box.add_child(wl)
+	# "모름" 뒤의 문장 자리(닮은 실제 땅, 낯선 까닭, 판단의 출처)와 절충 한 줄 자리. 내용은 뒤에 채움(_unknown_lines, _tradeoff)
+	var unk_box := UiKit.vbox(float(m.gap) * 0.2)
+	unk_box.name = "Unknown"
+	for line in (_unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []):
+		unk_box.add_child(UiKit.para(str(line), "Small"))
+	unk_box.visible = unk_box.get_child_count() > 0
+	box.add_child(unk_box)
+	var trade := UiKit.para(_tradeoff(zid, id, n), "Small")
+	trade.name = "Tradeoff"
+	trade.visible = trade.text != ""
+	box.add_child(trade)
 	# 귀띔(웹 판 exp): 칸 기호와 한 문장
 	var traced := Num.truthy(Game.state.traceRec.get(id))
 	var detail: String = str(z.aiDetail)
@@ -347,6 +358,30 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(t)
 	return box
+
+
+## "모름" 뒤에 붙일 문장(차례대로: 닮은 실제 땅, 낯선 까닭 한 줄, 판단의 출처). 규칙 쪽에 unknown_detail(구역, 이웃, 칸 수)이 서면
+## {similar, why, source}를 읽어 비지 않은 것만 보임. 아직 없으면 빈 목록(자리만 있음)
+func _unknown_lines(zid: String, id: String, n: Dictionary) -> Array:
+	var R = Game.rules
+	if R == null or not R.has_method("unknown_detail"):
+		return []
+	var d = R.unknown_detail(zid, id, n)
+	if not (d is Dictionary):
+		return []
+	var out := []
+	for k in ["similar", "why", "source"]:
+		if str(d.get(k, "")) != "":
+			out.append(str(d[k]))
+	return out
+
+
+## 절충 한 줄(이 이웃을 위해 바꾸면 다른 이웃이나 벌이가 무엇을 잃는가). 규칙 쪽에 tradeoff(구역, 이웃, 칸 수)가 서면 그 글. 아직 없으면 ""(줄이 안 보임)
+func _tradeoff(zid: String, id: String, n: Dictionary) -> String:
+	var R = Game.rules
+	if R == null or not R.has_method("tradeoff"):
+		return ""
+	return str(R.tradeoff(zid, id, n))
 
 
 ## 권하는 칸(웹 판 hintChip): 육각 견본과 +개수. 누르면 그 칸(아이템)을 듦
