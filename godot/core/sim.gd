@@ -49,7 +49,11 @@ var clock_max := -1.0
 ## 균형 모의와 금본 비교에서 판마다 다른 운을 주려고 아침의 씨앗 글 뒤에 붙임(웹 판 balance_sim의 hashStr 덮어쓰기)
 var hash_suffix := ""
 ## 이번에 내는 판의 설정(구역 열림 스위치). 처음은 모두 열림(웹 판과 같음). Game이 data/release.json을 넣음
-var release: Release = Release.all_open()
+var release: Release = null:
+	set(v):
+		release = v
+		if v != null:
+			v.all_done_fn = all_zones_done
 var _last_phase := ""
 
 
@@ -58,6 +62,7 @@ func _init(c: Content, st: Store, rl: Rules) -> void:
 	store = st
 	rules = rl
 	CFG = Cfg.d()
+	release = Release.all_open()
 
 
 func S() -> Dictionary:
@@ -1010,6 +1015,57 @@ func record(sp_id: String) -> Dictionary:
 func zone_is_done(zone_id: String) -> bool:
 	var Z = S().z.get(zone_id)
 	return Z != null and Num.truthy(Z.get("done"))
+
+
+## 이 판에 든 구역이 모두 완성됐는가(판 전체의 맺음)
+func all_zones_done() -> bool:
+	var any := false
+	for z in content.zones:
+		if not z.ready or not release.has_zone(z.id) or not S().z.has(z.id):
+			continue
+		any = true
+		if not zone_is_done(z.id):
+			return false
+	return any
+
+
+## 불러온 판을 이 판의 설정에 맞춤. 돌려주는 것은 이때 연 구역들.
+## - 이 판에 없는 구역은 닫음(웹 판에서 내보낸 저장 등)
+## - 다음 구역이 열리는 판이면, 깃든 어려운 발길이 있는데 다음 구역이 닫힌 판(들녘만 있던 TestFlight 1.0.0의 저장)에서
+##   그 구역을 엶. 웹 판에서 깃드는 순간 열리는 것과 같게 열림 표시를 남기고, 아침이 와 있으면 그날의 이웃도 정함
+func fit_release() -> Array:
+	var s := S()
+	var opened := []
+	if s.is_empty():
+		return opened
+	for zid in s.z:
+		if not release.has_zone(zid):
+			s.z[zid].open = false
+	if not release.has_zone(s.zone) and release.zones.size() > 0:
+		s.zone = release.zones[0]
+	if not release.unlock_next:
+		return opened
+	for z in content.zones:
+		if not release.has_zone(z.id) or not s.z.has(z.id) or not Num.truthy(s.z[z.id].open):
+			continue
+		if not z.hard.any(func(h): return float(s.rec.get(h.id, 0)) >= 3):
+			continue
+		var next = null
+		for o in content.zones:
+			if float(o.order) == float(z.order) + 1:
+				next = o
+				break
+		if next == null or not next.ready or not release.has_zone(next.id) or not s.z.has(next.id):
+			continue
+		if Num.truthy(s.z[next.id].open) or Num.truthy(s.flags.get("opened_" + next.id)):
+			continue
+		s.flags["opened_" + next.id] = true
+		s.z[next.id].open = true
+		if typeof(s.get("today")) == TYPE_DICTIONARY:
+			arrive(next)
+			did().lv0[next.id] = levels(next.id)
+		opened.append(next.id)
+	return opened
 
 
 func name_spot(sp_id: String, name: String) -> String:
