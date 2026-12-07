@@ -84,6 +84,13 @@ func light_keys() -> Array:
 	return KEYS
 
 
+## 겨울 들녘은 눈이 내림(웹 판 content.js 의 snow). 안개와 밝기는 바탕 값 그대로
+func env_values() -> Dictionary:
+	var e := super()
+	e["snow"] = true
+	return e
+
+
 func looks() -> Dictionary:
 	return LOOKS
 

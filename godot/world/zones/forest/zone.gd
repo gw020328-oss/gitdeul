@@ -150,6 +150,14 @@ func far(s: Scatter, bag: Dictionary) -> void:
 	s.bag_add(bag, _trees_of(s).far()["list"])
 
 
+# ---------------------------------------------------------------- 물
+
+## 계곡과 연못: 나무 그늘 아래라 하늘빛이 덜 비치고 물빛이 짙은 초록빛 청색. 바람이 덜 들어 잔물결이 작음(12월 7일 그래픽 올리기)
+func water(_t: Terrain) -> Dictionary:
+	return {"ring_ice": false, "sky_mix": 0.7, "wind": 0.7, "deep_color": Color(0.14, 0.30, 0.30), "shallow_color": Color(0.36, 0.48, 0.36),
+		"reflect_tint": Color(0.22, 0.36, 0.20, 0.6)}
+
+
 # ---------------------------------------------------------------- 빛줄기
 
 func build_extra(world: Node3D, parent: Node3D) -> void:
