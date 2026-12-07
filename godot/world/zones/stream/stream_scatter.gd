@@ -11,6 +11,9 @@ const U := 2.7
 const DIR := "res://assets/props/stream/"
 
 ## 물건: glb 이름 -> 멀면 끄는 거리의 갈래, 그림자, 실제 키(m, manifest 의 셋째 값)
+## 마을 집의 세 꼴. 이웃한 집끼리 다른 꼴이 되게 차례로 돌려 씀
+const HOUSES := ["village_house", "village_house_b", "village_house_c"]
+
 const PROPS := {
 	"willow": {"vis": "big", "shadow": true, "h": 5.22},
 	"cherry_tree": {"vis": "big", "shadow": true, "h": 4.87},
@@ -24,6 +27,8 @@ const PROPS := {
 	"weir": {"vis": "big", "shadow": true, "h": 0.57},
 	"fishway": {"vis": "big", "shadow": true, "h": 0.44},
 	"village_house": {"vis": "big", "shadow": true, "h": 2.94},
+	"village_house_b": {"vis": "big", "shadow": true, "h": 3.4},
+	"village_house_c": {"vis": "big", "shadow": true, "h": 2.52},
 }
 
 var land: StreamLand
@@ -208,10 +213,13 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 						_grass(list, p, r, 0.8, Color(0.8, 1.0, 0.75))
 		"hut":
 			var ax := r.next() * PI
+			# 한 칸의 두 집은 서로 다른 꼴(12월 7일 모형 다시 만들기)
+			var hi := int(r.next() * HOUSES.size())
 			for sg: float in [-1.0, 1.0]:
 				var p := c + Vector2(cos(ax), sin(ax)) * sg * 0.27
 				var sc := 0.5 + r.next() * 0.08
-				_put(list, "village_house", p, _h(p) - 0.01, ax + (r.next() - 0.5) * 0.5 + PI / 2.0, Vector3(sc, sc, sc))
+				hi = (hi + 1) % HOUSES.size()
+				_put(list, HOUSES[hi], p, _h(p) - 0.01, ax + (r.next() - 0.5) * 0.5 + PI / 2.0, Vector3(sc, sc, sc))
 				_solid(key, p, 1.1 * sc)
 		"weir":
 			var b := land.brook.at(c.x, c.y)
@@ -331,10 +339,11 @@ func extras() -> Array:
 		var p := Vector2(bx - b.fz * k * 0.22 + (0.04 if k % 2 else -0.04) * b.fx, land.brook.z_at(bx) + b.fx * k * 0.22)
 		_put(list, "stepping_stone", p, maxf(_h(p), land.wl - 0.05) - 0.01, k * 0.7, Vector3.ONE, _pick(r, StreamLooks.STONE).lerp(Color(1, 1, 1), 0.6))
 	var v := land.village
+	var h0 := int(r.next() * HOUSES.size())
 	for i in int(v.n):
 		var a: float = v.a + (i - (v.n - 1) / 2.0) * 0.14 + (r.next() - 0.5) * 0.05
 		var rr: float = v.r + (r.next() - 0.5) * 0.8
 		var p := Vector2(cos(a), sin(a)) * rr
-		_put(list, "village_house", p, _h(p) - 0.01, -a + PI / 2.0 + (r.next() - 0.5) * 0.4, Vector3.ONE * (0.95 + r.next() * 0.1))
+		_put(list, HOUSES[(h0 + i) % HOUSES.size()], p, _h(p) - 0.01, -a + PI / 2.0 + (r.next() - 0.5) * 0.4, Vector3.ONE * (0.95 + r.next() * 0.1))
 		_solid("ring", p, 1.4)
 	return list

@@ -36,10 +36,16 @@ const LOOKS := {
 ## 이름 -> 멀리서 끄는 거리의 갈래, 그림자, 자리. 이 구역의 물건은 DIR, 들녘에서 가져다 쓰는 것은 FIELD_DIR
 const PROPS := {
 	"saltwort": {"vis": "small", "shadow": false},
+	"saltwort_b": {"vis": "small", "shadow": false},
+	"saltwort_c": {"vis": "small", "shadow": false},
+	"saltwort_mat": {"vis": "small", "shadow": false},
 	"glasswort": {"vis": "small", "shadow": false},
+	"glasswort_b": {"vis": "small", "shadow": false},
 	"sea_aster": {"vis": "small", "shadow": false},
 	"dune_grass": {"vis": "small", "shadow": false},
 	"crab_hole": {"vis": "small", "shadow": false},
+	"crab_hole_b": {"vis": "small", "shadow": false},
+	"crab_hole_c": {"vis": "small", "shadow": false},
 	"coast_reed": {"vis": "mid", "shadow": true},
 	"mud_stakes": {"vis": "mid", "shadow": true},
 	"net_floats": {"vis": "mid", "shadow": true},
@@ -237,6 +243,32 @@ func _sink(s: Scatter, p: Vector2) -> float:
 	return s.h_at(p) - 0.004
 
 
+## 같은 물건의 여러 꼴(12월 7일 모형 다시 만들기) 가운데 하나. 칸마다의 씨앗 난수로 골라 다시 열어도 같은 자리에 같은 꼴
+const SALTWORTS := ["saltwort", "saltwort_b", "saltwort_c"]
+const GLASSWORTS := ["glasswort", "glasswort_b"]
+const CRAB_HOLES := ["crab_hole", "crab_hole_b", "crab_hole_c"]
+
+
+static func _pick(r: WorldNoise.NoiseRng, names: Array) -> String:
+	return names[mini(int(r.next() * names.size()), names.size() - 1)]
+
+
+## 칠면초 무리: 낮은 무더기(saltwort_mat)를 바닥에 촘촘히 깔고 그 사이에 떨기를 세움. 갯벌이 붉게 덮인 모습(실제 칠면초는 무릎 아래의 낮은 풀)
+## p 둘레 r_u(땅 단위) 안에 무더기 mats 개, 떨기 tufts 개
+func _saltwort_patch(s: Scatter, list: Array, r: WorldNoise.NoiseRng, p: Vector2, r_u: float, mats: int, tufts: int) -> void:
+	for i in mats + tufts:
+		var a := r.next() * TAU
+		var d := sqrt(r.next()) * r_u
+		var q := p + Vector2(cos(a), sin(a)) * d
+		var tint := Color(0.94 + r.next() * 0.12, 0.92 + r.next() * 0.08, 0.95)
+		if i < mats:
+			var ms := 1.0 + r.next() * 0.5
+			s.put(list, "saltwort_mat", q.x, _sink(s, q), q.y, r.next() * TAU, Vector3(ms, ms * (0.8 + r.next() * 0.4), ms), tint)
+		else:
+			var sc := 1.2 + r.next() * 0.8
+			s.put(list, _pick(r, SALTWORTS), q.x, _sink(s, q), q.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.4), sc), tint)
+
+
 func board_cell(s: Scatter, key: String) -> Array:
 	var list := []
 	var tile: String = s.terrain.tiles.get(key, "mixed")
@@ -248,29 +280,27 @@ func board_cell(s: Scatter, key: String) -> Array:
 	var holes: Array[Vector3] = []
 	match veg:
 		"mud":
-			for i in roundi(5 * d):
-				var p := s.rnd_in(key, r)
-				var sc := 2.0 + r.next() * 1.2
-				s.put(list, "saltwort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.4), sc), Color(0.95 + r.next() * 0.1, 0.95, 0.95))
+			for i in roundi(7 * d):
+				_saltwort_patch(s, list, r, s.rnd_in(key, r, 0.08), 0.17, 5, 3)
 			for i in 3:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.2 + r.next() * 0.4
-				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
+				s.put(list, _pick(r, CRAB_HOLES), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
 				holes.append(Vector3(p.x * U, s.h_at(p) * U, p.y * U))
 			if r.next() < 0.4:
 				var p := s.rnd_in(key, r, 0.2)
-				s.put(list, "glasswort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (2.5 + r.next()))
+				s.put(list, _pick(r, GLASSWORTS), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (1.2 + r.next() * 0.8))
 		"mixed":
 			for i in roundi(4 * d):
 				s.stone(list, s.rnd_in(key, r, 0.08), r, 0.6)
 			for i in 1:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.1 + r.next() * 0.3
-				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
+				s.put(list, _pick(r, CRAB_HOLES), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
 				holes.append(Vector3(p.x * U, s.h_at(p) * U, p.y * U))
 			if r.next() < 0.5:
 				var p := s.rnd_in(key, r, 0.2)
-				s.put(list, "glasswort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (2.4 + r.next()))
+				s.put(list, _pick(r, GLASSWORTS), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (1.2 + r.next() * 0.8))
 		"sand":
 			for i in roundi(3 * d):
 				var p := s.rnd_in(key, r)
@@ -279,7 +309,7 @@ func board_cell(s: Scatter, key: String) -> Array:
 			for i in 2:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.0 + r.next() * 0.3
-				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
+				s.put(list, _pick(r, CRAB_HOLES), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
 				holes.append(Vector3(p.x * U, s.h_at(p) * U, p.y * U))
 			if s.terrain.items.has(key) and s.terrain.items[key].get("sandfence", false):
 				s.put(list, "sand_fence", c.x, _sink(s, c), c.y, 1.0 + r.next(), Vector3.ONE * 1.1)
@@ -328,11 +358,10 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 			var sc := 1.2 + r.next() * 0.6
 			s.put(tmp, "dune_grass", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc, sc, sc))
 		elif kd == "salt":
-			var sc2 := 2.2 + r.next() * 1.0
-			s.put(tmp, "saltwort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc2, sc2, sc2))
+			_saltwort_patch(s, tmp, r, p, 0.2, 5, 2)
 		elif kd == "flat" and r.next() < 0.12:
-			var sc3 := 2.2 + r.next()
-			s.put(tmp, "glasswort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc3, sc3, sc3))
+			var sc3 := 1.2 + r.next() * 0.8
+			s.put(tmp, _pick(r, GLASSWORTS), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc3, sc3, sc3))
 		elif kd == "reclaim" and r.next() < 0.5:
 			var rs := 0.45 + r.next() * 0.35
 			s.put(tmp, "coast_reed", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(rs, rs, rs))

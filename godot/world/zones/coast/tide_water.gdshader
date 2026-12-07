@@ -1,16 +1,23 @@
 // 바닷가의 오르내리는 물. 납작한 면 하나가 물높이에 있고, 땅이 더 높은 곳은 깊이 검사가 가려 줌.
 // UV.x 는 그 꼭짓점 아래 땅의 높이(미터). 깊이 = 면의 높이 - 땅의 높이. 얕을수록 옅고 따뜻한 빛, 깊을수록 물빛.
-// 거울 반사와 물결 무늬 없음(그림 방향). 비스듬히 볼수록 하늘빛. 물가의 띠는 부드러운 폭만.
+// 12월 7일 그래픽 올리기(GD-46): 예전에는 거울 반사와 물결 무늬가 없는 납작한 면이었음. 이제
+// - 먼바다에서 뭍 쪽(+x)으로 밀려오는 너울(큰 무늬)과 잔물결(작은 무늬)이 겹쳐 움직임
+// - 비스듬히 볼수록 하늘빛이 비치고 낮은 해가 물 위에 반짝이는 길을 냄(world/water_common.gdshaderinc)
+// - 얕은 곳으로 밀려드는 흰 물결선 몇 줄이 뭍에 닿으며 사라지고, 물가에는 부드러운 거품 띠
+// 면은 그대로 납작함(물높이 규칙과 물때 셈은 바꾸지 않음). 너울은 노멀과 빛깔로만 그림.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert_wrap, specular_schlick_ggx;
 
+#include "res://world/water_common.gdshaderinc"
+
 uniform vec3 deep_color : source_color = vec3(0.30, 0.54, 0.62);     // 물 6C97A2 둘레보다 조금 짙고 푸르게(안개 속에서도 바다로 읽히게)
-uniform vec3 shallow_color : source_color = vec3(0.42, 0.66, 0.70);  // 얕은 곳: 옅은 청록(밀물에 잠긴 갯벌이 물로 읽히게)
-uniform vec3 sky_color : source_color = vec3(0.80, 0.84, 0.90);
-uniform vec3 foam_color : source_color = vec3(0.95, 0.91, 0.84);
-uniform float sky_mix = 0.30;
-uniform float shallow_depth = 0.28;   // 미터. 이보다 얕으면 모래 빛이 섞임
-uniform float edge_width = 0.04;      // 물가 띠의 폭(미터)
+uniform vec3 shallow_color : source_color = vec3(0.46, 0.66, 0.66);  // 얕은 곳: 옅은 청록(밀물에 잠긴 갯벌이 물로 읽히게)
+uniform vec3 sky_color : source_color = vec3(0.80, 0.84, 0.90);      // 예전 값(쓰지 않음. 하늘빛은 sky_top, sky_hor)
+uniform vec3 foam_color : source_color = vec3(0.97, 0.95, 0.90);
+uniform float sky_mix = 1.0;
+uniform float shallow_depth = 0.32;   // 미터. 이보다 얕으면 모래 빛이 섞임
+uniform float edge_width = 0.05;      // 물가 거품 띠의 폭(미터)
+uniform vec2 shore_dir = vec2(1.0, 0.0);   // 물결이 밀려가는 쪽(뭍 쪽, 월드 xz)
 
 varying float ground;
 varying vec3 wpos;
@@ -21,15 +28,37 @@ void vertex() {
 }
 
 void fragment() {
+	float t = TIME;
 	float depth = max(wpos.y - ground, 0.0);
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 c = mix(shallow_color, deep_color, smoothstep(0.0, shallow_depth, depth));
-	c = mix(c, sky_color, clamp(fres * sky_mix, 0.0, 0.5));
+	vec3 V = normalize(CAMERA_POSITION_WORLD - wpos);
+	vec2 sd = normalize(shore_dir);
+	// 너울: 7m 무늬가 뭍 쪽으로 0.6m/초. 잔물결: 2m 무늬가 비스듬히. 얕은 곳은 너울이 눌려 잔잔함
+	float open_sea = smoothstep(0.02, 0.5, depth);
+	float calm = water_far_calm(wpos, CAMERA_POSITION_WORLD);
+	vec3 n1 = water_normal(wpos.xz, 7.0, sd * 0.6, 0.5 * open_sea * (0.5 + 0.5 * calm), t);
+	vec3 n2 = water_normal(wpos.xz + 13.0, 1.9, vec2(sd.y, -sd.x) * 0.15 + sd * 0.1, 0.28 * calm, t);
+	vec3 n = normalize(vec3(n1.x + n2.x, 1.0, n1.z + n2.z));
+	NORMAL = world_to_view_normal(VIEW_MATRIX, n);
+	float k = smoothstep(0.0, shallow_depth, depth);
+	vec3 body = mix(shallow_color, deep_color, k);
+	// 너울 마루는 조금 밝고 골은 조금 짙게(빛이 비껴드는 바다처럼)
+	body *= 0.92 + 0.16 * clamp(dot(n1.xz, -sd) * 2.0 + 0.5, 0.0, 1.0);
+	float F = water_fresnel(n, V, 0.05);
+	vec3 r = reflect(-V, n);
+	// 밀려드는 물결선: 깊이를 따라 줄이 서고, 때가 흐르면 얕은 쪽(뭍)으로 옮겨 가 물가에서 사라짐
+	float foam = 0.0;
+	if (water_detail > 0.5) {
+		float wob = (texture(wave_nm, wpos.xz / 9.0 + vec2(t * 0.01, 0.0)).x - 0.5) * 0.08;
+		float band = fract(depth * 5.5 + wob - t * 0.12);
+		float line = smoothstep(0.0, 0.05, band) * (1.0 - smoothstep(0.05, 0.2, band));
+		float broken = smoothstep(0.35, 0.65, texture(wave_nm, wpos.xz / 3.0 - sd * t * 0.08).y);
+		foam = line * broken * (1.0 - smoothstep(0.05, 0.3, depth)) * smoothstep(0.0, 0.03, depth);
+	}
 	float edge = 1.0 - smoothstep(0.0, edge_width, depth);
-	c = mix(c, foam_color, edge * 0.7);
-	ALBEDO = c;
-	EMISSION = c * 0.2;   // 물은 낮은 해에도 칙칙하지 않게 조금 스스로 밝음
-	ALPHA = mix(0.72, 0.96, smoothstep(0.0, 0.2, depth));
-	ROUGHNESS = 0.4;
+	foam = max(foam * 0.85, edge * 0.75);
+	ALBEDO = mix(body * (1.0 - F * sky_mix), foam_color, foam);
+	EMISSION = (water_sky(r) * F * sky_mix + water_glint(r, 1.0)) * (1.0 - foam) + body * 0.08;
+	ALPHA = clamp(mix(0.70, 0.96, smoothstep(0.0, 0.2, depth)) + F * 0.3, 0.0, 0.98) * smoothstep(0.0, 0.012, depth);
+	ROUGHNESS = 0.3;
 	SPECULAR = 0.3;
 }

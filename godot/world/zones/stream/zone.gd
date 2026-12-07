@@ -161,6 +161,7 @@ func _water_node(parent: Node3D, nm: String, m: ArrayMesh) -> MeshInstance3D:
 	mi.mesh = m
 	mi.material_override = _water_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(Terrain.WATER_GROUP)  # 하늘빛과 해는 world.gd 의 set_time 이 넣음
 	parent.add_child(mi)
 	return mi
 
@@ -179,12 +180,6 @@ func _plug_fish() -> void:
 
 func cells_changed(_world2: Node3D, parent: Node3D, _keys: PackedStringArray) -> void:
 	_rebuild_water(parent, false)  # 둘레의 물은 칸과 상관없음
-
-
-func time_changed(_world2: Node3D, _parent: Node3D, t: float) -> void:
-	if _water_mat:
-		var k := LightKeys.at(t, StreamLight.KEYS)
-		_water_mat.set_shader_parameter("sky_color", (k["hor"] as Color).lerp(k["top"], 0.4))
 
 
 var _plug_t := 0.0
