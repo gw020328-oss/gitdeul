@@ -18,6 +18,29 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		await (load(COAST_SETUP) as GDScript).new().call("shot_setup", main, s2)
 	if str(a.get("sp", "")) != "":
 		await _neighbor(main, scene)
+	await _same_news(main, str(scene.get("zone", "field")))
+
+
+## 위 띠의 알림과 오늘의 소식 카드가 같은 상태에서 나오게 함(12월 7일 어긋남의 원인).
+## 판에서는 둘 다 state.today.came[구역]에서 나옴(UI._on_morning이 알림을, news_box가 카드를 만듦).
+## ui_shots.gd(G7)는 보기 좋게 "새로 왔어요" 알림을 따로 띄워서(Bus.toast) 카드("아무도 오지 않았어요")와 어긋났음.
+## 여기서는 그 알림을 치우고, 구역에 선 이웃을 came에 적은 뒤 판의 아침 알림을 그대로 부름.
+func _same_news(main: Node, zid: String) -> void:
+	var tree := main.get_tree()
+	var game: Node = tree.root.get_node("Game")
+	var ui: GameUi = main.get_node("UI")
+	if ui.toasts != null:
+		for c in ui.toasts.get_children():
+			c.queue_free()
+	var came: Array = []
+	for id in game.state.z[zid].here.keys():
+		came.append(str(id))
+	came.sort()
+	game.state.today.came[zid] = came
+	ui._last_came.erase(zid)
+	ui._on_morning()
+	for i in 4:
+		await tree.process_frame
 
 
 func _neighbor(main: Node, scene: Dictionary) -> void:
