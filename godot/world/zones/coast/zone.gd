@@ -196,6 +196,10 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 		return x * x + z * z < fr * fr or x < -0.55 * edge
 	_tide.build(func(x: float, z: float) -> float: return t.height_at(x, z), -edge, x_max, edge, 1.35, clip)
 	_tide.set_colors(C_DEEP, Color(0.80, 0.84, 0.90))
+	# 가꾸는 화면은 판만 흙 덩어리로 보이므로 바다도 판 안만 그림(그래픽 올리기 7)
+	var tm := _tide.material_override as ShaderMaterial
+	tm.set_shader_parameter("cut_rings", float(t.rings))
+	tm.set_shader_parameter("cut_unit", U)
 	_far = CoastFar.new()
 	_far.name = "CoastFar"
 	parent.add_child(_far)
@@ -234,6 +238,7 @@ func _apply(world: Node3D, force: bool) -> void:
 	var walk: bool = world.mode == "walk"
 	if _far != null and (force or walk != _last_walk):
 		_far.visible = walk
+		(_tide.material_override as ShaderMaterial).set_shader_parameter("cut_on", 0.0 if walk else 1.0)
 	_last_walk = walk
 
 

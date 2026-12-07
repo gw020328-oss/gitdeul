@@ -136,6 +136,8 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	_petals.setup(land.brook, _t.field_r, float(q.get("scatter", 1.0)))
 	_petals.visible = str(world.get("mode")) == "walk"
 	parent.add_child(_petals)
+	if _ring_water != null:
+		_ring_water.visible = _petals.visible
 	_plug_fish()
 
 
@@ -193,6 +195,9 @@ func process(world: Node3D, _parent: Node3D, dt: float) -> void:
 	if _petals == null or not is_instance_valid(_petals):
 		return
 	_petals.visible = str(world.get("mode")) == "walk"
+	# 둘레의 냇물은 걷는 화면에서만(가꾸는 화면은 판만 흙 덩어리로 보임, 그래픽 올리기 7)
+	if _ring_water != null and is_instance_valid(_ring_water):
+		_ring_water.visible = _petals.visible
 	if _petals.visible:
 		_petals.step(dt)
 
