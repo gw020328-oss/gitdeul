@@ -154,6 +154,8 @@ func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int, z
 	for k in tp:
 		material.set_shader_parameter(k, tp[k])
 	material.set_shader_parameter("water_level", wl * U)
+	if snowy:
+		material.set_shader_parameter("hash_lut", WorldNoise.hash_lut())
 	# 물빛 따위는 구역이 준 것만 넣음(주지 않으면 water.gdshader 의 기본값)
 	var wp := zone.water(self)
 	for k in wp:

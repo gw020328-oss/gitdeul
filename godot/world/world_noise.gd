@@ -12,6 +12,28 @@ static func _hash(x: float, y: float) -> float:
 	return n - floorf(n)
 
 
+## _hash 를 정수 자리마다 미리 셈한 표(그래픽 올리기 8). 셰이더가 같은 잡음을 화소마다 셈할 때 씀.
+## GPU 의 sin 은 큰 값에서 CPU 와 달라 해시가 어긋나므로, 표를 읽어 CPU 와 같은 눈 얼룩이 같은 자리에 생기게 함.
+## 자리 (i, j)는 표의 (i + HASH_LUT_O, j + HASH_LUT_O). 만드는 데 맥에서 15ms 안쪽
+const HASH_LUT_N := 512
+const HASH_LUT_O := 256
+static var _hash_lut: ImageTexture
+
+
+static func hash_lut() -> ImageTexture:
+	if _hash_lut != null:
+		return _hash_lut
+	var data := PackedFloat32Array()
+	data.resize(HASH_LUT_N * HASH_LUT_N)
+	for j in HASH_LUT_N:
+		var y := float(j - HASH_LUT_O)
+		for i in HASH_LUT_N:
+			data[j * HASH_LUT_N + i] = _hash(float(i - HASH_LUT_O), y)
+	var img := Image.create_from_data(HASH_LUT_N, HASH_LUT_N, false, Image.FORMAT_RF, data.to_byte_array())
+	_hash_lut = ImageTexture.create_from_image(img)
+	return _hash_lut
+
+
 static func vnoise(x: float, y: float) -> float:
 	var xi := floorf(x)
 	var yi := floorf(y)

@@ -33,6 +33,18 @@ float vn(vec2 p) {
 	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
 }
 
+// 눈 잡음: WorldNoise 의 해시를 정수 자리마다 셈한 표(WorldNoise.hash_lut)를 읽어 CPU 와 같은 값을 냄. sin 을 GPU 에서 셈하면 값이 어긋남
+uniform sampler2D hash_lut : filter_nearest, repeat_disable;
+float lut_h(vec2 i) {
+	ivec2 q = clamp(ivec2(i) + ivec2(256), ivec2(0), ivec2(511));
+	return texelFetch(hash_lut, q, 0).r;
+}
+float vn_lut(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(lut_h(i), lut_h(i + vec2(1, 0)), f.x), mix(lut_h(i + vec2(0, 1)), lut_h(i + vec2(1, 1)), f.x), f.y);
+}
+
 vec3 to_linear(vec3 c) {
 	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
 }
@@ -46,7 +58,7 @@ void fragment() {
 	// 눈: 웹 판의 sstep(0.5, 0.6) 을 조금 좁혀 가장자리가 또렷하되 부드럽게. 가장자리에 아주 옅은 녹은 띠
 	// 눈 가장자리는 꼭짓점 사이를 곧게 잇는 값이라 각지기 쉬워, 여러 크기의 잡음으로 굽이지게 흔들고 가장자리를 조금 넓게 녹임(그래픽 올리기 8)
 	vec2 su = wpos.xz / unit * 0.9 + vec2(3.0, 7.0);
-	float fbm = vn(su) * 0.5 + vn(su * 2.1 + vec2(7.0, 3.0)) * 0.3 + vn(su * 4.3 + vec2(1.0, 5.0)) * 0.2;
+	float fbm = vn_lut(su) * 0.5 + vn_lut(su * 2.1 + vec2(7.0, 3.0)) * 0.3 + vn_lut(su * 4.3 + vec2(1.0, 5.0)) * 0.2;
 	float sv = UV.y + fbm + (vn(wpos.xz * 1.3) - 0.5) * 0.03 + (gd_noise(wpos.xz * 4.1) - 0.5) * 0.015;
 	bool has_snow = UV.y > -5.0;
 	float sn = has_snow ? smoothstep(0.515, 0.585, sv) : 0.0;

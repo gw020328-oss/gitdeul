@@ -52,3 +52,15 @@ func test_눈_값() -> bool:
 			any = any or s > 0.5
 	ok(any, "판에 눈 쌓인 곳이 있음")
 	return true
+
+
+## 셰이더가 읽는 해시 표가 CPU 의 해시(WorldNoise._hash)와 같음. 같아야 셰이더의 눈 얼룩이 snow_at 과 같은 자리에 생김
+func test_해시_표() -> bool:
+	var img := WorldNoise.hash_lut().get_image()
+	eq(img.get_width(), WorldNoise.HASH_LUT_N, "표의 크기")
+	var worst := 0.0
+	for p in [Vector2i(0, 0), Vector2i(-37, 12), Vector2i(120, -200), Vector2i(-256, 255), Vector2i(7, 3)]:
+		var v := img.get_pixel(p.x + WorldNoise.HASH_LUT_O, p.y + WorldNoise.HASH_LUT_O).r
+		worst = maxf(worst, absf(v - WorldNoise._hash(p.x, p.y)))
+	ok(worst < 1e-6, "CPU 해시와 같음 (가장 큰 차이 %.2e)" % worst)
+	return true
