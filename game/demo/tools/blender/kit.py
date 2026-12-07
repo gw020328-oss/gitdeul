@@ -48,15 +48,29 @@ class Prop:
         self.tn = tint_noise    # 넓은 면의 은은한 빛깔 흔들림
 
     # ---- 조각 만들기: 모두 bmesh 를 만들어 add() 로 넘긴다 ----
-    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True, glow=False):
+    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True, glow=False, color2=None):
         """glow=True 인 조각은 둘째 재질(gd_glow)로 간다. 밤에 불빛이 비치는 창, 난로 유리, 등불처럼 게임에서 빛나게 할 곳이다.
         빛깔은 같은 꼭짓점 빛깔이고, 빛나는 세기는 게임 쪽에서 재질 이름으로 찾아 정한다."""
         if mat is not None:
             bmesh.ops.transform(bm, matrix=mat, verts=bm.verts[:])
         for f in bm.faces:
             f.smooth = smooth_shade
-        self.parts.append(dict(bm=bm, color=color, grad=self.grad if grad is None else grad, ao=ao, glow=glow))
+        self.parts.append(dict(bm=bm, color=color, color2=color2, grad=self.grad if grad is None else grad, ao=ao, glow=glow))
         return bm
+
+    def tilt_all(self, rx=0.0, ry=0.0):
+        """지금까지 붙인 조각 모두를 발밑 원점을 축으로 기울인다(물건 전체가 한쪽으로 기운 꼴)."""
+        m = Euler((rx, ry, 0), 'XYZ').to_matrix().to_4x4()
+        for P in self.parts:
+            bmesh.ops.transform(P['bm'], matrix=m, verts=P['bm'].verts[:])
+
+    def sit(self):
+        """가장 낮은 점이 땅(0)에 닿게 물건 전체를 올리거나 내린다(기울인 볏단, 뿌리 끝처럼 땅 아래로 들어간 것)."""
+        lo = min(v.co.z for P in self.parts for v in P['bm'].verts)
+        for P in self.parts:
+            bmesh.ops.translate(P['bm'], vec=Vector((0, 0, -lo)), verts=P['bm'].verts[:])
+        if hasattr(self, 'perches'):
+            self.perches = [(x, y - lo, z) for x, y, z in self.perches]
 
     def perch(self, loc):
         """가지에 앉는 이웃이 앉을 자리(블렌더 좌표, 미터). manifest 의 perches 에 고도 좌표(x, 위 y, 앞 z)로 적힌다."""
@@ -197,10 +211,12 @@ class Prop:
             col = bm.loops.layers.float_color.new('Col')
             zs = [v.co.z for v in bm.verts]
             z0, z1 = min(zs), max(zs)
-            base = hexrgb(P['color']) if isinstance(P['color'], str) else P['color']
+            base0 = hexrgb(P['color']) if isinstance(P['color'], str) else P['color']
+            top = (hexrgb(P['color2']) if isinstance(P['color2'], str) else P['color2']) if P.get('color2') else None
             for f in bm.faces:
                 for l in f.loops:
                     p = l.vert.co
+                    base = mix(base0, top, smooth(z0, z1, p.z)) if top else base0       # color2: 아래 color 에서 위 color2 로 번짐
                     k = 1.0
                     if P['ao']:
                         k *= amin + (1 - amin) * smooth(a0, a1, p.z)

@@ -16,6 +16,7 @@
    "colliders": [
     "willow_1-colonly"
    ],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -36,6 +37,7 @@
    "colliders": [
     "cherry_tree_1-colonly"
    ],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -54,6 +56,7 @@
     0.93
    ],
    "colliders": [],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -72,6 +75,7 @@
     0.38
    ],
    "colliders": [],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -90,6 +94,7 @@
     0.42
    ],
    "colliders": [],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -108,6 +113,7 @@
     0.09
    ],
    "colliders": [],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -128,6 +134,7 @@
    "colliders": [
     "river_rock_1-colonly"
    ],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -146,6 +153,7 @@
     0.29
    ],
    "colliders": [],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -164,6 +172,7 @@
     0.9
    ],
    "colliders": [],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -184,6 +193,7 @@
    "colliders": [
     "weir_1-colonly"
    ],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": false,
@@ -204,6 +214,7 @@
     0.44
    ],
    "colliders": [],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -213,17 +224,60 @@
    "id": "village_house",
    "name": "마을 집",
    "use": "마을 칸(village)에 둘씩, 둘레의 먼 마을",
-   "tris": 686,
-   "verts": 363,
-   "glbKB": 18.5,
+   "tris": 1342,
+   "verts": 737,
+   "glbKB": 34.0,
    "size": [
-    2.5,
-    2.11,
-    2.94
+    3.23,
+    2.41,
+    3.36
    ],
    "colliders": [
     "village_house_1-colonly"
    ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "village_house_b",
+   "name": "마을 집 (기와 꼴)",
+   "use": "마을 집과 섞어 놓음",
+   "tris": 1342,
+   "verts": 747,
+   "glbKB": 34.4,
+   "size": [
+    3.25,
+    2.41,
+    3.4
+   ],
+   "colliders": [
+    "village_house_b_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "village_house_c",
+   "name": "마을 집 (초가 꼴)",
+   "use": "마을 집과 섞어 놓음",
+   "tris": 1342,
+   "verts": 733,
+   "glbKB": 33.9,
+   "size": [
+    3.44,
+    2.74,
+    2.52
+   ],
+   "colliders": [
+    "village_house_c_1-colonly"
+   ],
+   "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
