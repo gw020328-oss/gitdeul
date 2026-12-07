@@ -157,7 +157,7 @@ static func judge(cam_xf: Transform3D, fov: float, view: Vector2, actors: Array,
 	var F := frame(view)
 	var edge_m := PhotoCfg.edge() * F.size.y
 	var cand: Array = []
-	for a: Node3D in actors:
+	for a: Node3D in actors.filter(func(x: Variant) -> bool: return is_instance_valid(x)):
 		if bool(a.gone) or bool(a.guest) or bool(a.intruder) or not a.is_visible_in_tree():
 			continue
 		var r := rect_of(body_aabb(a), cam_xf, fov, view)

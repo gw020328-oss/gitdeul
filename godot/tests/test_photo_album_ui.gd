@@ -89,7 +89,7 @@ func test_찍은_사진이_칸에_들어가고_누르면_큰_사진() -> bool:
 	slot.pressed.emit()
 	await frames(2)
 	ok(album.find_child("BigPhoto", true, false) != null, "큰 사진")
-	ok("도감 표지" in _texts(album), "표지 표시")
+	ok(Array(_texts(album)).any(func(t: String) -> bool: return t.contains("도감 표지")), "표지 표시")
 	(album.find_child("Back", true, false) as Button).pressed.emit()
 	await frames(2)
 	ok(album.find_child("Cards", true, false) != null, "목록으로 돌아옴")

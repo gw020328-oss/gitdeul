@@ -36,6 +36,8 @@ var last: Dictionary = {}
 
 ## 화면 크기를 정해 둠(시험, 창 없는 개발 화면). 비면 창의 보이는 크기
 var view_override := Vector2.ZERO
+## 참이면 사진 그림을 그 자리에서 그려 가져옴(창을 숨겨 그리기를 멈춘 그림 찍기 도구가 씀). 거짓이면 다음 그리기를 기다림
+var sync_draw := false
 var _cool := 0.0
 var _up_t := 0.0
 var _busy := false
@@ -245,11 +247,12 @@ func grab() -> Image:
 	var vp := get_viewport()
 	var old := vp.canvas_cull_mask
 	vp.canvas_cull_mask = 0   # 단추와 글은 빼고 3D 만
-	await RenderingServer.frame_post_draw
+	if sync_draw:
+		RenderingServer.force_draw(false)
+	else:
+		await RenderingServer.frame_post_draw
 	var full := vp.get_texture().get_image()
 	vp.canvas_cull_mask = old
-	if full == null or full.is_empty():
-		return _blank(size)
 	var k := float(full.get_width()) / view.x
 	var F := PhotoJudge.frame(view)
 	var r := Rect2i(int(F.position.x * k), int(F.position.y * k), int(F.size.x * k), int(F.size.y * k))
@@ -287,7 +290,13 @@ func _view() -> Vector2:
 
 
 func _phone() -> bool:
-	return Game.ui_layout() == Game.LAYOUT_PHONE or DisplayServer.is_touchscreen_available()
+	return UiLayout.kind() == UiLayout.PHONE
+
+
+## 화면 틀(G7)과 같은 크기표(UiLayout.metrics)에서 이 장치의 크기를 정함: s 는 누르는 것 높이(btn)를 기준 배율로
+func _sizes() -> Dictionary:
+	var m := UiLayout.metrics()
+	return {"m": m, "phone": _phone(), "s": float(m.btn) / 96.0 * (1.0 if _phone() else 1.5), "fs": int(m.body), "btn": float(m.btn)}
 
 
 func _flash() -> void:
@@ -303,16 +312,18 @@ func _build() -> void:
 	_chip_btns = {}
 	var view := _view()
 	_built_size = view
-	var phone := _phone()
-	var s := minf(view.y / 540.0, 2.0) if phone else minf(view.y / 720.0, 1.6)
-	var fs := int(26.0 * s) if phone else int(18.0 * s)
+	var z := _sizes()
+	var phone: bool = z.phone
+	var s: float = z.s
+	var fs: int = z.fs
+	root.theme = NotebookTheme.build(z.m)
 	frame_ui = _Frame.new()
 	frame_ui.name = "Frame"
 	frame_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(frame_ui)
 	# 셔터: 오른쪽 가운데의 둥근 단추
-	var d := (130.0 if phone else 84.0) * s
+	var d := (130.0 if phone else 110.0) * s
 	shutter_btn = Button.new()
 	shutter_btn.name = "Shutter"
 	shutter_btn.focus_mode = Control.FOCUS_NONE
@@ -342,12 +353,11 @@ func _build() -> void:
 	close_btn.name = "Lower"
 	close_btn.text = "내리기"
 	close_btn.focus_mode = Control.FOCUS_NONE
-	close_btn.add_theme_font_size_override("font_size", fs)
-	close_btn.custom_minimum_size = Vector2(110.0 * s * (1.4 if phone else 1.0), 72.0 * s if phone else 44.0 * s)
+	close_btn.custom_minimum_size = Vector2(float(z.btn) * 2.0, float(z.btn))
 	close_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	close_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	close_btn.offset_right = -36.0 * s
-	close_btn.offset_top = 30.0 * s
+	close_btn.offset_top = 150.0 if phone else 100.0
 	close_btn.pressed.connect(func() -> void: walk.set_cam(false))
 	root.add_child(close_btn)
 	# 렌즈 칩: 왼쪽 가운데
@@ -356,15 +366,14 @@ func _build() -> void:
 	chips.add_theme_constant_override("separation", int(12.0 * s))
 	chips.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	chips.offset_left = 36.0 * s
-	chips.offset_top = -40.0 * s
+	chips.offset_top = 90.0 * s
 	root.add_child(chips)
 	for l: Dictionary in PhotoCfg.lenses():
 		var b := Button.new()
 		b.name = "Lens_" + String(l.id)
 		b.text = String(l.name).replace(" 렌즈", "")
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", fs)
-		b.custom_minimum_size = Vector2(0, 72.0 * s if phone else 44.0 * s)
+		b.custom_minimum_size = Vector2(float(z.btn) * 1.5, float(z.btn))
 		var id := String(l.id)
 		b.pressed.connect(func() -> void: PhotoLens.use(id))
 		chips.add_child(b)
@@ -374,8 +383,8 @@ func _build() -> void:
 	card.visible = false
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	card.offset_left = 36.0 * s
-	card.offset_top = 30.0 * s
+	card.offset_left = 24.0 * s
+	card.offset_top = (250.0 if phone else 190.0) * s   # 위 띠(가꾸기, 시계, 돈) 아래
 	var sb2 := StyleBoxFlat.new()
 	sb2.bg_color = Color(0.97, 0.945, 0.89, 0.95)
 	sb2.set_corner_radius_all(int(10.0 * s))
@@ -404,8 +413,20 @@ func _refresh_chips() -> void:
 		var b: Button = _chip_btns[id]
 		b.visible = ids.has(id) and ids.size() > 1
 		var cur: bool = id == PhotoLens.cur_id()
-		b.modulate = Color(1, 1, 1, 1) if cur else Color(1, 1, 1, 0.62)
-		b.add_theme_color_override("font_color", Color(0.64, 0.25, 0.16) if cur else Color(0.17, 0.16, 0.14))
+		if cur:
+			b.theme_type_variation = "ChipOn"
+			for st in ["normal", "hover", "pressed", "focus"]:
+				b.remove_theme_stylebox_override(st)
+		else:
+			b.theme_type_variation = ""
+			for st in ["normal", "hover", "pressed", "focus"]:
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = Color(NotebookTheme.C.paper_hi, 0.92)
+				sb.border_color = NotebookTheme.C.line
+				sb.set_border_width_all(2)
+				sb.set_corner_radius_all(10)
+				sb.set_content_margin_all(10)
+				b.add_theme_stylebox_override(st, sb)
 
 
 func _hide_card(now: bool) -> void:
@@ -427,10 +448,10 @@ func _show_card(info: Dictionary, img: Image) -> void:
 	for c in card.get_children():
 		card.remove_child(c)
 		c.queue_free()
-	var phone := _phone()
-	var view := _view()
-	var s := minf(view.y / 540.0, 2.0) if phone else minf(view.y / 720.0, 1.6)
-	var fs := int(26.0 * s) if phone else int(18.0 * s)
+	var z := _sizes()
+	var phone: bool = z.phone
+	var s: float = z.s
+	var fs: int = z.fs
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", int(16.0 * s))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -440,7 +461,7 @@ func _show_card(info: Dictionary, img: Image) -> void:
 		tr.texture = ImageTexture.create_from_image(img)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		var w := (250.0 if phone else 220.0) * s
+		var w := (190.0 if phone else 220.0) * s
 		tr.custom_minimum_size = Vector2(w, w / 1.5)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(tr)
@@ -458,12 +479,7 @@ func _show_card(info: Dictionary, img: Image) -> void:
 		col.add_child(_lbl(_sp_name(String(info.sp)), fs, ink))
 		var scene: Variant = info.get("scene")
 		col.add_child(_lbl(String((scene as Dictionary).name) if scene is Dictionary else "그 밖", int(fs * 0.85), NotebookTheme.C.ink_2))
-		var stars := HBoxContainer.new()
-		stars.add_theme_constant_override("separation", int(4.0 * s))
-		stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for i in 3:
-			stars.add_child(UiKit.icon("star", 34.0 * s, NotebookTheme.C.stamp if i < int(info.st) else NotebookTheme.C.stg_off))
-		col.add_child(stars)
+		col.add_child(PhotoStars.row(int(info.st), 34.0 * s))
 		var kept: Dictionary = info.get("kept", {})
 		var note := ""
 		if kept.is_empty():

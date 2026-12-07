@@ -124,7 +124,7 @@ func _card(sp: Dictionary) -> Control:
 		hd.add_child(UiKit.icon("peak", float(m.icon) * 0.6, NotebookTheme.C.ink_2))
 	var cov := PhotoAlbum.cover(id)
 	if not cov.is_empty():
-		hd.add_child(_stars(int(cov.st), float(m.icon) * 0.7))
+		hd.add_child(_stars(int(cov.st), float(m.icon) * 0.75))
 	var slots := [1, 2, 3] + ([0] if al.has("0") else [])
 	var cols := 4
 	var w := _slot_w(cols)
@@ -140,7 +140,7 @@ func _card(sp: Dictionary) -> Control:
 func _slot_w(cols: int) -> float:
 	var vp := get_viewport_rect().size
 	var avail := vp.x - _mg.position.x - _mg.size.x - float(m.pad) * 4.0 if ui.is_phone() else vp.x * 0.7 - float(m.pad) * 4.0
-	return clampf((avail - float(m.gap) * 0.6 * float(cols - 1)) / float(cols), 110.0, 320.0)
+	return clampf((avail - float(m.gap) * 0.6 * float(cols - 1)) / float(cols), 110.0, 400.0)
 
 
 func _slot(sp_id: String, slot: int, rec: Dictionary, st: int, w: float, is_cover: bool) -> Control:
@@ -203,11 +203,7 @@ func _slot(sp_id: String, slot: int, rec: Dictionary, st: int, w: float, is_cove
 
 
 func _stars(n: int, size: float) -> Control:
-	var h := UiKit.hbox(2)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in 3:
-		h.add_child(UiKit.icon("star", size, NotebookTheme.C.stamp if i < n else NotebookTheme.C.stg_off))
-	return h
+	return PhotoStars.row(n, size)
 
 
 func _when(rec: Dictionary) -> String:
@@ -236,13 +232,22 @@ func _fill_big(b: VBoxContainer) -> void:
 	if rec.is_empty():
 		big = {}
 		return
-	var nm := UiKit.label(Game.content.sp[sp_id].name + " · " + PhotoScenes.name_of(sp_id, slot), "Title")
+	var hd := UiKit.hbox(m.gap)
+	hd.name = "BigHead"
+	b.add_child(hd)
+	var nm := UiKit.label(String(Game.content.sp[sp_id].name) + " · " + PhotoScenes.name_of(sp_id, slot), "Title")
 	nm.name = "BigName"
-	b.add_child(nm)
+	hd.add_child(nm)
+	hd.add_child(_stars(int(rec.st), float(m.icon)))
+	var cov := PhotoAlbum.cover(sp_id)
+	var meta := _when(rec) + " · " + String(PhotoCfg.lens(String(rec.get("lens", "base"))).name)
+	if not cov.is_empty() and cov.id == rec.id:
+		meta += " · 도감 표지"
+	b.add_child(UiKit.label(meta, "Small", NotebookTheme.C.ink_2))
 	var tex := PhotoAlbum.texture(String(rec.id))
 	if tex != null:
 		var vp := get_viewport_rect().size
-		var hmax := vp.y - float(m.body) * 8.0 - _mg.position.y - _mg.size.y
+		var hmax := vp.y - float(m.body) * 11.0 - _mg.position.y - _mg.size.y
 		var w := minf(hmax * 1.5, vp.x * 0.6)
 		var tr := TextureRect.new()
 		tr.name = "BigPhoto"
@@ -251,10 +256,3 @@ func _fill_big(b: VBoxContainer) -> void:
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.custom_minimum_size = Vector2(w, w / 1.5)
 		b.add_child(tr)
-	var h := UiKit.hbox(m.gap)
-	h.add_child(_stars(int(rec.st), float(m.icon)))
-	h.add_child(UiKit.label(_when(rec) + " · " + String(PhotoCfg.lens(String(rec.get("lens", "base"))).name), "Small", NotebookTheme.C.ink_2))
-	b.add_child(h)
-	var cov := PhotoAlbum.cover(sp_id)
-	if not cov.is_empty() and cov.id == rec.id:
-		b.add_child(UiKit.label("도감 표지", "Small", NotebookTheme.C.stamp))
