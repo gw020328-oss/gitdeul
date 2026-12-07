@@ -4,14 +4,18 @@
 // - 얕은 바닥에 어른거리는 빛
 // 꼭짓점에 구운 값: UV = 흐르는 쪽(x, z), UV2 = (깊이(땅 단위), 빠르기 0~1). stream_water.gd 가 넣음
 // 화면 뒤 그림과 깊이 그림을 읽지 않음. 그래서 Mobile 과 Compatibility 에서 같고 폰에서 가벼움
+// 12월 7일 그래픽 올리기(GD-46): 하늘빛을 한 빛깔로 섞던 것을 반사 방향의 하늘빛과 해 반짝임으로 바꿈(다른 구역의 물과 같은 셈,
+// world/water_common.gdshaderinc). 흐름과 흰 물살, 어른거리는 빛은 그대로. 물가는 깊이 0 쪽으로 더 부드럽게 스밈
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
+
+#include "res://world/water_common.gdshaderinc"
 
 uniform sampler2D ripple : filter_linear_mipmap, repeat_enable;   // 시작할 때 코드로 만드는 64x64 잡음(RG 두 겹)
 uniform vec3 shallow_color : source_color = vec3(0.435, 0.69, 0.635);
 uniform vec3 deep_color : source_color = vec3(0.122, 0.353, 0.388);
 uniform vec3 foam_color : source_color = vec3(0.957, 0.945, 0.918);
-uniform vec3 sky_color : source_color = vec3(0.80, 0.86, 0.90);
+uniform vec3 sky_color : source_color = vec3(0.80, 0.86, 0.90);   // 예전 값(쓰지 않음. 하늘빛은 sky_top, sky_hor)
 uniform float caustics = 1.0;     // 0 이면 어른거리는 빛을 끔(폰 낮음)
 uniform float unit = 2.7;          // 땅 단위(m)
 
@@ -40,7 +44,11 @@ void fragment() {
 	vec2 b = texture(ripple, q - adv * p1 + 0.43).xy * 2.0 - 1.0;
 	vec2 c = texture(ripple, p * 0.55 + vec2(TIME * 0.006, TIME * 0.004)).xy * 2.0 - 1.0;
 	vec2 n = mix(a, b, w) * (0.22 + 0.55 * sp) + c * 0.18;
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(n.x, 1.0, n.y)), 0.0)).xyz);
+	// 잔물결 한 겹을 더함(다른 구역의 물과 같은 무늬). 흐르는 쪽으로 같이 떠내려감
+	float calm = water_far_calm(wpos, CAMERA_POSITION_WORLD);
+	vec3 nw0 = water_normal(wpos.xz, 1.6, fl * (0.15 + 0.9 * sp), 0.18, TIME);
+	vec3 nw = normalize(vec3((n.x * 0.6 + nw0.x) * calm, 1.0, (n.y * 0.6 + nw0.z) * calm));
+	NORMAL = world_to_view_normal(VIEW_MATRIX, nw);
 	float k = 1.0 - exp(-dep * 6.5);
 	float caust = 0.0;
 	if (caustics > 0.5 && k < 0.95) {
@@ -53,10 +61,11 @@ void fragment() {
 		* smoothstep(0.45, 0.85, sp) * (1.0 - smoothstep(0.025, 0.075, dep));
 	vec3 col = mix(mix(shallow_color, deep_color, k) + vec3(1.0, 0.97, 0.85) * caust * 0.35, foam_color, fo * 0.8);
 	vec3 V = normalize(CAMERA_POSITION_WORLD - wpos);
-	float F = pow(1.0 - max(V.y, 0.0), 4.0);
-	col = mix(col, sky_color, F * 0.55);
-	ALBEDO = col;
-	ALPHA = clamp((mix(0.2, 0.8, k) + F * 0.42 + fo * 0.5 + caust * 0.2) * smoothstep(0.0, 0.025, dep), 0.0, 0.97);
+	float F = water_fresnel(nw, V, 0.04);
+	vec3 r = reflect(-V, nw);
+	ALBEDO = col * (1.0 - F * 0.7 * (1.0 - fo));
+	EMISSION = (water_sky(r) * F * 0.7 + water_glint(r, 1.0)) * (1.0 - fo);
+	ALPHA = clamp((mix(0.2, 0.8, k) + F * 0.5 + fo * 0.5 + caust * 0.2) * smoothstep(0.0, 0.035, dep), 0.0, 0.97);
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.4;
 }

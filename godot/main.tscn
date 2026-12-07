@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://ui/ui.tscn" id="5_ui"]
 [ext_resource type="PackedScene" path="res://actors/actors.tscn" id="6_actors"]
 [ext_resource type="PackedScene" path="res://audio/audio.tscn" id="7_audio"]
+[ext_resource type="PackedScene" path="res://photo/photo.tscn" id="8_photo"]
 
 [node name="Main" type="Node"]
 
@@ -21,6 +22,8 @@
 [node name="Tend" parent="Modes" instance=ExtResource("2_tend")]
 
 [node name="Walk" parent="Modes" instance=ExtResource("3_walk")]
+
+[node name="Photo" parent="." instance=ExtResource("8_photo")]
 
 [node name="Room" parent="." instance=ExtResource("4_room")]
 visible = false

@@ -1,29 +1,25 @@
 extends TestCase
 ## 사진첩의 자료와 그림 저장(G10): 칸마다 가장 좋은 한 장, 표지, 오늘의 후보, 렌즈, 쓰지 않는 그림 치우기.
-## 그림은 user://test_photos 에 쓰고 끝에 지움.
+## 그림은 user://test_photos_<프로세스 번호> 에 쓰고 끝에 지움.
 
-const DIR := "user://test_photos"
 
 
 func _begin() -> void:
 	Game.new_game("", "")
-	PhotoAlbum.dir = DIR
+	PhotoAlbum.use_scratch_dir("test_photos")
 	PhotoAlbum.forget()
 	_clean()
 
 
 func _end() -> void:
-	_clean()
-	PhotoAlbum.forget()
-	PhotoAlbum.dir = "user://photos"
+	PhotoAlbum.reset_dir()
 
 
 func _clean() -> void:
-	var d := DirAccess.open(DIR)
+	var d := DirAccess.open(PhotoAlbum.dir)
 	if d != null:
 		for f in d.get_files():
 			d.remove(f)
-	DirAccess.remove_absolute(DIR)
 
 
 func _img(shade: float = 0.5) -> Image:
@@ -50,7 +46,7 @@ func test_처음_찍은_사진은_첫_사진이고_그림이_남음() -> bool:
 	eq(String(rec.lens), "base", "기본 렌즈로 찍음")
 	eq(int(rec.y), 1, "해")
 	ok(PhotoAlbum.has_image(String(rec.id)), "그림이 있음")
-	ok(FileAccess.file_exists(DIR + "/" + String(rec.id) + ".webp"), "파일이 user:// 아래에 있음")
+	ok(FileAccess.file_exists(PhotoAlbum.dir + "/" + String(rec.id) + ".webp"), "파일이 user:// 아래에 있음")
 	var t := PhotoAlbum.texture(String(rec.id))
 	ok(t != null, "그림을 화면에 놓을 꼴로 읽음")
 	if t != null:

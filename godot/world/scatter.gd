@@ -47,7 +47,7 @@ func setup(t: Terrain, q: Dictionary) -> void:
 			continue
 		if not meshes.has(nm):
 			# 코드로 지은 그물(대역 물건)은 mesh 로, glb 는 path 로
-			meshes[nm] = props[nm]["mesh"] if props[nm].has("mesh") else _load_mesh(props[nm]["path"])
+			meshes[nm] = props[nm]["mesh"] if props[nm].has("mesh") else _load_mesh(props[nm]["path"], nm)
 	if not meshes.has("wire"):
 		var bm := BoxMesh.new()
 		bm.size = Vector3(1, 1, 1)
@@ -58,8 +58,9 @@ func setup(t: Terrain, q: Dictionary) -> void:
 		meshes["wire"] = bm
 
 
-## glb 에서 그물을 꺼내고, 재질을 무광으로(빛을 부드럽게 감싸고 반짝임 없이) 맞춤
-func _load_mesh(path: String) -> Mesh:
+## glb 에서 그물을 꺼내고, 재질을 무광으로(빛을 부드럽게 감싸고 반짝임 없이) 맞춤.
+## 12월 7일부터 재질은 PropLook 의 셰이더(바람에 흔들림, 밑동 그늘). 빛을 받는 방식은 같음
+func _load_mesh(path: String, nm := "") -> Mesh:
 	var sc: Node = (load(path) as PackedScene).instantiate()
 	var mi := _find_mesh(sc)
 	var m: Mesh = mi.mesh.duplicate() if mi else BoxMesh.new()
@@ -67,6 +68,9 @@ func _load_mesh(path: String) -> Mesh:
 	for s in m.get_surface_count():
 		var mat := m.surface_get_material(s) as BaseMaterial3D
 		if mat == null:
+			continue
+		if mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_texture == null and mat.vertex_color_use_as_albedo:
+			m.surface_set_material(s, PropLook.material(mat, nm, m.get_aabb()))
 			continue
 		mat = mat.duplicate()
 		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP

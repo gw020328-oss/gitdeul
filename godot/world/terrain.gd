@@ -80,6 +80,9 @@ var _board_local := {}  # 전체 꼭짓점 -> 판 그물의 차례
 var _vert_tris := {}  # 판 그물 꼭짓점 -> 닿은 세모(board_tris 안의 첫 자리)
 
 var material: ShaderMaterial
+## 물 그물이 드는 무리. world.gd 의 set_time 이 이 무리의 재질에 하늘빛과 해를 넣음(구역의 물도 이 무리에 듦)
+const WATER_GROUP := "water_surface"
+
 var water_material: ShaderMaterial
 var ice_material: ShaderMaterial
 var board_mi: MeshInstance3D
@@ -106,6 +109,9 @@ func _init() -> void:
 	ice_material = ShaderMaterial.new()
 	ice_material.shader = water_material.shader
 	ice_material.set_shader_parameter("ice", 1.0)
+	var nm := WaterTex.normal_map()
+	water_material.set_shader_parameter("wave_nm", nm)
+	ice_material.set_shader_parameter("wave_nm", nm)
 
 
 # ---------------------------------------------------------------- 짓기
@@ -647,6 +653,7 @@ func _build_water(first: bool) -> void:
 
 func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInstance3D:
 	var pos := PackedVector3Array()
+	var uv := PackedVector2Array()
 	for i in range(0, tris.size(), 3):
 		var a := tris[i]
 		var b := tris[i + 1]
@@ -655,6 +662,10 @@ func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInsta
 			pos.append(Vector3(vx[a], wl, vz[a]) * U)
 			pos.append(Vector3(vx[c], wl, vz[c]) * U)
 			pos.append(Vector3(vx[b], wl, vz[b]) * U)
+			# 깊이(미터): 물 셰이더가 얕은 곳과 깊은 곳의 빛깔, 물가의 부드러운 가장자리를 냄. 물 밖 꼭짓점은 음수
+			uv.append(Vector2((wl - vh[a]) * U, 0.0))
+			uv.append(Vector2((wl - vh[c]) * U, 0.0))
+			uv.append(Vector2((wl - vh[b]) * U, 0.0))
 	if pos.is_empty():
 		return null
 	var nor := PackedVector3Array()
@@ -664,6 +675,7 @@ func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInsta
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pos
 	arr[Mesh.ARRAY_NORMAL] = nor
+	arr[Mesh.ARRAY_TEX_UV] = uv
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
@@ -671,6 +683,7 @@ func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInsta
 	mi.mesh = m
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(WATER_GROUP)
 	add_child(mi)
 	return mi
 

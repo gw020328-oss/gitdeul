@@ -23,16 +23,21 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	game.sim.paused = true
 	game.sim.speed = 0
 	game._set_input_kind("touch" if layout == "phone" else "pc")
-	PhotoAlbum.dir = "user://shot_photos_%d" % OS.get_process_id()
+	PhotoAlbum.use_scratch_dir("shot_photos")
 	PhotoAlbum.forget()
+	if not main.tree_exiting.is_connected(PhotoAlbum.reset_dir):
+		main.tree_exiting.connect(PhotoAlbum.reset_dir)   # 장면이 끝나면 그림을 치움
 	var ui: GameUi = main.get_node("UI")
 	ui.tutorial.say("")
 	ui.relayout()
 	var w: WalkMode = main.get_node("Modes/Walk")
 	var actors: ActorsRoot = main.get_node("Actors")
-	var rig := PhotoRig.new()
+	# main.tscn 의 사진기 장치(Photo)를 씀. 없으면 새로 만듦(사진기가 둘이 되지 않게)
+	var rig := main.get_node_or_null("Photo") as PhotoRig
+	if rig == null:
+		rig = PhotoRig.new()
+		main.add_child(rig)
 	rig.sync_draw = true
-	main.add_child(rig)
 	await tree.process_frame
 	var step := str(a.get("step", "cam"))
 	game.state.erase("photo")   # 한 번에 모아 찍어도 앞 장면의 사진이 남지 않게
