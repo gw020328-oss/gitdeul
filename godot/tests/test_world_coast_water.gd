@@ -29,3 +29,18 @@ func test_꼭짓점에_땅_높이() -> bool:
 	near(uv[100].x, _ground(pos[100].x, pos[100].z), 1e-5, "백째 꼭짓점의 땅 높이")
 	w.free()
 	return true
+
+
+func test_면이_위를_봄() -> bool:
+	# 고도는 시계 방향이 앞면. 위에서 볼 때 모든 세모가 시계 방향이 아니면 컬링되어 물이 통째로 안 보임(12월 7일에 겪음)
+	var w := TideWater.new()
+	w.build(Callable(self, "_ground"), -30.0, 5.0, 20.0)
+	var f := (w.mesh as ArrayMesh).get_faces()
+	var bad := 0
+	for i in range(0, f.size(), 3):
+		var n := (f[i + 1] - f[i]).cross(f[i + 2] - f[i])  # 고도: 앞면의 법선은 이 곱의 반대 쪽
+		if n.y > 0.0:
+			bad += 1
+	eq(bad, 0, "뒷면으로 깔린 세모 수")
+	w.free()
+	return true
