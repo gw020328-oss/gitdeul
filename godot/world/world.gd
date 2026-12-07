@@ -63,7 +63,17 @@ func _ready() -> void:
 	set_time(time_of_day)
 
 
+## 구름이 천천히 흐름(그래픽 올리기 9). 하늘 셰이더에 TIME 을 쓰면 하늘을 매 프레임 다시 그리므로 0.25초마다 값을 넣음(하루의 빛도 이만큼 자주 바뀜)
+const CLOUD_SPEED := 0.006
+var _cloud_t := 0.0
+var _cloud_sent := -1.0
+
+
 func _process(dt: float) -> void:
+	_cloud_t += dt
+	if sky_mat != null and _cloud_t - _cloud_sent > 0.25:
+		_cloud_sent = _cloud_t
+		sky_mat.set_shader_parameter("drift", _cloud_t * CLOUD_SPEED)
 	if zone != null and zone_extra != null:
 		zone.process(self, zone_extra, dt)
 	if follow_clock and Game.state.has("clock"):
@@ -196,6 +206,12 @@ func set_time(t: float) -> void:
 		if terrain.rim_line:
 			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 옅게
 			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.9, 0.3 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
+	if far != null and far.mat != null:
+		# 먼 산의 공기 원근은 하늘 아래쪽 빛으로, 햇빛 테는 해 빛깔로. 밤에는 테가 거의 없음(그래픽 올리기 10)
+		far.mat.set_shader_parameter("air_color", (k["hor"] as Color).lerp(fog, 0.5))
+		far.mat.set_shader_parameter("sun_dir", sd)
+		far.mat.set_shader_parameter("sun_color", k["sun"])
+		far.mat.set_shader_parameter("rim", 0.55 * clampf(float(k["sun_energy"]) / 1.8, 0.0, 1.0) * (1.0 - float(k["stars"])))
 	_water_light(k)
 	if snowfall != null:
 		snowfall.set_light(k)
@@ -263,6 +279,8 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	add_child(terrain)
 	var ti := _tiles_from_state()
 	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)), zone)
+	# 땅의 잔결(그래픽 올리기 8): 폰 낮음은 가까운 결을 끔. 얼룩은 모든 단계
+	terrain.material.set_shader_parameter("grain", 0.0 if tier == Quality.PHONE_LOW else 1.0)
 	scatter = Scatter.new()
 	scatter.name = "Scatter"
 	add_child(scatter)

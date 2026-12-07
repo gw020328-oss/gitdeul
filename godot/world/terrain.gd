@@ -13,6 +13,7 @@ const SQ3 := 1.7320508075688772
 ## 물의 높이(땅 단위). 땅 안에서는 build 때 Content.vis_wl()에서 읽은 wl 을 씀.
 ## 이 상수는 다른 폴더(걷기, 이웃)가 아직 Terrain.WL 로 읽어서 남긴 거울 값이고, 시험이 Content 의 값과 같은지 지킴
 const WL := -0.05
+const SNOW_NONE := -9.0  # 꼭짓점의 눈 값: 눈이 없는 곳(셰이더는 -5 아래를 눈 없음으로 봄)
 const OUT_H := TileLooks.OUT_H
 const BUND_H := 0.062
 const OUT := 2
@@ -153,6 +154,8 @@ func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int, z
 	for k in tp:
 		material.set_shader_parameter(k, tp[k])
 	material.set_shader_parameter("water_level", wl * U)
+	if snowy:
+		material.set_shader_parameter("hash_lut", WorldNoise.hash_lut())
 	# 물빛 따위는 구역이 준 것만 넣음(주지 않으면 water.gdshader 의 기본값)
 	var wp := zone.water(self)
 	for k in wp:
@@ -416,13 +419,13 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 			h = hv["h"]
 			c = hv["c"]
 			sb = hv["sb"]
-		# 눈: 꼭짓점에는 눈 잡음의 값(raw)만 넣고, 경계는 셰이더가 화소마다 그음(세모 모양으로 각지지 않게).
-		# 빛깔(c)은 눈 없는 흙빛 그대로. 높이와 묻기(snow_at)에는 웹 판과 같은 셈을 씀
-		var raw := -1.0
+		# 눈: 꼭짓점에는 칸의 눈 치우침(sb)만 넣고, 눈 잡음(fbm)과 경계는 셰이더가 화소마다 셈(세모 모양으로 각지지 않게. 그래픽 올리기 8).
+		# 눈이 없는 곳은 SNOW_NONE. 빛깔(c)은 눈 없는 흙빛 그대로. 높이와 묻기(snow_at)에는 웹 판과 같은 셈을 씀
+		var raw := SNOW_NONE
 		var sn := 0.0
 		if snowy and h >= wl + 0.014:
-			raw = WorldNoise.fbm(x * 0.9 + 3.0, z * 0.9 + 7.0) + sb
-			sn = WorldNoise.sstep(0.5, 0.6, raw)
+			raw = sb
+			sn = WorldNoise.sstep(0.5, 0.6, WorldNoise.fbm(x * 0.9 + 3.0, z * 0.9 + 7.0) + sb)
 		h += sn * 0.014
 		vh[i] = h
 		vsn[i] = raw
