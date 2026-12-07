@@ -123,6 +123,7 @@ func _bind_world() -> void:
 		zone_id = String(world.zone_id)
 		body = WalkBody.new(world, cfg)
 		body.leaves = WalkLeaves.new(world)
+		body.walls = WalkWalls.new(world)
 		nav = WalkNav.new(body)
 		watch = WalkWatch.new(cfg)
 
@@ -186,6 +187,8 @@ func _on_zone(zid: String) -> void:
 func _nav_dirty() -> void:
 	if body and body.leaves:
 		body.leaves.dirty = true  # 다음에 물을 때 다시 읽음(땅이 칸을 다 고친 뒤)
+	if body and body.walls:
+		body.walls.dirty = true
 	if nav:
 		nav.reset()
 
