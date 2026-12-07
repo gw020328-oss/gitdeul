@@ -29,11 +29,15 @@ static func scene(sp_id: String, slot: int) -> Dictionary:
 	return list[slot - 1] if slot >= 1 and slot <= list.size() else {}
 
 
-## 장면 이름(사진첩 칸의 글). slot 0(장면 없는 사진)은 "그 밖"
-static func name_of(sp_id: String, slot: int) -> String:
-	if slot <= 0:
+## 장면 이름(사진첩 칸의 글). slot 0(장면 없는 사진)은 "그 밖".
+## slot 은 정수이거나 정수로 읽히는 글("3")이어도 됨(집의 벽 G13 이 글로 넘김). 읽을 수 없으면 ""
+static func name_of(sp_id: String, slot: Variant) -> String:
+	if slot is String and not (slot as String).is_valid_int():
+		return ""
+	var n := int(slot)
+	if n <= 0:
 		return "그 밖"
-	return String(scene(sp_id, slot).get("name", ""))
+	return String(scene(sp_id, n).get("name", ""))
 
 
 static func _by_move(sp_id: String) -> Array:

@@ -134,7 +134,10 @@ static func today() -> Array:
 	var out: Array = []
 	for r: Dictionary in _today_list():
 		if has_image(String(r.id)):
-			out.append(r)
+			# 집의 벽(G13)은 장면 칸을 글로 받음: "1"~"3", 장면이 없으면 "". 사진첩 안의 기록은 정수 그대로
+			var c: Dictionary = r.duplicate()
+			c["sc"] = str(int(r.sc)) if int(r.get("sc", 0)) > 0 else ""
+			out.append(c)
 	return out
 
 

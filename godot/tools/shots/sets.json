@@ -193,6 +193,8 @@
 		"photo_album_big_phone": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "frames": 4, "args": {"step": "album_big", "layout": "phone"}},
 		"photo_album_empty_phone": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "frames": 4, "args": {"step": "album_empty", "layout": "phone"}},
 		"photo_album_pc": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "zone": "field", "frames": 4, "args": {"step": "album", "layout": "pc"}},
+		"photo_wall_phone": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "frames": 4, "args": {"step": "wall", "layout": "phone"}},
+		"photo_wall_pc": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "zone": "field", "frames": 4, "args": {"step": "wall", "layout": "pc"}},
 		"photo_cam_pc": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "zone": "field", "frames": 4, "args": {"step": "cam", "layout": "pc"}},
 		"room_phone_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "args": {"view": "main", "wall": 4, "photos": 3}},
 		"room_phone_dusk": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "dusk", "tier": "phone_mid", "size": "phone", "args": {"view": "main", "wall": 4, "photos": 3}},

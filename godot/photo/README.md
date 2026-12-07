@@ -9,11 +9,11 @@
 ```gdscript
 # 오늘 찍은 사진 가운데 벽에 걸 후보. 별이 하나라도 붙은 것만, 별이 많은 순, 많아야 6장(config 의 house.today)
 var list: Array = PhotoAlbum.today()
-# 각 기록: {id: "p12", sp: "crane", sc: 3, st: 3, q: 1.23, y: 해, d: 날, ph: "day", lens: "tele"}
-#   sc 는 장면 칸(1 들름, 2 머묾, 3 깃듦의 장면, 0 장면 없음), st 는 별 0~3
+# 각 기록: {id: "p12", sp: "crane", sc: "3", st: 3, q: 1.23, y: 해, d: 날, ph: "day", lens: "tele"}
+#   sc 는 장면 칸을 글로("1" 들름, "2" 머묾, "3" 깃듦의 장면, 장면이 없으면 ""). 집의 벽이 이 꼴로 받음. 사진첩의 records(), cover() 안의 sc 는 정수(0~3). st 는 별 0~3
 
 var tex: Texture2D = PhotoAlbum.texture(rec.id)   # 432x288(3:2) 사진 그림. 없으면 null(회색 카드로 둠)
-PhotoScenes.name_of(rec.sp, rec.sc)                # "춤", "번갈아 살피기", sc 가 0 이면 "그 밖"
+PhotoScenes.name_of(rec.sp, rec.sc)                # "춤", "번갈아 살피기". sc 는 정수나 "3" 같은 글, 0 이면 "그 밖", ""이면 ""
 Bus.photo.connect(func(info): ...)                 # 찍을 때마다. info.kept 가 {}가 아니면 사진첩에 들어감. 오늘의 후보는 별이 하나라도 붙으면 늘어남
 ```
 

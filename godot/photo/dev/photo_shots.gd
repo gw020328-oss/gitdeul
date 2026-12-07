@@ -1,6 +1,6 @@
 extends RefCounted
 ## 사진기와 사진첩의 그림 찍기 차림(G10). tools/shots/sets.json 의 photo 묶음이 "setup"으로 부름.
-## args: step("cam" 사진기를 든 틀, "card" 찍은 바로 뒤 결과 카드, "far" 멀리서 찍은 카드, "album" 사진첩, "album_big" 큰 사진, "album_empty" 빈 사진첩),
+## args: step("cam" 사진기를 든 틀, "wall" 집의 벽 창, "card" 찍은 바로 뒤 결과 카드, "far" 멀리서 찍은 카드, "album" 사진첩, "album_big" 큰 사진, "album_empty" 빈 사진첩),
 ##       layout("pc", "phone")
 ## 사진은 진짜로 찍음: 이웃을 앞에 세우고 PhotoRig.shoot 으로(별 매기기와 오려 내기를 그대로 지남). 사람의 설정과 저장은 건드리지 않음
 
@@ -68,6 +68,19 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	w.set_cam(false)
 	rig.set_process(false)
 	rig.root.visible = false
+	if step == "wall":
+		# 집 안의 사진 벽(G13)이 진짜 사진을 읽는 모습: 한 장 걸고 벽 창을 엶
+		RoomPhotos.set_source(null)
+		var room := main.get_node("Room") as RoomRoot
+		room.fade_sec = 0.0
+		room.enter_now()
+		var cands := PhotoAlbum.today()
+		room.hang(cands[0])
+		await tree.process_frame
+		room.open_wall()
+		for i in 8:
+			await tree.process_frame
+		return
 	await _open_album(main, ui, tree)
 	if step == "album_big":
 		var al: UiAlbum = main.find_child("Album", true, false)
