@@ -7,7 +7,7 @@ PROPS 의 차례가 시안표의 차례다. (id, 함수, 한국어 이름, 어�
 """
 import math
 from mathutils import Vector
-from kit import Prop
+from kit import Prop, mix, smooth
 from palette import COAST as P
 
 
@@ -21,78 +21,104 @@ def sea_rock():
     return p.finish(budget=300)
 
 
-def _cushion(name, seed, n, h, radius, base_col, tip_col, lean=0.35, thick=0.028):
-    """염생식물 무더기 하나. 짧고 통통한 다육질 줄기 n 개가 촘촘히 모여 낮은 둥근 방석(돔)을 이룬다.
-    가운데 줄기가 가장 높고 가장자리로 갈수록 낮게 바깥으로 눕는다. 밑은 풀빛과 흙빛, 끝은 붉다. 마디는 굵기를 번갈아 준다."""
-    p = Prop(name, seed=seed, ao=(0, 0.1, 0.7), tint_noise=0.0)
+def _salt_plant(p, at, stems, h, spread, leaf_top, leaves=6, t=0.013):
+    """칠면초 한 포기를 p 에 더한다. 짧은 줄기가 비스듬히 서고, 줄기를 따라 통통한 곤봉 꼴 잎이 촘촘히 붙는다.
+    잎은 밑은 풀빛과 흙빛, 위로 갈수록 자줏빛 붉은빛(leaf_top)."""
     rng = p.rng
-    for i in range(n):
-        f = (i + 0.5) / n
-        rr = radius * math.sqrt(f) * rng.uniform(0.85, 1.05)                 # 해바라기 씨 배열로 고르게
-        a = i * 2.39996 + rng.uniform(-0.2, 0.2)
+    at = Vector(at)
+    for i in range(stems):
+        a = i / stems * math.tau + rng.uniform(-0.4, 0.4)
         d = Vector((math.cos(a), math.sin(a), 0))
-        c = d * rr * 0.55
-        hh = h * (1 - 0.55 * (rr / radius) ** 2) * rng.uniform(0.85, 1.1)   # 가운데가 높은 둥근 방석
-        out = d * (lean * rr + 0.01)
-        top = c + out + Vector((0, 0, hh))
-        mid = c + out * 0.45 + Vector((0, 0, hh * 0.55))
-        t = thick * rng.uniform(0.85, 1.15)
-        cap = top + (top - mid).normalized() * t * 0.6
-        bend = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)) * t * 0.6
-        q1, q2 = c.lerp(mid, 0.5) + bend, mid.lerp(top, 0.5) - bend
-        p.tube([c, q1, mid, q2, top, cap], [t * 0.9, t * 1.15, t * 0.8, t * 1.1, t * 0.8, t * 0.5], sides=5, tip=True, color=base_col, color2=tip_col, grad=0.0)     # 마디: 굵기를 번갈아, 끝은 둥글게
-    return p
-
-
-def _salt_shrub(name, seed, n, h, spread, base_col, tip_col, twigs=4, t=0.014):
-    """칠면초 꼴 하나. 짧은 줄기 n 개가 밑동에서 비스듬히 퍼지고, 줄기마다 잔가지가 붙어 성긴 작은 떨기를 이룬다.
-    줄기 밑은 풀빛과 흙빛, 끝으로 갈수록 붉다. 멀리서는 붉은 방석, 가까이서는 가지가 보이는 풀로 읽힌다."""
-    p = Prop(name, seed=seed, ao=(0, 0.08, 0.72), tint_noise=0.0)
-    rng = p.rng
-    for i in range(n):
-        a = i / n * math.tau + rng.uniform(-0.3, 0.3)
-        d = Vector((math.cos(a), math.sin(a), 0))
-        L = spread * rng.uniform(0.75, 1.05)
         hh = h * rng.uniform(0.8, 1.05)
-        b0 = d * 0.01
-        m = b0 + d * L * 0.45 + Vector((0, 0, hh * 0.55))
+        L = spread * rng.uniform(0.7, 1.05)
+        b0 = at + d * 0.01
         top = b0 + d * L + Vector((0, 0, hh))
-        p.tube([b0, m, top], [t * 1.3, t, t * 0.7], sides=3, tip=True, color=base_col, color2=tip_col, grad=0.0)
-        for k in range(twigs):
-            f = 0.3 + 0.6 * k / max(1, twigs - 1)
-            s0 = b0.lerp(m, f * 2) if f < 0.5 else m.lerp(top, (f - 0.5) * 2)
-            sa = a + (0.8 if k % 2 else -0.8) + rng.uniform(-0.25, 0.25)
-            sd = Vector((math.cos(sa), math.sin(sa), 0))
-            ln = (L * 0.5 + hh * 0.3) * rng.uniform(0.5, 0.7) * (1.1 - 0.4 * f)        # 잔가지 길이는 줄기의 퍼짐과 키를 함께 따름
-            p.tube([s0, s0 + sd * ln * 0.6 + Vector((0, 0, ln * 0.5)), s0 + sd * ln + Vector((0, 0, ln * 0.75))], [t * 0.85, t * 0.7, t * 0.5], sides=3, tip=True,
-                   color=base_col, color2=tip_col, grad=0.0)
-    return p
+        p.tube([b0, b0.lerp(top, 0.5) + Vector((0, 0, hh * 0.08)), top], [t, t * 0.85, t * 0.6], sides=3, tip=True, color=P['stem'], grad=0.0)
+        for k in range(leaves):
+            f = (k + 1) / (leaves + 0.5)
+            s0 = b0.lerp(top, f)
+            la = a + (1.1 if k % 2 else -1.1) + rng.uniform(-0.3, 0.3)
+            ld = Vector((math.cos(la), math.sin(la), 0))
+            ln = 0.035 + 0.01 * (1 - f)
+            tip = s0 + ld * ln * 0.75 + Vector((0, 0, ln * 0.65))
+            col = mix(P['salt_low'], leaf_top, smooth(0.15, 0.8, f))
+            p.tube([s0, tip], [t * 0.6, t * 1.15], sides=3, tip=True, color=col, grad=0.0)       # 곤봉 꼴 잎: 끝이 통통하다
+        p.tube([top - (top - b0).normalized() * 0.01, top + Vector((0, 0, 0.025))], [t * 0.7, t * 1.1], sides=3, tip=True, color=leaf_top, grad=0.0)
 
 
 def saltwort():
-    """칠면초 포기(첫째 꼴, 붉은 가을빛). 가을 갯벌을 붉게 물들이는 염생식물. 짧은 줄기 넷이 비스듬히 퍼지고 잔가지가 붙은 성긴 떨기.
-    밑은 풀빛, 끝은 붉다. 폭 0.3m, 높이 0.17m(첫 판은 원기둥을 세운 꼴이라 장난감처럼 보였다)."""
-    return _salt_shrub('saltwort', 811, 5, 0.19, 0.11, P['stem'], P['saltwort'], twigs=3).finish(budget=300)
+    """칠면초 포기(첫째 꼴). 무릎 아래의 낮은 한해살이풀. 짧은 줄기 넷에 통통한 곤봉 꼴 잎이 촘촘히 붙은 떨기.
+    가을빛인 자줏빛 붉은색, 밑은 풀빛과 흙빛. 폭 0.24m, 높이 0.13m. (첫 판은 원기둥 묶음, 둘째 판은 주황 산호처럼 보였다)"""
+    p = Prop('saltwort', seed=811, ao=(0, 0.08, 0.72), tint_noise=0.0)
+    _salt_plant(p, (0, 0, 0), 4, 0.12, 0.09, P['salt_purple'])
+    return p.finish(budget=310)
 
 
 def saltwort_b():
-    """칠면초 포기(둘째 꼴, 아직 풀빛이 많은 어린 포기). 작고 낮다. 폭 0.24m, 높이 0.13m."""
-    return _salt_shrub('saltwort_b', 813, 4, 0.15, 0.09, P['glasswort'], P['accent'], twigs=3).finish(budget=280)
+    """칠면초 포기(둘째 꼴, 아직 붉어지는 중인 포기). 잎 끝이 붉은 밤빛. 폭 0.2m, 높이 0.11m."""
+    p = Prop('saltwort_b', seed=813, ao=(0, 0.08, 0.72), tint_noise=0.0)
+    _salt_plant(p, (0, 0, 0), 4, 0.1, 0.08, P['salt_young'])
+    return p.finish(budget=310)
 
 
 def saltwort_c():
-    """칠면초 포기(셋째 꼴, 짙은 붉은 자줏빛). 줄기 다섯이 넓게 누운 포기. 폭 0.4m, 높이 0.14m."""
-    return _salt_shrub('saltwort_c', 815, 5, 0.15, 0.17, P['stem'], P['saltwort_dark'], twigs=3).finish(budget=300)
+    """칠면초 포기(셋째 꼴, 짙은 자줏빛). 줄기 다섯이 넓게 퍼진 포기. 폭 0.3m, 높이 0.11m."""
+    p = Prop('saltwort_c', seed=815, ao=(0, 0.08, 0.72), tint_noise=0.0)
+    _salt_plant(p, (0, 0, 0), 5, 0.1, 0.12, P['salt_deep'], leaves=5)
+    return p.finish(budget=310)
+
+
+def saltwort_mat():
+    """칠면초 무더기. 여러 포기가 뭉쳐 갯벌을 덮는 낮은 무더기(폭이 키의 네 배). 곤봉 꼴 잎이 촘촘히 모인 낮은 포기 다섯이 붙어 있다.
+    갯벌에 넓게 깔 때 쓴다. 폭 0.5m, 높이 0.1m."""
+    p = Prop('saltwort_mat', seed=817, ao=(0, 0.05, 0.7), tint_noise=0.0)
+    rng = p.rng
+    spots = [(0.0, 0.0, P['salt_purple']), (0.12, 0.05, P['salt_deep']), (-0.11, 0.07, P['salt_purple']), (0.05, -0.11, P['salt_young']), (-0.08, -0.08, P['salt_deep'])]
+    for (x, y, col) in spots:
+        c = Vector((x, y, 0))
+        for k in range(6):                                  # 한 포기: 곤봉 꼴 잎 여섯이 밑동에서 둥글게 솟는다
+            a = k / 6 * math.tau + rng.uniform(-0.3, 0.3)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            hh = rng.uniform(0.045, 0.075)
+            tip = c + d * rng.uniform(0.055, 0.085) + Vector((0, 0, hh))
+            p.tube([c + d * 0.005, c + d * 0.02 + Vector((0, 0, hh * 0.45)), tip], [0.008, 0.011, 0.016], sides=3, tip=True,
+                   color=P['salt_low'], color2=col, grad=0.0)
+    return p.finish(budget=310)
 
 
 def glasswort():
-    """퉁퉁마디(나문재 자리) 포기(첫째 꼴). 통통한 줄기 넷이 곧게 서고 마주 난 짧은 곁가지 둘씩이 촛대처럼 붙는다. 밑은 풀빛, 위는 주홍빛. 높이 0.22m."""
-    return _salt_shrub('glasswort', 821, 4, 0.22, 0.06, P['glasswort'], P['accent'], twigs=2, t=0.024).finish(budget=300)
+    """퉁퉁마디 포기(첫째 꼴). 마디진 통통한 줄기가 곧게 서고 마주 난 짧은 곁가지가 붙은 풀. 풀빛이 많고 끝만 붉다.
+    칠면초(낮게 퍼진 자줏빛 떨기)와 꼴과 빛깔로 구별된다. 높이 0.22m."""
+    p = Prop('glasswort', seed=821, ao=(0, 0.1, 0.72), tint_noise=0.0)
+    _joint_stems(p, 3, 0.22, P['glasswort'], P['accent'])
+    return p.finish(budget=310)
 
 
 def glasswort_b():
-    """퉁퉁마디 포기(둘째 꼴). 더 붉고 낮게 퍼진 촛대 셋. 높이 0.16m."""
-    return _salt_shrub('glasswort_b', 823, 3, 0.16, 0.08, P['stem'], P['saltwort'], twigs=2, t=0.024).finish(budget=260)
+    """퉁퉁마디 포기(둘째 꼴). 줄기 둘, 더 붉어진 끝. 높이 0.18m."""
+    p = Prop('glasswort_b', seed=823, ao=(0, 0.1, 0.72), tint_noise=0.0)
+    _joint_stems(p, 2, 0.18, P['glasswort'], P['saltwort'])
+    return p.finish(budget=310)
+
+
+def _joint_stems(p, n, h, base, tip):
+    """퉁퉁마디의 줄기: 곧게 서고 마디마다 잘록하다(통통한 마디가 구슬처럼 이어진다). 가운데 마디에서 짧은 곁가지가 마주 난다.
+    풀빛이 대부분이고 위 마디만 붉어진다."""
+    rng = p.rng
+    top_col = mix(base, tip, 0.7)
+    for i in range(n):
+        a = i / n * math.tau + rng.uniform(-0.3, 0.3)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        hh = h * rng.uniform(0.85, 1.05)
+        b0 = d * 0.022
+        pts = [b0 + d * 0.004 * j + Vector((0, 0, hh * j / 6)) for j in range(7)]
+        p.tube(pts, [0.019, 0.011, 0.02, 0.011, 0.019, 0.011, 0.014], sides=4, tip=True, color=base, color2=top_col, grad=0.0)
+        if i < 2:
+            mid = pts[3]
+            for sgn in (-1, 1):
+                sd = Vector((math.cos(a + sgn * 1.4), math.sin(a + sgn * 1.4), 0))
+                q = [mid, mid + sd * 0.03 + Vector((0, 0, 0.025)), mid + sd * 0.04 + Vector((0, 0, 0.055)), mid + sd * 0.045 + Vector((0, 0, 0.08))]
+                p.tube(q, [0.011, 0.016, 0.01, 0.014], sides=4, tip=True, color=base, color2=top_col, grad=0.0)
 
 
 def sea_aster():
@@ -279,6 +305,7 @@ PROPS = [
     ('saltwort', saltwort, '칠면초 포기', '펄과 섞인 바닥에 많이 흩뿌림. 가을 갯벌의 붉은빛'),
     ('saltwort_b', saltwort_b, '칠면초 포기 (어린 꼴)', '칠면초와 섞어 흩뿌림. 풀빛이 많아 무더기에 빛깔 차이를 줌'),
     ('saltwort_c', saltwort_c, '칠면초 포기 (짙은 꼴)', '칠면초와 섞어 흩뿌림. 짙은 자줏빛으로 넓게 누움'),
+    ('saltwort_mat', saltwort_mat, '칠면초 무더기', '갯벌을 넓게 덮을 때. 여러 포기가 뭉친 낮은 무더기'),
     ('glasswort', glasswort, '퉁퉁마디 포기', '칠면초 사이에 섞어 흩뿌림'),
     ('glasswort_b', glasswort_b, '퉁퉁마디 포기 (붉은 꼴)', '퉁퉁마디와 섞어 흩뿌림'),
     ('sea_aster', sea_aster, '해국 포기', '바위틈과 모래 언덕에 조금씩'),
