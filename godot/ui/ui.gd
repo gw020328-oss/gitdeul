@@ -38,6 +38,8 @@ var credits: UiCredits
 var ending: UiEnding
 var name_spot: UiNameSpot
 var map: UiMap
+## 사진첩(G10의 창). 이 판이 사진첩을 둘 때만(Game.release.album)
+var album: UiAlbum
 var zone_open: UiZoneOpen
 ## 구역을 넘어가는 동안(땅이 다시 서는 동안) 덮는 막
 var cover: Control
@@ -71,9 +73,17 @@ func _ready() -> void:
 		s.connect(_mark_dirty_any)
 	Bus.phase.connect(_on_phase)
 	Bus.mode.connect(func(_m): relayout())
+	# 집 안에서 V로 사진기를 들면 바로 내림(걷는 화면의 V는 방 안인지 보지 않음. G4에 알림)
+	Bus.cam.connect(func(on):
+		if on and in_room():
+			_lower_cam_in_room.call_deferred())
 	# 집 안(G13): 들어가고 나올 때 걷는 아래 줄과 안내 카드를 감추고 되돌림
-	Bus.room.connect(func(_on):
+	Bus.room.connect(func(on):
 		state.news_room_open = false
+		# 방 안에서는 사진기를 들 수 없음(벽에 걸기만). 든 채 들어가면 내림
+		var w = walk_node()
+		if on and w != null and bool(w.get("cam_on")):
+			w.set_cam(false)
 		refresh())
 	Bus.toast.connect(_on_toast)
 	Bus.morning.connect(_on_morning)
@@ -199,6 +209,7 @@ func relayout() -> void:
 		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "", "dex_zone": dex.dex_zone if dex != null else "",
 		"settings": settings != null and settings.visible,
 		"map": map != null and map.visible,
+		"album": album != null and album.visible, "album_zone": album.album_zone if album != null else "",
 		"year_end": year_end != null and year_end.visible, "summary": year_end.summary if year_end != null else {},
 	}
 	# 창 이름을 먼저 올려 위 띠에 단추가 생기게 함(첫 판: 도감, 설정. 지도와 사진첩은 다음 판)
@@ -212,6 +223,10 @@ func relayout() -> void:
 		screens["map"] = func(): open_map()
 	else:
 		screens.erase("map")
+	if album_available():
+		screens["album"] = func(): open_album()
+	else:
+		screens.erase("album")
 	for c in root.get_children():
 		root.remove_child(c)
 		c.queue_free()
@@ -282,11 +297,15 @@ func relayout() -> void:
 	zone_open.name = "ZoneOpen"
 	root.add_child(zone_open)
 	zone_open.setup(self, m, mg)
+	album = UiAlbum.new()
+	album.name = "Album"
+	root.add_child(album)
+	album.setup(self, m, mg)
 	intro = UiIntro.new()
 	intro.name = "Intro"
 	root.add_child(intro)
 	intro.setup(self, m, mg)
-	for sh in [dex, settings, year_end, credits, ending, name_spot, map, zone_open, intro]:
+	for sh in [dex, settings, year_end, credits, ending, name_spot, map, album, zone_open, intro]:
 		(sh as UiSheet).closed.connect(_next_queued)
 
 	fade = ColorRect.new()
@@ -312,6 +331,9 @@ func relayout() -> void:
 		settings.open()
 	if keep.map:
 		open_map()
+	if keep.album and album_available():
+		album.album_zone = keep.album_zone
+		open_album()
 	if keep.year_end:
 		year_end.show_summary(keep.summary)
 	if keep.intro:
@@ -367,6 +389,25 @@ func _room_node() -> Node:
 	if not is_inside_tree():
 		return null
 	return get_tree().get_first_node_in_group("room_root")
+
+
+func _lower_cam_in_room() -> void:
+	var w = walk_node()
+	if w != null and bool(w.get("cam_on")) and in_room():
+		w.set_cam(false)
+
+
+## 사진첩을 두는 판인가(data/release.json 의 album, 모두 열림 판은 참)
+func album_available() -> bool:
+	return Game.release != null and bool(Game.release.album)
+
+
+## 사진첩 창을 엶(위 띠 단추, P, screens["album"])
+func open_album() -> void:
+	if album == null or not album_available():
+		return
+	album.big = {}
+	album.open()
 
 
 func _started() -> bool:
@@ -515,6 +556,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("open_map", false, true) and not modal_open() and map_available():
 		open_map()
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("open_album", false, true) and not modal_open() and album_available():
+		open_album()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("back", false, true) and settlement != null and settlement.visible and not settlement.forced:
 		settlement.close()

@@ -113,7 +113,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	sleep_btn.pressed.connect(func(): ui.open_settlement(false))
 	right.add_child(sleep_btn)
 	# 도감, 설정 같은 창(G11)은 이름이 올라왔을 때만 단추를 보임. 지도는 이 판이 지도를 둘 때만 올라오고, 열린 구역이 둘 이상일 때 보임
-	for sid in [["map", "map", "지도 (T)"], ["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
+	for sid in [["album", "cam", "사진첩 (P)"], ["map", "map", "지도 (T)"], ["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
 		if not ui.screens.has(sid[0]):
 			continue
 		var b := UiKit.button("", sid[1], m, "")
