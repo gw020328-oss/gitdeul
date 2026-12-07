@@ -32,6 +32,10 @@ var world_env: WorldEnvironment
 var sun: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var tier := "pc_mid"
+## 화면 다듬기의 값(12월 7일 그래픽 올리기 2: 대비와 빛깔). 예전: 흰 점 2.6, 채도 1.18, 바닥 빛 그대로, 번짐과 곡선 없음
+## amb: 하루 빛 표의 바닥 빛(ae)에 곱함(그늘이 들뜨지 않게). ex: 노출에 곱함. curve: 빛깔 곡선의 S 정도(0 직선). warm_r, warm_b: 붉은빛, 푸른빛의 곱
+## glow: 번짐 세기, glow_from: 번지기 시작하는 밝기. vignette: 네 귀퉁이의 어둡기(0~1). fog: 구역의 안개 짙기에 곱함(멀리까지 또렷하게)
+const GRADE := {"white": 2.6, "sat": 1.14, "amb": 0.7, "ex": 1.06, "curve": 0.55, "warm_r": 1.03, "warm_b": 0.95, "glow": 0.6, "glow_from": 0.85, "vignette": 0.28, "fog": 0.65}
 var q: Dictionary = {}
 var mode := "tend"
 var time_of_day := 0.36
@@ -83,9 +87,17 @@ func _setup_env() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	# 해가 낮아 땅에 닿는 빛이 적으므로 해를 세게 하고 필믹으로 밝은 곳을 눌러 담음. 필믹이 빼는 빛깔은 채도로 조금 돌려줌
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 2.6
+	env.tonemap_white = GRADE["white"]
+	# 화면 다듬기(12월 7일 그래픽 올리기): 웹 판 높음 설정의 후처리(buildPost)를 옮김. 빛깔 곡선(가운데 대비와 따뜻함), 채도, 번짐, 가장자리 어둡게
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.18
+	env.adjustment_saturation = GRADE["sat"]
+	env.adjustment_color_correction = grade_lut()
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_hdr_threshold = GRADE["glow_from"]
+	env.glow_intensity = GRADE["glow"]
+	env.glow_bloom = 0.0
+	for i in 7:
+		env.set("glow_levels/%d" % (i + 1), 1.0 if i + 1 in [3, 5] else 0.0)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_sky_affect = 0.0
@@ -103,6 +115,49 @@ func _setup_env() -> void:
 	sun.shadow_normal_bias = 2.2
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
+	_add_vignette()
+	_apply_grade_tier()
+
+
+## 빛깔 곡선(채널마다 256칸 1D 표). 가운데를 조금 가파르게 해 대비를 주고(흰 곳과 검은 곳의 끝은 그대로), 붉은빛은 조금 올리고 푸른빛은 조금 내려 따뜻하게(웹 판 buildPost 의 1.035, 1, 0.95)
+static func grade_lut() -> ImageTexture:
+	var img := Image.create(256, 1, false, Image.FORMAT_RGB8)
+	for i in 256:
+		var x := i / 255.0
+		var y := lerpf(x, x * x * (3.0 - 2.0 * x), GRADE["curve"])
+		img.set_pixel(i, 0, Color(minf(y * GRADE["warm_r"], 1.0), y, y * GRADE["warm_b"] + (1.0 - GRADE["warm_b"]) * 0.3 * (1.0 - y)))
+	return ImageTexture.create_from_image(img)
+
+
+## 가장자리 어둡게: 3D 위, 화면 틀(UI, 층 1) 아래에 둥근 그러데이션 한 장. 화면을 다시 읽지 않아 가벼움. 누름을 받지 않음
+func _add_vignette() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Vignette"
+	layer.layer = 0
+	var g := Gradient.new()
+	g.set_color(0, Color(0.16, 0.1, 0.08, 0.0))
+	g.set_color(1, Color(0.16, 0.1, 0.08, GRADE["vignette"]))
+	g.add_point(0.62, Color(0.16, 0.1, 0.08, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.48)
+	tex.fill_to = Vector2(1.18, 1.1)
+	tex.width = 256
+	tex.height = 256
+	var r := TextureRect.new()
+	r.texture = tex
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(r)
+	add_child(layer)
+
+
+## 번짐은 폰 낮음에서 끔(화면을 몇 번 줄여 다시 그려서)
+func _apply_grade_tier() -> void:
+	env.glow_enabled = tier != Quality.PHONE_LOW
 
 
 ## 하루의 빛을 t(0~1)에 맞춤
@@ -119,8 +174,8 @@ func set_time(t: float) -> void:
 	sky_mat.set_shader_parameter("amb_top", amb.lerp(k["top"], 0.2) * 1.12)
 	sky_mat.set_shader_parameter("amb_side", amb * 0.88)
 	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("b08a5c"), 0.3) * 0.5)
-	env.ambient_light_energy = k["ae"]
-	env.tonemap_exposure = k["ex"] * float(zone.env_values().get("exposure", 1.0) if zone != null else 1.0)
+	env.ambient_light_energy = k["ae"] * GRADE["amb"]
+	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zone.env_values().get("exposure", 1.0) if zone != null else 1.0)
 	var fog: Color = k["fog"]
 	env.fog_light_color = fog
 	env.fog_sun_scatter = 0.18 * k["glow"]
@@ -263,6 +318,7 @@ func apply_quality(t: String) -> void:
 	q = Quality.values(t)
 	sun.shadow_enabled = bool(q.get("shadows", true))
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if int(q.get("shadow_splits", 2)) >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	_apply_grade_tier()
 	build(zone_id)
 
 
@@ -286,7 +342,7 @@ func set_mode(m: String) -> void:
 	far.visible = walk
 	# 걷는 화면은 공기 원근(먼 산이 겹마다 옅어짐). 가꾸는 화면은 바탕이 안개 빛 하나
 	var ev := zone.env_values()
-	env.fog_density = float(ev.get("walk_fog", 0.0033)) if walk else float(ev.get("tend_fog", 0.0012))
+	env.fog_density = (float(ev.get("walk_fog", 0.0033)) if walk else float(ev.get("tend_fog", 0.0012))) * GRADE["fog"]
 	env.fog_sky_affect = 0.0 if walk else 1.0
 	sun.directional_shadow_max_distance = 40.0 if walk else 95.0
 	sun.directional_shadow_split_1 = 0.25 if walk else 0.5
