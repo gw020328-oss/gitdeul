@@ -112,10 +112,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			_rec_to(game, 1)
 			ui.year_end.show_summary(game.sim.year_summary())
 	if scr == "" and int(a.get("tut", 0)) == 0:
-		# 보기 알림: 지금 구역의 이웃과 위 띠의 날에 맞춤(다른 구역 그림에 들녘 이웃이 남지 않게)
-		var zsp: Array = GameUi.shown_species(str(game.state.zone))
-		var who := str(zsp[min(2, zsp.size() - 1)].name) if zsp.size() > 0 else "이웃"
-		Bus.toast.emit(Num.js_str(game.state.day) + "일째 아침 · " + Text.josa(who, "이/가") + " 새로 왔어요", "", 60000)
+		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
+		var came: Array = game.state.today.get("came", {}).get(str(game.state.zone), [])
+		ui.toasts.push(Num.js_str(game.state.day) + "일째 아침 · " + ui.morning_head(came), "", 60000, "morning")
 	await tree.process_frame
 	if ui.tutorial.visible:
 		ui.tutorial._place()

@@ -217,3 +217,44 @@ func test_아침_띠와_소식이_같은_말() -> bool:
 	game.sim.release = _release0
 	game.sim.paused = false
 	return true
+
+
+## 찍기 차림(ui_shots, G8의 zone_view가 부름)의 아침 띠도 실제 놀이와 같은 머리글: 오늘 그 구역에 온 이웃으로 지어 소식과 같은 말
+func test_찍기_차림의_아침_띠도_소식과_같은_말() -> bool:
+	game = tree.root.get_node("Game")
+	_release0 = game.release
+	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	ui = main.get_node("UI")
+	await frames(2)
+	var speed0 = game.sim.speed
+	var setup = (load("res://ui/dev/ui_shots.gd") as GDScript).new()
+	for zid in ORDER:
+		await setup.call("shot_setup", main, {"zone": zid, "args": {"layout": "pc", "input": "pc", "zones": ["stream", "forest", "coast"], "here": zid, "open": ["news"]}})
+		await frames(1)
+		eq(ui.zone_id(), zid, zid + ": 찍기 차림이 그 구역에 감")
+		var mt: Array = _morning_toasts()
+		ok(mt.size() >= 1, zid + ": 아침 띠가 뜸")
+		if mt.is_empty():
+			continue
+		var head := str(mt[-1].get_meta("msg"))
+		ui.refresh()
+		await frames(1)
+		var who: String = ui.news.who.text
+		var came: Array = game.state.today.get("came", {}).get(zid, [])
+		ok(head.begins_with(Num.js_str(game.state.day) + "일째 아침 · "), zid + ": 띠의 날 " + head)
+		if came.is_empty():
+			ok(head.ends_with("아무도 오지 않았어요") and who == "아무도 오지 않았어요", zid + ": 띠와 소식이 모두 아무도 " + head + " / " + who)
+		else:
+			ok(not head.ends_with("아무도 오지 않았어요") and not who.begins_with("아무도"), zid + ": 띠와 소식이 모두 왔다고 " + head + " / " + who)
+			for id in came.slice(0, 3):
+				var nm := str(game.content.sp[id].name)
+				ok(head.contains(nm) and who.contains(nm), zid + ": 띠와 소식에 같은 이웃 " + nm)
+		var lk := _leaks(head + "\n" + who, zid)
+		eq(lk.size(), 0, zid + ": 다른 구역 이웃 없음 " + str(lk))
+	UiLayout.override_kind = ""
+	UiLayout.use_override_insets = false
+	game.sim.speed = speed0
+	game.release = _release0
+	game.sim.release = _release0
+	game.sim.paused = false
+	return true

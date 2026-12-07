@@ -93,18 +93,16 @@ func refresh() -> void:
 		_place(tab, 0, false)
 		return
 	_fill_sheet(zid, z, n, rows)
-	if ui.is_phone():
-		_place(sheet, float(m.ai_w), true)
-	else:
-		_place(sheet, float(m.ai_w), false)
-		# 줄바꿈 글의 높이는 너비가 정해진 뒤에야 맞음. 한 번 더 맞춤(판 아래가 비어 늘어나지 않게)
-		_fit_pc.call_deferred()
+	# 폰도 PC처럼 줄들의 높이에 맞춤(판을 덜 덮게). 폰의 너비(ai_w)는 판의 오른쪽 끝만 덮을 만큼 좁힘
+	_place(sheet, float(m.ai_w), false)
+	# 줄바꿈 글의 높이는 너비가 정해진 뒤에야 맞음. 한 번 더 맞춤(판 아래가 비어 늘어나지 않게)
+	_fit.call_deferred()
 
 
-func _fit_pc() -> void:
+func _fit() -> void:
 	if not is_inside_tree() or not is_instance_valid(ui) or ui.is_queued_for_deletion() or is_queued_for_deletion():
 		return
-	if ui.is_phone() or not is_instance_valid(scroll) or not is_instance_valid(rows_box) or not is_instance_valid(sheet) or not sheet.visible:
+	if not is_instance_valid(scroll) or not is_instance_valid(rows_box) or not is_instance_valid(sheet) or not sheet.visible:
 		return
 	var vp := get_viewport_rect().size
 	var avail := vp.y - (_mg.position.y + float(m.top_h) + float(m.gap) * 1.5) - (_mg.size.y + float(m.btn) + float(m.gap) * 3.2)
