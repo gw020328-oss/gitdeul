@@ -1,18 +1,34 @@
 extends TestCase
 ## 걷는 화면의 규칙(G4): 길 위와 탐조대 안, 바라보기(3.5초)와 도감 적기, 쌍안경으로 멀리서, 앉기, 줍기, 화면 오가기.
+## 시간을 재는 시험은 step 을 직접 부름. 장치를 세울 때 걷는 화면이 실제 시간으로 돌지 않게 하고(_rig), 잴 자리에 설 때 0 에서 시작함(_calm)
 
 const DT := 1.0 / 30.0
 
 
-func _rig() -> WalkMode:
+## lag_ms: 장면 사이에 일부러 늦춤(기계가 바쁠 때 흉내. 12월 7일 전체 확인에서 바라보기 시험이 흔들림)
+func _rig(lag_ms := 0) -> WalkMode:
 	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	Game.new_game("", "")
-	Game.set_mode(Game.MODE_WALK)
-	await frames(2)
 	var w: WalkMode = main.get_node("Modes/Walk")
-	w.switch.finish()
+	w.set_process(false)  # 시험이 step 을 직접 부름. 장면이 돌기 전에 멈춰 실제 시간이 가만히 선 시간으로 쌓이지 않게
+	Game.set_mode(Game.MODE_WALK)
+	await frames(1)
+	if lag_ms > 0:
+		OS.delay_msec(lag_ms)
+	await frames(1)
 	w.set_process(false)
+	w.switch.finish()
+	_calm(w)
 	return w
+
+
+## 시간을 재기 전에: 가만히 선 시간과 바라보기 진행을 0 으로
+func _calm(w: WalkMode) -> void:
+	w.still_t = 0.0
+	if w.watch != null:
+		w.watch.reset()
+	w.obs = 0.0
+	w.obs_sp = ""
 
 
 func _done(w: WalkMode) -> void:
@@ -42,12 +58,13 @@ func _stand_in(w: WalkMode, sp_id: String, p: Vector2) -> Node3D:
 	return s.add_one(sp_id, p, w.body.ground(p.x, p.y), 0.0)
 
 
-## from 에 서서 to 를 바라봄
+## from 에 서서 to 를 바라봄. 그 자리에 막 선 것으로 침(가만히 선 시간과 바라보기 진행을 0 으로)
 func _look_at(w: WalkMode, from: Vector2, to: Vector2) -> void:
 	w.pos = from
 	var d := (to - from).normalized()
 	w.yaw = atan2(-d.x, -d.y)
 	w.pitch = -0.05
+	_calm(w)
 
 
 ## 둘레의 들에서 설 수 있는 자리 하나(가운데에서 r 떨어짐). 바깥으로 막힘 없는 쪽
@@ -100,7 +117,25 @@ func test_길_위와_탐조대_안() -> bool:
 
 
 func test_바라보기와_도감_적기() -> bool:
-	var w: WalkMode = await _rig()
+	return await _watch_record(0)
+
+
+## 기계가 바빠 장면 하나가 0.4초 걸려도 바라보기 시간은 같음
+func test_바쁠_때도_바라보기_시간이_같음() -> bool:
+	return await _watch_record(400)
+
+
+## 막대 방식(손가락의 왼손 막대)이어도 바라보기 시간은 같음
+func test_막대_방식에서도_바라보기_시간이_같음() -> bool:
+	var before: String = Game.settings.walk_mode()
+	Game.settings.set_value("controls/walk_mode", Settings.WALK_STICKS)
+	var r: bool = await _watch_record(0)
+	Game.settings.set_value("controls/walk_mode", before)
+	return r
+
+
+func _watch_record(lag_ms: int) -> bool:
+	var w: WalkMode = await _rig(lag_ms)
 	_daytime("crane")
 	var sp: Array = _open_spot(w, 4.0, 4.0 + 6.0)
 	ok(sp.size() == 2, "설 자리가 있음")

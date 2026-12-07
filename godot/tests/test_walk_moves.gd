@@ -3,11 +3,14 @@ extends TestCase
 
 const DT := 1.0 / 30.0
 
+var _mode0 := ""  # 시험 앞의 걷는 방식(기기 설정 user://settings.cfg). 끝날 때 되돌림
+
 
 func _rig() -> WalkMode:
 	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	main.name = "Main"
 	Game.new_game("", "")
+	_mode0 = Game.settings.walk_mode()
 	Game.set_mode(Game.MODE_WALK)
 	await frames(2)
 	var w: WalkMode = main.get_node("Modes/Walk")
@@ -20,7 +23,7 @@ func _rig() -> WalkMode:
 func _done(w: WalkMode) -> void:
 	for a in ["move_forward", "move_back", "move_left", "move_right", "run"]:
 		Input.action_release(a)
-	Game.settings.set_value("controls/walk_mode", Settings.WALK_TAP)
+	Game.settings.set_value("controls/walk_mode", _mode0 if _mode0 != "" else Settings.WALK_TAP)  # 막대로 바꾼 시험도 앞의 방식으로 되돌림
 	Game.set_mode(Game.MODE_TEND)
 	w.release_mouse()
 
