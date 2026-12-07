@@ -9,11 +9,14 @@ const DT := 1.0 / 30.0
 func _rig() -> WalkMode:
 	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	Game.new_game("", "")
+	var w: WalkMode = main.get_node("Modes/Walk")
+	w.set_process(false)  # 시험이 step 을 직접 부름. 장면이 돌기 전에 멈춤(바쁠 때 실제 시간이 쌓이지 않게)
 	Game.set_mode(Game.MODE_WALK)
 	await frames(2)
-	var w: WalkMode = main.get_node("Modes/Walk")
-	w.switch.finish()
 	w.set_process(false)
+	w.switch.finish()
+	w.still_t = 0.0
+	w.watch.reset()
 	w.cam_ready = true
 	return w
 
