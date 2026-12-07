@@ -49,7 +49,7 @@ godot --path godot --resolution 1920x1080
 godot --path godot --resolution 1200x540 -- --touch
 ```
 
-그림 찍기와 빠르기 재기. 창이 뜨는 고도 명령을 직접 돌리지 않음. `tools/run_window.sh` 하나만 거치고(`tools/shots/run.py`가 이것을 씀), 사용자가 컴퓨터에 손을 안 댈 때까지(기본 5분) 기다렸다가 창을 숨겨서 띄움. 기다려도 안 되면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남. 쓰는 법은 `tools/README.md` 맨 위
+그림 찍기와 빠르기 재기. 창이 뜨는 고도 명령을 직접 돌리지 않음. `tools/run_window.sh` 하나만 거치고(`tools/shots/run.py`가 이것을 씀), 창을 숨겨서 바로 띄움(12월 7일 규원이 정함). `--idle=300`을 주면 그 초 넘게 손을 안 댈 때까지 기다리고, 기다려도 안 되면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남. 쓰는 법은 `tools/README.md` 맨 위
 
 ```bash
 python3 godot/tools/shots/run.py --set=field --out=/절대/자리/폴더
