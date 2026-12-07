@@ -115,6 +115,9 @@ func props() -> Dictionary:
 
 func layout(t: Terrain) -> void:
 	t.view_a = 2.9
+	# 가꾸는 화면에서 둘레가 안개로 사라지는 거리를 넓힘: 서쪽 바다가 보이도록
+	t.fade0 = t.zone_r * 1.5
+	t.fade1 = t.zone_r * 2.4
 	t.hides = CoastField.hides(t.zone_r)
 	_p = {
 		"zr": t.zone_r, "field_r": t.field_r, "r_in": t.r_in, "base_h": t.base_h, "base_c": t.base_c, "wl": t.wl,

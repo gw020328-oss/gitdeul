@@ -109,7 +109,9 @@ func _survey(w: WalkMode) -> Dictionary:
 ## 깊은 곳 하나와, 그쪽을 곧장 볼 수 있는 2~5m 앞의 선 자리
 func _approach(w: WalkMode, deep: Array) -> Array:
 	var tries := 0
-	for d: Vector2 in deep:
+	var near_first := deep.duplicate()  # 서는 자리에서 가까운 깊은 곳부터(바다가 둘레 끝에 있으면 앞쪽 400곳은 닿을 수 없는 먼바다)
+	near_first.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(w.pos) < b.distance_to(w.pos))
+	for d: Vector2 in near_first:
 		tries += 1
 		if tries > 400:
 			break
@@ -174,7 +176,13 @@ func _zone_walk(zid: String, sp_id: String) -> bool:
 		eq(bad, 0, "%s: 깊은 물 건너편을 눌러도 물에 들지 않음" % zid)
 		ok(not w.routing(), "%s: 누른 곳으로 걷기가 끝남" % zid)
 	# 누른 곳으로 걷기: 처음 자리에서 맞은편 둘레 끝까지
-	var goal := w.body.nearest_ok(-spawn.normalized() * (fr - 1.5) if spawn.length() > 0.5 else Vector2(fr - 1.5, 0.0))
+	var opp := -spawn.normalized() if spawn.length() > 0.5 else Vector2.RIGHT
+	var goal := Vector2.INF
+	for k in 16:  # 맞은편부터 돌려 가며 둘레 끝에 설 수 있는 쪽을 찾음(맞은편이 바다면 다음 쪽)
+		var ang := (k + 1) / 2 * (TAU / 16.0) * (1.0 if k % 2 == 1 else -1.0)
+		goal = w.body.nearest_ok(opp.rotated(ang) * (fr - 1.5))
+		if goal.x != INF:
+			break
 	ok(goal.x != INF, "%s: 맞은편 둘레 끝에 설 자리" % zid)
 	if goal.x != INF:
 		w.pos = spawn

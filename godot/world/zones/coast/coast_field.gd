@@ -38,7 +38,7 @@ static func far_y(p: Dictionary, x: float, z: float, d: float) -> float:
 
 ## 첫째 갯골의 자리 x (땅 단위)
 static func creek_x1(z: float, zr: float) -> float:
-	return -(zr + 3.1) + 1.1 * sin(z * 0.42 + 0.5) + 0.45 * sin(z * 1.05 + 2.0)
+	return -(zr + 0.1) + 0.5 * sin(z * 0.42 + 0.5) + 0.2 * sin(z * 1.05 + 2.0)
 
 
 ## 탐조대 자리 둘(땅 단위. 웹 판 layoutField coast 줄)
@@ -71,7 +71,8 @@ static func at(p: Dictionary, x: float, z: float) -> Dictionary:
 	var kind := "sand"
 	var path := 0.0
 	var shore := -zr * 0.5 + (WorldNoise.fbm(z * 0.4, 3.3) - 0.5) * 0.6
-	var flat_end := -(fr - 1.6)
+	# 갯벌이 끝나고 바다가 트이는 곳. 웹 판은 둘레 끝(fr-1.6)이었으나 그림에서 바다로 안 읽혀 판 바로 옆으로 당김(zr+1.0). 가꾸는 화면에 바다가 들어옴
+	var flat_end := -(zr + 1.0)
 	var xd0 := zr + 1.6
 	var xd := sea_x(z, xd0)
 	c = _mix(c, C_SAND * jit, away)
@@ -91,8 +92,8 @@ static func at(p: Dictionary, x: float, z: float) -> Dictionary:
 			c = _mix(c, C_SALT, salt * 0.8 * fade)
 			if salt > 0.4 and kind == "flat":
 				kind = "salt"
-		var cx1 := -(zr + 3.1) + 1.1 * sin(z * 0.42 + 0.5) + 0.45 * sin(z * 1.05 + 2.0)
-		var cx2 := -(zr + 5.6) + 0.9 * sin(z * 0.5 + 1.7)
+		var cx1 := creek_x1(z, zr)
+		var cx2 := -(zr + 5.6) + 0.9 * sin(z * 0.5 + 1.7)  # 바다 안으로 들어가 거의 안 보임
 		var dc := minf(absf(x - cx1), absf(x - cx2) * 1.3)
 		var ck := (1.0 - WorldNoise.sstep(0.16, 0.36, dc)) * b * fade
 		if ck > 0.0:

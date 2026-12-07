@@ -6,7 +6,7 @@ render_mode diffuse_lambert_wrap, specular_disabled;
 
 uniform float water_level = -0.135;       // 미터. 물때가 바꿈
 uniform float wet_band = 0.45;            // 미터. 물높이 위로 이만큼까지 젖음
-uniform vec3 wet_color : source_color = vec3(0.50, 0.46, 0.44);
+uniform vec3 wet_color : source_color = vec3(0.46, 0.44, 0.46);
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.86);
 uniform vec3 cool_tint : source_color = vec3(0.94, 0.92, 0.99);
 uniform float fade_on = 0.0;
@@ -38,7 +38,7 @@ void fragment() {
 	// 젖은 갯벌: 물 가까이가 가장 어둡고 매끈하고, 물높이 위 wet_band 에서 마른 빛으로
 	float above = wpos.y - water_level;
 	float wet = 1.0 - smoothstep(0.03, wet_band, above);
-	c = mix(c, c * wet_color * 1.7, wet * 0.75);
+	c = mix(c, c * wet_color * 1.5, wet * 0.85);
 	float f = fade_on * smoothstep(fade_r0, fade_r1, length(wpos.xz));
 	ALBEDO = c * (1.0 - f);
 	EMISSION = fade_color * f;
