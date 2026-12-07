@@ -62,5 +62,5 @@ func test_해시_표() -> bool:
 	for p in [Vector2i(0, 0), Vector2i(-37, 12), Vector2i(120, -200), Vector2i(-256, 255), Vector2i(7, 3)]:
 		var v := img.get_pixel(p.x + WorldNoise.HASH_LUT_O, p.y + WorldNoise.HASH_LUT_O).r
 		worst = maxf(worst, absf(v - WorldNoise._hash(p.x, p.y)))
-	ok(worst < 1e-6, "CPU 해시와 같음 (가장 큰 차이 %.2e)" % worst)
+	ok(worst < 1e-6, "CPU 해시와 같음 (가장 큰 차이 %.8f)" % worst)
 	return true
