@@ -57,12 +57,16 @@ void fragment() {
 	vec3 c = to_linear(COLOR.rgb);
 	// 눈: 웹 판의 sstep(0.5, 0.6) 을 조금 좁혀 가장자리가 또렷하되 부드럽게. 가장자리에 아주 옅은 녹은 띠
 	// 눈 가장자리는 꼭짓점 사이를 곧게 잇는 값이라 각지기 쉬워, 여러 크기의 잡음으로 굽이지게 흔들고 가장자리를 조금 넓게 녹임(그래픽 올리기 8)
-	vec2 su = wpos.xz / unit * 0.9 + vec2(3.0, 7.0);
-	float fbm = vn_lut(su) * 0.5 + vn_lut(su * 2.1 + vec2(7.0, 3.0)) * 0.3 + vn_lut(su * 4.3 + vec2(1.0, 5.0)) * 0.2;
-	float sv = UV.y + fbm + (vn(wpos.xz * 1.3) - 0.5) * 0.03 + (gd_noise(wpos.xz * 4.1) - 0.5) * 0.015;
-	bool has_snow = UV.y > -5.0;
-	float sn = has_snow ? smoothstep(0.515, 0.585, sv) : 0.0;
-	float melt = has_snow ? smoothstep(0.45, 0.52, sv) * (1.0 - sn) : 0.0;
+	// 잡음의 합은 0~1(+-0.023)이라 치우침이 -0.6 아래면 눈도 녹은 띠도 생길 수 없음. 그런 곳(눈 없는 구역 전체)은 잡음 셈을 건너뜀
+	float sn = 0.0;
+	float melt = 0.0;
+	if (UV.y > -0.6) {
+		vec2 su = wpos.xz / unit * 0.9 + vec2(3.0, 7.0);
+		float fbm = vn_lut(su) * 0.5 + vn_lut(su * 2.1 + vec2(7.0, 3.0)) * 0.3 + vn_lut(su * 4.3 + vec2(1.0, 5.0)) * 0.2;
+		float sv = UV.y + fbm + (vn(wpos.xz * 1.3) - 0.5) * 0.03 + (gd_noise(wpos.xz * 4.1) - 0.5) * 0.015;
+		sn = smoothstep(0.515, 0.585, sv);
+		melt = smoothstep(0.45, 0.52, sv) * (1.0 - sn);
+	}
 	// 넓고 느린 빛깔 변화: 20~40m 크기의 따뜻한 곳과 서늘한 곳. 땅이 한 빛깔로 보이지 않게
 	float big = vn(wpos.xz / 26.0) * 0.65 + vn(wpos.xz / 11.0 + 7.0) * 0.35;
 	c *= mix(cool_tint, warm_tint, smoothstep(0.25, 0.75, big));
