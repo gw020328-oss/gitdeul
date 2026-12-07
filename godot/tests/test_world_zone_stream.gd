@@ -243,3 +243,26 @@ func test_땅에_끼운_냇가() -> bool:
 	w.set_time(0.71)
 	ok(true, "때 바꾸기")
 	return true
+
+
+## 물에 뜨는 원앙이 오는 물가 숲 칸 곁에는 늘 냇물이 있음(12월 7일 원앙이 땅에 묻힌 일).
+## 이웃(G6)이 떠 있는 새를 가까운 물로 옮겨 띄울 때 기대는 약속: 칸 가운데에서 2칸(5.4m) 안에 깊이 0.125m 넘는 물
+func test_물가_숲_곁의_물() -> bool:
+	var w = _world()
+	await frames(1)
+	w.build("stream")
+	await frames(1)
+	var land := ActorLand.new(w)
+	var n := 0
+	for k in w.terrain.tiles:
+		if String(w.terrain.tiles[k]) != "bankwood":
+			continue
+		n += 1
+		var c := WorldHex.center_k(k) * 2.7
+		var wp := land.nearest_water(c, 2.0 * 2.7, 0.035 * 2.7 + 0.03, 0.27)
+		ok(wp != Vector2.INF, "물가 숲 %s 곁에 물" % k)
+		if wp != Vector2.INF:
+			ok(land.is_water(wp.x, wp.y), "그 자리는 떠 있는 새가 뜰 물 (%s)" % k)
+			ok(c.distance_to(wp) < 2.5, "물가 숲 %s 에서 물까지 %.2fm" % [k, c.distance_to(wp)])
+	ok(n >= 2, "처음 판의 물가 숲 칸 %d" % n)
+	return true
