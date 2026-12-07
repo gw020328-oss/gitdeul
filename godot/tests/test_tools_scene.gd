@@ -143,3 +143,19 @@ func test_구역_그림의_알림과_소식_카드가_같음() -> bool:
 		ShotKit.release(tree, built)
 	ShotKit.restore_settings(tree, old)
 	return true
+
+
+## 물에 뜨는 이웃(원앙)은 물이 있는 칸에 세워야 땅 밑에 묻히지 않음(12월 7일 냇가 그림에서 원앙이 안 보였던 까닭)
+func test_냇가_원앙이_물_위에_섬() -> bool:
+	var old: Variant = ShotKit.use_temp_settings(tree)
+	var cat := _cat()
+	var built := await ShotKit.build(tree, cat, (cat["scenes"]["r_nb_stream_pc"] as Dictionary).duplicate(true))
+	var root: ActorsRoot = built["main"].get_node("Actors")
+	var list: Array = root.of_species("mandarin")
+	ok(list.size() > 0, "원앙이 섬")
+	if list.size() > 0:
+		var a: Actor = list[0]
+		ok(a.land.is_water(a.p.x, a.p.y), "원앙이 물이 있는 자리에 섬")
+	ShotKit.release(tree, built)
+	ShotKit.restore_settings(tree, old)
+	return true
