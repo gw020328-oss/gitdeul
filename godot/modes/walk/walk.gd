@@ -41,6 +41,8 @@ var bin_k := 0.0
 ## 사진기(G10). cam_ready 가 참일 때만 V 와 단추가 사진기를 듦
 var cam_on := false
 var cam_ready := false
+## 방 안(집, G13. Bus.room). 방 안에서는 사진기를 들지 않음
+var in_room := false
 ## 사진기를 든 정도(0~1). 웹 판 camK. 망원 렌즈로 이만큼 들면 쌍안경처럼 멀리 바라봄(watch_binoc)
 var cam_k := 0.0
 var fov := WalkCfg.FOV
@@ -90,6 +92,7 @@ func _ready() -> void:
 	Bus.land.connect(func(_z, _k, _a): _nav_dirty())
 	Bus.morning.connect(_on_morning)
 	Bus.zone.connect(_on_zone)
+	Bus.room.connect(_on_room)
 	Bus.phase.connect(func(ph: String): if ph == "dusk" and sit: set_sit(false))
 	_bind_world()
 	set_dev_ui(dev_ui_wanted())
@@ -166,6 +169,13 @@ func _on_built(zid: String) -> void:
 	_nav_dirty()
 	if _on:
 		_place()
+
+
+## 방에 들어가면 사진기를 내리고, 방 안에서는 V 와 단추로 들지 않음(set_cam)
+func _on_room(on: bool) -> void:
+	in_room = on
+	if on:
+		set_cam(false)
 
 
 func _on_morning() -> void:
@@ -347,9 +357,9 @@ func set_binoc(on: bool) -> void:
 	Bus.binoc.emit(on)
 
 
-## 사진기를 들 자리(G10). cam_ready 가 거짓이면 아무것도 하지 않음
+## 사진기를 들 자리(G10). cam_ready 가 거짓이거나 방 안이면 들지 않음
 func set_cam(on: bool) -> void:
-	if on and not cam_ready:
+	if on and (not cam_ready or in_room):
 		return
 	if cam_on == on:
 		return

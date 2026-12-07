@@ -1,6 +1,7 @@
 extends TestCase
 ## 걷는 화면과 사진기(G10)가 만나는 곳(G4, 12월 7일).
 ## 사진기를 든 동안 화면을 눌러도 걷거나 줍지 않음(셔터와 렌즈 칩을 누르다 몸이 걸어가지 않게).
+## 방 안(Bus.room)에서는 사진기를 들지 않음.
 ## 망원 렌즈(배율 2 이상)로 사진기를 들면 쌍안경처럼 멀리 있는 이웃을 바라봄(웹 판 walk.js: binK > .8 || camK > .8 && zoom >= 2).
 
 const DT := 1.0 / 30.0
@@ -122,5 +123,27 @@ func test_망원으로_든_사진기는_쌍안경처럼_멀리_바라봄() -> bo
 	_run(w, 0.5)
 	ok(w.cam_k < 0.8, "사진기를 내림 (%.2f)" % w.cam_k)
 	near(w.watch_binoc(), w.bin_k, 1e-6, "내리면 쌍안경 값만 씀")
+	_done(w)
+	return true
+
+
+func test_방_안에서는_사진기를_들지_않음() -> bool:
+	var w: WalkMode = await _rig()
+	w.set_cam(true)
+	ok(w.cam_on, "밖에서는 사진기를 듦")
+	Bus.room.emit(true)
+	ok(not w.cam_on, "방에 들어가면 사진기를 내림")
+	w.set_cam(true)
+	ok(not w.cam_on, "방 안에서는 set_cam 으로 들지 않음")
+	var e := InputEventAction.new()
+	e.action = "camera"
+	e.pressed = true
+	Input.action_press("camera")
+	w._unhandled_input(e)
+	Input.action_release("camera")
+	ok(not w.cam_on, "방 안에서는 V 로 들지 않음")
+	Bus.room.emit(false)
+	w.set_cam(true)
+	ok(w.cam_on, "방에서 나오면 다시 듦")
 	_done(w)
 	return true
