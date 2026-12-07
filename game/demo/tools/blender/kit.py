@@ -48,15 +48,29 @@ class Prop:
         self.tn = tint_noise    # 넓은 면의 은은한 빛깔 흔들림
 
     # ---- 조각 만들기: 모두 bmesh 를 만들어 add() 로 넘긴다 ----
-    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True, glow=False):
+    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True, glow=False, color2=None, shade=0.0):
         """glow=True 인 조각은 둘째 재질(gd_glow)로 간다. 밤에 불빛이 비치는 창, 난로 유리, 등불처럼 게임에서 빛나게 할 곳이다.
         빛깔은 같은 꼭짓점 빛깔이고, 빛나는 세기는 게임 쪽에서 재질 이름으로 찾아 정한다."""
         if mat is not None:
             bmesh.ops.transform(bm, matrix=mat, verts=bm.verts[:])
         for f in bm.faces:
             f.smooth = smooth_shade
-        self.parts.append(dict(bm=bm, color=color, grad=self.grad if grad is None else grad, ao=ao, glow=glow))
+        self.parts.append(dict(bm=bm, color=color, color2=color2, grad=self.grad if grad is None else grad, ao=ao, glow=glow, shade=shade))
         return bm
+
+    def tilt_all(self, rx=0.0, ry=0.0):
+        """지금까지 붙인 조각 모두를 발밑 원점을 축으로 기울인다(물건 전체가 한쪽으로 기운 꼴)."""
+        m = Euler((rx, ry, 0), 'XYZ').to_matrix().to_4x4()
+        for P in self.parts:
+            bmesh.ops.transform(P['bm'], matrix=m, verts=P['bm'].verts[:])
+
+    def sit(self):
+        """가장 낮은 점이 땅(0)에 닿게 물건 전체를 올리거나 내린다(기울인 볏단, 뿌리 끝처럼 땅 아래로 들어간 것)."""
+        lo = min(v.co.z for P in self.parts for v in P['bm'].verts)
+        for P in self.parts:
+            bmesh.ops.translate(P['bm'], vec=Vector((0, 0, -lo)), verts=P['bm'].verts[:])
+        if hasattr(self, 'perches'):
+            self.perches = [(x, y - lo, z) for x, y, z in self.perches]
 
     def perch(self, loc):
         """가지에 앉는 이웃이 앉을 자리(블렌더 좌표, 미터). manifest 의 perches 에 고도 좌표(x, 위 y, 앞 z)로 적힌다."""
@@ -106,6 +120,29 @@ class Prop:
                 if v.co.z < flat_bottom:
                     v.co.z = flat_bottom + (v.co.z - flat_bottom) * 0.15
         return self.add(bm, color, mat=_mat(loc, rot), **kw)
+
+    def cloud(self, radius, loc=(0, 0, 0), scale=(1, 1, 1), lobes=6, bulge=0.5, subdiv=3, seed=None, color='#888888', shade=0.6, dark=None, **kw):
+        """잎 머리 하나(구름 꼴). 촘촘한 공 하나를 여러 방향으로 둥글게 부풀려 덩이 여럿이 겹친 듯한 매끈한 한 덩어리로 만든다.
+        덩이 사이의 오목한 곳은 어둡게, 위는 밝게, 아래는 그늘지게 꼭짓점 빛깔에 굽는다(shade). 각진 다면체로 보이지 않는다."""
+        rng = random.Random(self.rng.random() if seed is None else seed)
+        dirs = []
+        for i in range(lobes):                                   # 위쪽으로 치우친 고른 방향들
+            z = 1 - (i + 0.5) / lobes * 1.4
+            r = math.sqrt(max(0.0, 1 - z * z))
+            a = i * 2.39996 + rng.uniform(-0.3, 0.3)
+            dirs.append((Vector((math.cos(a) * r, math.sin(a) * r, z)).normalized(), rng.uniform(0.7, 1.0)))
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
+        kl = bm.verts.layers.float.new('gd_k')
+        for v in bm.verts:
+            n = v.co.normalized()
+            b = sum(w * max(0.0, n.dot(d)) ** 6 for d, w in dirs)       # 덩이: 너무 좁으면 성긴 그물에서 모가 선다
+            v.co = n * radius * (0.85 + bulge * 0.8 * min(b, 1.0))
+            v[kl] = min(b, 1.0) ** 0.6                              # 0 은 덩이 사이 오목한 곳, 1 은 덩이 꼭대기
+        bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts[:])
+        bm_ = self.add(bm, color, mat=_mat(loc, (0, 0, 0)), shade=shade, **kw)
+        self.parts[-1]['dark'] = dark or mix(color, '#24404A', 0.45)     # 오목한 곳의 빛깔(짙고 푸른 쪽)
+        return bm_
 
     def tube(self, pts, radii, sides=7, flat=1.0, tip=True, color='#888888', twist=0.0, **kw):
         """점들을 따라 가늘어지는 관(가지, 풀잎, 갈대 줄기). radii 는 점마다의 반지름. flat 이 1 보다 작으면 납작해진다(풀잎)."""
@@ -197,11 +234,21 @@ class Prop:
             col = bm.loops.layers.float_color.new('Col')
             zs = [v.co.z for v in bm.verts]
             z0, z1 = min(zs), max(zs)
-            base = hexrgb(P['color']) if isinstance(P['color'], str) else P['color']
+            kl = bm.verts.layers.float.get('gd_k')
+            bm.normal_update()
+            base0 = hexrgb(P['color']) if isinstance(P['color'], str) else P['color']
+            top = (hexrgb(P['color2']) if isinstance(P['color2'], str) else P['color2']) if P.get('color2') else None
             for f in bm.faces:
                 for l in f.loops:
                     p = l.vert.co
+                    base = mix(base0, top, smooth(z0, z1, p.z)) if top else base0       # color2: 아래 color 에서 위 color2 로 번짐
                     k = 1.0
+                    if kl is not None and P.get('dark'):           # 구름 꼴: 덩이 꼭대기는 제 빛깔, 오목한 곳은 짙은 빛깔
+                        base = mix(P['dark'], base, smooth(0.15, 0.75, l.vert[kl]))
+                    elif kl is not None:
+                        k *= l.vert[kl]
+                    if P.get('shade'):                              # 위는 밝고 아래는 그늘(하늘빛을 받는 쪽)
+                        k *= 1 + P['shade'] * (0.55 * l.vert.normal.z - 0.1)
                     if P['ao']:
                         k *= amin + (1 - amin) * smooth(a0, a1, p.z)
                     if z1 - z0 > 1e-4:

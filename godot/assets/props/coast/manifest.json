@@ -26,13 +26,70 @@
    "id": "saltwort",
    "name": "칠면초 포기",
    "use": "펄과 섞인 바닥에 많이 흩뿌림. 가을 갯벌의 붉은빛",
-   "tris": 156,
-   "verts": 102,
-   "glbKB": 5.2,
+   "tris": 302,
+   "verts": 215,
+   "glbKB": 9.6,
    "size": [
-    0.23,
+    0.21,
     0.22,
-    0.27
+    0.17
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "saltwort_b",
+   "name": "칠면초 포기 (어린 꼴)",
+   "use": "칠면초와 섞어 흩뿌림. 풀빛이 많아 무더기에 빛깔 차이를 줌",
+   "tris": 302,
+   "verts": 215,
+   "glbKB": 9.6,
+   "size": [
+    0.18,
+    0.21,
+    0.13
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "saltwort_c",
+   "name": "칠면초 포기 (짙은 꼴)",
+   "use": "칠면초와 섞어 흩뿌림. 짙은 자줏빛으로 넓게 누움",
+   "tris": 302,
+   "verts": 221,
+   "glbKB": 9.8,
+   "size": [
+    0.25,
+    0.23,
+    0.15
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "saltwort_mat",
+   "name": "칠면초 무더기",
+   "use": "갯벌을 넓게 덮을 때. 여러 포기가 뭉친 낮은 무더기",
+   "tris": 302,
+   "verts": 211,
+   "glbKB": 9.5,
+   "size": [
+    0.38,
+    0.35,
+    0.09
    ],
    "colliders": [],
    "perches": [],
@@ -45,13 +102,32 @@
    "id": "glasswort",
    "name": "퉁퉁마디 포기",
    "use": "칠면초 사이에 섞어 흩뿌림",
-   "tris": 156,
-   "verts": 98,
-   "glbKB": 5.1,
+   "tris": 282,
+   "verts": 155,
+   "glbKB": 7.6,
    "size": [
-    0.16,
-    0.16,
+    0.13,
+    0.12,
     0.24
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "glasswort_b",
+   "name": "퉁퉁마디 포기 (붉은 꼴)",
+   "use": "퉁퉁마디와 섞어 흩뿌림",
+   "tris": 228,
+   "verts": 126,
+   "glbKB": 6.4,
+   "size": [
+    0.12,
+    0.13,
+    0.2
    ],
    "colliders": [],
    "perches": [],
@@ -264,13 +340,51 @@
    "id": "crab_hole",
    "name": "게 구멍",
    "use": "펄과 모래에 흩뿌림. 게가 드나드는 자리, 흔적",
-   "tris": 156,
-   "verts": 94,
-   "glbKB": 5.0,
+   "tris": 294,
+   "verts": 163,
+   "glbKB": 8.0,
    "size": [
-    0.35,
-    0.36,
-    0.07
+    0.28,
+    0.24,
+    0.04
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "crab_hole_b",
+   "name": "게 구멍 (작은 꼴)",
+   "use": "게 구멍과 섞어 흩뿌림",
+   "tris": 234,
+   "verts": 129,
+   "glbKB": 6.5,
+   "size": [
+    0.16,
+    0.17,
+    0.03
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "crab_hole_c",
+   "name": "게 구멍 (경단 많은 꼴)",
+   "use": "게 구멍과 섞어 흩뿌림",
+   "tris": 292,
+   "verts": 175,
+   "glbKB": 8.3,
+   "size": [
+    0.25,
+    0.21,
+    0.03
    ],
    "colliders": [],
    "perches": [],

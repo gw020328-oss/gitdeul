@@ -23,8 +23,10 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	game.sim.paused = true
 	game.sim.speed = 0
 	game._set_input_kind("touch" if layout == "phone" else "pc")
-	PhotoAlbum.dir = "user://shot_photos_%d" % OS.get_process_id()
+	PhotoAlbum.use_scratch_dir("shot_photos")
 	PhotoAlbum.forget()
+	if not main.tree_exiting.is_connected(PhotoAlbum.reset_dir):
+		main.tree_exiting.connect(PhotoAlbum.reset_dir)   # 장면이 끝나면 그림을 치움
 	var ui: GameUi = main.get_node("UI")
 	ui.tutorial.say("")
 	ui.relayout()

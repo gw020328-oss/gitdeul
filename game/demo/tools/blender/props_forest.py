@@ -11,77 +11,114 @@ from kit import Prop
 from palette import FOREST as P
 
 
-def _crown(p, spots, cols, subdiv=2, wobble=0.15, squash=0.85, grad=0.25):
+def _crown(p, spots, cols, subdiv=3, wobble=0.12, squash=0.85, grad=0.25):
+    """잎 덩이 여럿. 매끈한 공(subdiv 3)으로 두툼하게 만들고 물건 전체의 세모 예산으로 줄인다(각진 다면체로 보이지 않게)."""
     for i, (x, y, z, r) in enumerate(spots):
         p.blob(r, loc=(x, y, z), scale=(1.05, 1.05, squash), subdiv=subdiv, wobble=wobble, color=cols[i % len(cols)], grad=grad)
 
 
-def oak_tree():
-    """참나무(활엽수). 활엽수림 칸의 주인공. 굵은 줄기와 둥근 잎 덩이 여섯이 뭉친 넓은 머리. 키 7.0m.
-    낮은 가지 하나를 옆으로 내어 소쩍새와 솔부엉이가 앉을 자리로 쓴다(웹 판과 같음)."""
-    p = Prop('oak_tree', seed=601, ao=(0, 0.9, 0.7))
-    p.tube([(0, 0, 0), (0.05, 0, 1.2), (0.1, 0.05, 2.6), (0.12, 0.05, 3.4)], [0.5, 0.36, 0.3, 0.25], sides=9, tip=False, color=P['bark'])
-    p.tube([(0.08, 0.02, 2.2), (0.8, 0.08, 2.45), (1.7, 0.12, 2.55), (2.0, 0.12, 2.62)], [0.2, 0.15, 0.11, 0.08], sides=7, color=P['bark'])     # 앉을 가지: 옆으로 길고 굵게
-    p.perch((1.45, 0.11, 2.64))
-    top = Vector((0.12, 0.05, 3.2))
-    for a in (0.6, 2.6, 4.5):
+def _roots(p, base, n, r, col, seed_a=0.3):
+    """밑동의 퍼짐: 줄기 밑에서 땅으로 뻗는 굵은 뿌리 n 개."""
+    for k in range(n):
+        a = k / n * math.tau + seed_a
         d = Vector((math.cos(a), math.sin(a), 0))
-        p.tube([top, top + d * 0.8 + Vector((0, 0, 0.9))], [0.2, 0.12], sides=6, color=P['bark'])
-    _crown(p, [(0.1, 0.05, 5.4, 1.45), (1.3, 0.3, 4.7, 1.05), (-1.1, 0.4, 4.8, 1.1), (0.3, -1.2, 4.6, 1.0), (-0.2, 1.2, 4.9, 1.0), (0.4, 0.1, 6.2, 0.9)],
-           (P['leaf'], P['leaf_dark'], P['leaf_light']))
+        p.tube([Vector(base) + d * 0.08 + Vector((0, 0, 0.6)), Vector(base) + d * r * 0.45 + Vector((0, 0, 0.16)), Vector(base) + d * r * 0.8 + Vector((0, 0, 0.06))],
+               [0.24, 0.17, 0.07], sides=6, tip=True, color=col)
+
+
+def _trunk(p, pts, radii, col, sides=10):
+    p.tube(pts, radii, sides=sides, tip=False, color=col)
+
+
+def oak_tree():
+    """참나무(활엽수). 활엽수림 칸의 주인공. 밑동이 퍼진 굵은 줄기가 살짝 휘어 오르다 세 갈래로 갈라지고, 둥근 잎 덩이 여덟이 뭉친 넓은 머리. 키 6.9m.
+    낮은 가지 하나를 옆으로 길게 내어 소쩍새와 솔부엉이가 앉을 자리로 쓴다(앉을 자리는 첫 판과 같은 자리)."""
+    p = Prop('oak_tree', seed=601, ao=(0, 0.9, 0.7))
+    rng = p.rng
+    _trunk(p, [(0, 0, 0), (0.08, 0.02, 0.9), (0.02, 0.06, 1.8), (0.12, 0.05, 2.6), (0.15, 0.04, 3.1)], [0.46, 0.34, 0.3, 0.27, 0.23], P['bark_warm'])
+    _roots(p, (0, 0, 0), 5, 0.75, P['bark_warm'])
+    p.tube([(0.08, 0.03, 2.15), (0.7, 0.07, 2.42), (1.2, 0.1, 2.58), (1.75, 0.12, 2.66), (2.05, 0.12, 2.75)], [0.19, 0.15, 0.12, 0.09, 0.06], sides=7, color=P['bark_warm'])     # 앉을 가지
+    p.perch((1.45, 0.11, 2.64))
+    top = Vector((0.15, 0.04, 3.0))
+    for a, up in ((0.6, 1.2), (2.5, 1.0), (4.4, 1.1)):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        m = top + d * 0.5 + Vector((0, 0, up * 0.6))
+        p.tube([top, m, m + d * 0.45 + Vector((0, 0, up * 0.7))], [0.2, 0.14, 0.08], sides=7, color=P['bark_warm'])
+    # 잎 머리: 매끈한 구름 덩어리 셋(가운데 큰 것과 양옆). 덩이 사이 오목한 곳은 어둡고 위는 밝다
+    p.cloud(1.35, loc=(0.1, 0.05, 5.35), scale=(1.15, 1.1, 0.88), lobes=5, color=P['leaf'], seed=1)
+    p.cloud(0.85, loc=(1.3, 0.45, 4.65), scale=(1.1, 1.05, 0.85), lobes=5, color=P['leaf_light'], seed=2)
+    p.cloud(0.8, loc=(-1.05, -0.5, 4.75), scale=(1.1, 1.05, 0.85), lobes=5, color=P['leaf_dark'], seed=3)
     p.collider((0.8, 0.8, 3.0))
-    return p.finish(budget=1000)
+    return p.finish(budget=1330)
 
 
 def hornbeam_tree():
-    """서어나무(키 큰 활엽수). 참나무보다 가늘고 높은 머리. 숲의 깊이를 만드는 둘째 활엽수. 키 8.0m."""
+    """서어나무(키 큰 활엽수). 참나무보다 가늘고 높은 머리. 따뜻한 잿빛 밤색 줄기가 완만하게 굽고 두 갈래로 갈라진다(첫 판의 푸른 잿빛을 고침).
+    옆으로 낸 가지 하나가 앉을 자리. 키 7.9m."""
     p = Prop('hornbeam_tree', seed=611, ao=(0, 0.9, 0.7))
-    p.tube([(0, 0, 0), (0.05, 0.02, 2.0), (0.0, 0.05, 3.8)], [0.32, 0.24, 0.18], sides=8, tip=False, color=P['rock_dark'])        # 잿빛 줄기
-    _crown(p, [(0, 0.05, 6.1, 1.15), (0.6, 0.2, 5.0, 0.9), (-0.55, 0.3, 5.1, 0.9), (0.15, -0.6, 4.6, 0.85), (0.05, 0.1, 7.1, 0.75)],
-           (P['leaf_light'], P['leaf'], P['leaf_dark']), squash=1.15)
+    _trunk(p, [(0, 0, 0), (0.1, 0.02, 1.2), (0.0, 0.05, 2.5), (0.12, 0.06, 3.6), (0.05, 0.08, 4.3)], [0.32, 0.24, 0.21, 0.18, 0.15], P['bark_grey'], sides=9)
+    _roots(p, (0, 0, 0), 4, 0.55, P['bark_grey'], 0.8)
+    p.tube([(0.05, 0.04, 2.2), (0.55, 0.02, 2.35), (0.95, 0.0, 2.42), (1.25, 0.0, 2.55)], [0.12, 0.09, 0.07, 0.05], sides=6, color=P['bark_grey'])      # 앉을 가지
+    p.perch((0.9, 0.0, 2.4))
+    for a in (0.9, 3.8):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        s0 = Vector((0.05, 0.08, 4.1))
+        p.tube([s0, s0 + d * 0.35 + Vector((0, 0, 0.8))], [0.12, 0.07], sides=6, color=P['bark_grey'])
+    p.cloud(1.0, loc=(0.02, 0.06, 6.15), scale=(1.0, 1.0, 1.4), lobes=5, color=P['leaf_light'], seed=11)
+    p.cloud(0.7, loc=(0.2, -0.45, 4.75), scale=(1.1, 1.05, 0.9), lobes=4, color=P['leaf'], seed=12)
     p.collider((0.55, 0.55, 3.0))
-    return p.finish(budget=800)
+    return p.finish(budget=880)
 
 
 def red_pine():
-    """소나무(적송). 붉은 줄기가 휘어 오르고 위에 납작한 솔잎 덩이가 층층이 얹힌다. 침엽수림 칸. 키 8.0m."""
+    """소나무(적송). 밑동이 퍼진 붉은 줄기가 크게 휘어 오르고, 갈라진 가지 끝마다 둥글고 납작한 솔잎 덩이가 층층이 얹힌다. 침엽수림 칸. 키 7.7m."""
     p = Prop('red_pine', seed=621, ao=(0, 0.9, 0.72))
-    p.tube([(0, 0, 0), (0.15, 0.05, 2.0), (0.4, 0.1, 4.0), (0.35, 0.15, 5.6)], [0.34, 0.26, 0.21, 0.16], sides=8, tip=False, color=P['pine_bark'])
-    tiers = [((0.35, 0.15, 7.2), 1.2), ((1.2, 0.2, 6.2), 0.95), ((-0.4, 0.3, 6.0), 0.9), ((0.6, -0.8, 5.4), 0.75)]
-    for i, (c, r) in enumerate(tiers):
-        base = Vector((0.35, 0.15, 5.4))
-        p.tube([base, base.lerp(Vector(c), 0.6), Vector(c) - Vector((0, 0, 0.15))], [0.1, 0.07, 0.05], sides=5, color=P['pine_bark'])
-        p.blob(r, loc=c, scale=(1.3, 1.2, 0.42), subdiv=2, wobble=0.18, color=P['pine'] if i % 2 == 0 else P['pine_dark'], grad=0.3)
+    _trunk(p, [(0, 0, 0), (0.2, 0.05, 1.4), (0.55, 0.1, 2.8), (0.5, 0.15, 4.2), (0.3, 0.15, 5.5)], [0.33, 0.25, 0.21, 0.18, 0.14], P['pine_bark'], sides=9)
+    _roots(p, (0, 0, 0), 4, 0.55, P['pine_bark'], 0.2)
+    pads = [((0.3, 0.15, 7.15), 1.15), ((1.3, 0.25, 6.25), 0.95), ((-0.55, 0.35, 6.05), 0.9), ((0.75, -0.85, 5.45), 0.75), ((-0.2, -0.6, 6.7), 0.7)]
+    for i, (c, r) in enumerate(pads):
+        base = Vector((0.35, 0.15, 5.3))
+        mid = base.lerp(Vector(c), 0.55) + Vector((0, 0, 0.25))
+        p.tube([base, mid, Vector(c) - Vector((0, 0, 0.18))], [0.11, 0.08, 0.05], sides=6, color=P['pine_bark'])
+        p.cloud(r, loc=c, scale=(1.3, 1.2, 0.45), lobes=4, bulge=0.25, subdiv=2 if i > 1 else 3, color=P['pine'] if i % 2 == 0 else P['pine_dark'], seed=20 + i, grad=0.15)
     p.collider((0.6, 0.6, 3.0))
-    return p.finish(budget=900)
+    return p.finish(budget=980)
 
 
 def fir_tree():
-    """전나무(원뿔 침엽수). 층 넷이 처진 짙은 원뿔. 침엽수림 칸과 먼 숲. 키 7.5m."""
+    """전나무(원뿔 침엽수). 밑동이 퍼진 줄기에 처진 층 넷이 둥글게 얹힌 짙은 원뿔. 침엽수림 칸과 먼 숲. 키 7.5m."""
     p = Prop('fir_tree', seed=631, ao=(0, 1.0, 0.72))
-    p.cyl(0.24, 0.16, 1.6, color=P['bark'], bevel=0.04, sides=8)
+    p.cyl(0.26, 0.17, 1.6, color=P['bark_warm'], bevel=0.04, sides=9)
+    _roots(p, (0, 0, 0), 4, 0.5, P['bark_warm'], 0.5)
     for i, (z0, h, R) in enumerate([(1.0, 2.2, 1.8), (2.4, 2.0, 1.4), (3.7, 1.9, 1.0), (4.9, 2.6, 0.62)]):
         top = z0 + h
-        p.lathe([(0, top), (R * 0.3, top - h * 0.22), (R * 0.72, top - h * 0.62), (R * 0.98, top - h * 0.94), (R * 0.86, top - h * 1.0), (R * 0.35, top - h * 0.86), (0, top - h * 0.8)],
-                sides=12, color=P['pine'] if i % 2 == 0 else P['pine_dark'], wave=(0.07 + 0.02 * R, 7, i * 1.7), grad=0.22)
+        p.lathe([(0, top), (R * 0.3, top - h * 0.22), (R * 0.72, top - h * 0.6), (R * 0.95, top - h * 0.88), (R * 0.98, top - h * 0.97), (R * 0.82, top - h * 1.02), (R * 0.35, top - h * 0.88), (0, top - h * 0.8)],
+                sides=16, color=P['pine'] if i % 2 == 0 else P['pine_dark'], wave=(0.06 + 0.02 * R, 7, i * 1.7), grad=0.22, shade=0.45)
     p.collider((0.45, 0.45, 2.0))
-    return p.finish(budget=800)
+    return p.finish(budget=1140)
 
 
 def dead_tree():
-    """고사목. 꼭대기가 부러진 잿빛 줄기와 짧은 가지 둘, 줄기에 구멍. 딱따구리와 올빼미류가 쓰는 자리. 키 4.5m."""
+    """고사목. 밑동이 퍼진 따뜻한 잿빛 줄기가 휘어 오르다 두 갈래로 갈라져 끝이 부러졌다. 짧은 가지 둘, 줄기에 구멍, 밑동에 이끼.
+    딱따구리와 올빼미류가 쓰는 자리(앉을 자리는 첫 판과 같은 아래 가지). 키 4.6m."""
     p = Prop('dead_tree', seed=641, ao=(0, 0.7, 0.72))
-    p.tube([(0, 0, 0), (0.05, 0, 1.6), (0.1, 0.05, 3.2), (0.08, 0.05, 4.3)], [0.42, 0.32, 0.27, 0.22], sides=9, tip=False, color=P['dead'])
-    p.lathe([(0.0, 4.25), (0.22, 4.25), (0.2, 4.45), (0.1, 4.38), (0.05, 4.55), (0, 4.4)], sides=9, loc=(0.08, 0.05, 0), color=P['dead'], grad=0.1)   # 부러진 끝
+    _trunk(p, [(0, 0, 0), (0.1, 0.0, 1.2), (0.02, 0.04, 2.3), (0.08, 0.05, 3.2)], [0.42, 0.32, 0.28, 0.24], P['dead_warm'], sides=9)
+    _roots(p, (0, 0, 0), 4, 0.6, P['dead_warm'], 0.6)
+    top = Vector((0.08, 0.05, 3.1))
+    for a, L in ((1.0, 1.25), (4.1, 1.05)):                    # 두 갈래, 끝이 부러짐
+        d = Vector((math.cos(a), math.sin(a), 0))
+        e = top + d * 0.35 + Vector((0, 0, L))
+        p.tube([top, top + d * 0.18 + Vector((0, 0, L * 0.55)), e], [0.2, 0.16, 0.13], sides=8, tip=False, color=P['dead_warm'])
+        p.lathe([(0.0, 0.0), (0.13, 0.0), (0.11, 0.12), (0.05, 0.06), (0.02, 0.18), (0, 0.05)], sides=7, loc=e, color=P['dead_warm'], grad=0.1)
     for a, z, L in ((0.5, 2.6, 1.1), (3.4, 3.4, 0.8)):
         d = Vector((math.cos(a), math.sin(a), 0))
-        s = Vector((0.08, 0.05, z))
-        p.tube([s, s + d * L * 0.6 + Vector((0, 0, L * 0.35)), s + d * L + Vector((0, 0, L * 0.5))], [0.12, 0.08, 0.05], sides=6, color=P['dead'])
+        s0 = Vector((0.08, 0.05, z))
+        p.tube([s0, s0 + d * L * 0.6 + Vector((0, 0, L * 0.35)), s0 + d * L + Vector((0, 0, L * 0.5))], [0.12, 0.08, 0.05], sides=6, color=P['dead_warm'])
     p.perch((0.66, 0.37, 2.98))          # 아래 가지의 가운데
-    p.blob(0.11, loc=(0.06, -0.3, 2.3), scale=(0.8, 0.5, 1.2), subdiv=2, wobble=0.05, color=P['bark'], ao=False, grad=0)          # 구멍
-    p.blob(0.2, loc=(0.25, 0.1, 0.9), scale=(1, 0.6, 0.35), subdiv=2, wobble=0.2, color=P['moss'], ao=False, grad=0.1)            # 이끼
+    p.blob(0.11, loc=(0.06, -0.3, 2.0), scale=(0.8, 0.5, 1.2), subdiv=2, wobble=0.05, color=P['bark'], ao=False, grad=0)          # 구멍
+    p.blob(0.26, loc=(0.3, 0.1, 0.35), scale=(1, 0.7, 0.4), subdiv=2, wobble=0.2, color=P['moss'], ao=False, grad=0.1)            # 이끼
     p.collider((0.8, 0.8, 3.0))
-    return p.finish(budget=700)
+    return p.finish(budget=730)
 
 
 def stump():

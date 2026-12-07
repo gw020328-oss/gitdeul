@@ -114,11 +114,11 @@ class FakePhotos:
 	var list: Array = []
 	var _tex := {}
 
-	## n 장의 가짜 오늘 사진. 종은 들녘의 일곱 종 가운데서 돌려 씀
+	## n 장의 가짜 오늘 사진(모양은 PhotoAlbum.today()와 같음: sc 는 "1"~"3" 글, 장면이 없으면 ""). 종은 들녘의 일곱 종 가운데서 돌려 씀
 	func _init(n: int = 6) -> void:
 		var sps := ["crane", "swan", "stork", "kestrel", "beangoose", "wfgoose", "mallard"]
 		for i in n:
-			list.append({"id": "fake_%d" % i, "sp": sps[i % sps.size()], "sc": "", "st": 1 + (i % 3)})
+			list.append({"id": "fake_%d" % i, "sp": sps[i % sps.size()], "sc": ["1", "2", "3", ""][i % 4], "st": 1 + (i % 3)})
 
 	func today() -> Array:
 		return list.duplicate(true)
