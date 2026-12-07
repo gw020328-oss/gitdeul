@@ -29,6 +29,7 @@ const DEFAULT_FRAMES := 90
 
 ## 끝내기. 마지막 줄에 `EXIT_CODE=n`을 찍고 끝냄. `open`으로 띄운 앱은 종료 코드를 돌려주지 못해서 run_window.py가 이 줄을 읽음
 static func finish(tree: SceneTree, code: int) -> void:
+	remove_own_temp()
 	print("EXIT_CODE=%d" % code)
 	tree.quit(code)
 
@@ -36,6 +37,7 @@ static func finish(tree: SceneTree, code: int) -> void:
 ## 그리는 길을 고름. --hidden이면 force_draw(위)
 static func setup_run(args: Dictionary) -> void:
 	force_draw = args.has("hidden")
+	sweep_stale()
 
 
 ## 명령줄의 `--이름=값`을 사전으로. 값이 없는 `--이름`은 "true"
@@ -335,3 +337,51 @@ static func render_info() -> Dictionary:
 		"renderer": RenderingServer.get_current_rendering_method(),
 		"device": RenderingServer.get_video_adapter_name(),
 	}
+
+
+## 끝난 프로세스가 user://에 남긴 임시 자리(shot_settings_<pid>.cfg, shot_photos_<pid>, test_*_<pid>, test_run_settings_<pid>.cfg)를 치움.
+## 여러 작업 사본이 user://를 함께 쓰므로 프로세스 번호가 붙은 것만 다루고, 아직 도는 프로세스의 것은 건드리지 않음
+static func sweep_stale() -> void:
+	var root := ProjectSettings.globalize_path("user://")
+	var me := OS.get_process_id()
+	var rx := RegEx.create_from_string("^(shot_settings|shot_photos|test_run_settings|test_tools_window|test_tools_compare)_(\\d+)(\\.cfg)?$")
+	var dir := DirAccess.open(root)
+	if dir == null:
+		return
+	for entry in dir.get_directories() + dir.get_files():
+		var m := rx.search(entry)
+		if m == null:
+			continue
+		var pid := int(m.get_string(2))
+		if pid == me or _pid_alive(pid):
+			continue
+		var path := root.path_join(entry)
+		if DirAccess.dir_exists_absolute(path):
+			_remove_tree(path)
+		else:
+			DirAccess.remove_absolute(path)
+
+
+## 그 번호의 프로세스가 도는가(OS.is_process_running은 자식이 아니면 늘 거짓이라 kill -0을 씀. 같은 사용자의 프로세스라 권한 때문에 틀리지 않음)
+static func _pid_alive(pid: int) -> bool:
+	if pid <= 0:
+		return false
+	return OS.execute("/bin/kill", ["-0", str(pid)], [], true) == 0
+
+
+static func _remove_tree(path: String) -> void:
+	var d := DirAccess.open(path)
+	if d == null:
+		return
+	for sub in d.get_directories():
+		_remove_tree(path.path_join(sub))
+	for f in d.get_files():
+		DirAccess.remove_absolute(path.path_join(f))
+	DirAccess.remove_absolute(path)
+
+
+## 이 프로세스가 user://에 만든 사진 폴더를 치움(찍기 도구가 끝날 때)
+static func remove_own_temp() -> void:
+	var p := ProjectSettings.globalize_path("user://shot_photos_%d" % OS.get_process_id())
+	if DirAccess.dir_exists_absolute(p):
+		_remove_tree(p)

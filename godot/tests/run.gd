@@ -7,6 +7,10 @@ extends SceneTree
 
 const ROOT := "res://tests"
 const SKIP_DIRS := ["fixtures"]
+## 시험은 진짜 user://settings.cfg를 읽거나 쓰지 않음(여러 작업 사본이 같은 user://를 함께 씀). 시험마다 기본값의 설정으로 시작하고 이 프로세스만의 파일을 씀
+var _settings_path := "user://test_run_settings_%d.cfg" % OS.get_process_id()
+var _game: Node = null
+var _real_settings: Variant = null
 
 var files_run := 0
 var tests_run := 0
@@ -22,10 +26,17 @@ func _initialize() -> void:
 	var files := _find(ROOT)
 	files.sort()
 	await process_frame   # root가 나무에 들어간 뒤에 시작함
+	_sweep_stale()
+	_game = root.get_node_or_null("Game")
+	if _game != null:
+		_real_settings = _game.get("settings")
 	for f in files:
 		if only != "" and not f.get_file().contains(only):
 			continue
 		await _run_file(f)
+	if _game != null:
+		_remove_settings_file()
+		_game.set("settings", _real_settings)
 	if files_run == 0:
 		failed += 1
 		printerr("FAIL 돌린 시험 파일이 없음")
@@ -64,6 +75,7 @@ func _run_file(path: String) -> void:
 			continue
 		tests_run += 1
 		case.current = name
+		_fresh_settings()
 		var r = await case.call(name)
 		if r != true:
 			failed += 1
@@ -71,3 +83,25 @@ func _run_file(path: String) -> void:
 		case._cleanup()
 	passed += case.passed
 	failed += case.failed
+
+
+## 시험 하나마다 설정을 기본값으로 되돌림(앞 시험이 막대 방식을 켜 두었거나 사람의 설정 파일이 있어도 같은 출발)
+func _fresh_settings() -> void:
+	if _game == null:
+		return
+	_remove_settings_file()
+	var cls := load("res://core/settings.gd") as GDScript
+	_game.set("settings", cls.new(_settings_path))
+	_game.call("apply_graphics")
+
+
+func _remove_settings_file() -> void:
+	if FileAccess.file_exists(_settings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_settings_path))
+
+
+## 끝난 프로세스가 user://에 남긴 임시 자리를 치움(도구와 시험이 프로세스 번호를 붙여 쓰는 것들)
+func _sweep_stale() -> void:
+	var kit := load("res://tools/shots/shot_kit.gd") as GDScript
+	if kit != null:
+		kit.call("sweep_stale")
