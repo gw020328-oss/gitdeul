@@ -30,9 +30,12 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	ui.relayout()
 	var w: WalkMode = main.get_node("Modes/Walk")
 	var actors: ActorsRoot = main.get_node("Actors")
-	var rig := PhotoRig.new()
+	# main.tscn 의 사진기 장치(Photo)를 씀. 없으면 새로 만듦(사진기가 둘이 되지 않게)
+	var rig := main.get_node_or_null("Photo") as PhotoRig
+	if rig == null:
+		rig = PhotoRig.new()
+		main.add_child(rig)
 	rig.sync_draw = true
-	main.add_child(rig)
 	await tree.process_frame
 	var step := str(a.get("step", "cam"))
 	game.state.erase("photo")   # 한 번에 모아 찍어도 앞 장면의 사진이 남지 않게

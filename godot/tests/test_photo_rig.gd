@@ -25,9 +25,12 @@ func _rig() -> Rig:
 	r.w.switch.finish()
 	r.w.set_process(false)
 	r.actors = r.main.get_node("Actors")
-	r.rig = PhotoRig.new()
+	# main.tscn 의 사진기 장치(Photo)를 씀. 없으면 새로 만듦(사진기가 둘이 되지 않게)
+	r.rig = r.main.get_node_or_null("Photo") as PhotoRig
+	if r.rig == null:
+		r.rig = PhotoRig.new()
+		r.main.add_child(r.rig)
 	r.rig.view_override = Vector2(1920, 1080)
-	r.main.add_child(r.rig)
 	await frames(1)
 	r.rig.set_process(false)
 	return r
