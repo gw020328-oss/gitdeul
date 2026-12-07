@@ -17,7 +17,7 @@ func _rig() -> Rig:
 	var r := Rig.new()
 	r.main = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	Game.new_game("", "")
-	PhotoAlbum.dir = "user://test_photos"
+	PhotoAlbum.use_scratch_dir("test_photos")
 	PhotoAlbum.forget()
 	Game.set_mode(Game.MODE_WALK)
 	await frames(2)
@@ -37,7 +37,7 @@ func _done(r: Rig) -> void:
 	r.w.set_cam(false)
 	Game.set_mode(Game.MODE_TEND)
 	r.w.release_mouse()
-	PhotoAlbum.forget()
+	PhotoAlbum.reset_dir()
 
 
 func _crane(r: Rig, p: Vector2, i: int = 0) -> Actor:

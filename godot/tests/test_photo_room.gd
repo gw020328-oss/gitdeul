@@ -16,12 +16,12 @@ func _boot() -> void:
 	room = main.get_node("Room") as RoomRoot
 	room.fade_sec = 0.0
 	RoomPhotos.set_source(null)
-	PhotoAlbum.dir = "user://test_photos"
+	PhotoAlbum.use_scratch_dir("test_photos")
 	PhotoAlbum.forget()
 
 
 func _done() -> void:
-	PhotoAlbum.forget()
+	PhotoAlbum.reset_dir()
 	Game.set_mode(Game.MODE_TEND)
 
 
