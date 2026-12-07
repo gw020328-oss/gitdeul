@@ -223,7 +223,8 @@ func place() -> void:
 	elif not is_nan(perch_y):
 		y = perch_y
 	elif move == "floater":
-		y = wy - 0.012 * U + sin(clock * 1.3) * 0.003 * U
+		# 물이 없는 곳에서는 땅 위에 섬(물 높이에 두면 땅 밑에 묻힘)
+		y = maxf(wy - 0.012 * U + sin(clock * 1.3) * 0.003 * U, land.sample(p.x, p.y) - 0.003 * U)
 	elif move == "swim":
 		y = _fish_y(wy)
 	elif move == "amphibian" and land.is_water(p.x, p.y, 0.03 * U):
