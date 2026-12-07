@@ -26,6 +26,7 @@
 | `light_keys.gd` | 하루의 빛 일곱 마디(웹 판 `KEYS`를 그림 방향대로 고침) |
 | `scatter.gd` | 흩뿌리기. 물건마다 MultiMesh. 판은 물건마다 하나, 둘레는 12m 조각마다 하나 |
 | `far_land.gd` | 들 너머의 너른 들과 먼 산 네 겹 |
+| `far_land.gdshader` | 먼 들과 먼 산의 공기 원근(멀수록 하늘 아래쪽 빛에 잠기고 골짜기가 봉우리보다 흐림)과 해 쪽 산등성이의 햇빛 테. 빛깔은 `world.gd`의 `set_time`이 때마다 넣고, 밤에는 테가 없음 |
 | `world_noise.gd`, `world_hex.gd` | 웹 판 `util.js`의 잡음, 난수, 육각 셈 (웹 판과 같은 값, 시험이 지킴) |
 | `world_zone.gd`, `zones/` | 구역마다 갈아 끼우는 몫의 약속(`WorldZone`)과 구역 폴더. 들녘은 `zones/field/zone.gd`(`FieldZone`). 글은 `zones/README.md` |
 | `tile_looks.gd` | 칸의 생김새 가운데 규칙에 없는 것(흙빛, 자라는 것, 눈, 울퉁불퉁함). 높이, 물 높이, 처음 땅은 G1의 `Content`에서 읽음 |

@@ -206,6 +206,12 @@ func set_time(t: float) -> void:
 		if terrain.rim_line:
 			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 옅게
 			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.9, 0.3 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
+	if far != null and far.mat != null:
+		# 먼 산의 공기 원근은 하늘 아래쪽 빛으로, 햇빛 테는 해 빛깔로. 밤에는 테가 거의 없음(그래픽 올리기 10)
+		far.mat.set_shader_parameter("air_color", (k["hor"] as Color).lerp(fog, 0.5))
+		far.mat.set_shader_parameter("sun_dir", sd)
+		far.mat.set_shader_parameter("sun_color", k["sun"])
+		far.mat.set_shader_parameter("rim", 0.55 * clampf(float(k["sun_energy"]) / 1.8, 0.0, 1.0) * (1.0 - float(k["stars"])))
 	_water_light(k)
 	if snowfall != null:
 		snowfall.set_light(k)
