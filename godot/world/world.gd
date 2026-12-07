@@ -63,7 +63,17 @@ func _ready() -> void:
 	set_time(time_of_day)
 
 
+## 구름이 천천히 흐름(그래픽 올리기 9). 하늘 셰이더에 TIME 을 쓰면 하늘을 매 프레임 다시 그리므로 0.25초마다 값을 넣음(하루의 빛도 이만큼 자주 바뀜)
+const CLOUD_SPEED := 0.006
+var _cloud_t := 0.0
+var _cloud_sent := -1.0
+
+
 func _process(dt: float) -> void:
+	_cloud_t += dt
+	if sky_mat != null and _cloud_t - _cloud_sent > 0.25:
+		_cloud_sent = _cloud_t
+		sky_mat.set_shader_parameter("drift", _cloud_t * CLOUD_SPEED)
 	if zone != null and zone_extra != null:
 		zone.process(self, zone_extra, dt)
 	if follow_clock and Game.state.has("clock"):

@@ -14,7 +14,8 @@ uniform vec3 cloud_lit : source_color = vec3(1.0, 0.95, 0.9);
 uniform vec3 cloud_shade : source_color = vec3(0.78, 0.74, 0.84);
 uniform float cloud_amt = 0.8;
 uniform float stars = 0.0;
-uniform float drift = 0.0;
+uniform float drift = 0.0;            // 구름이 흐른 거리(world.gd 가 조금씩 늘림. TIME 을 쓰면 하늘을 매 프레임 다시 그려 폰에 무거움)
+uniform float top_deepen = 0.14;      // 꼭대기를 이만큼 짙고 푸르게(그래픽 올리기 9)
 // 바닥 빛(ambient)을 셈하는 하늘. 보이는 하늘과 따로 둠(AT_CUBEMAP_PASS).
 // 위는 밝은 보랏빛, 옆은 조금 어둡게, 아래는 더 어둡고 따뜻하게. 그늘에서도 덩이의 위아래가 갈려 꼴이 읽힘
 uniform vec3 amb_top : source_color = vec3(0.62, 0.58, 0.78);
@@ -38,7 +39,10 @@ void sky() {
 		float e = d.y;
 		vec3 c;
 		if (e > 0.0) {
+			// 꼭대기 쪽은 빛깔표의 하늘 위보다 조금 짙고 푸름(희끄무레하지 않게). 지평선 띠는 그대로
+			vec3 zen = top_color * mix(vec3(1.0), vec3(0.78, 0.86, 1.03), top_deepen / 0.14);
 			c = mix(horizon_color, top_color, pow(smoothstep(0.0, 0.42, e), 0.6));
+			c = mix(c, zen, smoothstep(0.04, 0.5, e));
 		} else {
 			c = mix(horizon_color, ground_color, smoothstep(0.0, -0.06, e));
 		}
@@ -52,14 +56,23 @@ void sky() {
 			// 구름은 하늘 높이의 평평한 판에 있다고 보고 그 자리를 셈(d.xz / e). 수평선 쪽은 판이 멀어 잘게 모이고,
 			// 너무 낮은 곳(e < 0.04)은 그리지 않고 옅게 사라지게 함. 예전 셈(d.xz / (e + 0.18))은 수평선과 해 쪽에서
 			// 덩이가 위아래로 길게 늘어져 흰 줄기처럼 보였음(바닷가 세션이 찾음, 12월 6일). 덩이 하나가 화면을 덮지 않게 조금 잘게(1.3)
-			vec2 p = d.xz / max(e, 0.04) * 0.55 + vec2(drift, 0.0);
-			float n = fbm(p * 1.3);
-			float cl = smoothstep(0.56, 0.66, n) * smoothstep(0.04, 0.22, e);
-			// 해 쪽으로 조금 옮긴 자리의 잡음으로 안쪽의 밝고 어두움을 흉내 냄
-			float n2 = fbm(p * 1.3 + sd.xz * 0.12);
-			float lit = clamp(0.55 + (n - n2) * 6.0 + pow(s, 3.0) * 0.2, 0.0, 1.0);
-			vec3 cc = mix(cloud_shade, cloud_lit, lit);
-			c = mix(c, cc, cl * cloud_amt);
+			vec2 p = d.xz / max(e, 0.04) * 0.55 + vec2(drift, drift * 0.35);
+			vec2 q = p * 1.15;
+			float n = fbm(q);
+			// 덩이: 가장자리를 조금 또렷하게(그림처럼 둥근 덩이로 읽히게. 그래픽 올리기 9)
+			float cl = smoothstep(0.55, 0.61, n) * smoothstep(0.04, 0.2, e);
+			// 밝은 쪽: 해 쪽으로 옮긴 자리의 잡음과 견줌. 그늘 쪽: 수평선 쪽(화면 아래) 가장자리가 어두움
+			float n2 = fbm(q + sd.xz * 0.12);
+			vec2 out_dir = d.xz / max(length(d.xz), 0.001);
+			float n3 = fbm(q + out_dir * 0.2);
+			float lit = clamp(0.62 + (n - n2) * 6.0 + pow(s, 3.0) * 0.25, 0.0, 1.0);
+			float bottom = clamp((n - n3) * 7.0, 0.0, 1.0);
+			lit *= 1.0 - bottom * 0.6;
+			vec3 cc = mix(cloud_shade * 0.9, cloud_lit * 1.12, lit);
+			// 해 쪽 가장자리의 밝은 테
+			float edge = smoothstep(0.53, 0.565, n) * (1.0 - smoothstep(0.565, 0.6, n));
+			cc += sun_glow * edge * pow(s, 4.0) * 0.5;
+			c = mix(c, cc, cl * min(cloud_amt * 1.2, 1.0));
 		}
 		// 밤의 별: 작고 드문 점
 		if (stars > 0.0 && e > 0.05) {
