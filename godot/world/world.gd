@@ -263,6 +263,8 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	add_child(terrain)
 	var ti := _tiles_from_state()
 	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)), zone)
+	# 땅의 잔결(그래픽 올리기 8): 폰 낮음은 가까운 결을 끔. 얼룩은 모든 단계
+	terrain.material.set_shader_parameter("grain", 0.0 if tier == Quality.PHONE_LOW else 1.0)
 	scatter = Scatter.new()
 	scatter.name = "Scatter"
 	add_child(scatter)

@@ -1,6 +1,6 @@
 // 땅 (판과 둘레의 들). 꼭짓점 빛깔(sRGB)이 바탕이고, 여기서는 넓고 느린 빛깔 변화, 물가의 젖은 흙, 둑길의 바퀴 자국만 더함.
-// 사진 같은 잔잡음과 결 무늬(법선 그림)는 쓰지 않음(그림 방향).
-// UV.x 는 길의 세기(0~1), UV.y 는 눈 잡음의 값(-1 이면 눈이 없는 곳). 눈의 경계는 여기서 화소마다 그음. 땅 단위(2.7m) 셈은 terrain.gd 와 같음.
+// 사진 같은 잔잡음과 결 무늬(법선 그림)는 쓰지 않음(그림 방향). 은은한 얼룩과 결은 ground_detail.gdshaderinc(그래픽 올리기 8).
+// UV.x 는 길의 세기(0~1), UV.y 는 칸의 눈 치우침(-9 이면 눈이 없는 곳). 눈 잡음(웹 판 fbm, terrain.gd 와 같은 셈)과 경계는 여기서 화소마다 그음. 땅 단위(2.7m) 셈은 terrain.gd 와 같음.
 shader_type spatial;
 render_mode diffuse_lambert_wrap, specular_disabled;
 
@@ -24,6 +24,8 @@ uniform vec3 fade_color : source_color = vec3(0.95, 0.86, 0.76);
 
 varying vec3 wpos;
 
+#include "res://world/ground_detail.gdshaderinc"
+
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -42,11 +44,17 @@ void vertex() {
 void fragment() {
 	vec3 c = to_linear(COLOR.rgb);
 	// 눈: 웹 판의 sstep(0.5, 0.6) 을 조금 좁혀 가장자리가 또렷하되 부드럽게. 가장자리에 아주 옅은 녹은 띠
-	float sn = UV.y < -0.5 ? 0.0 : smoothstep(0.52, 0.575, UV.y + (vn(wpos.xz * 1.3) - 0.5) * 0.03 + (vn(wpos.xz * 4.1) - 0.5) * 0.02);
-	float melt = UV.y < -0.5 ? 0.0 : smoothstep(0.47, 0.52, UV.y) * (1.0 - sn);
+	// 눈 가장자리는 꼭짓점 사이를 곧게 잇는 값이라 각지기 쉬워, 여러 크기의 잡음으로 굽이지게 흔들고 가장자리를 조금 넓게 녹임(그래픽 올리기 8)
+	vec2 su = wpos.xz / unit * 0.9 + vec2(3.0, 7.0);
+	float fbm = vn(su) * 0.5 + vn(su * 2.1 + vec2(7.0, 3.0)) * 0.3 + vn(su * 4.3 + vec2(1.0, 5.0)) * 0.2;
+	float sv = UV.y + fbm + (vn(wpos.xz * 1.3) - 0.5) * 0.03 + (gd_noise(wpos.xz * 4.1) - 0.5) * 0.015;
+	bool has_snow = UV.y > -5.0;
+	float sn = has_snow ? smoothstep(0.515, 0.585, sv) : 0.0;
+	float melt = has_snow ? smoothstep(0.45, 0.52, sv) * (1.0 - sn) : 0.0;
 	// 넓고 느린 빛깔 변화: 20~40m 크기의 따뜻한 곳과 서늘한 곳. 땅이 한 빛깔로 보이지 않게
 	float big = vn(wpos.xz / 26.0) * 0.65 + vn(wpos.xz / 11.0 + 7.0) * 0.35;
 	c *= mix(cool_tint, warm_tint, smoothstep(0.25, 0.75, big));
+	c = ground_detail(c, wpos.xz);
 	// 둑길의 바퀴 자국: 꼭짓점보다 가늘어서 여기서 그림 (웹 판 fieldAt 의 rut 셈)
 	float path = UV.x;
 	if (ruts > 0.5 && path > 0.01) {
@@ -60,11 +68,18 @@ void fragment() {
 		rut *= smoothstep(0.4, 0.9, path);
 		c = mix(c, rut_color, rut * 0.55);
 	}
-	// 물가의 젖은 흙: 물 높이 바로 위가 조금 어둡고 매끈함
-	float wet = 1.0 - smoothstep(water_level - 0.01, water_level + 0.16, wpos.y);
+	// 물가의 젖은 흙: 물 높이 바로 위가 어둡고(물이 스민 띠), 위로 갈수록 마름. 띠의 끝은 굽이짐
+	float wv = wpos.y - water_level + (gd_noise(wpos.xz * 1.7) - 0.5) * 0.05;
+	float wet = 1.0 - smoothstep(-0.01, 0.2, wv);
+	float soak = 1.0 - smoothstep(0.0, 0.05, wv);
 	c = mix(c, c * wet_color * 1.6, wet * 0.7);
-	c *= 1.0 - melt * 0.08;
-	c = mix(c, snow_color, sn);
+	c *= 1.0 - soak * 0.18;
+	c *= 1.0 - melt * 0.1;
+	// 눈: 판판한 흰 면이 아니게, 바람에 쓸린 듯 아주 옅은 굴곡(밝고 푸르스름한 곳). 얇은 가장자리는 조금 푸르고 비침
+	float drift = gd_noise(vec2(wpos.x * 0.6 + wpos.z * 0.9, wpos.z * 0.35 - wpos.x * 0.2) * 1.4);
+	vec3 snow = snow_color * mix(vec3(0.93, 0.95, 1.0), vec3(1.02, 1.01, 1.0), drift);
+	snow = mix(snow * vec3(0.9, 0.93, 0.99), snow, smoothstep(0.0, 0.6, sn));
+	c = mix(c, snow, sn);
 	float f = fade_on * smoothstep(fade_r0, fade_r1, length(wpos.xz));
 	ALBEDO = c * (1.0 - f);
 	EMISSION = fade_color * f;

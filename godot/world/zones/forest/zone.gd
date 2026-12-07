@@ -71,7 +71,7 @@ func plain_color() -> Color:
 
 
 func terrain_params(_t: Terrain) -> Dictionary:
-	return {"ruts": 0.0, "warm_tint": WARM, "cool_tint": COOL}
+	return {"ruts": 0.0, "warm_tint": WARM, "cool_tint": COOL, "detail": 1.5}  # 짙은 풀밭이 한 빛깔로 보이지 않게 얼룩을 조금 더(그래픽 올리기 8)
 
 
 ## 판을 두른 고리 길과 바라보는 쪽 샛길(웹 판 layoutField 의 forest)
