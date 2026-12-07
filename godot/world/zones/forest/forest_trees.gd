@@ -19,8 +19,8 @@ const HORNBEAM := "hornbeam_tree"
 const PINES := ["red_pine", "fir_tree"]
 ## 모형(배율 1)의 줄기 반지름과 앉을 자리(미터). 앉을 자리가 없으면 잎 가운데 쪽으로 어림
 const TREE := {
-	"oak_tree": {"trunk": 0.3, "perch": Vector3(1.45, 2.64, -0.11), "height": 6.92},
-	"hornbeam_tree": {"trunk": 0.22, "perch": Vector3(0.9, 2.4, 0.0), "height": 7.93},
+	"oak_tree": {"trunk": 0.3, "perch": Vector3(1.45, 2.64, -0.11), "height": 6.99},
+	"hornbeam_tree": {"trunk": 0.22, "perch": Vector3(0.9, 2.4, 0.0), "height": 8.01},
 	"red_pine": {"trunk": 0.25, "perch": Vector3.ZERO, "height": 7.72},
 	"fir_tree": {"trunk": 0.25, "perch": Vector3.ZERO, "height": 7.5},
 	"dead_tree": {"trunk": 0.2, "perch": Vector3(0.66, 2.98, -0.37), "height": 4.56},
