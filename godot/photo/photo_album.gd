@@ -14,6 +14,23 @@ const SLOTS := [1, 2, 3]
 
 ## 사진 그림을 두는 자리(시험은 따로 둠)
 static var dir := "user://photos"
+## 시험과 그림 찍기가 쓰는 임시 자리: 프로세스 번호를 붙여 같은 때에 도는 다른 사본과 밟지 않게 함(user:// 는 사본끼리 함께 씀)
+static func use_scratch_dir(tag: String) -> void:
+	dir = "user://%s_%d" % [tag, OS.get_process_id()]
+
+
+## 임시 자리의 그림을 모두 지우고 원래 자리로 돌아감
+static func reset_dir() -> void:
+	if dir != "user://photos":   # 진짜 사진 자리는 건드리지 않음
+		var d := DirAccess.open(dir)
+		if d != null:
+			for f in d.get_files():
+				d.remove(f)
+		DirAccess.remove_absolute(dir)
+	dir = "user://photos"
+	forget()
+
+
 ## 그림이 메모리에 있는 것(저장에 실패해도 이 창에서는 보이게)
 static var _imgs: Dictionary = {}
 static var _tex: Dictionary = {}

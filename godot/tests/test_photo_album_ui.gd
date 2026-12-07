@@ -19,7 +19,7 @@ func _boot(kind: String, size: Vector2i) -> void:
 	game.new_game()
 	game.set_mode(Game.MODE_TEND)
 	tree.root.size = size
-	PhotoAlbum.dir = "user://test_photos"
+	PhotoAlbum.use_scratch_dir("test_photos")
 	PhotoAlbum.forget()
 	ui.relayout()
 	await frames(2)
@@ -33,7 +33,7 @@ func _done() -> void:
 	UiLayout.override_kind = ""
 	tree.root.size = _size0
 	game.sim.paused = false
-	PhotoAlbum.forget()
+	PhotoAlbum.reset_dir()
 
 
 func _res(sp: String, st: int, slot: int, q: float = 1.0) -> Dictionary:
