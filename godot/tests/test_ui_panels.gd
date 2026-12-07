@@ -40,7 +40,7 @@ func _web_ui() -> String:
 func _texts(n: Node) -> PackedStringArray:
 	var out := PackedStringArray()
 	for c in n.find_children("*", "Label", true, false):
-		out.append((c as Label).text)
+		out.append(UiKit.plain((c as Label).text))
 	return out
 
 
@@ -152,7 +152,7 @@ func test_고른_이웃의_까닭과_귀띔() -> bool:
 	var why: Label = ui.ai.find_child("Why", true, false)
 	ok(why != null, "까닭 한 줄")
 	if why != null:
-		eq(why.text, game.rules.why(pick, n), "까닭이 규칙(Rules.why)과 같음")
+		eq(UiKit.plain(why.text), game.rules.why(pick, n), "까닭이 규칙(Rules.why)과 같음")
 	var h = game.rules.hint(pick, n, "field")
 	var chip: Button = ui.ai.find_child("HintChip", true, false)
 	if h != null:
@@ -169,7 +169,7 @@ func test_고른_이웃의_까닭과_귀띔() -> bool:
 	# 근거의 갈래
 	var stamps := PackedStringArray()
 	for c in ui.ai.find_children("*", "Label", true, false):
-		stamps.append((c as Label).text)
+		stamps.append(UiKit.plain((c as Label).text))
 	ok("모델" in stamps, "근거 도장: 모델")
 	_done()
 	return true
@@ -280,5 +280,44 @@ func test_폰_서랍에서_고른_줄은_다_보임() -> bool:
 		var rr := row.get_global_rect()
 		var sr := sc.get_global_rect()
 		ok(sr.grow(1.0).encloses(rr), "고른 줄이 굴림 칸 안에 다 보임 " + str(rr) + " / " + str(sr))
+	_done()
+	return true
+
+
+## 폰 가꾸기 화면에서 AI 판단 표를 열어도 판이 보임: 표는 화면 너비의 3할 남짓만 차지하고, 줄은 표 안에 다 들고, 글자는 가장 작은 글자 아래로 줄지 않음
+func test_폰_AI_판단_표는_판을_덜_덮음() -> bool:
+	await _boot(UiLayout.PHONE)
+	for sz in [Vector2i(1200, 540), Vector2i(1280, 720)]:
+		tree.root.size = sz
+		ui.state.ai_open = true
+		ui.state.sel_sp = ""
+		ui.relayout()
+		await frames(3)
+		for pick: String in ["", "swan"]:
+			if pick != "":
+				ui.ai._pick(pick)
+				ok(ui.state.sel_sp == pick, "줄을 고름 " + pick)
+				for i in 120:
+					await frames(1)
+					if ui.ai.find_child("Busy", true, false) == null:
+						break
+				await frames(3)
+			var sheet: Control = ui.ai.sheet
+			var vp := ui.ai.get_viewport_rect().size
+			var r := sheet.get_global_rect()
+			var tag: String = str(sz) + " " + (pick if pick != "" else "고르지 않음")
+			ok(sheet.visible, tag + ": 표가 열림")
+			ok(r.size.x <= vp.x * 0.32, tag + ": 표의 너비가 화면의 3할 남짓 " + str(r.size.x) + " / " + str(vp.x))
+			ok(Rect2(Vector2.ZERO, vp).grow(1.0).encloses(r), tag + ": 표가 화면 안 " + str(r))
+			var tb := ui.tools.get_global_rect()
+			ok(r.end.y <= tb.position.y + 1.0, tag + ": 표가 도구 칸 위에서 끝남")
+			var sr: Rect2 = ui.ai.scroll.get_global_rect()
+			for row in ui.ai.rows_box.get_children():
+				var rr := (row as Control).get_global_rect()
+				ok(rr.position.x >= sr.position.x - 1.0 and rr.end.x <= sr.end.x + 1.0, tag + ": 줄이 표 너비 안 " + str(row.name))
+			var small := int(UiLayout.MIN_SMALL[UiLayout.PHONE])
+			for l in sheet.find_children("*", "Label", true, false):
+				var fs := (l as Label).get_theme_font_size("font_size")
+				ok(fs >= small, tag + ": 글자 크기 " + str(fs) + " " + UiKit.plain((l as Label).text))
 	_done()
 	return true

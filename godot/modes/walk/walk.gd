@@ -48,6 +48,8 @@ var obs := 0.0
 var obs_sp := ""
 ## 화면 오가기의 카메라 옮김이 끝났는가(walk_switch.gd 가 정함)
 var settled := true
+## 개발용 단추가 켜져 있는가(set_dev_ui)
+var dev_ui := false
 
 ## 누른 곳으로 걷기
 var route := PackedVector2Array()
@@ -57,6 +59,8 @@ var _route_stuck := 0.0
 var _look_t := 99.0  # 손으로 둘러본 뒤 지난 시간
 var _told := {}
 var _on := false
+## 처음 자리로 선 구역(구역이 바뀌면 다시 처음 자리로. 웹 판 main.js 의 zone 알림에서 WK.toSpawn)
+var _spawned_zone := ""
 
 
 func _ready() -> void:
@@ -86,7 +90,23 @@ func _ready() -> void:
 	Bus.zone.connect(_on_zone)
 	Bus.phase.connect(func(ph: String): if ph == "dusk" and sit: set_sit(false))
 	_bind_world()
+	set_dev_ui(dev_ui_wanted())
 	_apply(Game.mode)
+
+
+## 개발용 단추(앉기, 쌍안경, 키 안내, 걷는 방식, 대역 이웃, 왼쪽 위 화면 바꾸기)를 켤 것인가.
+## 처음에는 끔(G7 의 화면이 같은 일을 함). 디버그 판을 `-- --walk-dev-ui` 로 열면 켬
+static func dev_ui_wanted() -> bool:
+	return OS.is_debug_build() and "--walk-dev-ui" in OS.get_cmdline_user_args()
+
+
+## 개발용 단추를 켜고 끔(스위치 하나로 둘 다: 걷는 화면의 단추들과 왼쪽 위 화면 바꾸기 단추)
+func set_dev_ui(on: bool) -> void:
+	dev_ui = on
+	if hud:
+		hud.set_dev_ui(on)
+	if switch and switch.button:
+		switch.button.visible = on
 
 
 func _bind_world() -> void:
@@ -102,6 +122,7 @@ func _bind_world() -> void:
 	if world != null:
 		zone_id = String(world.zone_id)
 		body = WalkBody.new(world, cfg)
+		body.leaves = WalkLeaves.new(world)
 		nav = WalkNav.new(body)
 		watch = WalkWatch.new(cfg)
 
@@ -112,7 +133,7 @@ func _apply(mode_id: String) -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	cam.current = on
 	if on and not _on:
-		ensure()
+		_place()
 		_nav_dirty()
 		touch.reset()
 	elif not on and _on:
@@ -141,7 +162,7 @@ func _on_built(zid: String) -> void:
 	zone_id = zid
 	_nav_dirty()
 	if _on:
-		ensure()
+		_place()
 
 
 func _on_morning() -> void:
@@ -163,16 +184,31 @@ func _on_zone(zid: String) -> void:
 
 
 func _nav_dirty() -> void:
+	if body and body.leaves:
+		body.leaves.dirty = true  # 다음에 물을 때 다시 읽음(땅이 칸을 다 고친 뒤)
 	if nav:
 		nav.reset()
 
 
 # ---------------------------------------------------------------- 서는 자리
 
-## 처음 서는 자리로 (웹 판 toSpawn)
+## 걷는 화면에 들어올 때와 땅을 다시 지은 뒤: 이 구역에 처음이면 처음 자리로, 아니면 지금 자리를 지킴(웹 판 ensure)
+func _place() -> void:
+	if body == null:
+		return
+	body.sync_water()  # 구역마다 물 높이가 다름(앞 구역의 물 높이로 판정하지 않게)
+	if zone_id != _spawned_zone:
+		to_spawn()
+	else:
+		ensure()
+
+
+## 처음 서는 자리로 (웹 판 toSpawn). 구역의 처음 칸(cfg.spawn)에 가장 가까운 마른 칸을 고른 뒤,
+## 그 둘레 4.5m 안에서 눈앞이 트인 자리와 보는 쪽을 고름(WalkView. 판 가운데를 보는 쪽에서 ±60도 안)
 func to_spawn() -> void:
 	if body == null:
 		return
+	body.sync_water()
 	var tiles: Dictionary = {}
 	var want := "0,0"
 	if Game.content != null:
@@ -183,8 +219,11 @@ func to_spawn() -> void:
 		tiles = zs[zone_id].get("tiles", {})
 	if tiles.is_empty() and world.terrain != null:
 		tiles = world.terrain.tiles
-	body.pos = body.spawn_spot(tiles.keys(), want)
-	yaw = atan2(body.pos.x, body.pos.y)
+	var base := body.spawn_spot(tiles.keys(), want)
+	var pick: Array = WalkView.best_start(body, base)
+	body.pos = pick[0]
+	yaw = float(pick[1])
+	_spawned_zone = zone_id
 	pitch = -0.04
 	eye_y = body.ground(body.pos.x, body.pos.y) + cfg.eye
 	stop_route()
@@ -413,6 +452,9 @@ func step(dt: float) -> void:
 	var mv := false
 	_look_t += dt
 	body.blockers = _blockers()
+	body.sync_water()
+	if nav != null and nav.stale():
+		nav.reset()
 	if act:
 		if Input.is_action_pressed("turn_left"):
 			yaw += dt * WalkCfg.TURN

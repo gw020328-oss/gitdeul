@@ -17,7 +17,9 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	var r_b := 0.2 * U if quiet else c.flee * 0.7
 	var go := Vector2.ZERO
 	var speed := 0.0
-	if d < r_b or a.state == "hide":
+	# 밀물에 구멍이 잠기면 구멍으로 들어가 물이 빠질 때까지 숨음
+	var flooded := a.land.covered(a.spot)
+	if d < r_b or a.state == "hide" or flooded:
 		if a.state != "hide":
 			ActorMove.spook(a)
 			a.state = "hide"

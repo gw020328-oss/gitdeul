@@ -1,6 +1,8 @@
 class_name Release
 extends RefCounted
-## 이번에 내는 판의 설정(data/release.json). 첫 판은 겨울 들녘 한 구역만 담음(엔진_옮기기/출시_계획.md, 일 G15).
+## 이번에 내는 판의 설정(data/release.json, 일 G15).
+## 지금(12월 6일, 규원이 정함)은 네 구역 판: 처음에는 겨울 들녘만 열리고, 어려운 발길이 깃들면 봄 냇가, 여름 숲, 가을 바닷가가
+## 차례로 열림(웹 판과 같음). 들녘 한 구역만 담았던 TestFlight 1.0.0의 설정은 tests/fixtures/core/release_first.json.
 ## 설정이 꺼져 있거나 파일이 없으면 "모두 열림"이고, 규칙은 웹 판과 같게 돎(금본 비교, 균형 모의).
 ##
 ##   var r := Release.load_file()        data/release.json을 읽음
@@ -9,7 +11,9 @@ extends RefCounted
 ##   r.has_zone("stream")                이 판에 든 구역인가
 ##   r.unlock_next                       어려운 발길이 깃들면 다음 구역이 열리는가(이 판에 든 구역까지만)
 ##   r.map, r.album                      지도 창, 사진첩 창을 두는가
-##   r.about, r.ending_title, r.ending_text, r.privacy_url, r.support_url   화면에 쓰는 글과 주소(비면 그 줄을 보이지 않음)
+##   r.about, r.privacy_url, r.support_url   화면에 쓰는 글과 주소(비면 그 줄을 보이지 않음)
+##   r.ending_title, r.ending_text       판 전체의 맺는 글. 이 판의 구역이 모두 완성된 뒤에만 글을 돌려주고, 그 전에는 빈 글
+##                                       (그래서 구역 하나를 완성했을 때 화면은 웹 판의 구역 맺음 글을 씀). 늘 읽으려면 final_title, final_text
 
 const PATH := "res://data/release.json"
 const ALL_ZONES := ["field", "stream", "forest", "coast"]
@@ -21,8 +25,17 @@ var unlock_next := true
 var map := true
 var album := true
 var about := ""
-var ending_title := ""
-var ending_text := ""
+## 판 전체의 맺는 글(설정 파일 그대로)
+var final_title := ""
+var final_text := ""
+## 이 판의 구역이 모두 완성됐는가. Sim이 넣음(Sim.release에 넣을 때)
+var all_done_fn := Callable()
+var ending_title: String:
+	get:
+		return final_title if _final() else ""
+var ending_text: String:
+	get:
+		return final_text if _final() else ""
 var privacy_url := ""
 var support_url := ""
 
@@ -42,8 +55,8 @@ static func load_file(path: String = PATH) -> Release:
 		return r
 	r.about = str(d.get("about", ""))
 	var e: Dictionary = d.get("ending", {})
-	r.ending_title = str(e.get("title", ""))
-	r.ending_text = str(e.get("text", ""))
+	r.final_title = str(e.get("title", ""))
+	r.final_text = str(e.get("text", ""))
 	r.privacy_url = str(d.get("privacyUrl", ""))
 	r.support_url = str(d.get("supportUrl", ""))
 	if not Num.truthy(d.get("on")):
@@ -61,3 +74,7 @@ static func load_file(path: String = PATH) -> Release:
 
 func has_zone(id: String) -> bool:
 	return id in zones
+
+
+func _final() -> bool:
+	return not all_done_fn.is_valid() or bool(all_done_fn.call())

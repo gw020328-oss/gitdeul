@@ -24,8 +24,14 @@ const MIN_WINDOW := Vector2i(1280, 720)
 signal explain_ready(zone_id: String, species_id: String, text: String)
 ## 설명 셈이 한 장면보다 길어 따로 돌리기 시작함. 답이 올 때까지 패널에 "살펴보는 중"을 보임
 signal explain_busy(zone_id: String, species_id: String)
+## 예산 계획의 답(Game.request_plan). 답의 꼴은 core/README.md "예산 계획". 나중에 Bus로 옮길 자리
+signal plan_ready(zone_id: String, species_ids: Array, result: Dictionary)
+## 계획 셈을 따로 돌리기 시작함. 답이 올 때까지 "살펴보는 중"을 보임
+signal plan_busy(zone_id: String, species_ids: Array)
 ## 구역 완성(그 구역의 어려운 발길이 모두 깃듦). 첫 판에서는 이 판의 맺음(솟대, 맺는 글, 계속 놀기). 나중에 Bus로 옮길 자리
 signal zone_completed(zone_id: String)
+## 이 판에 든 구역이 모두 완성됨(판 전체의 맺음). zone_completed 바로 뒤에 옴. 나중에 Bus로 옮길 자리
+signal all_completed
 
 ## 지금 판의 상태(웹 판 GD.S). 저장되는 JSON과 같은 꼴. store.S와 같은 것(새 판을 만들면 바뀌므로 늘 Game.state로 읽음)
 var state: Dictionary:
@@ -43,10 +49,16 @@ var rules: Rules = null
 var cfg: Dictionary = {}
 ## 저장 파일에서 이어 할 판을 읽었는가
 var loaded_save := false
-## 이번에 내는 판의 설정(data/release.json. 첫 판은 겨울 들녘 한 구역). core/release.gd
+## 이번에 내는 판의 설정(data/release.json. 지금은 네 구역 판). core/release.gd
 var release: Release = null
+## 저장을 읽을 때 이 판의 설정에 맞춰 연 구역(들녘만 있던 1.0.0의 저장에서 냇가가 열리는 때 등)
+var opened_on_load: Array = []
 ## 따로 도는 설명 셈: 열쇠 "구역|종" -> 일 번호
 var _explain_jobs := {}
+## 예산 계획기(core/planner.gd)
+var planner: Planner = null
+## 따로 도는 계획 셈: 열쇠 -> {id, zone, ids, args}
+var _plan_jobs := {}
 ## 기기 설정(조작, 그래픽, 배치). 게임 판과 따로 저장됨
 var settings := Settings.new()
 ## 지금 켜진 화면. 바꿀 때는 set_mode를 씀
@@ -149,9 +161,13 @@ func _boot_rules() -> void:
 	store = Store.new(content)
 	rules = Rules.new(content, store, FieldModel.shared())
 	sim = Sim.new(content, store, rules)
+	planner = Planner.new(FieldModel.shared())
 	release = Release.load_file()
 	sim.release = release
-	sim.zone_done.connect(func(z): zone_completed.emit(z))
+	sim.zone_done.connect(func(z):
+		zone_completed.emit(z)
+		if sim.all_zones_done():
+			all_completed.emit())
 	sim.land.connect(func(z, keys, all): Bus.land.emit(z, keys, all))
 	sim.objects.connect(func(): Bus.objects.emit())
 	sim.actors.connect(func(): Bus.actors.emit())
@@ -207,6 +223,7 @@ func _process(delta: float) -> void:
 	sim.tick(delta)
 	store.flush()
 	_poll_explain()
+	_poll_plan()
 
 
 func _notification(what: int) -> void:
@@ -253,15 +270,14 @@ func explain_pending() -> bool:
 
 # ---------- 이번 판에 보이는 것 (G15, data/release.json) ----------
 
-## 이 판에 없는 구역이 저장에서 열려 있으면 닫음(웹 판에서 내보낸 저장 등). 상태의 꼴은 그대로
+## 불러온 판을 이 판의 설정에 맞춤(Sim.fit_release). 이 판에 없는 구역은 닫고, 들녘만 있던 판(TestFlight 1.0.0)의 저장에서
+## 깃든 어려운 발길이 있으면 다음 구역을 엶. 이때 연 구역은 opened_on_load에 남음(화면이 "열렸어요"를 알릴 수 있게)
 func _fit_release() -> void:
 	if not release.on:
 		return
-	for zid in state.z:
-		if not release.has_zone(zid):
-			state.z[zid].open = false
-	if not release.has_zone(state.zone) and release.zones.size() > 0:
-		state.zone = release.zones[0]
+	opened_on_load = sim.fit_release()
+	if not opened_on_load.is_empty():
+		store.save_now()
 
 # 화면은 구역과 이웃의 목록을 Game.content.zones나 allsp에서 바로 읽지 않고 아래를 씀.
 # 첫 판에서는 들녘 하나와 그 일곱 종만 나옴(다른 구역의 이름, 잠긴 칸, "준비 중"이 어디에도 보이지 않게)
@@ -291,6 +307,11 @@ func is_zone_done(zone_id: String) -> bool:
 	return sim.zone_is_done(zone_id)
 
 
+## 이 판에 든 구역이 모두 완성됐는가(판 전체의 맺음. 이때만 Game.release.ending_title이 글을 돌려줌)
+func all_zones_done() -> bool:
+	return sim.all_zones_done()
+
+
 ## 맺는 창을 이미 보였는가. 화면이 맺는 창을 닫을 때 ending_seen()을 부름(저장에 남음)
 func ending_shown(zone_id: String) -> bool:
 	return Num.truthy(state.get("flags", {}).get("ending_" + zone_id))
@@ -299,3 +320,53 @@ func ending_shown(zone_id: String) -> bool:
 func ending_seen(zone_id: String) -> void:
 	state.flags["ending_" + zone_id] = true
 	store.save_now()
+
+
+# ---------- 예산 계획 (core/planner.gd) ----------
+
+## 계획을 청함. 답은 plan_ready로 옴(같은 판, 같은 종과 예산이면 곧바로, 아니면 plan_busy 뒤에 따로 도는 일에서).
+## species_ids: 부르고 싶은 종 1~3. budget: 바꿀 칸 수 1~5(기본 3). 그날 가진 돈으로 할 수 없는 바꾸기는 내지 않음.
+## 학생 모델이 없는 구역(냇가, 숲, 바닷가)은 곧바로 {ok: false, reason: "no_model"}. 그때 화면은 지금의 귀띔(request_explain)을 씀
+func request_plan(zone_id: String, species_ids: Array, budget: int = Planner.K_DEFAULT) -> void:
+	var ids := species_ids.duplicate()
+	if zone_id != "field" or ids.is_empty() or ids.size() > 3 or not ids.all(func(id): return rules.is_f(str(id))):
+		plan_ready.emit(zone_id, ids, planner.empty(ids, Planner.NO_MODEL))
+		return
+	var n := rules.counts(zone_id)
+	var spend := plan_spend(zone_id)
+	if planner.ready(n, ids, budget, Planner.MAX_TRY, spend):
+		plan_ready.emit(zone_id, ids, planner.plan(n, ids, budget, Planner.MAX_TRY, spend))
+		return
+	plan_busy.emit(zone_id, ids)
+	var key := zone_id + "|" + ",".join(PackedStringArray(ids)) + "|" + str(budget) + "|" + Rules.n_key(n) + "|" + Num.js_json(spend)
+	if _plan_jobs.has(key):
+		return
+	var job := WorkerThreadPool.add_task(planner.plan.bind(n, ids, budget, Planner.MAX_TRY, spend), false, "깃들 계획")
+	_plan_jobs[key] = {"id": job, "zone": zone_id, "ids": ids, "n": n, "budget": budget, "spend": spend}
+
+
+## 계획이 그날 할 수 있는 바꾸기만 내도록 넘기는 값: 가진 돈, 칸마다 바꾸는 값(Sim.tile_cost), 비닐하우스를 헐면 돌아오는 돈
+func plan_spend(zone_id: String) -> Dictionary:
+	var cost := {}
+	for land in ["paddy", "grass", "wood", "water", "marsh"]:
+		cost[land] = sim.tile_cost(zone_id, land)
+	var refund := Num.js_round(sim.tile_cost(zone_id, "greenhouse") * float(cfg.bigRefund)) if content.zone(zone_id).tile.has("greenhouse") else 0.0
+	return {"money": float(state.money), "cost": cost, "refund": refund}
+
+
+func _poll_plan() -> void:
+	if _plan_jobs.is_empty():
+		return
+	for key in _plan_jobs.keys():
+		var j: Dictionary = _plan_jobs[key]
+		if not WorkerThreadPool.is_task_completed(j.id):
+			continue
+		WorkerThreadPool.wait_for_task_completion(j.id)
+		_plan_jobs.erase(key)
+		# 셈은 기억에 있음. 판이 그사이 바뀌었으면 청한 때의 판에 대한 답이니 다시 청할지는 화면이 정함
+		plan_ready.emit(j.zone, j.ids, planner.plan(j.n, j.ids, j.budget, Planner.MAX_TRY, j.spend))
+
+
+## 따로 도는 계획 셈이 남아 있는가
+func plan_pending() -> bool:
+	return not _plan_jobs.is_empty()

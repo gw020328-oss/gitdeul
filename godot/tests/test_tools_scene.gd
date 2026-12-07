@@ -96,3 +96,66 @@ func test_장면_차림_스크립트를_부름() -> bool:
 	ShotKit.release(tree, bad)
 	ShotKit.restore_settings(tree, old)
 	return true
+
+
+## zone 키는 땅만이 아니라 게임 상태의 구역도 옮김(12월 6일 고침. 위 띠와 AI 판단 표가 게임 상태를 읽으므로)
+func test_zone_키가_게임_상태의_구역도_옮김() -> bool:
+	var old: Variant = ShotKit.use_temp_settings(tree)
+	var game := _game()
+	var release_before: Variant = game.release
+	var built := await ShotKit.build(tree, _cat(), _scene({"zone": "stream"}))
+	var world: Node = built["main"].get_node("World")
+	eq(str(game.state.get("zone")), "stream", "게임 상태의 구역이 냇가")
+	eq(str(world.get("zone_id")), "stream", "땅이 냇가")
+	eq((built["main"].get_node("UI") as GameUi).zone_id(), "stream", "화면이 읽는 구역이 냇가")
+	ok(game.release.has_zone("stream"), "설정이 이 구역을 가짐(찍는 동안만)")
+	eq(Array(built["notes"]), [], "건너뛴 것 없음")
+	ShotKit.release(tree, built)
+	ok(game.release == release_before, "끝나면 설정을 되돌림")
+	# zone이 없는 다음 장면은 들녘으로 돌아옴
+	var again := await ShotKit.build(tree, _cat(), _scene({}))
+	eq(str(game.state.get("zone")), "field", "zone이 없으면 들녘")
+	eq(str(again["main"].get_node("World").get("zone_id")), "field", "땅도 들녘")
+	ShotKit.release(tree, again)
+	ShotKit.restore_settings(tree, old)
+	return true
+
+
+## 위 띠의 알림과 오늘의 소식 카드가 같은 상태에서 나옴(12월 7일 어긋남의 원인은 ui_shots.gd가 따로 띄운 알림이었음)
+func test_구역_그림의_알림과_소식_카드가_같음() -> bool:
+	var old: Variant = ShotKit.use_temp_settings(tree)
+	var cat := _cat()
+	for id in ["r_nb_stream_pc", "r_walk_forest_pc_day"]:
+		var built := await ShotKit.build(tree, cat, (cat["scenes"][id] as Dictionary).duplicate(true))
+		var ui: GameUi = built["main"].get_node("UI")
+		var msgs: Array = []
+		for c in ui.toasts.get_children():
+			if not c.is_queued_for_deletion():
+				msgs.append(str(c.get_meta("msg")))
+		eq(msgs.size(), 1, id + ": 알림이 하나")
+		var who: Label = ui.find_child("Who", true, false)
+		var card := who.text if who != null else ""
+		var heads: String = msgs[0] if msgs.size() > 0 else ""
+		if card.ends_with(" 왔어요"):
+			ok(heads.ends_with(card.trim_suffix(" 왔어요") + " 새로 왔어요"), id + ": 카드 '%s'와 알림 '%s'가 같은 이웃" % [card, heads])
+		else:
+			ok(heads.ends_with("아무도 오지 않았어요") and card == "아무도 오지 않았어요", id + ": 둘 다 아무도 오지 않음 ('%s' / '%s')" % [card, heads])
+		ShotKit.release(tree, built)
+	ShotKit.restore_settings(tree, old)
+	return true
+
+
+## 물에 뜨는 이웃(원앙)은 물이 있는 칸에 세워야 땅 밑에 묻히지 않음(12월 7일 냇가 그림에서 원앙이 안 보였던 까닭)
+func test_냇가_원앙이_물_위에_섬() -> bool:
+	var old: Variant = ShotKit.use_temp_settings(tree)
+	var cat := _cat()
+	var built := await ShotKit.build(tree, cat, (cat["scenes"]["r_nb_stream_pc"] as Dictionary).duplicate(true))
+	var root: ActorsRoot = built["main"].get_node("Actors")
+	var list: Array = root.of_species("mandarin")
+	ok(list.size() > 0, "원앙이 섬")
+	if list.size() > 0:
+		var a: Actor = list[0]
+		ok(a.land.is_water(a.p.x, a.p.y), "원앙이 물이 있는 자리에 섬")
+	ShotKit.release(tree, built)
+	ShotKit.restore_settings(tree, old)
+	return true

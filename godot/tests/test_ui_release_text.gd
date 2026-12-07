@@ -1,7 +1,10 @@
 extends TestCase
-## 첫 판의 글(G15 끝 기준): 앱 안의 모든 글에서 다른 구역의 이름과 "준비 중"이 0건.
-## 셋으로 봄. 1 스크립트의 글(따옴표 안), 2 첫 판 구역의 내용 자료, 3 실제로 끝까지 놀며 화면과 알림에 나온 글.
-## 맺음(구역 완성), 이름 짓기, 만든 사람과 출처, 설정의 처리방침 줄도 여기서 봄.
+## 판의 글. 둘로 봄.
+## 첫 판(들녘만 담았던 TestFlight 1.0.0, tests/fixtures/core/release_first.json을 시험 안에서만 씀):
+##   앱 안의 모든 글에서 다른 구역의 이름과 "준비 중"이 0건. 1 스크립트의 글(따옴표 안), 2 첫 판 구역의 내용 자료,
+##   3 실제로 끝까지 놀며 화면과 알림에 나온 글. 맺음(구역 완성), 이름 짓기, 만든 사람과 출처, 설정의 처리방침 줄도 여기서 봄.
+## 네 구역 판(data/release.json, 12월 6일): 들녘을 완성하면 냇가가 열렸다는 창이 먼저, 이어 들녘의 맺는 창(웹 판 글).
+##   판 전체의 맺는 글은 네 구역이 다 완성된 뒤에만. 들녘만 하던 저장을 읽어 냇가가 열리면 열렸다는 창을 한 번 띄움.
 
 const BANNED := ["봄 냇가", "여름 숲", "가을 바닷가", "냇가", "바닷가", "준비 중"]
 ## 스크립트를 훑을 폴더(화면에 글을 내는 곳). tests, tools 는 뺌
@@ -12,6 +15,28 @@ var main: Node
 var ui: GameUi
 var _settings0: Variant
 var _toasts := PackedStringArray()
+var _release0: Release
+
+const FIRST := "res://tests/fixtures/core/release_first.json"
+
+
+## 이 시험 안에서만 판의 설정을 바꿈(data/release.json은 그대로)
+func _use(r: Release) -> void:
+	game = tree.root.get_node("Game")
+	if _release0 == null:
+		_release0 = game.release
+	game.release = r
+	game.sim.release = r
+
+
+func _use_first() -> void:
+	_use(Release.load_file(FIRST))
+
+
+func _restore_release() -> void:
+	if _release0 != null:
+		game.release = _release0
+		game.sim.release = _release0
 
 
 func _hits(text: String) -> PackedStringArray:
@@ -73,7 +98,7 @@ func _walk(v: Variant, path: String, found: PackedStringArray) -> void:
 
 
 func test_첫_판_구역의_내용_자료() -> bool:
-	game = tree.root.get_node("Game")
+	_use_first()
 	var found := PackedStringArray()
 	for zid in GameUi.shown_zone_ids():
 		var z: Dictionary = game.content.zone(zid)
@@ -89,6 +114,7 @@ func test_첫_판_구역의_내용_자료() -> bool:
 		_walk(game.content.words[k], "words." + k, found)
 	_walk(UiCredits.data(), "credits", found)
 	eq(found.size(), 0, "첫 판 구역의 자료에 다른 구역과 준비 중이 없음 " + str(found))
+	_restore_release()
 	return true
 
 
@@ -99,7 +125,7 @@ func _visible_text() -> String:
 		if not ctl.is_visible_in_tree():
 			continue
 		if ctl is Label:
-			out.append((ctl as Label).text)
+			out.append(UiKit.plain((ctl as Label).text))
 		elif ctl is Button:
 			out.append((ctl as Button).text)
 	return "\n".join(out)
@@ -116,7 +142,7 @@ func _on_toast(msg: String, sub: String, _ms: int) -> void:
 
 
 func test_끝까지_놀며_나온_글() -> bool:
-	game = tree.root.get_node("Game")
+	_use_first()
 	_settings0 = ShotKit.use_temp_settings(tree)
 	UiLayout.override_kind = UiLayout.PHONE
 	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
@@ -192,6 +218,7 @@ func test_끝까지_놀며_나온_글() -> bool:
 	UiLayout.override_kind = ""
 	game.sim.paused = false
 	ShotKit.restore_settings(tree, _settings0)
+	_restore_release()
 	return true
 
 
@@ -242,6 +269,7 @@ func _boot_ui() -> void:
 
 
 func test_다시_열어도_맺는_창이_또_뜨지_않음() -> bool:
+	_use_first()
 	await _boot_ui()
 	ui.intro.start_new("누리", "")
 	ui.tutorial.finish(true)
@@ -273,10 +301,12 @@ func test_다시_열어도_맺는_창이_또_뜨지_않음() -> bool:
 	(ui.ending.find_child("Continue", true, false) as Button).pressed.emit()
 	await frames(1)
 	game.sim.paused = false
+	_restore_release()
 	return true
 
 
 func test_다른_구역이_열린_저장에서도_들녘만() -> bool:
+	_use_first()
 	await _boot_ui()
 	ui.intro.start_new("누리", "")
 	ui.tutorial.finish(true)
@@ -313,4 +343,103 @@ func test_다른_구역이_열린_저장에서도_들녘만() -> bool:
 				sh.visible = false
 	eq(game.visible_zones().size(), 1, "보이는 구역은 들녘 하나")
 	game.sim.paused = false
+	_restore_release()
+	return true
+
+
+# ---------------------------------------------------------------- 네 구역 판
+
+## 구역 하나의 어려운 발길을 모두 깃들게 함. 이름 짓기 창은 지어 닫고, 열렸다는 창과 맺는 창은 그대로 둠
+func _complete_zone(zid: String) -> void:
+	for sp in game.content.zone(zid).hard:
+		game.sim.ensure_here(zid, sp.id)
+		for i in 3:
+			game.sim.record(sp.id)
+			await frames(1)
+			while ui.name_spot.visible:
+				(ui.name_spot.find_child("Name", true, false) as Button).pressed.emit()
+				await frames(2)
+
+
+## 뜬 창을 차례로 닫으며(열림 창은 계속 가꾸기, 이름 짓기는 지음) 맺는 창이 뜰 때까지 감. 본 열림 창의 구역을 돌려줌
+func _until_ending() -> Array:
+	var opened := []
+	for i in 30:
+		if ui.ending.visible:
+			break
+		if ui.zone_open.visible:
+			opened.append(ui.zone_open.zone_id)
+			(ui.zone_open.find_child("Keep", true, false) as Button).pressed.emit()
+		elif ui.name_spot.visible:
+			(ui.name_spot.find_child("Name", true, false) as Button).pressed.emit()
+		await frames(2)
+	return opened
+
+
+func test_네_구역_판의_열림과_맺음() -> bool:
+	_use(Release.load_file())
+	await _boot_ui()
+	ui.intro.start_new("누리", "")
+	ui.tutorial.finish(true)
+	eq(game.release.zones.size(), 4, "네 구역 판")
+	await _complete_zone("field")
+	await frames(2)
+	ok(game.is_zone_done("field"), "들녘 완성")
+	ok(ui.zone_open.visible and ui.zone_open.zone_id == "stream", "냇가가 열렸다는 창이 먼저")
+	ok(not ui.ending.visible, "맺는 창은 그 뒤")
+	var seen: Array = await _until_ending()
+	eq(seen, ["stream"], "열림 창은 냇가 한 번")
+	ok(ui.ending.visible, "열림 창을 닫으면 들녘의 맺는 창")
+	ok(not game.all_zones_done(), "판 전체는 아직")
+	eq(ui.ending.title_lbl.text, "겨울 들녘을 완성했어요", "구역 맺음은 웹 판 글")
+	(ui.ending.find_child("Continue", true, false) as Button).pressed.emit()
+	await frames(2)
+	# 나머지 구역도 완성: 숲, 바닷가는 앞 구역이 깃들면 차례로 열림
+	for zid in ["stream", "forest", "coast"]:
+		ok(Num.truthy(game.state.z[zid].open), zid + ": 열려 있음")
+		await _complete_zone(zid)
+		await frames(2)
+		await _until_ending()
+		ok(ui.ending.visible, zid + ": 맺는 창")
+		var last: bool = zid == "coast"
+		var want := "보호구역이 자리 잡았어요" if last else Text.josa(str(game.content.zone(zid).name), "을/를") + " 완성했어요"
+		eq(ui.ending.title_lbl.text, want, zid + ": 맺는 창의 제목")
+		(ui.ending.find_child("Continue", true, false) as Button).pressed.emit()
+		await frames(2)
+	ok(game.all_zones_done(), "네 구역이 모두 완성")
+	game.sim.paused = false
+	_restore_release()
+	return true
+
+
+func test_들녘만_하던_저장에서_냇가가_열리면_한_번_알림() -> bool:
+	_use(Release.load_file())
+	await _boot_ui()
+	ui.intro.start_new("누리", "")
+	ui.tutorial.finish(true)
+	# 1.0.0 저장처럼: 들녘의 어려운 발길 하나가 깃들었고 냇가는 닫혀 있음(규칙이 열기 전)
+	var key: Dictionary = game.content.zone("field").hard[0]
+	game.state.rec[key.id] = 3
+	for zid in ["stream", "forest", "coast"]:
+		game.state.z[zid].open = false
+		game.state.flags.erase("opened_" + zid)
+	game.opened_on_load = game.sim.fit_release()
+	eq(game.opened_on_load, ["stream"], "저장을 읽을 때 규칙이 냇가를 엶")
+	ui.intro.show_intro()
+	await frames(1)
+	ui.intro._continue()
+	await frames(3)
+	ok(ui.zone_open.visible, "이어 하면 냇가가 열렸다는 창")
+	eq(ui.zone_open.title_lbl.text, "봄 냇가가 열렸어요", "열림 창의 제목")
+	ok(_visible_text().contains(Text.josa(str(key.name), "이/가") + " 깃들었어요"), "연 이웃의 이름")
+	(ui.zone_open.find_child("Keep", true, false) as Button).pressed.emit()
+	await frames(2)
+	ok(game.opened_on_load.is_empty(), "알린 뒤 비움")
+	ui.intro.show_intro()
+	await frames(1)
+	ui.intro._continue()
+	await frames(3)
+	ok(not ui.zone_open.visible, "다시 이어 해도 또 뜨지 않음")
+	game.sim.paused = false
+	_restore_release()
 	return true

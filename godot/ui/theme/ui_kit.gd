@@ -41,11 +41,34 @@ static func label(text: String, variation: String = "", color: Variant = null) -
 	return l
 
 
-## 줄바꿈하는 글
+## 줄바꿈하는 글. 한글은 글자마다 줄이 바뀔 수 있어 "'높 / 음'"처럼 낱말이 끊김. 띄어쓰기에서만 바뀌게
+## 낱말 안의 글자 사이에 잇는 글자(U+2060)를 넣음(화면에는 안 보임). 낱말 하나가 줄보다 길면 그때만 낱말 안에서 끊음
 static func para(text: String, variation: String = "") -> Label:
-	var l := label(text, variation)
+	var l := label(keep_words(text), variation)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
+
+
+const WJ := "\u2060"
+
+
+## 낱말 안에서 줄이 바뀌지 않게 함(띄어쓰기와 줄바꿈 글자 옆은 그대로)
+static func keep_words(text: String) -> String:
+	if text == "" or text.contains(WJ):
+		return text
+	var out := PackedStringArray()
+	var n := text.length()
+	for i in n:
+		var c := text[i]
+		out.append(c)
+		if i + 1 < n and c != " " and c != "\n" and text[i + 1] != " " and text[i + 1] != "\n":
+			out.append(WJ)
+	return "".join(out)
+
+
+## 잇는 글자를 뺀 글(시험과 비교할 때)
+static func plain(text: String) -> String:
+	return text.replace(WJ, "")
 
 
 static func hbox(gap: float) -> HBoxContainer:

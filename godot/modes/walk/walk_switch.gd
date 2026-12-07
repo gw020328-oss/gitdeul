@@ -34,7 +34,8 @@ func _ready() -> void:
 	add_child(layer)
 	button = Button.new()
 	button.focus_mode = Control.FOCUS_NONE
-	button.position = Vector2(36, 96)  # G0 의 임시 글 아래. G7 의 왼쪽 위 단추가 서면 지움
+	button.position = Vector2(36, 96)  # 개발용. 처음에는 숨김(G7 의 위 띠에 화면 바꾸기 단추가 있음). WalkMode.set_dev_ui 로 켬
+	button.visible = false
 	button.pressed.connect(toggle)
 	layer.add_child(button)
 	Bus.input_kind.connect(func(_k): _label())

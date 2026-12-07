@@ -115,6 +115,30 @@ func show_ending_if_due(zid: String) -> void:
 	queue_sheet(func(): ending.show_done(zid))
 
 
+## 저장을 읽을 때 규칙이 연 구역(Game.opened_on_load, 들녘만 하던 1.0.0 저장에서 냇가 등)을 한 번 알림.
+## 알린 뒤 비우므로 다시 이어 해도 또 뜨지 않음(규칙은 opened_ 깃발이 있으면 다시 열지 않음)
+func announce_opened_on_load() -> void:
+	var ids: Array = Game.opened_on_load.duplicate()
+	Game.opened_on_load = []
+	for nz in ids:
+		if not (str(nz) in shown_zone_ids()):
+			continue
+		var zid := str(nz)
+		var spid := _key_of(zid)
+		queue_sheet(func(): zone_open.show_open(zid, spid))
+
+
+## 그 구역을 연 이웃: 바로 앞 구역의 어려운 발길 가운데 깃든 첫 이웃
+static func _key_of(zid: String) -> String:
+	var z: Dictionary = Game.content.zone(zid)
+	for o in Game.content.zones:
+		if float(o.order) == float(z.order) - 1:
+			for h in o.hard:
+				if float(Game.state.get("rec", {}).get(h.id, 0)) >= 3:
+					return str(h.id)
+	return ""
+
+
 func _on_year_end(sum: Dictionary) -> void:
 	if year_end != null:
 		year_end.show_summary.call_deferred(sum)
@@ -449,6 +473,16 @@ func _on_phase(ph: String) -> void:
 var _last_came := {}
 
 
+## 아침 띠의 머리글. came: 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료). prev: 어제 띠를 띄울 때의 came(없으면 null)
+func morning_head(came: Array, prev = null) -> String:
+	var fresh: Array = came.filter(func(id): return not (id in prev)) if prev != null else came
+	if fresh.size() > 0:
+		return Text.josa(name_list(fresh, 3), "이/가") + " 새로 왔어요"
+	if came.size() > 0:
+		return "어제 온 이웃이 그대로 있어요"
+	return "아무도 오지 않았어요"
+
+
 func _on_morning() -> void:
 	if tutorial != null and tutorial.quiet_morning():
 		_mark_dirty()
@@ -457,17 +491,9 @@ func _on_morning() -> void:
 	var T: Dictionary = s.today
 	var zid := zone_id()
 	var came: Array = T.get("came", {}).get(zid, [])
-	var prev = _last_came.get(zid)
-	var fresh: Array = came.filter(func(id): return not (id in prev)) if prev != null else came
+	var head := morning_head(came, _last_came.get(zid))
 	_last_came[zid] = came.duplicate()
 	state.news_idx = 0
-	var head := ""
-	if fresh.size() > 0:
-		head = Text.josa(name_list(fresh, 3), "이/가") + " 새로 왔어요"
-	elif came.size() > 0:
-		head = "어제 온 이웃이 그대로 있어요"
-	else:
-		head = "아무도 오지 않았어요"
 	var lines := PackedStringArray()
 	for id in T.get("back", []):
 		var nm = s.get("names", {}).get(id)
@@ -618,6 +644,9 @@ func go_zone(zid: String) -> void:
 	if w != null and w.has_method("build") and str(w.get("zone_id")) != zid:
 		w.build(zid)
 	await get_tree().process_frame
+	# 앞 구역의 아침 띠는 걷음(옮긴 구역의 오늘의 소식과 다른 말을 하지 않게)
+	if toasts != null:
+		toasts.drop_kind("morning")
 	Bus.toast.emit(str(z.name) + "에 왔어요", "", 0)
 	_mark_dirty()
 	var tw2 := create_tween()

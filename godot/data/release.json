@@ -1,11 +1,11 @@
 {
  "on": true,
- "name": "첫 판",
- "zones": ["field"],
- "unlockNext": false,
- "map": false,
+ "name": "네 구역",
+ "zones": ["field", "stream", "forest", "coast"],
+ "unlockNext": true,
+ "map": true,
  "album": false,
- "about": "겨울 들녘의 이웃 일곱 종과 함께하는 보호구역",
+ "about": "겨울 들녘, 봄 냇가, 여름 숲, 가을 바닷가의 이웃 서른여섯 종과 함께하는 보호구역",
  "ending": {
   "title": "보호구역이 자리 잡았어요",
   "text": ""

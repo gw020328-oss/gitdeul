@@ -14,9 +14,9 @@ func _init() -> void:
 	compact_w = 0.55
 
 
-## 웹 판의 글
+## 웹 판의 글. 웹 판은 늘 "을"을 붙여 "봄 냇가을"이 되므로 받침에 맞춰 을/를을 고름
 func web_title() -> String:
-	return str(Game.content.zone(zone_id).name) + "을 완성했어요"
+	return Text.josa(str(Game.content.zone(zone_id).name), "을/를") + " 완성했어요"
 
 
 func web_text() -> String:

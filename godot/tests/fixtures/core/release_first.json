@@ -1,0 +1,15 @@
+{
+ "on": true,
+ "name": "첫 판",
+ "zones": ["field"],
+ "unlockNext": false,
+ "map": false,
+ "album": false,
+ "about": "겨울 들녘의 이웃 일곱 종과 함께하는 보호구역",
+ "ending": {
+  "title": "보호구역이 자리 잡았어요",
+  "text": ""
+ },
+ "privacyUrl": "",
+ "supportUrl": ""
+}
