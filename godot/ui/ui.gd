@@ -8,6 +8,7 @@ extends CanvasLayer
 var state := {
 	"ai_open": false,       # 폰: AI 서랍이 열렸나. PC: 접혔나의 반대
 	"ai_pc_open": true,
+	"news_room_open": false, # 집 안에서 소식 서랍을 펼쳤나(들어갈 때마다 접힘)
 	"sel_sp": "",           # AI 패널에서 고른 이웃
 	"news_open": false,     # 폰: 소식이 펼쳐졌나
 	"news_pc_open": true,
@@ -70,6 +71,10 @@ func _ready() -> void:
 		s.connect(_mark_dirty_any)
 	Bus.phase.connect(_on_phase)
 	Bus.mode.connect(func(_m): relayout())
+	# 집 안(G13): 들어가고 나올 때 걷는 아래 줄과 안내 카드를 감추고 되돌림
+	Bus.room.connect(func(_on):
+		state.news_room_open = false
+		refresh())
 	Bus.toast.connect(_on_toast)
 	Bus.morning.connect(_on_morning)
 	Bus.night_end.connect(_on_night_end)
@@ -341,9 +346,27 @@ func refresh() -> void:
 	tools.visible = not walk
 	if tools.visible:
 		tools.refresh()
-	walkbar.visible = walk
-	if walk:
+	# 집 안에서는 걷는 아래 줄(글쇠 안내, 손가락 단추)을 감춤. 방의 나가기, 꼬리표 단추가 대신함(room_hud.gd)
+	walkbar.visible = walk and not in_room()
+	if walkbar.visible:
 		walkbar.refresh()
+	if tutorial != null and in_room():
+		tutorial.hide_in_room()
+
+
+## 집 안(G13의 Room)에 들어가 있는가. Room은 그룹 room_root에 들고 on을 가짐
+func in_room() -> bool:
+	if not is_inside_tree():
+		return false
+	var r := get_tree().get_first_node_in_group("room_root")
+	return r != null and bool(r.get("on"))
+
+
+## 집 안에서 잠들면 잠드는 장면(G13의 Room.sleep_scene, 3.2초)을 먼저 보이고 아침으로. 방 밖이면 바로
+func _room_node() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_tree().get_first_node_in_group("room_root")
 
 
 func _started() -> bool:
@@ -426,6 +449,17 @@ func modal_open() -> bool:
 
 ## 잠들고 다음 아침으로(웹 판 UI.fadeTo + SIM.nextMorning)
 func sleep_to_morning() -> void:
+	Game.sim.paused = true
+	var r := _room_node()
+	if r != null and in_room() and r.has_method("sleep_scene"):
+		if bool(r.call("sleep_scene", _fade_to_morning)):
+			return
+	_fade_to_morning()
+
+
+func _fade_to_morning() -> void:
+	if not is_inside_tree():
+		return
 	Game.sim.paused = true
 	var tw := create_tween()
 	tw.tween_property(fade, "color:a", 1.0, 0.35)

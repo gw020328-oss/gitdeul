@@ -77,10 +77,17 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 
 
 func _open() -> bool:
+	# 집 안에서는 처음에 서랍을 접어 둠(방의 왼쪽 벽과 난로를 가리지 않게). 누르면 펼침. 밖의 펼친 상태는 그대로 둠
+	if ui.in_room():
+		return bool(ui.state.get("news_room_open", false))
 	return bool(ui.state.news_open) if ui.is_phone() else bool(ui.state.news_pc_open)
 
 
 func _toggle() -> void:
+	if ui.in_room():
+		ui.state.news_room_open = not bool(ui.state.get("news_room_open", false))
+		ui.refresh()
+		return
 	if ui.is_phone():
 		# 폰은 좁아 서랍을 하나만 펼침(AI를 접음)
 		ui.state.news_open = not ui.state.news_open

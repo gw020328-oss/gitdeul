@@ -29,6 +29,7 @@ func _boot(kind: String) -> void:
 
 
 func _done() -> void:
+	Game.test_screen_keyboard_h = -1
 	UiSheet.test_keyboard_h = -1.0
 	UiLayout.override_kind = ""
 	tree.root.size = _size0
@@ -79,6 +80,8 @@ func test_아이폰_자판으로_이름을_씀() -> bool:
 		await frames(1)
 	ok(e.has_focus(), "칸을 누르면 포커스")
 	eq(game.input_kind, Game.INPUT_TOUCH, "손가락 판")
+	# 기기처럼 화면 자판이 떠 있음
+	Game.test_screen_keyboard_h = 600
 	# ㄱ, 이어서 ㅏ(고도는 지우기 하나와 '가'를 냄)
 	_ios_key("ㄱ")
 	await frames(2)
@@ -87,7 +90,7 @@ func test_아이폰_자판으로_이름을_씀() -> bool:
 	await frames(2)
 	_ios_key("람")
 	await frames(2)
-	eq(game.input_kind, Game.INPUT_PC, "게임은 글쇠를 PC 입력으로 침(core의 셈, 그대로 둠)")
+	eq(game.input_kind, Game.INPUT_TOUCH, "화면 자판의 글자로는 PC 꼴로 바뀌지 않음")
 	ok(is_instance_valid(e) and not e.is_queued_for_deletion() and ui.intro.keeper_edit == e, "쓰는 동안 칸이 새로 생기지 않음")
 	if is_instance_valid(e):
 		eq(e.text, "가람", "쓴 글이 남음")
@@ -144,5 +147,29 @@ func test_화면_자판이_칸을_가리지_않음() -> bool:
 	UiSheet.test_keyboard_h = 0.0
 	await frames(2)
 	eq(ui.intro._lift, 0.0, "자판이 없으면 올리지 않음")
+	_done()
+	return true
+
+
+## 화면 자판이 떠 있는 동안에는 물리 글쇠 값이 있는 지우기도 PC로 치지 않음. 자판이 내려간 뒤의 진짜 글쇠는 PC
+func test_화면_자판_동안_글쇠는_PC가_아님() -> bool:
+	await _boot(UiLayout.PHONE)
+	var e: LineEdit = ui.intro.keeper_edit
+	e.grab_focus()
+	await frames(1)
+	Game.test_screen_keyboard_h = 600
+	_ios_key("가")
+	_ios_backspace()
+	await frames(2)
+	eq(game.input_kind, Game.INPUT_TOUCH, "자판이 떠 있는 동안의 글자와 지우기")
+	Game.test_screen_keyboard_h = 0
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_W
+	k.keycode = KEY_W
+	k.pressed = true
+	Input.parse_input_event(k)
+	await frames(2)
+	eq(game.input_kind, Game.INPUT_PC, "자판이 없을 때 진짜 글쇠는 PC")
+	Game.test_screen_keyboard_h = -1
 	_done()
 	return true
