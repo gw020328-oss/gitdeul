@@ -131,7 +131,7 @@ func test_들녘_울타리_볏단_솟대_푯말을_막음() -> bool:
 	var w: WalkMode = await _rig("field")
 	var walls: WalkWalls = w.body.walls
 	walls.rebuild()
-	for nm in ["fence", "straw_sheaves", "sotdae", "sign_post"]:
+	for nm in ["fence", "straw_sheaves", "straw_sheaves_b", "straw_sheaves_c", "straw_sheaves_d", "sotdae", "sign_post"]:
 		ok(int(walls.by_name.get(nm, 0)) > 0, "들녘: %s 를 막음 (%d)" % [nm, int(walls.by_name.get(nm, 0))])
 	var n := 0
 	var open := 0
