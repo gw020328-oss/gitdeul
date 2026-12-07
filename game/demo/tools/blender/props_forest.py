@@ -44,9 +44,10 @@ def oak_tree():
         d = Vector((math.cos(a), math.sin(a), 0))
         m = top + d * 0.5 + Vector((0, 0, up * 0.6))
         p.tube([top, m, m + d * 0.45 + Vector((0, 0, up * 0.7))], [0.2, 0.14, 0.08], sides=7, color=P['bark_warm'])
-    _crown(p, [(0.1, 0.05, 5.5, 1.3), (1.25, 0.35, 4.85, 1.0), (-1.1, 0.45, 4.9, 1.05), (0.35, -1.15, 4.75, 0.95), (-0.25, 1.15, 5.0, 0.95),
-               (0.95, -0.55, 5.6, 0.85), (-0.75, -0.6, 5.65, 0.8), (0.3, 0.2, 6.25, 0.75)],
-           (P['leaf'], P['leaf_dark'], P['leaf_light'], P['leaf']))
+    # 잎 머리: 매끈한 구름 덩어리 셋(가운데 큰 것과 양옆). 덩이 사이 오목한 곳은 어둡고 위는 밝다
+    p.cloud(1.35, loc=(0.1, 0.05, 5.35), scale=(1.15, 1.1, 0.88), lobes=5, color=P['leaf'], seed=1)
+    p.cloud(0.85, loc=(1.3, 0.45, 4.65), scale=(1.1, 1.05, 0.85), lobes=5, color=P['leaf_light'], seed=2)
+    p.cloud(0.8, loc=(-1.05, -0.5, 4.75), scale=(1.1, 1.05, 0.85), lobes=5, color=P['leaf_dark'], seed=3)
     p.collider((0.8, 0.8, 3.0))
     return p.finish(budget=1330)
 
@@ -63,8 +64,8 @@ def hornbeam_tree():
         d = Vector((math.cos(a), math.sin(a), 0))
         s0 = Vector((0.05, 0.08, 4.1))
         p.tube([s0, s0 + d * 0.35 + Vector((0, 0, 0.8))], [0.12, 0.07], sides=6, color=P['bark_grey'])
-    _crown(p, [(0, 0.05, 6.2, 1.1), (0.65, 0.2, 5.2, 0.85), (-0.6, 0.3, 5.3, 0.85), (0.15, -0.65, 4.85, 0.8), (0.05, 0.6, 5.7, 0.75), (0.05, 0.1, 7.15, 0.75)],
-           (P['leaf_light'], P['leaf'], P['leaf_dark']), squash=1.12)
+    p.cloud(1.0, loc=(0.02, 0.06, 6.15), scale=(1.0, 1.0, 1.4), lobes=5, color=P['leaf_light'], seed=11)
+    p.cloud(0.7, loc=(0.2, -0.45, 4.75), scale=(1.1, 1.05, 0.9), lobes=4, color=P['leaf'], seed=12)
     p.collider((0.55, 0.55, 3.0))
     return p.finish(budget=880)
 
@@ -79,7 +80,7 @@ def red_pine():
         base = Vector((0.35, 0.15, 5.3))
         mid = base.lerp(Vector(c), 0.55) + Vector((0, 0, 0.25))
         p.tube([base, mid, Vector(c) - Vector((0, 0, 0.18))], [0.11, 0.08, 0.05], sides=6, color=P['pine_bark'])
-        p.blob(r, loc=c, scale=(1.3, 1.2, 0.45), subdiv=3, wobble=0.14, color=P['pine'] if i % 2 == 0 else P['pine_dark'], grad=0.3)
+        p.cloud(r, loc=c, scale=(1.3, 1.2, 0.45), lobes=4, bulge=0.25, subdiv=2 if i > 1 else 3, color=P['pine'] if i % 2 == 0 else P['pine_dark'], seed=20 + i, grad=0.15)
     p.collider((0.6, 0.6, 3.0))
     return p.finish(budget=980)
 
@@ -92,7 +93,7 @@ def fir_tree():
     for i, (z0, h, R) in enumerate([(1.0, 2.2, 1.8), (2.4, 2.0, 1.4), (3.7, 1.9, 1.0), (4.9, 2.6, 0.62)]):
         top = z0 + h
         p.lathe([(0, top), (R * 0.3, top - h * 0.22), (R * 0.72, top - h * 0.6), (R * 0.95, top - h * 0.88), (R * 0.98, top - h * 0.97), (R * 0.82, top - h * 1.02), (R * 0.35, top - h * 0.88), (0, top - h * 0.8)],
-                sides=16, color=P['pine'] if i % 2 == 0 else P['pine_dark'], wave=(0.06 + 0.02 * R, 7, i * 1.7), grad=0.22)
+                sides=16, color=P['pine'] if i % 2 == 0 else P['pine_dark'], wave=(0.06 + 0.02 * R, 7, i * 1.7), grad=0.22, shade=0.45)
     p.collider((0.45, 0.45, 2.0))
     return p.finish(budget=1140)
 

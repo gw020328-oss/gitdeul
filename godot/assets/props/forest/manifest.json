@@ -6,12 +6,12 @@
    "name": "참나무",
    "use": "활엽수림 칸(broadleaf)의 주인공. 낮은 가지에 올빼미류가 앉음",
    "tris": 1302,
-   "verts": 687,
-   "glbKB": 31.5,
+   "verts": 677,
+   "glbKB": 31.2,
    "size": [
-    4.5,
-    4.27,
-    6.99
+    4.15,
+    3.31,
+    6.71
    ],
    "colliders": [
     "oak_tree_1-colonly"
@@ -33,12 +33,12 @@
    "name": "서어나무",
    "use": "활엽수림 칸과 둘레 숲의 둘째 나무. 높이를 섞음",
    "tris": 862,
-   "verts": 459,
-   "glbKB": 21.8,
+   "verts": 451,
+   "glbKB": 21.5,
    "size": [
-    3.03,
-    2.88,
-    8.01
+    2.44,
+    2.28,
+    7.7
    ],
    "colliders": [
     "hornbeam_tree_1-colonly"
@@ -63,9 +63,9 @@
    "verts": 510,
    "glbKB": 23.9,
    "size": [
-    4.23,
-    3.25,
-    7.72
+    3.88,
+    3.22,
+    7.69
    ],
    "colliders": [
     "red_pine_1-colonly"
