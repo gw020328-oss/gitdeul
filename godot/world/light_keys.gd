@@ -14,7 +14,7 @@ static func _ss(a: float, b: float, x: float) -> float:
 	return WorldNoise.sstep(a, b, x)
 
 
-## t 자리의 값을 섞어 돌려줌: sun_dir(해 쪽), sun_color, sun_energy, amb, amb_energy, top, hor, fog, glow, cl, cs, stars, ex
+## t 자리의 값을 섞어 돌려줌: sun_dir(해 쪽), sun_color, sun_energy, amb, amb_energy, top, hor, fog, glow, cl, cs, stars, ex, warm, night(_accent 의 세기)
 static func at(t: float, keys: Array = []) -> Dictionary:
 	var ks: Array = keys if not keys.is_empty() else (load("res://world/zones/field/zone.gd") as GDScript).new().light_keys()
 	var i := 0
@@ -44,4 +44,27 @@ static func at(t: float, keys: Array = []) -> Dictionary:
 		out[k] = Color(a[k]).lerp(Color(b[k]), f)
 	for k in ["ae", "glow", "stars", "ex"]:
 		out[k] = lerpf(a[k], b[k], f)
+	_accent(out, t)
 	return out
+
+
+## 때마다의 빛깔을 조금 더 갈라지게 함(그래픽 올리기 11). 구역의 표는 그대로 두고, 섞은 값을 아침과 해 질 녘에는 따뜻하게, 밤에는 푸르게 밂.
+## 표마다 따로 고치지 않아 네 구역이 같은 결로 바뀜. 세기는 ACCENT(0이면 예전 그대로)
+## warm: 아침(0~0.2, 해 질 녘보다 옅게)과 해 질 녘(0.62~0.82). night: 별의 세기
+const ACCENT := 1.0
+const WARM := {"sun": [Color(1.0, 0.66, 0.44), 0.3], "hor": [Color(1.0, 0.72, 0.52), 0.35], "fog": [Color(0.98, 0.72, 0.56), 0.25],
+	"cl": [Color(1.0, 0.78, 0.6), 0.3], "cs": [Color(0.56, 0.45, 0.66), 0.25], "top": [Color(0.55, 0.56, 0.84), 0.15], "amb": [Color(0.7, 0.52, 0.62), 0.2]}
+const NIGHT := {"sun": [Color(0.6, 0.74, 1.0), 0.35], "amb": [Color(0.3, 0.4, 0.74), 0.35], "fog": [Color(0.16, 0.24, 0.5), 0.4],
+	"hor": [Color(0.22, 0.3, 0.57), 0.3], "top": [Color(0.1, 0.15, 0.4), 0.2], "cl": [Color(0.32, 0.42, 0.7), 0.25], "cs": [Color(0.2, 0.26, 0.48), 0.25]}
+
+
+static func _accent(out: Dictionary, t: float) -> void:
+	var warm := maxf((1.0 - _ss(0.02, 0.2, t)) * 0.75, _ss(0.6, 0.72, t) * (1.0 - _ss(0.79, 0.83, t))) * ACCENT
+	var night := clampf(float(out["stars"]), 0.0, 1.0) * ACCENT
+	for k in WARM:
+		out[k] = (out[k] as Color).lerp(WARM[k][0], WARM[k][1] * warm)
+	for k in NIGHT:
+		out[k] = (out[k] as Color).lerp(NIGHT[k][0], NIGHT[k][1] * night)
+	out["glow"] = float(out["glow"]) + 0.15 * warm
+	out["warm"] = warm
+	out["night"] = night
