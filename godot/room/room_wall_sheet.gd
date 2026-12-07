@@ -102,7 +102,8 @@ func _wall_cards(pickable: bool) -> Array:
 	return out
 
 
-## 사진 카드 하나. cb 가 비면 누를 수 없는 그림
+## 사진 카드 하나. cb 가 비면 누를 수 없는 그림.
+## 사진은 단추의 icon 이 아니라 TextureRect 로 얹음: 테마가 단추 그림에 먹색을 입히고 m.icon 크기로 줄이기 때문
 func _card(r: Dictionary, cb: Callable, covered: bool, extra: String = "") -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -110,12 +111,34 @@ func _card(r: Dictionary, cb: Callable, covered: bool, extra: String = "") -> Co
 	b.mouse_filter = Control.MOUSE_FILTER_STOP if cb.is_valid() else Control.MOUSE_FILTER_IGNORE
 	var tex := RoomPhotos.texture(get_tree(), String(r.id))
 	var s := float(m.btn) / 48.0  # 배치마다의 크기(PC 1, 폰 2)
-	b.custom_minimum_size = Vector2(216.0 * s * 0.8, 144.0 * s * 0.8 + float(m.btn) * 1.1)
+	var pw := 216.0 * s
+	var ph := 144.0 * s
+	b.custom_minimum_size = Vector2(pw, ph + float(m.btn) * 1.1)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	b.add_child(v)
+	var pic := TextureRect.new()
+	pic.name = "Pic"
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.custom_minimum_size = Vector2(pw, ph)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_horizontal = Control.SIZE_FILL
+	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if tex != null:
-		b.icon = tex
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		pic.texture = tex
+	else:
+		var ph_tex := GradientTexture2D.new()
+		var g := Gradient.new()
+		g.set_color(0, Color(0.78, 0.82, 0.88))
+		g.set_color(1, Color(0.9, 0.92, 0.95))
+		ph_tex.gradient = g
+		ph_tex.fill_from = Vector2(0, 0)
+		ph_tex.fill_to = Vector2(0, 1)
+		pic.texture = ph_tex
+	v.add_child(pic)
 	var txt := RoomPhotos.species_name(String(r.sp))
 	if int(r.get("st", 0)) > 0:
 		txt += " · 별 %d" % int(r.st)
@@ -123,11 +146,14 @@ func _card(r: Dictionary, cb: Callable, covered: bool, extra: String = "") -> Co
 		txt += " · 걸림"
 	if extra != "":
 		txt += "\n" + extra
-	b.text = txt
-	b.add_theme_font_size_override("font_size", int(m.small))
-	b.clip_text = true
-	if tex == null:
-		b.modulate = Color(0.85, 0.88, 0.92)
+	var lbl := Label.new()
+	lbl.name = "Caption"
+	lbl.text = txt
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", int(m.small))
+	v.add_child(lbl)
 	if cb.is_valid():
 		b.pressed.connect(cb)
 	return b
