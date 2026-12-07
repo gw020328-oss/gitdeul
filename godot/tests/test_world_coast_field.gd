@@ -44,7 +44,7 @@ func test_갯벌은_물높이_가까이_갯골은_낮음() -> bool:
 	near(flat["h"], -0.044, 0.03, "갯벌 높이는 물 가까이")
 	var lo := 9.0
 	for zi in range(-20, 21):
-		lo = minf(lo, CoastField.at(p, -(ZR + 3.1), zi / 4.0)["h"])
+		lo = minf(lo, CoastField.at(p, CoastField.creek_x1(zi / 4.0, ZR), zi / 4.0)["h"])
 	ok(lo < -0.1, "갯골은 물보다 낮음 %f" % lo)
 	return true
 

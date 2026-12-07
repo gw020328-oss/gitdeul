@@ -473,6 +473,16 @@ func _on_phase(ph: String) -> void:
 var _last_came := {}
 
 
+## 아침 띠의 머리글. came: 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료). prev: 어제 띠를 띄울 때의 came(없으면 null)
+func morning_head(came: Array, prev = null) -> String:
+	var fresh: Array = came.filter(func(id): return not (id in prev)) if prev != null else came
+	if fresh.size() > 0:
+		return Text.josa(name_list(fresh, 3), "이/가") + " 새로 왔어요"
+	if came.size() > 0:
+		return "어제 온 이웃이 그대로 있어요"
+	return "아무도 오지 않았어요"
+
+
 func _on_morning() -> void:
 	if tutorial != null and tutorial.quiet_morning():
 		_mark_dirty()
@@ -481,17 +491,9 @@ func _on_morning() -> void:
 	var T: Dictionary = s.today
 	var zid := zone_id()
 	var came: Array = T.get("came", {}).get(zid, [])
-	var prev = _last_came.get(zid)
-	var fresh: Array = came.filter(func(id): return not (id in prev)) if prev != null else came
+	var head := morning_head(came, _last_came.get(zid))
 	_last_came[zid] = came.duplicate()
 	state.news_idx = 0
-	var head := ""
-	if fresh.size() > 0:
-		head = Text.josa(name_list(fresh, 3), "이/가") + " 새로 왔어요"
-	elif came.size() > 0:
-		head = "어제 온 이웃이 그대로 있어요"
-	else:
-		head = "아무도 오지 않았어요"
 	var lines := PackedStringArray()
 	for id in T.get("back", []):
 		var nm = s.get("names", {}).get(id)

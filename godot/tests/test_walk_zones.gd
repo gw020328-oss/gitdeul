@@ -109,7 +109,9 @@ func _survey(w: WalkMode) -> Dictionary:
 ## 깊은 곳 하나와, 그쪽을 곧장 볼 수 있는 2~5m 앞의 선 자리
 func _approach(w: WalkMode, deep: Array) -> Array:
 	var tries := 0
-	for d: Vector2 in deep:
+	var near_first := deep.duplicate()  # 서는 자리에서 가까운 깊은 곳부터(바다가 둘레 끝에 있으면 앞쪽 400곳은 닿을 수 없는 먼바다)
+	near_first.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(w.pos) < b.distance_to(w.pos))
+	for d: Vector2 in near_first:
 		tries += 1
 		if tries > 400:
 			break
@@ -174,7 +176,13 @@ func _zone_walk(zid: String, sp_id: String) -> bool:
 		eq(bad, 0, "%s: 깊은 물 건너편을 눌러도 물에 들지 않음" % zid)
 		ok(not w.routing(), "%s: 누른 곳으로 걷기가 끝남" % zid)
 	# 누른 곳으로 걷기: 처음 자리에서 맞은편 둘레 끝까지
-	var goal := w.body.nearest_ok(-spawn.normalized() * (fr - 1.5) if spawn.length() > 0.5 else Vector2(fr - 1.5, 0.0))
+	var opp := -spawn.normalized() if spawn.length() > 0.5 else Vector2.RIGHT
+	var goal := Vector2.INF
+	for k in 16:  # 맞은편부터 돌려 가며 둘레 끝에 설 수 있는 쪽을 찾음(맞은편이 바다면 다음 쪽)
+		var ang := (k + 1) / 2 * (TAU / 16.0) * (1.0 if k % 2 == 1 else -1.0)
+		goal = w.body.nearest_ok(opp.rotated(ang) * (fr - 1.5))
+		if goal.x != INF:
+			break
 	ok(goal.x != INF, "%s: 맞은편 둘레 끝에 설 자리" % zid)
 	if goal.x != INF:
 		w.pos = spawn
@@ -367,3 +375,134 @@ func test_밀물에_잠기면_걸어_나옴() -> bool:
 		print("  coast: 썰물 물 높이 %.2fm, 밀물 %.2fm. 잠긴 갯벌에서 %.1fm 를 %.1f초에 걸어 나옴" % [low, w.body.water_y, w.pos.distance_to(spot), t])
 	_done(w, "coast")
 	return true
+
+
+# ---------------------------------------------------------------- 시작할 때 눈앞 (12월 7일 그림)
+
+## 게임과 찍는 도구가 가는 길 그대로: 들녘에서 걷는 화면을 켠 뒤 구역을 바꾸고 다시 걷는 화면으로
+func _start_in(zid: String) -> WalkMode:
+	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	main.name = "Main"
+	Game.new_game("", "")
+	await frames(2)
+	var actors := main.get_node_or_null("Actors")
+	if actors != null:
+		actors.set_process(false)
+	Game.set_mode(Game.MODE_WALK)
+	await frames(2)
+	var w: WalkMode = main.get_node("Modes/Walk")
+	w.switch.finish()
+	w.set_process(false)
+	if zid != "field":
+		w.pos = Vector2(5.8, -5.0)  # 들녘에서 걷던 자리
+		Game.set_mode(Game.MODE_TEND)
+		Game.state.z[zid].open = true
+		Game.sim.set_zone(zid)
+		var world = main.get_node("World")
+		if str(world.zone_id) != zid:
+			world.build(zid)
+		if zid == "coast":
+			var dl := Cfg.num("dayLen")
+			world.zone.fixed_level = Tide.level(1, 0.4 * dl, dl)
+		await frames(2)
+		Game.set_mode(Game.MODE_WALK)
+		await frames(2)
+		w.switch.finish()
+	w.step(0.0)
+	return w
+
+
+## 화면의 눈높이 띠(세로 35~70%)에서 쏜 빛줄기가 5m 안에서 줄기, 바위, 집, 눈높이 가지에 맞는 몫
+func _screen_blocked(w: WalkMode, obs: Array[Vector3]) -> float:
+	var vs := w.get_viewport().get_visible_rect().size
+	var hit := 0
+	var n := 0
+	for xi in range(1, 20):
+		for yi in range(7, 15):
+			var sp := Vector2(vs.x * xi / 20.0, vs.y * yi / 20.0)
+			var o := w.cam.project_ray_origin(sp)
+			var d := w.cam.project_ray_normal(sp)
+			n += 1
+			if _ray_hits(w, o, d, obs):
+				hit += 1
+	return float(hit) / n
+
+
+func _ray_hits(w: WalkMode, o: Vector3, d: Vector3, obs: Array[Vector3]) -> bool:
+	var o2 := Vector2(o.x, o.z)
+	var d2 := Vector2(d.x, d.z)
+	var hl := d2.length()
+	if hl < 1e-4:
+		return false
+	for s in obs:
+		var c := Vector2(s.x, s.y)
+		if c.distance_to(o2) - s.z > 5.0:
+			continue
+		# 위에서 본 빛줄기와 원이 처음 만나는 곳(빛줄기의 길이 t)
+		var f := o2 - c
+		var a := d2.dot(d2)
+		var b := 2.0 * f.dot(d2)
+		var cc := f.dot(f) - s.z * s.z
+		var disc := b * b - 4.0 * a * cc
+		if disc < 0.0:
+			continue
+		var t := (-b - sqrt(disc)) / (2.0 * a)
+		if t < 0.0:
+			t = 0.0 if cc < 0.0 else -1.0
+		if t < 0.0 or t * hl > 5.0:
+			continue
+		var y := o.y + d.y * t
+		var g := w.body.ground(o.x + d.x * t, o.z + d.z * t)
+		if y >= g and y <= g + 1.9:
+			return true
+	return false
+
+
+func _open_start(zid: String) -> bool:
+	var w: WalkMode = await _start_in(zid)
+	eq(w.zone_id, zid, "%s: 걷는 화면이 구역을 앎" % zid)
+	ok(w.body.ok_spot(w.pos.x, w.pos.y) and w.body.depth(w.pos.x, w.pos.y) < 0.0, "%s: 처음 자리는 마른 땅 (%.1f, %.1f)" % [zid, w.pos.x, w.pos.y])
+	var want: String = String(Game.content.zone(zid).cfg.get("spawn", "0,0"))
+	var base := w.body.spawn_spot(Game.state.z[zid].tiles.keys(), want)
+	ok(w.pos.distance_to(base) <= WalkView.SEARCH + 0.01, "%s: 웹 판의 처음 자리 둘레에서 시작 (%.1fm)" % [zid, w.pos.distance_to(base)])
+	var obs := WalkView.obstacles(w.body)
+	var old := WalkView.measure(Vector2(5.8, -5.0), atan2(5.8, -5.0), obs)
+	if zid != "field":
+		print("  %s: 고치기 전 자리(들녘에서 걷던 5.8, -5.0)는 가로 시야 %.0f%% 가림, 가운데 %.1fm" % [zid, float(old.blocked) * 100.0, float(old.near)])
+	var m := WalkView.measure(w.pos, w.yaw, obs)
+	var sb := _screen_blocked(w, obs)
+	print("  %s: 시작 (%.1f, %.1f), 가로 시야 %.0f%% 가림, 가운데 가장 가까운 것 %.1fm, 화면 눈높이 띠 %.0f%% 가림" % [zid, w.pos.x, w.pos.y, float(m.blocked) * 100.0, float(m.near), sb * 100.0])
+	ok(WalkView.is_open(m), "%s: 시작할 때 눈앞이 트임 (가로 시야 %.0f%% 가림, 가운데 %.1fm)" % [zid, float(m.blocked) * 100.0, float(m.near)])
+	ok(sb <= 0.25, "%s: 화면 눈높이 띠에서 5m 안에 가리는 것이 4분의 1 아래 (%.0f%%)" % [zid, sb * 100.0])
+	var fwd := Vector2(-sin(w.yaw), -cos(w.yaw))
+	var center_ang := rad_to_deg(absf(fwd.angle_to(-w.pos))) if w.pos.length() > 0.5 else 0.0
+	ok(center_ang <= 61.0, "%s: 판 가운데 쪽을 봄 (%.0f도)" % [zid, center_ang])
+	if zid == "forest":
+		var trees := 0
+		for s in obs:
+			var v := Vector2(s.x, s.y) - w.pos
+			if v.length() < 15.0 and absf(rad_to_deg(fwd.angle_to(v))) < 41.0:
+				trees += 1
+		ok(trees >= 8, "forest: 숲답게 앞 15m 안에 나무가 보임 (%d)" % trees)
+	Game.set_mode(Game.MODE_TEND)
+	if zid != "field":
+		Game.state.z[zid].open = false
+	Game.state.zone = "field"
+	Game.new_game("", "")
+	return true
+
+
+func test_시작할_때_눈앞이_트임_들녘() -> bool:
+	return await _open_start("field")
+
+
+func test_시작할_때_눈앞이_트임_냇가() -> bool:
+	return await _open_start("stream")
+
+
+func test_시작할_때_눈앞이_트임_숲() -> bool:
+	return await _open_start("forest")
+
+
+func test_시작할_때_눈앞이_트임_바닷가() -> bool:
+	return await _open_start("coast")

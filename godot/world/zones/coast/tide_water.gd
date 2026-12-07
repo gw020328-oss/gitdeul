@@ -66,14 +66,14 @@ func refresh_ground() -> void:
 				var cz := lerpf(-_zh, _zh, (j + 0.5) / nz)
 				if not bool(_clip.call(cx, cz)):
 					continue
-			idx.append_array([a, b, c, b, d, c])
+			idx.append_array([a, c, b, b, c, d])  # 위에서 볼 때 시계 방향이 앞면(고도)
 	# 서쪽 먼바다: 큰 판 하나(땅이 깊음)
 	var base := pos.size()
 	for p in [Vector2(-OUTER, -OUTER), Vector2(-OUTER, OUTER), Vector2(_x0, -OUTER), Vector2(_x0, OUTER)]:
 		pos.append(Vector3(p.x, 0.0, p.y))
 		uv.append(Vector2(-1.0, 0.0))
 		nor.append(Vector3.UP)
-	idx.append_array([base, base + 1, base + 2, base + 1, base + 3, base + 2])
+	idx.append_array([base, base + 2, base + 1, base + 1, base + 2, base + 3])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pos

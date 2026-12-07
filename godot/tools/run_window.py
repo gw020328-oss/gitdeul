@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """화면을 뺏지 않고 고도로 그림을 찍거나 빠르기를 재는 길(G8). 맥에서 고도 앱을 `open -g -j`로 숨겨 띄움.
 
-  godot/tools/run_window.sh [--timeout=60] [--idle=300] [--wait=3600] [--visible] -- <고도 명령줄 인자...>
+  godot/tools/run_window.sh [--timeout=60] [--idle=0] [--wait=3600] [--visible] -- <고도 명령줄 인자...>
   예: godot/tools/run_window.sh -- --path godot --resolution 1920x1080 --fixed-fps 30 --script res://tools/snap.gd -- --out=/tmp/a.png --mode=walk
 
 하는 일
@@ -14,10 +14,10 @@
 - `--visible`을 주면 예전 길(앱을 그냥 띄움. 화면을 뺏음). 맥이 아니거나 고도 앱을 못 찾아도 이 길로 감
 - 고도 앱의 자리는 GODOT_APP 환경 변수, 없으면 `godot`(GODOT 환경 변수로 바꿈)의 실제 자리에서 찾음
 
-사용자의 손이 닿는 동안에는 창을 띄우지 않음(12월 3일, 총괄이 정함)
-- 띄우기 전에 `ioreg -c IOHIDSystem`의 HIDIdleTime(마지막 키보드, 마우스 입력 뒤로 흐른 시간)을 읽음. 기본은 300초(5분) 넘게 손이 안 닿았을 때만 띄움
-- 아직이면 30초마다 다시 보며 기다림. 기본은 최대 3600초(한 시간). 끝내 못 띄우면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남
-- 바꾸는 법: `--idle=300`(초, 0이면 안 기다리고 바로 띄움), `--wait=3600`. 환경 변수 GD_IDLE_MIN, GD_IDLE_WAIT도 같은 뜻(run.py가 이것으로 넘김). 0으로 끄는 것은 규원이 말한 때만 씀
+손이 닿는 동안 기다릴 수 있음(12월 3일에 정했고, 12월 7일 규원이 기본을 바로 띄움으로 바꿈)
+- 띄우기 전에 `ioreg -c IOHIDSystem`의 HIDIdleTime(마지막 키보드, 마우스 입력 뒤로 흐른 시간)을 읽음. 기본은 0(기다리지 않고 바로 띄움). `--idle=300`처럼 주면 그 초 넘게 손이 안 닿았을 때만 띄움
+- `--idle`을 줬고 아직이면 30초마다 다시 보며 기다림. 기본은 최대 3600초(한 시간). 끝내 못 띄우면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남
+- 바꾸는 법: `--idle=300`(초, 0이 기본이라 안 기다리고 바로 띄움), `--wait=3600`. 환경 변수 GD_IDLE_MIN, GD_IDLE_WAIT도 같은 뜻(run.py가 이것으로 넘김)
 - 띄우기 직전의 앞 앱을 적어 두었다가, 고도가 앞으로 오면 그 앱을 다시 앞으로 가져옴(`open -b`). 도는 동안 앞 앱이 바뀐 횟수를 출력 끝에 `FRONT_RESTORED=n`으로 적음. 완전히 막지는 못함
 
 끝나는 값: 도구가 낸 값(0, 1, 2), 시간 넘김 124, 미뤘음 75, 끝 표시가 없으면 1.
@@ -191,7 +191,7 @@ class FrontGuard:
 def run(godot_args, timeout: float = 60.0, visible: bool = False):
     """고도를 돌려 (종료 코드, 출력)을 돌려줌. godot_args에는 `--`가 있어도 되고 없어도 됨.
     사용자의 손이 닿는 중이면 기다리고, 끝내 못 띄우면 (75, 설명)"""
-    min_idle = float(os.environ.get("GD_IDLE_MIN", "300"))
+    min_idle = float(os.environ.get("GD_IDLE_MIN", "0"))
     max_wait = float(os.environ.get("GD_IDLE_WAIT", "3600"))
     what = " ".join(a for a in godot_args if a.startswith("--scene=") or a.startswith("--set="))
     deadline = time.time() + max_wait
@@ -282,12 +282,12 @@ def main(argv=None) -> int:
         elif a.startswith("--wait="):
             os.environ["GD_IDLE_WAIT"] = a.split("=", 1)[1]
         else:
-            sys.stderr.write("모르는 옵션: %s\n사용: run_window.sh [--timeout=60] [--idle=300] [--wait=3600] [--visible] -- <고도 인자...>\n" % a)
+            sys.stderr.write("모르는 옵션: %s\n사용: run_window.sh [--timeout=60] [--idle=0] [--wait=3600] [--visible] -- <고도 인자...>\n" % a)
             return 2
     if argv and argv[0] == "--":
         argv.pop(0)
     if not argv:
-        sys.stderr.write("사용: run_window.sh [--timeout=60] [--idle=300] [--wait=3600] [--visible] -- <고도 인자...>\n")
+        sys.stderr.write("사용: run_window.sh [--timeout=60] [--idle=0] [--wait=3600] [--visible] -- <고도 인자...>\n")
         return 2
     code, out = run(argv, timeout, visible)
     sys.stdout.write(out)

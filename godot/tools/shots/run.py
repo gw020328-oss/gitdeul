@@ -21,7 +21,7 @@
   --godot=godot       고도 실행 파일
   --one-by-one        장면마다 고도를 따로 띄움. 기본은 한 번에 모아 찍음(고도를 한 번만 띄워 앞의 앱이 덜 바뀜). 모아 찍다 못 찍은 장면만 하나씩 다시 함
   --visible           창을 숨기지 않고 그냥 띄움(화면을 뺏음). 기본은 tools/run_window.py가 `open -g -j`로 숨겨 띄움
-  --idle=300          사용자가 이 초 넘게 손을 안 댈 때만 창을 띄움. 아직이면 30초마다 다시 보며 기다림. 0이면 바로 띄움(규원이 말한 때만 씀)
+  --idle=0            기본은 0(기다리지 않고 바로 띄움. 12월 7일 규원이 정함). 300처럼 주면 그 초 넘게 손을 안 댈 때만 띄우고, 아직이면 30초마다 다시 보며 기다림
   --idle-wait=3600    기다리는 최대 초. 넘으면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝나며 <폴더>/미뤘음.md에 다시 돌릴 명령을 적음
   --lenient           출력에 ERROR: 줄이 있어도 실패로 치지 않음(SCRIPT ERROR와 Parse Error는 늘 실패)
 
@@ -340,7 +340,7 @@ def _main(argv=None) -> int:
     ap.add_argument("--retries", type=int, default=4)
     ap.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     ap.add_argument("--lenient", action="store_true")
-    ap.add_argument("--idle", type=float, default=None, help="사용자가 이 초 넘게 손을 안 댈 때만 창을 띄움(기본 300, 0이면 바로 띄움. 0은 규원이 말한 때만)")
+    ap.add_argument("--idle", type=float, default=None, help="사용자가 이 초 넘게 손을 안 댈 때만 창을 띄움(기본 0 = 바로 띄움. 300처럼 주면 그 초 넘게 손을 안 댈 때만)")
     ap.add_argument("--idle-wait", type=float, default=None, help="손을 안 댈 때까지 기다리는 최대 초(기본 3600). 넘으면 미루고 종료 코드 75")
     ap.add_argument("--one-by-one", action="store_true", help="장면마다 고도를 따로 띄움(기본은 한 번에 모아 찍음)")
     ap.add_argument("--visible", action="store_true", help="화면을 뺏는 예전 길(창을 그냥 띄움). 기본은 숨겨서 띄움(tools/run_window.py)")

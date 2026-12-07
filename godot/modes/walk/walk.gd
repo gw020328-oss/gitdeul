@@ -59,6 +59,8 @@ var _route_stuck := 0.0
 var _look_t := 99.0  # 손으로 둘러본 뒤 지난 시간
 var _told := {}
 var _on := false
+## 처음 자리로 선 구역(구역이 바뀌면 다시 처음 자리로. 웹 판 main.js 의 zone 알림에서 WK.toSpawn)
+var _spawned_zone := ""
 
 
 func _ready() -> void:
@@ -131,7 +133,7 @@ func _apply(mode_id: String) -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	cam.current = on
 	if on and not _on:
-		ensure()
+		_place()
 		_nav_dirty()
 		touch.reset()
 	elif not on and _on:
@@ -160,7 +162,7 @@ func _on_built(zid: String) -> void:
 	zone_id = zid
 	_nav_dirty()
 	if _on:
-		ensure()
+		_place()
 
 
 func _on_morning() -> void:
@@ -190,10 +192,23 @@ func _nav_dirty() -> void:
 
 # ---------------------------------------------------------------- 서는 자리
 
-## 처음 서는 자리로 (웹 판 toSpawn)
+## 걷는 화면에 들어올 때와 땅을 다시 지은 뒤: 이 구역에 처음이면 처음 자리로, 아니면 지금 자리를 지킴(웹 판 ensure)
+func _place() -> void:
+	if body == null:
+		return
+	body.sync_water()  # 구역마다 물 높이가 다름(앞 구역의 물 높이로 판정하지 않게)
+	if zone_id != _spawned_zone:
+		to_spawn()
+	else:
+		ensure()
+
+
+## 처음 서는 자리로 (웹 판 toSpawn). 구역의 처음 칸(cfg.spawn)에 가장 가까운 마른 칸을 고른 뒤,
+## 그 둘레 4.5m 안에서 눈앞이 트인 자리와 보는 쪽을 고름(WalkView. 판 가운데를 보는 쪽에서 ±60도 안)
 func to_spawn() -> void:
 	if body == null:
 		return
+	body.sync_water()
 	var tiles: Dictionary = {}
 	var want := "0,0"
 	if Game.content != null:
@@ -204,8 +219,11 @@ func to_spawn() -> void:
 		tiles = zs[zone_id].get("tiles", {})
 	if tiles.is_empty() and world.terrain != null:
 		tiles = world.terrain.tiles
-	body.pos = body.spawn_spot(tiles.keys(), want)
-	yaw = atan2(body.pos.x, body.pos.y)
+	var base := body.spawn_spot(tiles.keys(), want)
+	var pick: Array = WalkView.best_start(body, base)
+	body.pos = pick[0]
+	yaw = float(pick[1])
+	_spawned_zone = zone_id
 	pitch = -0.04
 	eye_y = body.ground(body.pos.x, body.pos.y) + cfg.eye
 	stop_route()
