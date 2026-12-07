@@ -1,7 +1,7 @@
 class_name WalkView
 extends RefCounted
 ## 걷기를 시작할 때 눈앞이 트였는가. 처음 자리(WalkMode.to_spawn)를 고를 때 씀(12월 7일 그림: 숲에서 줄기와 가지가 앞을 가림).
-## 땅의 막힘(줄기, 바위, 집: Scatter 의 board_solids, ring_solids)과 눈높이 가지(WalkLeaves)를 위에서 본 원으로 보고,
+## 땅의 막힘(줄기, 바위, 집: Scatter 의 board_solids, ring_solids)과 눈높이 가지(WalkLeaves), 구조물의 벽(WalkWalls)을 위에서 본 원으로 보고,
 ## 눈높이에서 화면의 가로 시야(±41도, 16:9 화면에서 세로 52도)를 1도씩 나눠 VIEW(7m) 안의 원이 가리는 몫을 셈.
 ## 나무를 치우지 않고 서는 자리와 보는 쪽만 고름. 숲은 둘레에 나무가 그대로 보임.
 
@@ -32,6 +32,8 @@ static func obstacles(body: WalkBody) -> Array[Vector3]:
 		for k in body.leaves.grid:
 			for s: Vector3 in body.leaves.grid[k]:
 				out.append(s)
+	if body.walls != null:
+		out.append_array(body.walls.circles())
 	return out
 
 

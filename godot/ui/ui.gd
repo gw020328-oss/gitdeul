@@ -8,6 +8,7 @@ extends CanvasLayer
 var state := {
 	"ai_open": false,       # 폰: AI 서랍이 열렸나. PC: 접혔나의 반대
 	"ai_pc_open": true,
+	"news_room_open": false, # 집 안에서 소식 서랍을 펼쳤나(들어갈 때마다 접힘)
 	"sel_sp": "",           # AI 패널에서 고른 이웃
 	"news_open": false,     # 폰: 소식이 펼쳐졌나
 	"news_pc_open": true,
@@ -63,13 +64,17 @@ func _ready() -> void:
 		add_child(root)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	get_viewport().size_changed.connect(relayout)
-	Bus.input_kind.connect(func(_k): relayout())
+	get_viewport().size_changed.connect(_relayout_unless_typing)
+	Bus.input_kind.connect(func(_k): _relayout_unless_typing())
 	Bus.settings_changed.connect(_on_settings)
 	for s in [Bus.ui, Bus.land, Bus.zone, Bus.morning, Bus.actors, Bus.watched, Bus.record, Bus.objects, Bus.walk_state, Bus.sit, Bus.binoc, Bus.cam, Bus.trace]:
 		s.connect(_mark_dirty_any)
 	Bus.phase.connect(_on_phase)
 	Bus.mode.connect(func(_m): relayout())
+	# 집 안(G13): 들어가고 나올 때 걷는 아래 줄과 안내 카드를 감추고 되돌림
+	Bus.room.connect(func(_on):
+		state.news_room_open = false
+		refresh())
 	Bus.toast.connect(_on_toast)
 	Bus.morning.connect(_on_morning)
 	Bus.night_end.connect(_on_night_end)
@@ -152,6 +157,32 @@ func _mark_dirty_any(_a = null, _b = null, _c = null) -> void:
 	_dirty = true
 
 
+## 글 칸(이름 짓기 등)에 글을 쓰는 중이면 다시 짓기를 미룸. 다시 지으면 칸이 새로 생겨 쓰던 글과 화면 자판이 사라짐.
+## 아이폰의 화면 자판은 글자마다 InputEventKey를 내고(고도 GDTKeyboardInputView), 게임은 글쇠를 PC 입력으로 쳐서
+## Bus.input_kind가 울림. 그때 다시 지으면 첫 글자부터 지워짐. 칸에서 손을 떼면(포커스가 나가면) 그때 다시 지음
+func _relayout_unless_typing() -> void:
+	var f := typing_field()
+	if f == null:
+		relayout()
+		return
+	if not f.focus_exited.is_connected(_relayout_after_typing):
+		f.focus_exited.connect(_relayout_after_typing, CONNECT_ONE_SHOT)
+
+
+func _relayout_after_typing() -> void:
+	relayout.call_deferred()
+
+
+## 지금 글을 쓰고 있는 칸(포커스가 있는 LineEdit, TextEdit). 없으면 null
+func typing_field() -> Control:
+	if not is_inside_tree():
+		return null
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and (f is LineEdit or f is TextEdit) and f.is_visible_in_tree():
+		return f
+	return null
+
+
 ## 지금 배치로 조각을 모두 다시 지음
 func relayout() -> void:
 	if not is_inside_tree():
@@ -164,7 +195,7 @@ func relayout() -> void:
 	var sett_open := settlement != null and settlement.visible
 	var sett_forced := settlement != null and settlement.forced
 	var keep := {
-		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title",
+		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title", "intro_typed": intro.typed.duplicate() if intro != null else {},
 		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "", "dex_zone": dex.dex_zone if dex != null else "",
 		"settings": settings != null and settings.visible,
 		"map": map != null and map.visible,
@@ -285,6 +316,7 @@ func relayout() -> void:
 		year_end.show_summary(keep.summary)
 	if keep.intro:
 		intro.step = keep.intro_step
+		intro.typed.merge(keep.intro_typed, true)
 		intro.open()
 
 
@@ -314,9 +346,27 @@ func refresh() -> void:
 	tools.visible = not walk
 	if tools.visible:
 		tools.refresh()
-	walkbar.visible = walk
-	if walk:
+	# 집 안에서는 걷는 아래 줄(글쇠 안내, 손가락 단추)을 감춤. 방의 나가기, 꼬리표 단추가 대신함(room_hud.gd)
+	walkbar.visible = walk and not in_room()
+	if walkbar.visible:
 		walkbar.refresh()
+	if tutorial != null and in_room():
+		tutorial.hide_in_room()
+
+
+## 집 안(G13의 Room)에 들어가 있는가. Room은 그룹 room_root에 들고 on을 가짐
+func in_room() -> bool:
+	if not is_inside_tree():
+		return false
+	var r := get_tree().get_first_node_in_group("room_root")
+	return r != null and bool(r.get("on"))
+
+
+## 집 안에서 잠들면 잠드는 장면(G13의 Room.sleep_scene, 3.2초)을 먼저 보이고 아침으로. 방 밖이면 바로
+func _room_node() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_tree().get_first_node_in_group("room_root")
 
 
 func _started() -> bool:
@@ -399,6 +449,17 @@ func modal_open() -> bool:
 
 ## 잠들고 다음 아침으로(웹 판 UI.fadeTo + SIM.nextMorning)
 func sleep_to_morning() -> void:
+	Game.sim.paused = true
+	var r := _room_node()
+	if r != null and in_room() and r.has_method("sleep_scene"):
+		if bool(r.call("sleep_scene", _fade_to_morning)):
+			return
+	_fade_to_morning()
+
+
+func _fade_to_morning() -> void:
+	if not is_inside_tree():
+		return
 	Game.sim.paused = true
 	var tw := create_tween()
 	tw.tween_property(fade, "color:a", 1.0, 0.35)

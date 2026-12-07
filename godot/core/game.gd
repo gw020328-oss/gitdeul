@@ -141,8 +141,23 @@ static func input_kind_of(event: InputEvent) -> String:
 			return ""
 		return INPUT_PC
 	if event is InputEventKey:
+		# 화면 자판(아이폰 GDTKeyboardInputView)이 낸 글쇠는 PC로 치지 않음. 자판이 떠 있거나,
+		# 자판이 글자마다 내는 꼴(물리 글쇠 없음)이면 손가락 판 그대로 둠(이름을 쓴 뒤 폰이 PC 꼴로 바뀌지 않게)
+		var k := event as InputEventKey
+		if screen_keyboard_up() or (k.physical_keycode == KEY_NONE and k.keycode == KEY_NONE):
+			return ""
 		return INPUT_PC
 	return ""
+
+
+## 시험용: 0 이상이면 화면 자판의 높이로 씀
+static var test_screen_keyboard_h := -1
+
+
+static func screen_keyboard_up() -> bool:
+	if test_screen_keyboard_h >= 0:
+		return test_screen_keyboard_h > 0
+	return DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and DisplayServer.virtual_keyboard_get_height() > 0
 
 
 func _set_input_kind(kind: String) -> void:

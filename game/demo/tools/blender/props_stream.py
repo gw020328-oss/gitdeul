@@ -164,24 +164,85 @@ def fishway():
     return p.finish(budget=500)
 
 
-def village_house():
-    """마을의 작은 집. 냇가 마을 칸에 둘씩 선다. 크림빛 회벽, 푸른 잿빛 지붕, 나무 문과 창. 벽 2.0 x 1.5m, 지붕 끝 2.9m.
-    웹 판(world3d.js 의 hut)과 같은 크기. 들녘 농막보다 단순하게(멀리서 마을로 읽히면 됨)."""
-    p = Prop('village_house', seed=511, ao=(0, 0.4, 0.8), grad=0.1)
-    p.box((2.2, 1.7, 0.18), loc=(0, 0, 0), bevel=0.06, seg=2, color=P['pebble_dark'])
-    p.box((2.0, 1.5, 1.85), loc=(0, 0, 0.15), bevel=0.08, seg=2, color=P['plaster'])
-    run, rise = 0.95, 0.85
+def _house(name, seed, roof, chimney, extra, w=2.0, d=1.5, wall_h=1.85):
+    """마을 집 꼴 하나. 들녘 농막과 같은 결: 돌 바닥, 아래 널판 벽, 위 회벽, 모서리 기둥, 처마가 나온 지붕, 틀을 두른 문과 창.
+    roof: 'slate'(푸른 잿빛 슬레이트), 'tile'(붉은 밤빛 기와), 'thatch'(둥근 초가). 앞(문)은 고도의 +Z(블렌더 -Y)."""
+    p = Prop(name, seed=seed, ao=(0, 0.4, 0.8), grad=0.1)
+    rng = p.rng
+    fy = -d / 2
+    p.box((w + 0.3, d + 0.3, 0.2), loc=(0, 0, 0), bevel=0.07, seg=2, color=P['pebble_dark'])               # 돌 바닥
+    p.box((w, d, 0.75), loc=(0, 0, 0.18), bevel=0.06, seg=1, color=P['board'])                                 # 아래 널판 벽
+    p.box((w - 0.04, d - 0.04, wall_h - 0.9), loc=(0, 0, 0.92), bevel=0.07, seg=2, color=P['plaster'])         # 위 회벽
+    p.box((w + 0.03, d + 0.03, 0.06), loc=(0, 0, 0.9), bevel=0.02, seg=1, color=P['post'])                     # 띠
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((0.13, 0.13, wall_h - (0.45 if roof == 'thatch' else 0.05)), loc=(sx * (w / 2 - 0.03), sy * (d / 2 - 0.03), 0.18), bevel=0.04, seg=1, color=P['post'])     # 초가는 둥근 지붕이 귀를 덮지 못해 기둥을 낮춤
+    p.box((0.62, 0.07, 1.3), loc=(0.42, fy - 0.02, 0.2), bevel=0.03, seg=1, color=P['wood'])                  # 문
+    p.box((0.74, 0.09, 0.08), loc=(0.42, fy - 0.03, 1.5), bevel=0.03, seg=1, color=P['post'])                  # 문틀 위
+    for sx in (-1, 1):
+        p.box((0.07, 0.09, 1.32), loc=(0.42 + sx * 0.34, fy - 0.03, 0.2), bevel=0.02, seg=1, color=P['post'])
+    p.blob(0.03, loc=(0.6, fy - 0.07, 0.85), subdiv=1, wobble=0, color=P['concrete'], ao=False, grad=0)       # 손잡이
+    def win(x, y, face):                                                                                         # 창: 유리(밤에 빛남)와 틀, 창턱
+        o = -0.03 if face < 0 else 0.03
+        p.box((0.46, 0.04, 0.42), loc=(x, y + o, 1.08), bevel=0.01, seg=1, color=P['glass'], glow=True, ao=False)
+        p.box((0.56, 0.07, 0.06), loc=(x, y + o * 1.3, 1.5), bevel=0.02, seg=1, color=P['post'])
+        p.box((0.62, 0.12, 0.05), loc=(x, y + o * 1.8, 1.03), bevel=0.02, seg=1, color=P['post'])
+        p.box((0.04, 0.05, 0.42), loc=(x, y + o * 1.3, 1.08), bevel=0.01, seg=1, color=P['post'])
+    win(-0.48, fy, -1)
+    win(0.1, d / 2, 1)
+    run, rise = d / 2 + 0.32, 0.85
     L, sl = math.hypot(run, rise), math.atan2(rise, run)
-    for s in (-1, 1):
-        p.box((2.45, L + 0.1, 0.14), loc=(0, s * -run / 2, 1.95 + rise / 2 - 0.05), rot=(s * sl, 0, 0), bevel=0.06, seg=2, color=P['roof'])
-    for sx in (-1, 1):                                         # 박공 벽(세모)
-        p.prism([(-0.72, 1.99), (0.72, 1.99), (0, 1.99 + 0.72 * rise / run)], 0.1, loc=(sx * 0.95, 0, 0), bevel=0.02, color=P['plaster'])
-    p.box((2.5, 0.22, 0.14), loc=(0, 0, 2.0 + rise - 0.05), bevel=0.06, seg=2, color=P['roof'])
-    p.box((0.55, 0.06, 1.25), loc=(0.35, -0.77, 0.18), bevel=0.03, seg=1, color=P['wood'])          # 문
-    p.box((0.45, 0.06, 0.4), loc=(-0.5, -0.77, 0.95), bevel=0.02, seg=1, color=P['water_deep'], glow=True)   # 창
-    p.box((0.55, 0.08, 0.06), loc=(-0.5, -0.79, 0.9), bevel=0.02, seg=1, color=P['wood'])
-    p.collider((2.0, 1.5, 2.0))
-    return p.finish(budget=700)
+    top = wall_h + 0.12
+    if roof == 'thatch':                                                                                         # 초가: 둥글고 두툼한 짚 지붕
+        p.blob(1.0, loc=(0, 0, top - 0.28), scale=(w / 2 * 1.55, (d / 2 + 0.6), 0.85), subdiv=2, wobble=0.06, flat_bottom=-0.05, color=P['thatch'], grad=0.22)
+        p.tube([(-0.7, 0, top + 0.47), (0, 0, top + 0.58), (0.7, 0, top + 0.47)], 0.08, sides=6, tip=True, color=P['thatch_dark'])     # 용마름: 지붕 꼭대기를 따라 짧게
+    else:
+        col = P['roof'] if roof == 'slate' else P['roof2']
+        for s2 in (-1, 1):
+            p.box((w + 0.55, L + 0.08, 0.14), loc=(0, s2 * -run / 2, top + rise / 2 - 0.08), rot=(s2 * sl, 0, 0), bevel=0.06, seg=2, color=col)
+            if roof == 'tile':                                                                                   # 기와 끝의 둥근 막새 줄
+                p.tube([(-(w + 0.5) / 2, s2 * -(run + 0.02), top - 0.12), ((w + 0.5) / 2, s2 * -(run + 0.02), top - 0.12)], 0.05, sides=6, tip=False, color=P['roof2'])
+        p.box((w + 0.6, 0.2, 0.15), loc=(0, 0, top + rise - 0.06), bevel=0.06, seg=2, color=col)              # 용마루
+        for sx in (-1, 1):                                                                                       # 박공
+            p.prism([(-d / 2 + 0.02, top - 0.02), (d / 2 - 0.02, top - 0.02), (0, top + (d / 2) * rise / run)], 0.1, loc=(sx * (w / 2 - 0.05), 0, 0), bevel=0.02, color=P['plaster'])
+    if chimney == 'pipe':                                                                                        # 연통
+        p.cyl(0.07, 0.07, 1.2, loc=(-w / 2 + 0.45, 0.25, top + 0.15), sides=8, bevel=0.0, color=P['post'])
+        p.cyl(0.1, 0.1, 0.06, loc=(-w / 2 + 0.45, 0.25, top + 1.33), sides=8, bevel=0.02, color=P['post'])
+    elif chimney == 'stone':                                                                                     # 돌 굴뚝
+        p.box((0.36, 0.36, 1.25), loc=(-w / 2 + 0.45, 0.25, top + 0.1), bevel=0.06, seg=2, color=P['stone_dark'])
+        p.box((0.42, 0.42, 0.08), loc=(-w / 2 + 0.45, 0.25, top + 1.35), bevel=0.03, seg=1, color=P['stone'])
+    if 'jars' in extra:                                                                                          # 장독대
+        p.box((0.75, 0.6, 0.14), loc=(-w / 2 - 0.55, -0.1, 0), bevel=0.06, seg=2, color=P['stone'])
+        for (x, y, k) in ((-w / 2 - 0.7, -0.25, 1.0), (-w / 2 - 0.42, 0.05, 0.8), (-w / 2 - 0.68, 0.12, 0.65)):
+            prof = [(0, 0), (0.1, 0), (0.15, 0.03), (0.19, 0.12), (0.2, 0.2), (0.19, 0.29), (0.14, 0.35), (0.1, 0.37), (0.1, 0.39), (0, 0.39)]
+            p.lathe([(r * k, z * k + 0.14) for r, z in prof], sides=10, loc=(x, y, 0), color=P['jar'], grad=0.2)
+    if 'wood' in extra:                                                                                          # 장작더미
+        for row, n in enumerate((4, 3)):
+            for i in range(n):
+                p.cyl(0.07, 0.07, 0.5, loc=(w / 2 + 0.25, -0.35 + (i - (n - 1) / 2) * 0.15, 0.25 + 0.07 + row * 0.13), rot=(0, math.pi / 2, 0), sides=7, bevel=0.015, color=P['wood'])
+    if 'bench' in extra:                                                                                         # 툇마루
+        p.box((1.0, 0.4, 0.08), loc=(-0.35, fy - 0.25, 0.38), bevel=0.03, seg=1, color=P['wood'])
+        for sx in (-1, 1):
+            p.box((0.07, 0.07, 0.38), loc=(-0.35 + sx * 0.42, fy - 0.35, 0.0), bevel=0.02, seg=1, color=P['post'])
+    p.box((0.7, 0.35, 0.1), loc=(0.42, fy - 0.32, 0), bevel=0.04, seg=1, color=P['stone'])                    # 디딤돌
+    p.collider((w, d, 2.0))
+    return p
+
+
+def village_house():
+    """마을 집(첫째 꼴). 푸른 잿빛 슬레이트 지붕, 연통, 왼쪽에 장독대. 냇가 마을 칸에 둘씩 선다. 벽 2.0 x 1.5m, 지붕 끝 3.0m.
+    들녘 농막과 같은 결(돌 바닥, 널판 벽, 회벽, 기둥, 처마, 틀 두른 문과 창). 첫 판은 흰 상자에 파란 지붕뿐이라 덜 만든 듯 보였다."""
+    return _house('village_house', 511, 'slate', 'pipe', ('jars',)).finish(budget=1370)
+
+
+def village_house_b():
+    """마을 집(둘째 꼴). 붉은 밤빛 기와 지붕과 둥근 막새 줄, 돌 굴뚝, 오른쪽에 장작더미. 벽 2.2 x 1.5m."""
+    return _house('village_house_b', 513, 'tile', 'stone', ('wood',), w=2.2).finish(budget=1370)
+
+
+def village_house_c():
+    """마을 집(셋째 꼴). 둥글고 두툼한 초가 지붕과 용마름, 앞에 툇마루. 벽 2.0 x 1.6m, 지붕 끝 2.7m."""
+    return _house('village_house_c', 515, 'thatch', None, ('bench', 'jars'), d=1.6, wall_h=1.75).finish(budget=1370)
 
 
 PROPS = [
@@ -197,4 +258,6 @@ PROPS = [
     ('weir', weir, '보', '보 칸(weir). 큰 벌이 "보를 막아 논밭에 물 대기"'),
     ('fishway', fishway, '물고기 길', '아이템 "물고기 길". 보 옆에'),
     ('village_house', village_house, '마을 집', '마을 칸(village)에 둘씩, 둘레의 먼 마을'),
+    ('village_house_b', village_house_b, '마을 집 (기와 꼴)', '마을 집과 섞어 놓음'),
+    ('village_house_c', village_house_c, '마을 집 (초가 꼴)', '마을 집과 섞어 놓음'),
 ]

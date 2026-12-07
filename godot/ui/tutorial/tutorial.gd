@@ -239,7 +239,17 @@ func finish(skipped: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if ui != null and ui.in_room():
+		hide_in_room()
+		return
 	frame(dt)
+
+
+## 집 안에서는 안내 한 줄을 감춤(방 위에 겹치지 않게). 나오면 다음 장면에서 다시 말함
+func hide_in_room() -> void:
+	if visible:
+		visible = false
+	_shown = ""
 
 
 ## 한 장면(웹 판 TU.frame). 시험이 직접 부를 수 있게 dt 를 받음
