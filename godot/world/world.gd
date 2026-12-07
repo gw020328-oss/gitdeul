@@ -139,10 +139,32 @@ func set_time(t: float) -> void:
 		if terrain.rim_line:
 			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 옅게
 			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.9, 0.3 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
-		for m: ShaderMaterial in [terrain.water_material, terrain.ice_material]:
-			m.set_shader_parameter("sky_color", (k["hor"] as Color).lerp(k["top"], 0.4))
+	_water_light(k)
 	if zone != null and zone_extra != null:
 		zone.time_changed(self, zone_extra, t)
+
+
+## 물(Terrain.WATER_GROUP 무리)의 재질에 하늘빛과 해를 넣음. 물 셰이더가 반사 방향의 하늘빛과 해 반짝임을 직접 셈(water_common.gdshaderinc)
+## 밤에는 해 대신 달(light_keys 의 sun_dir 이 달 쪽)이라 반짝임이 옅고 푸름
+func _water_light(k: Dictionary) -> void:
+	var mats := {}
+	if terrain:
+		mats[terrain.water_material] = true
+		mats[terrain.ice_material] = true
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group(Terrain.WATER_GROUP):
+			if is_ancestor_of(n) and n is GeometryInstance3D and (n as GeometryInstance3D).material_override is ShaderMaterial:
+				mats[(n as GeometryInstance3D).material_override] = true
+	var sd: Vector3 = k["sun_dir"]
+	var se := float(k["sun_energy"])
+	var detail := 0.0 if tier == "phone_low" else 1.0
+	for m: ShaderMaterial in mats:
+		m.set_shader_parameter("sky_top", k["top"])
+		m.set_shader_parameter("sky_hor", k["hor"])
+		m.set_shader_parameter("sun_dir", sd)
+		m.set_shader_parameter("sun_col", (k["sun"] as Color).lerp(Color(1, 0.85, 0.7), 0.2))
+		m.set_shader_parameter("sun_amt", se * (0.35 if float(k["stars"]) > 0.5 else 1.0))
+		m.set_shader_parameter("water_detail", detail)
 
 
 # ---------------------------------------------------------------- 짓기
