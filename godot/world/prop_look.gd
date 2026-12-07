@@ -51,7 +51,12 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB) -> ShaderMater
 	m.set_shader_parameter("vc_srgb", 1.0 if src.vertex_color_is_srgb else 0.0)
 	m.set_shader_parameter("h0", aabb.position.y)
 	m.set_shader_parameter("h1", aabb.size.y)
-	var s: Array = SWAY.get(nm, [0.0, 2.0, 1.0, 0.0])
+	# 여러 꼴(이름_b, _c, _d)은 첫째 꼴의 값을 씀
+	var base := nm
+	for suf in ["_b", "_c", "_d"]:
+		if base.ends_with(suf):
+			base = base.trim_suffix(suf)
+	var s: Array = SWAY.get(nm, SWAY.get(base, [0.0, 2.0, 1.0, 0.0]))
 	m.set_shader_parameter("sway", s[0])
 	m.set_shader_parameter("bend_pow", s[1])
 	m.set_shader_parameter("sway_speed", s[2])

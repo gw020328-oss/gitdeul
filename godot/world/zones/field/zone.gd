@@ -58,12 +58,17 @@ const PROPS := {  # 이름 -> 멀리서 끄는 거리의 갈래(vis), 그림자.
 	"bush": {"vis": "mid", "shadow": true},
 	"reed_clump": {"vis": "mid", "shadow": true},
 	"straw_sheaves": {"vis": "mid", "shadow": true},
+	"straw_sheaves_b": {"vis": "mid", "shadow": true},
+	"straw_sheaves_c": {"vis": "mid", "shadow": true},
+	"straw_sheaves_d": {"vis": "mid", "shadow": true},
 	"water_gate": {"vis": "mid", "shadow": true},
 	"sign_post": {"vis": "mid", "shadow": true},
 	"fence": {"vis": "mid", "shadow": true},
 	"stone_big": {"vis": "big", "shadow": true},
 	"bale_wrap": {"vis": "big", "shadow": true},
 	"straw_stack": {"vis": "big", "shadow": true},
+	"straw_stack_b": {"vis": "big", "shadow": true},
+	"straw_stack_c": {"vis": "big", "shadow": true},
 	"bare_tree": {"vis": "big", "shadow": true},
 	"snow_pine": {"vis": "big", "shadow": true},
 	"power_pole": {"vis": "big", "shadow": true},
@@ -75,6 +80,10 @@ const PROPS := {  # 이름 -> 멀리서 끄는 거리의 갈래(vis), 그림자.
 	"pine_far": {"vis": "far", "shadow": false},
 	"wire": {"vis": "big", "shadow": false},
 }
+
+## 볏단과 낟가리의 여러 꼴(12월 7일 모형 다시 만들기). 칸의 씨앗 난수로 고르고, 줄지어 놓는 곳은 이웃끼리 다른 꼴
+const SHEAVES := ["straw_sheaves", "straw_sheaves_b", "straw_sheaves_c", "straw_sheaves_d"]
+const STACKS := ["straw_stack", "straw_stack_b", "straw_stack_c"]
 
 ## 둘째 둑길의 자리(땅 단위). layout 에서 정함
 var ub := 0.0
@@ -261,9 +270,11 @@ func board_cell(s: Scatter, key: String) -> Array:
 					continue
 				s.tuft(list, p, r, "stub")
 			# 볏단 세움: 웹 판의 작은 볏짚 더미 넷을 두 무더기로
+			var si := int(r.next() * SHEAVES.size())
 			for i in 2:
 				var p := s.rnd_in(key, r, 0.3)
-				s.put(list, "straw_sheaves", p.x, maxf(s.h_at(p), s.terrain.wl) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.15))
+				si = (si + 1 + int(r.next() * 2.0)) % SHEAVES.size()
+				s.put(list, SHEAVES[si], p.x, maxf(s.h_at(p), s.terrain.wl) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.15))
 			if s.terrain.items.has(key) and s.terrain.items[key].get("watergate", false):
 				s.put(list, "water_gate", c.x + 0.3, s.h_at(Vector2(c.x + 0.3, c.y)), c.y, PI / 2, Vector3.ONE)
 		"grass", "yard":
@@ -376,7 +387,7 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 	# 볏짚 낟가리: 논 가운데 드문드문
 	if not far_cell and not near_hide and off_road and rc > zr + 1.8 and ck == "paddy" and r.next() < 0.02:
 		var p := s.rnd_in(key, r, 0.3)
-		s.put(tmp, "straw_stack", p.x, s.h_at(p) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.85 + r.next() * 0.2))
+		s.put(tmp, STACKS[mini(int(r.next() * STACKS.size()), STACKS.size() - 1)], p.x, s.h_at(p) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.85 + r.next() * 0.2))
 		s.ring_solids.append(Vector3(p.x * U, p.y * U, 0.9))
 	# 논둑의 겨울나무
 	if rc > zr + 2.2 and r.next() < 0.035 and road_d > 1.0:
@@ -464,13 +475,14 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		s.bag_put(bag, "fence", f.x, s.h_at(f) - 0.01, f.y, atan2(f2.x - f.x, f2.y - f.y) + PI / 2, Vector3.ONE)
 	# 길가의 볏단 몇 무더기
 	var rs := WorldNoise.NoiseRng.new(4242)
+	var s0 := int(rs.next() * SHEAVES.size())
 	for i in 6:
 		var uu := zr + 5.5 + rs.next() * (t.field_r - zr - 6.0)
 		var p := s.uv(uu, road_v(uu) + (1.15 if rs.next() < 0.5 else -1.15) + (rs.next() - 0.5) * 0.3)
 		t.field_at(p.x, p.y)
 		if t.fo_kind == "ditch" or t.fo_kind == "flood":
 			continue
-		s.bag_put(bag, "straw_sheaves", p.x, s.h_at(p) - 0.01, p.y, rs.next() * TAU, Vector3.ONE * (0.8 + rs.next() * 0.3))
+		s.bag_put(bag, SHEAVES[(s0 + i) % SHEAVES.size()], p.x, s.h_at(p) - 0.01, p.y, rs.next() * TAU, Vector3.ONE * (0.8 + rs.next() * 0.3))
 
 
 ## 들 너머의 먼 숲 (웹 판 buildFar 의 소나무 몫). 덩어리로 모이게 각도에 잡음을 씀
