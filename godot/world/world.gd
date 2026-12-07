@@ -28,6 +28,8 @@ var terrain: Terrain
 var scatter: Scatter
 var far: FarLand
 var env: Environment
+## 눈 오는 구역(env_values 의 snow)의 눈발. 없으면 null
+var snowfall: Snowfall
 var world_env: WorldEnvironment
 var sun: DirectionalLight3D
 var sky_mat: ShaderMaterial
@@ -195,6 +197,8 @@ func set_time(t: float) -> void:
 			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 옅게
 			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.9, 0.3 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
 	_water_light(k)
+	if snowfall != null:
+		snowfall.set_light(k)
 	if zone != null and zone_extra != null:
 		zone.time_changed(self, zone_extra, t)
 
@@ -249,7 +253,7 @@ func _tiles_from_state() -> Array:
 func build(zid: String, zn: WorldZone = null) -> void:
 	var t0 := Time.get_ticks_usec()
 	zone_id = zid
-	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra"]:
+	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall"]:
 		var old := get_node_or_null(nm)
 		if old:
 			old.free()
@@ -272,6 +276,11 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	zone_extra.name = "ZoneExtra"
 	add_child(zone_extra)
 	zone.build_extra(self, zone_extra)
+	snowfall = null
+	if bool(zone.env_values().get("snow", false)):
+		snowfall = Snowfall.new()
+		snowfall.setup(tier)
+		add_child(snowfall)
 	built_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	set_mode(mode)
 	set_time(time_of_day)
