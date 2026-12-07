@@ -98,6 +98,44 @@
    "problems": []
   },
   {
+   "id": "oak_mid",
+   "name": "먼 숲 활엽수 (낮은 판)",
+   "use": "숲 둘레의 먼 줄. forest_props.gd 의 대역을 바꿈",
+   "tris": 96,
+   "verts": 52,
+   "glbKB": 3.3,
+   "size": [
+    5.61,
+    5.02,
+    8.0
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "fir_mid",
+   "name": "먼 숲 침엽수 (낮은 판)",
+   "use": "숲 둘레의 먼 줄. forest_props.gd 의 대역을 바꿈",
+   "tris": 88,
+   "verts": 52,
+   "glbKB": 3.2,
+   "size": [
+    4.8,
+    4.16,
+    10.0
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
    "id": "dead_tree",
    "name": "고사목",
    "use": "숲 속에 드문드문. 손대지 않은 숲의 표시",

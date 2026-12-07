@@ -98,6 +98,26 @@ def fir_tree():
     return p.finish(budget=1140)
 
 
+def oak_mid():
+    """먼 줄의 활엽수(낮은 판). 숲 둘레의 먼 숲에 수백 그루 놓인다. 가까운 참나무와 같은 결(따뜻한 줄기, 둥근 구름 잎 머리, 덩이 사이 짙은 빛,
+    위는 밝고 아래는 그늘)을 세모 100 안에서. forest_props.gd 의 SPECS(키 8.0m, 세모 100)에 맞춤."""
+    p = Prop('oak_mid', seed=605, ao=(0, 1.2, 0.72))
+    p.cyl(0.38, 0.22, 3.6, sides=5, bevel=0.0, color=P['bark_warm'])
+    p.cloud(2.35, loc=(0.05, 0.0, 5.84), scale=(1.15, 1.1, 0.95), lobes=5, bulge=0.45, subdiv=2, color=P['leaf'], seed=7)
+    return p.finish(budget=100)
+
+
+def fir_mid():
+    """먼 줄의 침엽수(낮은 판). 가까운 전나무와 같은 짙은 층(위는 밝고 아래는 그늘)을 여섯 모 층 셋으로. forest_props.gd 의 SPECS(키 10.0m, 세모 120)에 맞춤."""
+    p = Prop('fir_mid', seed=635, ao=(0, 1.2, 0.72), tint_noise=0.0)
+    p.cyl(0.3, 0.16, 2.2, sides=5, bevel=0.0, color=P['bark_warm'])
+    for i, (z0, h, R) in enumerate([(1.4, 3.6, 2.4), (3.9, 3.3, 1.75), (6.3, 3.7, 1.1)]):
+        top = z0 + h
+        p.lathe([(0, top), (R * 0.55, top - h * 0.5), (R, top - h * 0.95), (0, top - h * 0.8)], sides=6, rot=(0, 0, i * 0.5),
+                color=P['pine'] if i % 2 == 0 else P['pine_dark'], grad=0.22, shade=0.45)
+    return p.finish(budget=120)
+
+
 def dead_tree():
     """고사목. 밑동이 퍼진 따뜻한 잿빛 줄기가 휘어 오르다 두 갈래로 갈라져 끝이 부러졌다. 짧은 가지 둘, 줄기에 구멍, 밑동에 이끼.
     딱따구리와 올빼미류가 쓰는 자리(앉을 자리는 첫 판과 같은 아래 가지). 키 4.6m."""
@@ -204,6 +224,8 @@ PROPS = [
     ('hornbeam_tree', hornbeam_tree, '서어나무', '활엽수림 칸과 둘레 숲의 둘째 나무. 높이를 섞음'),
     ('red_pine', red_pine, '소나무', '침엽수림 칸(conifer)과 숲 가장자리'),
     ('fir_tree', fir_tree, '전나무', '침엽수림 칸과 먼 숲'),
+    ('oak_mid', oak_mid, '먼 숲 활엽수 (낮은 판)', '숲 둘레의 먼 줄. forest_props.gd 의 대역을 바꿈'),
+    ('fir_mid', fir_mid, '먼 숲 침엽수 (낮은 판)', '숲 둘레의 먼 줄. forest_props.gd 의 대역을 바꿈'),
     ('dead_tree', dead_tree, '고사목', '숲 속에 드문드문. 손대지 않은 숲의 표시'),
     ('stump', stump, '그루터기', '빈터 칸(clearing)과 "나무 베어 팔기" 뒤'),
     ('forest_bush', forest_bush, '숲 덤불', '숲 가장자리와 아래층'),
