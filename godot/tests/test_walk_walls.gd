@@ -1,7 +1,8 @@
 extends TestCase
 ## 구조물의 벽과 기둥(WalkWalls). 12월 7일 보고: 탐조대를 걸어서 통과함.
 ## 탐조대는 앞벽(판을 보는 쪽)과 옆벽을 지나가지 못하고 트인 뒤로만 들어감. 안에 들면 관측 규칙(hide, observer.hide)은 그대로.
-## 처음 자리에서 누른 곳으로 걷기로 탐조대 안까지 감. 들녘의 울타리, 볏단, 솟대, 푯말과 정자의 기둥도 막음. 화면 없이 돎.
+## 처음 자리에서 누른 곳으로 걷기로 탐조대 안까지 감. 들녘의 울타리, 볏단, 솟대, 푯말과 정자의 기둥도 막음.
+## 정자 마루 위에서는 눈높이가 마루만큼 올라감. 화면 없이 돎.
 
 const DT := 1.0 / 30.0
 
@@ -175,5 +176,13 @@ func test_정자는_기둥만_막고_가운데에_들어감() -> bool:
 			break
 	w.step(DT)
 	eq(w.hide, "pavilion", "걸어서 정자 가운데에 듦 (%.2fm 남음)" % w.pos.distance_to(c))
+	# 마루 위에서는 눈높이가 마루만큼 올라감(눈이 마루에 묻히지 않게)
+	var g := w.body.ground(w.pos.x, w.pos.y)
+	var fy := walls.floor_y(w.pos.x, w.pos.y)
+	ok(fy - g > 0.25 and fy - g < 0.4, "정자 마루가 땅보다 높음 (%.2fm)" % (fy - g))
+	for i in int(1.0 / DT):
+		w.step(DT)
+	near(w.cam.global_position.y, fy + w.cfg.eye, 0.08, "마루 위의 눈높이 = 마루 + 선 눈높이")
+	ok(walls.floor_y(c.x + 3.0, c.y + 3.0) == -INF, "정자 밖은 마루가 아님")
 	_done(w, "field")
 	return true

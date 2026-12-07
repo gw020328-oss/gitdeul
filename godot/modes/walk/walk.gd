@@ -41,6 +41,8 @@ var bin_k := 0.0
 ## 사진기(G10). cam_ready 가 참일 때만 V 와 단추가 사진기를 듦
 var cam_on := false
 var cam_ready := false
+## 사진기를 든 정도(0~1). 웹 판 camK. 망원 렌즈로 이만큼 들면 쌍안경처럼 멀리 바라봄(watch_binoc)
+var cam_k := 0.0
 var fov := WalkCfg.FOV
 var hide := ""
 var on_path := false
@@ -387,9 +389,9 @@ func ground_hit(screen: Vector2) -> Vector2:
 	return Vector2(INF, INF)
 
 
-## 손가락으로 땅을 누름. run 이면 뜀(두 번 누름)
+## 손가락으로 땅을 누름. run 이면 뜀(두 번 누름). 사진기를 든 동안은 걷지 않음(셔터와 렌즈 칩을 누르다 몸이 걸어가지 않게)
 func tap_at(screen: Vector2, run: bool) -> void:
-	if not active():
+	if not active() or cam_on:
 		return
 	var hit := ground_hit(screen)
 	if hit.x == INF:
@@ -401,7 +403,7 @@ func tap_at(screen: Vector2, run: bool) -> void:
 
 ## 막대 방식에서 오른쪽을 짧게 누름: 그 자리의 흔적이나 폐비닐만 주움
 func pick_tap(screen: Vector2) -> void:
-	if not active():
+	if not active() or cam_on:
 		return
 	var hit := ground_hit(screen)
 	if hit.x != INF:
@@ -501,11 +503,12 @@ func step(dt: float) -> void:
 	moving = mv
 	still_t = 0.0 if mv else still_t + dt
 	bin_k += ((1.0 if binoc and act else 0.0) - bin_k) * minf(1.0, dt * 7.0)
+	cam_k += ((1.0 if cam_on and act else 0.0) - cam_k) * minf(1.0, dt * 7.0)
 	fov = WalkCfg.FOV + (cfg.binoc_fov - WalkCfg.FOV) * bin_k
 	cam.fov = fov
 	_walk_state(act)
 	sit_k += ((1.0 if sit else 0.0) - sit_k) * minf(1.0, dt * 4.0)
-	var target := body.ground(pos.x, pos.y) + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
+	var target := stand_y() + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
 	eye_y += (target - eye_y) * minf(1.0, dt * 8.0)
 	cam.transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
 	_interact(dt, act)
@@ -571,8 +574,23 @@ func _interact(dt: float, act: bool) -> void:
 			_sync_obs()
 		return
 	watch.pick_near(pos, zone_id)
-	if watch.step(dt, actor_list(), pos, yaw, still_t, bin_k, hide != "", zone_id):
+	if watch.step(dt, actor_list(), pos, yaw, still_t, watch_binoc(), hide != "", zone_id):
 		_sync_obs()
+
+
+## 바라보기가 쓰는 쌍안경 정도: 쌍안경, 또는 망원 렌즈(배율 2 이상)로 든 사진기(웹 판 walk.js: binK > .8 || camK > .8 && zoom >= 2)
+func watch_binoc() -> float:
+	if cam_k > 0.8 and PhotoLens.is_tele():
+		return 1.0
+	return bin_k
+
+
+## 발 딛는 높이: 땅(물이면 물낯), 정자 마루 위면 마루 윗면
+func stand_y() -> float:
+	var g := body.ground(pos.x, pos.y)
+	if body.walls != null:
+		g = maxf(g, body.walls.floor_y(pos.x, pos.y))
+	return g
 
 
 func _sync_obs() -> void:

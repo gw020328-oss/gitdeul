@@ -8,6 +8,7 @@ extends RefCounted
 ##   안(가운데에서 0.69m, world.hide_at)에 들어가 관측하는 규칙은 그대로
 ## - 정자(pavilion, 판의 칸): 네 기둥만. 마루 가운데(0.81m)에 들어가 관측하는 규칙은 그대로
 ## - 울타리(fence): 한 칸 2m 의 가로대. 볏단(straw_sheaves), 솟대(sotdae), 푯말(sign_post), 소금 더미(salt_pile): 둥근 막힘
+## - 정자의 마루(윗면 0.43m x 배율)에 올라서면 눈높이를 마루만큼 올림(floor_y. WalkMode 가 씀)
 ## - 덤불은 몸이 지나가되 처음 자리를 고를 때 눈앞을 가리는 것으로 침(view_only)
 ## - 같은 자리에 땅이 이미 둥근 막힘을 두었으면(나중에 G2가 넣으면) 둥근 것은 겹쳐 놓지 않음
 ## - 칸이 바뀌거나 땅을 다시 지으면(WalkMode._nav_dirty) 다시 읽음
@@ -26,6 +27,8 @@ const SHAPES := {
 }
 ## 몸은 지나가지만 처음 자리의 눈앞(WalkView)은 가리는 것: 이름 -> 모형 배율 1의 반지름(m). 덤불(키 1.2~1.4m)
 const VIEW_ONLY := {"bush": 0.6, "forest_bush": 0.9}
+## 올라서는 마루: 이름 -> [윗면 높이, 반폭] (모형 배율 1, m). 정자 마루는 판자 윗면 0.43m, 반폭 1.1m(모형의 꼭짓점에서 잼)
+const FLOORS := {"pavilion": [0.43, 1.1]}
 const SAME := 0.3  # 땅의 둥근 막힘이 이만큼 안이면 이미 막혔다고 봄
 
 var world  # WorldRoot
@@ -36,6 +39,8 @@ var count := 0
 var by_name := {}
 ## 눈앞만 가리는 둥근 것 [Vector3(x, z, r)]
 var view_only: Array[Vector3] = []
+## 마루들 [[모형 자리의 역변환 Transform3D, 윗면 높이(m, 모형 단위), 반폭(모형 단위)]]
+var floors := []
 var dirty := true
 
 
@@ -49,6 +54,7 @@ func rebuild() -> void:
 	count = 0
 	by_name.clear()
 	view_only.clear()
+	floors.clear()
 	if world == null or not is_instance_valid(world):
 		return
 	var sc = world.get("scatter")
@@ -86,6 +92,8 @@ func _read(mmi: MultiMeshInstance3D) -> void:
 
 
 func _place(nm: String, xf: Transform3D) -> void:
+	if FLOORS.has(nm):
+		floors.append([xf.affine_inverse(), float(FLOORS[nm][0]), float(FLOORS[nm][1]), xf])
 	var side := maxf(xf.basis.x.length(), xf.basis.z.length())
 	if VIEW_ONLY.has(nm):
 		view_only.append(Vector3(xf.origin.x, xf.origin.z, float(VIEW_ONLY[nm]) * side))
@@ -162,6 +170,20 @@ static func closest(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
 	if l2 < 1e-10:
 		return a
 	return a + ab * clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+
+
+## (x, z)가 마루 위면 그 마루 윗면의 높이(m), 아니면 -INF. 정자 안에서 눈높이를 마루만큼 올릴 때 씀
+func floor_y(x: float, z: float) -> float:
+	if dirty:
+		rebuild()
+	var out := -INF
+	for f in floors:
+		var inv: Transform3D = f[0]
+		var xf: Transform3D = f[3]
+		var l := inv * Vector3(x, xf.origin.y, z)
+		if absf(l.x) <= float(f[2]) and absf(l.z) <= float(f[2]):
+			out = maxf(out, (xf * Vector3(0.0, float(f[1]), 0.0)).y)
+	return out
 
 
 ## 처음 자리의 눈앞(WalkView)에 넘길 둥근 막힘들: 벽을 0.2m마다 둥근 것으로 나눔. 눈앞만 가리는 덤불도 넣음. [Vector3(x, z, r)]
