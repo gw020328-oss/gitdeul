@@ -9,6 +9,7 @@ extends RefCounted
 ## - 물 높이는 구역마다 다름(world.water_level. 바닷가는 물때로 오르내림). 구역이 못 들어간다고 정한 곳(field_pace 0: 깊은 소, 갯골)에도 못 섬
 ## - 물이 차올라 선 자리가 잠기면, 가장 가까운 설 자리 쪽으로만 천천히 걸어 나올 수 있음
 ## - 나무 곁에서는 눈높이에 퍼진 가지 둘레까지 막음(WalkLeaves). 눈이 잎 속에 들어가지 않게
+## - 땅이 막힘을 두지 않은 구조물(탐조대의 벽, 정자 기둥, 울타리, 볏단 등)은 WalkWalls 의 선분 막힘. 탐조대는 뒤로만 드나듦
 
 const WADE_PACE := 0.35  # 물이 차올라 갇혔을 때 걸어 나오는 빠르기 배율
 
@@ -18,6 +19,8 @@ var cfg: WalkCfg
 var water_y := Terrain.WL * Terrain.U
 ## 눈높이의 가지 둘레(없으면 줄기만 막음)
 var leaves: WalkLeaves
+## 구조물의 벽과 기둥(없으면 땅의 둥근 막힘만)
+var walls: WalkWalls
 var pos := Vector2.ZERO
 ## 물에 갇혔을 때 걸어 나갈 곳(없으면 INF)
 var _escape := Vector2.INF
@@ -70,7 +73,22 @@ func push_out(x: float, z: float, r: float = -1.0) -> Vector2:
 		if leaves != null:
 			for s: Vector3 in leaves.near(p.x, p.y, pr + 0.1):
 				p = _out_of(p, s, pr)
+		if walls != null:
+			for seg in walls.near(p.x, p.y, pr + 0.1):
+				p = WalkWalls.push(p, seg, pr)
 	return p
+
+
+## 구조물의 벽에 몸(과 extra)이 닿는가. 길 찾기 격자(0.5m)가 얇은 벽을 비스듬히 넘지 않게 WalkNav 가 씀
+func near_wall(x: float, z: float, extra: float) -> bool:
+	if walls == null:
+		return false
+	var p := Vector2(x, z)
+	var pr := cfg.body + extra
+	for seg in walls.near(x, z, pr + 0.1):
+		if p.distance_to(WalkWalls.closest(p, seg[0], seg[1])) < float(seg[2]) + pr:
+			return true
+	return false
 
 
 func _out_of(p: Vector2, s: Vector3, pr: float) -> Vector2:

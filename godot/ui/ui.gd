@@ -63,8 +63,8 @@ func _ready() -> void:
 		add_child(root)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	get_viewport().size_changed.connect(relayout)
-	Bus.input_kind.connect(func(_k): relayout())
+	get_viewport().size_changed.connect(_relayout_unless_typing)
+	Bus.input_kind.connect(func(_k): _relayout_unless_typing())
 	Bus.settings_changed.connect(_on_settings)
 	for s in [Bus.ui, Bus.land, Bus.zone, Bus.morning, Bus.actors, Bus.watched, Bus.record, Bus.objects, Bus.walk_state, Bus.sit, Bus.binoc, Bus.cam, Bus.trace]:
 		s.connect(_mark_dirty_any)
@@ -152,6 +152,32 @@ func _mark_dirty_any(_a = null, _b = null, _c = null) -> void:
 	_dirty = true
 
 
+## 글 칸(이름 짓기 등)에 글을 쓰는 중이면 다시 짓기를 미룸. 다시 지으면 칸이 새로 생겨 쓰던 글과 화면 자판이 사라짐.
+## 아이폰의 화면 자판은 글자마다 InputEventKey를 내고(고도 GDTKeyboardInputView), 게임은 글쇠를 PC 입력으로 쳐서
+## Bus.input_kind가 울림. 그때 다시 지으면 첫 글자부터 지워짐. 칸에서 손을 떼면(포커스가 나가면) 그때 다시 지음
+func _relayout_unless_typing() -> void:
+	var f := typing_field()
+	if f == null:
+		relayout()
+		return
+	if not f.focus_exited.is_connected(_relayout_after_typing):
+		f.focus_exited.connect(_relayout_after_typing, CONNECT_ONE_SHOT)
+
+
+func _relayout_after_typing() -> void:
+	relayout.call_deferred()
+
+
+## 지금 글을 쓰고 있는 칸(포커스가 있는 LineEdit, TextEdit). 없으면 null
+func typing_field() -> Control:
+	if not is_inside_tree():
+		return null
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and (f is LineEdit or f is TextEdit) and f.is_visible_in_tree():
+		return f
+	return null
+
+
 ## 지금 배치로 조각을 모두 다시 지음
 func relayout() -> void:
 	if not is_inside_tree():
@@ -164,7 +190,7 @@ func relayout() -> void:
 	var sett_open := settlement != null and settlement.visible
 	var sett_forced := settlement != null and settlement.forced
 	var keep := {
-		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title",
+		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title", "intro_typed": intro.typed.duplicate() if intro != null else {},
 		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "", "dex_zone": dex.dex_zone if dex != null else "",
 		"settings": settings != null and settings.visible,
 		"map": map != null and map.visible,
@@ -285,6 +311,7 @@ func relayout() -> void:
 		year_end.show_summary(keep.summary)
 	if keep.intro:
 		intro.step = keep.intro_step
+		intro.typed.merge(keep.intro_typed, true)
 		intro.open()
 
 

@@ -23,6 +23,10 @@ var closable := true
 var compact := false
 var compact_side := "center"
 var compact_w := 0.46
+## 화면 자판이 글 칸을 가리지 않게 창을 올린 만큼(설계 화소)
+var _lift := 0.0
+## 시험용: 화면 자판의 높이(설계 화소). 0 이상이면 기기 값 대신 씀
+static var test_keyboard_h := -1.0
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -127,6 +131,37 @@ func make_button(text: String, cb: Callable, primary: bool = false, icon_name: S
 	return b
 
 
+## 화면 자판의 높이(설계 화소). 고도는 화소로 줌(DisplayServer.virtual_keyboard_get_height), 창 크기로 나눠 설계 화소로 바꿈
+func keyboard_h() -> float:
+	if test_keyboard_h >= 0.0:
+		return test_keyboard_h
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return 0.0
+	var px := float(DisplayServer.virtual_keyboard_get_height())
+	var win := DisplayServer.window_get_size()
+	if px <= 0.0 or win.y <= 0:
+		return 0.0
+	return px * get_viewport_rect().size.y / float(win.y)
+
+
+## 가로 화면의 폰에서는 화면 자판이 아래 절반 넘게 덮음. 글 칸에 쓰는 동안 그 칸이 자판 위에 보이게 창을 올림
+func _process(_dt: float) -> void:
+	if not visible or sheet == null:
+		return
+	var want := 0.0
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and (f is LineEdit or f is TextEdit) and sheet.is_ancestor_of(f):
+		var kh := keyboard_h()
+		if kh > 0.0:
+			var r := f.get_global_rect()
+			var bottom := r.end.y + _lift
+			var limit := get_viewport_rect().size.y - kh - float(m.gap)
+			want = clampf(bottom - limit, 0.0, maxf(0.0, r.position.y + _lift - _mg.position.y))
+	if absf(want - _lift) > 0.5:
+		sheet.position.y += _lift - want
+		_lift = want
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if visible and closable and e.is_action_pressed("back", false, true):
 		close()
@@ -134,6 +169,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _place() -> void:
+	_lift = 0.0
 	var vp := get_viewport_rect().size
 	if compact:
 		_place_compact.call_deferred(vp)
@@ -186,6 +222,7 @@ func _place_compact(vp: Vector2) -> void:
 	if compact_side == "left":
 		x = _mg.position.x
 	var y := (vp.y - h) * 0.5
+	_lift = 0.0
 	sheet.offset_left = x
 	sheet.offset_right = x + w
 	sheet.offset_top = y

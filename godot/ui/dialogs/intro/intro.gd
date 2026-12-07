@@ -11,6 +11,8 @@ var step := "title"   # title, names
 var armed := false
 var keeper_edit: LineEdit
 var park_edit: LineEdit
+## 쓰던 이름(창을 다시 지어도 남음)
+var typed := {"Keeper": "", "Park": ""}
 
 
 func _init() -> void:
@@ -65,7 +67,14 @@ func _edit(b: VBoxContainer, label: String, ph: String, mx: int, nm: String) -> 
 	e.max_length = mx
 	e.custom_minimum_size = Vector2(float(m.body) * 12.0, float(m.btn))
 	e.add_theme_font_size_override("font_size", int(m.body))
-	e.text_submitted.connect(func(_t): _go())
+	e.text = str(typed.get(nm, ""))
+	e.text_changed.connect(func(t): typed[nm] = t)
+	# 자판의 '완료'(Enter): 지킴이 칸이면 보호구역 칸으로, 보호구역 칸이면 시작
+	e.text_submitted.connect(func(_t):
+		if nm == "Keeper" and park_edit != null and is_instance_valid(park_edit):
+			park_edit.grab_focus()
+		else:
+			_go())
 	b.add_child(e)
 	return e
 
@@ -114,10 +123,14 @@ func _continue() -> void:
 	ui.announce_opened_on_load()
 
 
+func _alive(e: LineEdit) -> bool:
+	return e != null and is_instance_valid(e) and not e.is_queued_for_deletion()
+
+
 ## 이름을 받아 새 판을 엶
 func _go() -> void:
-	var k := keeper_edit.text.strip_edges().left(10) if keeper_edit != null else ""
-	var p := park_edit.text.strip_edges().left(14) if park_edit != null else ""
+	var k := (keeper_edit.text if _alive(keeper_edit) else str(typed.Keeper)).strip_edges().left(10)
+	var p := (park_edit.text if _alive(park_edit) else str(typed.Park)).strip_edges().left(14)
 	close()
 	start_new(k if k != "" else KEEPER, p if p != "" else PARK)
 
