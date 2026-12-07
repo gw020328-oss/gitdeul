@@ -340,8 +340,13 @@ func set_mode(m: String) -> void:
 	terrain.material.set_shader_parameter("fade_on", 0.0 if walk else 1.0)
 	terrain.material.set_shader_parameter("fade_r0", terrain.fade0 * Terrain.U)
 	terrain.material.set_shader_parameter("fade_r1", terrain.fade1 * Terrain.U)
+	# 가꾸는 화면은 판만 두툼한 흙 덩어리로(둘레는 그리지 않음, 그래픽 올리기 7). 걷는 화면은 둘레가 다 보임
 	for mi in terrain.ring_chunks:
-		mi.visible = walk or terrain.ring_near.has(mi)
+		mi.visible = walk
+	if terrain.skirt:
+		terrain.skirt.visible = not walk
+	if terrain.base_shadow:
+		terrain.base_shadow.visible = not walk
 	if terrain.ring_water:
 		terrain.ring_water.visible = walk
 	if terrain.rim_line:

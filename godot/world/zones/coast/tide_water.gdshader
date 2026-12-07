@@ -18,6 +18,10 @@ uniform float sky_mix = 1.0;
 uniform float shallow_depth = 0.32;   // 미터. 이보다 얕으면 모래 빛이 섞임
 uniform float edge_width = 0.05;      // 물가 거품 띠의 폭(미터)
 uniform vec2 shore_dir = vec2(1.0, 0.0);   // 물결이 밀려가는 쪽(뭍 쪽, 월드 xz)
+uniform float cut_on = 0.0;      // 1 이면 판 밖을 잘라 냄(가꾸는 화면의 흙 덩어리, 그래픽 올리기 7)
+uniform float cut_rings = 4.0;
+uniform float cut_unit = 2.7;
+#include "res://world/board_cut.gdshaderinc"
 
 varying float ground;
 varying vec3 wpos;
@@ -28,6 +32,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (cut_on > 0.5 && !board_cut_inside(wpos.xz, cut_unit, cut_rings)) {
+		discard;
+	}
 	float t = TIME;
 	float depth = max(wpos.y - ground, 0.0);
 	vec3 V = normalize(CAMERA_POSITION_WORLD - wpos);
