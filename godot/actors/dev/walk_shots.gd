@@ -27,18 +27,34 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	game.state.tut.done = true
 	var ui: GameUi = main.get_node("UI")
 	ui.tutorial.say("")
-	# 못과 이웃
-	var Z: Dictionary = game.state.z.field
-	for k in POND:
-		Z.tiles[k] = "water"
-	bus.land.emit("field", PackedStringArray(POND), true)
-	game.state.clock = game.sim.phase_start("day") + 5.0
-	game.sim.reset_phase()
-	Z.here.clear()
-	for id in CELLS:
-		Z.here[id] = {"cell": CELLS[id]}
-		game.state.met[id] = true
-		game.state.comfort[id] = [0, 0, float(game.cfg.comfort.stay), float(game.cfg.comfort.settle)][int(STAGE[id])]
+	# 못과 이웃. 들녘은 못을 칸 몇 개에 두고 이웃을 칸에 직접 세우고, 다른 구역(args.zone)은 규칙(pick_cell)이 앉힌 칸에 세움
+	var zid := str(a.get("zone", "field"))
+	var Z: Dictionary
+	if zid == "field":
+		Z = game.state.z.field
+		for k in POND:
+			Z.tiles[k] = "water"
+		bus.land.emit("field", PackedStringArray(POND), true)
+		game.state.clock = game.sim.phase_start("day") + 5.0
+		game.sim.reset_phase()
+		Z.here.clear()
+		for id in CELLS:
+			Z.here[id] = {"cell": CELLS[id]}
+			game.state.met[id] = true
+			game.state.comfort[id] = [0, 0, float(game.cfg.comfort.stay), float(game.cfg.comfort.settle)][int(STAGE[id])]
+	else:
+		game.state.z[zid].open = true
+		game.sim.set_zone(zid)
+		Z = game.state.z[zid]
+		var spid := str(a.get("sp", "mandarin"))
+		var parts: Array = game.content.sp[spid].dayPart
+		game.state.clock = game.sim.phase_start(String(parts[0])) + 5.0
+		game.sim.reset_phase()
+		Z.here.clear()
+		var cell: Variant = game.sim.pick_cell(game.content.zone(zid), Z, game.content.sp[spid], Rng.new(int(a.get("seed", 7))), {})
+		Z.here[spid] = {"cell": str(cell)}
+		game.state.met[spid] = true
+		game.state.comfort[spid] = float(game.cfg.comfort.stay)
 	bus.actors.emit()
 	ui.relayout()
 	for i in 6:

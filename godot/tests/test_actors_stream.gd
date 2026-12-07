@@ -257,3 +257,74 @@ func test_물빛_함수를_꽂으면_물고기_재질에_섞음() -> bool:
 	b.place()
 	eq(b._tint_mats.size(), 0, "물빛 함수가 없으면 섞지 않음")
 	return true
+
+
+## 실제 냇가 땅(StreamZone)에서 규칙(pick_cell)이 앉힌 칸마다 원앙을 세워 몸이 땅에 묻히지 않는지 본다(G12가 찾은 일).
+func test_원앙이_실제_냇가_땅에_묻히지_않음() -> bool:
+	Game.new_game("", "")
+	var w = (load("res://world/world.tscn") as PackedScene).instantiate()
+	w.follow_clock = false
+	w.zone_id = "stream"
+	add_node(w)
+	await frames(1)
+	w.build("stream")
+	await frames(1)
+	var root := ActorsRoot.new()
+	root.anim_enabled = false
+	root.throttle = false
+	root.land = ActorLand.new(w)
+	root.zone_id = "stream"
+	add_node(root)
+	var z: Dictionary = Game.content.zone("stream")
+	var Z: Dictionary = Game.state.z.stream
+	var sp: Dictionary = Game.content.sp["mandarin"]
+	var cells := {}
+	for seed_i in 60:
+		var c: Variant = Game.sim.pick_cell(z, Z, sp, Rng.new(seed_i * 31 + 7), {})
+		if c != null:
+			cells[String(c)] = true
+	ok(cells.size() > 0, "원앙이 앉는 칸이 있음 (%s)" % [cells.keys()])
+	cells["-3,3"] = true  # 판 가장자리 칸도
+	var on_water := 0
+	for cell in cells:
+		for i in 3:
+			var a := root.spawn_one("mandarin", "bird", "floater", String(cell), i, 2)
+			a.place()
+			var ground: float = w.height_at(a.p.x, a.p.y)
+			ok(a.position.y >= ground - 0.01, "%s 칸 %d째가 땅 밑에 묻히지 않음 (몸 %.3f, 땅 %.3f)" % [cell, i, a.position.y, ground])
+			if root.land.is_water(a.p.x, a.p.y):
+				on_water += 1
+	ok(on_water > 0, "물이 가까운 칸에서는 물 위에 뜸 (%d마리)" % on_water)
+	for i in 600:  # 10초 지내도 묻히지 않음
+		root.update(0.1, {"on": false})
+	for a in root.list:
+		ok(a.position.y >= w.height_at(a.p.x, a.p.y) - 0.01, "지내는 동안에도 묻히지 않음 (%s)" % a.name)
+	return true
+
+
+## 들녘 청둥오리도 같은 시험: 습지 칸에서 물 높이와 땅이 같아도 땅 밑으로 안 감
+func test_청둥오리가_들녘_땅에_묻히지_않음() -> bool:
+	Game.new_game("", "")
+	var w = (load("res://world/world.tscn") as PackedScene).instantiate()
+	w.follow_clock = false
+	add_node(w)
+	await frames(1)
+	var root := ActorsRoot.new()
+	root.anim_enabled = false
+	root.throttle = false
+	root.land = ActorLand.new(w)
+	root.zone_id = "field"
+	add_node(root)
+	var z: Dictionary = Game.content.zone("field")
+	var Z: Dictionary = Game.state.z.field
+	var cells := {}
+	for sp_id in ["mallard", "swan"]:
+		for seed_i in 60:
+			var c: Variant = Game.sim.pick_cell(z, Z, Game.content.sp[sp_id], Rng.new(seed_i * 17 + 3), {})
+			if c != null:
+				cells[String(c)] = true
+	for cell in cells:
+		var a := root.spawn_one("mallard", "bird", "floater", String(cell), 0, 2)
+		a.place()
+		ok(a.position.y >= w.height_at(a.p.x, a.p.y) - 0.01, "청둥오리가 %s 칸에서 땅 밑에 묻히지 않음" % cell)
+	return true
