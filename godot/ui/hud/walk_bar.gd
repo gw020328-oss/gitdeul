@@ -46,7 +46,8 @@ func refresh() -> void:
 	for c in hint.get_children():
 		hint.remove_child(c)
 		c.queue_free()
-	buttons.visible = touch and w != null
+	# 사진기를 든 동안은 사진기 장치(G10, 층 6)가 셔터, 렌즈, 내리기 단추를 그림. 같은 오른쪽 아래에 겹치지 않게 걷는 단추를 감춤
+	buttons.visible = touch and w != null and not bool(w.get("cam_on"))
 	hint.visible = not touch
 	var sit: bool = w != null and bool(w.sit)
 	var binoc: bool = w != null and bool(w.binoc)
