@@ -152,6 +152,18 @@
     n['@watergate'] = +(c.Q || 0); n.sold = +(c.S || 0); n.soldable = (+(c.P || 0)) + (+(c.Q || 0)) + (+(c.S || 0));
     n['@sign'] = +(inp.signs || 0); n.intruder = inp.intruder ? 1 : 0; n.cells = 0; for (const t in TNAME) n.cells += n[t]; return n;
   };
+  /* 게임의 들녘 상태(GD.S.z.field) -> 창구에 보내는 요청. toCounts 의 반대이고, 바꾸는 법은 docs/주고받는_값.md 의 "보내는 값" 표다
+     논은 물꼬가 있으면 Q(볏짚을 팔았어도 Q), 물꼬 없이 볏짚을 팔았으면 S, 둘 다 없으면 P. 집, 길, 정자는 모두 V. signs 는 푯말이 놓인 칸 수 */
+  const TILE2CODE = { paddy: 'P', marsh: 'M', water: 'W', reedbed: 'R', wood: 'F', grass: 'G', house: 'V', path: 'V', pavilion: 'V', greenhouse: 'H' };
+  FM.toRequest = function (Z) {
+    const tiles = (Z && Z.tiles) || {}, items = (Z && Z.items) || {}, sold = (Z && Z.sold) || {}, counts = {}; let signs = 0;
+    for (const k in tiles) {
+      const t = tiles[k], it = items[k]; let code = TILE2CODE[t]; if (!code) continue;
+      if (t === 'paddy') code = (it && it.watergate) ? 'Q' : sold[k] ? 'S' : 'P';
+      counts[code] = (counts[code] || 0) + 1; if (it && it.sign) signs++;
+    }
+    return { counts: counts, signs: signs };
+  };
   function careOf(n) { let c = n['@sign'] > 0 ? 1 : 0; const left = n.soldable ? 1 - n.sold / n.soldable : 0; if (n.soldable >= 2 && left >= .7) c += 1; return { ratio: Math.min(1, c / 3) }; }
   function judgeText(id, n, unk) {
     const nm = M.species[id].name;
