@@ -66,7 +66,7 @@ func test_칸_생김새가_구역의_칸을_모두_덮음() -> bool:
 
 func test_하루의_빛_표() -> bool:
 	var keys: Array = ForestLight.KEYS
-	eq(keys.size(), 7, "일곱 마디")
+	eq(keys.size(), 8, "여덟 마디(해 질 녘 끝 0.78 포함)")
 	var ref: Dictionary = FieldZone.KEYS[0]
 	var last := -1.0
 	for k in keys:
@@ -75,8 +75,8 @@ func test_하루의_빛_표() -> bool:
 		ok(float(k["t"]) > last, "마디가 이어짐")
 		last = k["t"]
 	eq(keys[0]["t"], 0.0, "처음")
-	eq(keys[6]["t"], 1.0, "끝")
-	ok(float(keys[5]["ae"]) >= float(FieldZone.KEYS[5]["ae"]), "밤 바닥 빛이 들녘보다 같거나 밝음")
+	eq(keys[7]["t"], 1.0, "끝")
+	ok(float(keys[6]["ae"]) >= float(FieldZone.KEYS[6]["ae"]), "밤 바닥 빛이 들녘보다 같거나 밝음")
 	eq(ForestLight.RIDGES.size(), 4, "먼 산 넷")
 	ok(float(ForestLight.ENV["exposure"]) > 1.0, "숲은 밝기를 올림")
 	return true
