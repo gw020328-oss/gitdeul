@@ -290,6 +290,8 @@ func frame(dt: float) -> void:
 	var walk := Game.mode == Game.MODE_WALK
 	var name: String = Game.content.sp[SP].name
 	var touch := _touch()
+	# 손가락이면 걷는 방식(누른 곳으로 걷기, 막대)에 맞는 말로. 걷는 화면(G4)의 설정만 읽음
+	var sticks := touch and Game.settings != null and Game.settings.walk_mode() == Settings.WALK_STICKS
 	var go_walk := "왼쪽 위 '걷기'를 눌러 들녘으로 내려가요." if touch else "M을 눌러 들녘으로 내려가요."
 	if st == 1:
 		if w != null:
@@ -299,7 +301,9 @@ func frame(dt: float) -> void:
 		if not walk:
 			say(go_walk)
 		else:
-			if touch:
+			if sticks:
+				say("오른쪽 반을 끌어 들녘을 둘러보세요." if t < 14 else "화면 오른쪽을 한 손가락으로 끌면 둘러볼 수 있어요.")
+			elif touch:
 				say("화면을 끌어 들녘을 둘러보세요." if t < 14 else "한 손가락으로 끌면 둘러볼 수 있어요.")
 			else:
 				say("마우스로 들녘을 둘러보세요." if t < 14 else "화면을 한 번 누르면 둘러볼 수 있어요.")
@@ -310,7 +314,9 @@ func frame(dt: float) -> void:
 		if not walk:
 			say(go_walk)
 		else:
-			if touch:
+			if sticks:
+				say("왼쪽 막대로 볏짚 놓인 논까지 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. 왼쪽 반에 엄지를 대고 그쪽으로 밀어요.")
+			elif touch:
 				say("볏짚 놓인 논을 눌러 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. 그쪽 땅을 눌러요.")
 			else:
 				say("W A S D로 볏짚 놓인 논까지 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. W로 걸어요.")
@@ -343,7 +349,7 @@ func frame(dt: float) -> void:
 			if t < 18:
 				say(name + " 무리예요. 자주 오는 '잦은 발길'이에요. 천천히 다가가요.")
 			else:
-				say(("두 번 누르지 말고 " if touch else "Shift 없이 ") + _which_way(_goose_spot()) + "으로 천천히 걸어가요.")
+				say(("막대를 끝까지 밀지 말고 " if sticks else "두 번 누르지 말고 " if touch else "Shift 없이 ") + _which_way(_goose_spot()) + "으로 천천히 걸어가요.")
 			if near and t > 4:
 				_set_step(4)
 		else:
