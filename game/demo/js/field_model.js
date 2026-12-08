@@ -106,12 +106,18 @@
   function removeTiles(n, T, k) { if ((n[T] || 0) < k) return null; const m = Object.assign({}, n); m[T] -= k; m.grass = (m.grass || 0) + k; return m; }
   // 늘리라고 권할 칸: 바탕 칸(풀밭)은 그것을 바라는 이웃(마른 들이 늘수록 좋은 종)에게만. 다른 이웃에게 풀밭을 늘리라는 말은 사실 다른 칸을 줄이라는 말이라 줄이기 쪽에서 다룬다
   const addTargets = id => PAINT.filter(t => t !== 'grass' || likes(id, t));
+  // 귀띔은 문헌 방향이 있는 땅만 권한다 (12월 8일, hintRule "literature"). 늘리라는 말은 늘수록 좋은 땅, 줄이라는 말은 늘수록 나쁜 땅만
+  //  판단(점수)은 그대로이고 말만 가린다. 문헌 방향이 없는 땅의 효과는 모델이 배운 것이라 화면에서 권하지 않는다
+  const litOnly = () => M.hintRule === 'literature' || FM.litOnly === true;
+  const dirOf = (id, t) => M.species[id].dirs[M.tile2land[t]] || 0;
+  const okAdd = (id, t) => !litOnly() || dirOf(id, t) > 0;
+  const okRm = (id, t) => !litOnly() || dirOf(id, t) < 0;
   // 가장 적게 바꿔 단계가 오르는 길. 판이 기록 범위 밖으로 나가는 길은 고르지 않는다
   FM.hint = function (id, n) {
     const L = level(FM.score(id, n)); if (L === 2) return null; let best = null;
     const tries = [];
-    for (const T of addTargets(id)) for (let k = 1; k <= 10; k++) tries.push({ T, k, m: () => addTiles(id, n, T, k) });
-    for (const T of ['greenhouse', 'wood']) for (let k = 1; k <= Math.min(10, n[T] || 0); k++) tries.push({ T, k, less: true, m: () => removeTiles(n, T, k) });
+    for (const T of addTargets(id).filter(t => okAdd(id, t))) for (let k = 1; k <= 10; k++) tries.push({ T, k, m: () => addTiles(id, n, T, k) });
+    for (const T of ['greenhouse', 'wood'].filter(t => okRm(id, t))) for (let k = 1; k <= Math.min(10, n[T] || 0); k++) tries.push({ T, k, less: true, m: () => removeTiles(n, T, k) });
     for (const t of tries) {
       if (best && t.k >= best.k) continue;
       const m = t.m(); if (!m) continue;
@@ -130,8 +136,8 @@
     const x0 = FM.logit(id, FM.features(n)); let lack = null, excess = null;
     if (id === 'crane' && FM.roost(n) < 1) { const mm = addTiles(id, n, 'marsh', 1); return { lack: { T: mm && !FM.unknownSp(id, mm) && !FM.uncertainSp(id, mm) ? 'marsh' : 'water', g: 1 }, excess: null }; }   // 잠잘 물가가 모자라면 그것부터 (문헌 규칙). 습지를 더하면 범위 밖이면 물
     // 판을 기록 범위 밖으로 내보내는 칸은 권하지 않는다
-    for (const T of addTargets(id)) { const m = addTiles(id, n, T, 2); if (!m || FM.unknownSp(id, m)) continue; const g = FM.logit(id, FM.features(m)) - x0; if (g > GAIN && (!lack || g > lack.g)) lack = { T, g }; }
-    for (const T of ['greenhouse', 'wood', 'grass', 'paddy', 'water', 'marsh', 'reedbed']) { const m = removeTiles(n, T, 2); if (!m) continue; const g = FM.logit(id, FM.features(m)) - x0; if (g > GAIN && (!excess || g > excess.g)) excess = { T, g }; }
+    for (const T of addTargets(id).filter(t => okAdd(id, t))) { const m = addTiles(id, n, T, 2); if (!m || FM.unknownSp(id, m)) continue; const g = FM.logit(id, FM.features(m)) - x0; if (g > GAIN && (!lack || g > lack.g)) lack = { T, g }; }
+    for (const T of ['greenhouse', 'wood', 'grass', 'paddy', 'water', 'marsh', 'reedbed'].filter(t => okRm(id, t))) { const m = removeTiles(n, T, 2); if (!m) continue; const g = FM.logit(id, FM.features(m)) - x0; if (g > GAIN && (!excess || g > excess.g)) excess = { T, g }; }
     return { lack, excess };
   };
   // 다른 이웃이 내려가는가 (conflict 귀띔)
