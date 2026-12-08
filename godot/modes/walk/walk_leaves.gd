@@ -1,14 +1,16 @@
 class_name WalkLeaves
 extends RefCounted
 ## 눈높이의 잎과 가지. 줄기만 막으면 소나무, 전나무, 참나무 곁에서 눈(카메라)이 잎 속에 들어감(12월 3일 보고).
-## 땅(G2)이 깔아 둔 나무 모형(Scatter 의 MultiMesh)을 그대로 읽어, 줄기 둘레에서 눈높이 띠(0.6~1.75m)에 퍼진 가지의 반지름을 잼.
-## 땅의 파일은 고치지 않음. 걷는 몸(WalkBody.push_out)이 이 둘레를 줄기처럼 막음.
+## 땅(G2)이 깔아 둔 나무 모형(Scatter 의 MultiMesh)을 그대로 읽어, 줄기 둘레에서 띠(0.15~1.75m)에 퍼진 가지의 반지름을 잼.
+## 땅의 파일은 고치지 않음. 걷는 몸(WalkBody.push_out)이 이 둘레에 GAP 을 더한 원을 줄기처럼 막음(막대, 키, 누른 곳으로 걷기 모두).
 ##
 ## - 나무로 치는 것: 그 자리에 가는 막힘(줄기, 반지름 0.5m 이하)이 있고 키가 1.6m 넘는 모형. 집, 바위, 탐조대는 치지 않음
 ## - 반지름은 모형의 꼭짓점을 높이 24칸으로 나눠 칸마다 가장 먼 가로 거리를 재 둠(모형마다 한 번)
 ## - 칸이 바뀌거나 땅을 다시 지으면(WalkMode._nav_dirty) 다시 읽음
 
-const BAND_LO := 0.6  # 앉은 눈높이(0.76m)보다 조금 아래
+## 띠의 아래 끝. 12월 8일 폰 시험: 들녘 눈 소나무의 가장 넓은 아랫가지(눈 덮인 치마)가 무릎 높이(0.25~0.6m)라
+## 예전 띠(0.6m부터)가 빠뜨려 몸이 그 위로 들어가고 발밑과 눈앞이 가지와 눈으로 찼음. 땅 바로 위의 풀과 뿌리 꼭짓점은 빼려고 0.15m부터
+const BAND_LO := 0.15
 const BAND_HI := 1.75  # 선 눈높이(1.35m)에 흔들림과 위로 보는 몫을 더함
 const TRUNK_MAX := 0.5  # 이보다 굵은 막힘(집, 큰 바위)은 나무로 치지 않음. 바닷가 해송의 줄기 막힘이 0.48m까지
 const TRUNK_NEAR := 0.3  # 모형의 자리와 막힘이 이만큼 안이면 같은 나무
@@ -23,6 +25,15 @@ var count := 0
 var widest := 0.0
 ## 참이면 다음에 물을 때(near) 다시 읽음
 var dirty := true
+## 가지 끝에서 몸(반지름 0.23m)을 이만큼 더 떨어뜨림. 눈(카메라)이 가지에 닿을 듯이 붙어 화면이 잎으로 차지 않게.
+## 12월 8일에 0, 0.15, 0.2, 0.25, 0.3, 0.5m를 견줌: 숲에서 설 수 있는 땅은 0.2m에서 15% 줄지만 97.8%가 처음 자리에서 이어짐(고치기 전 98.5%)
+const GAP := 0.2
+## 잎이 땅까지 내려온 작은 침엽수(줄기가 보이지 않는 원뿔): 이름 -> 가지 끝에서 떨어뜨릴 거리(m, GAP 대신).
+## 들녘 눈 소나무(키 1.9~2.8m)는 무리 지어 서서, 가지 끝 0.43m 앞에 서면 폰 화면이 원뿔과 눈으로 가득 찼음.
+## 0.7m는 아직 화면의 대부분이 가지였고, 1.0m에서 나무 꼭대기와 하늘, 땅이 함께 보임(12월 8일 그림). 들녘은 설 수 있는 땅이 모두 이어진 채임.
+## 숲의 전나무(둘레, 키 6~10m)도 잎이 땅까지 내려오지만 0.7m만 줘도 처음 자리와 이어진 땅이 97.8%에서 93.4%로 줄어(길이 끊김) GAP 그대로 둠.
+## 이름은 땅(G2)의 모형 이름(판의 cell_items, 둘레 MultiMesh 이름의 앞)
+const HEDGE := {"snow_pine": 1.0}
 static var _profiles := {}  # Mesh -> {lo, hi, r: PackedFloat32Array}
 
 
@@ -55,6 +66,7 @@ func rebuild() -> void:
 
 
 func _read(mmi: MultiMeshInstance3D) -> void:
+	var nm := String(mmi.name).rsplit("_", true, 2)[0]  # "물건_조각x_조각z"(Scatter._fill_chunks)
 	var mm := mmi.multimesh
 	if mm == null or mm.mesh == null or mm.instance_count == 0:
 		return
@@ -66,17 +78,17 @@ func _read(mmi: MultiMeshInstance3D) -> void:
 	for i in mm.instance_count:
 		var o := i * stride
 		var b := Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]), Vector3(buf[o + 2], buf[o + 6], buf[o + 10]))
-		_add_tree(_profile(mm.mesh), base * Transform3D(b, Vector3(buf[o + 3], buf[o + 7], buf[o + 11])))
+		_add_tree(_profile(mm.mesh), base * Transform3D(b, Vector3(buf[o + 3], buf[o + 7], buf[o + 11])), nm)
 
 
 func _one(sc, nm: String, xf: Transform3D) -> void:
 	var meshes = sc.get("meshes")
 	var m = meshes.get(nm) if meshes is Dictionary else null
 	if m is Mesh:
-		_add_tree(_profile(m), xf)
+		_add_tree(_profile(m), xf, nm)
 
 
-func _add_tree(pf: Dictionary, xf: Transform3D) -> void:
+func _add_tree(pf: Dictionary, xf: Transform3D, nm: String) -> void:
 	if pf.is_empty():
 		return
 	var sy := xf.basis.y.length()
@@ -90,7 +102,7 @@ func _add_tree(pf: Dictionary, xf: Transform3D) -> void:
 	var r := _reach(pf, BAND_LO / sy, BAND_HI / sy) * side
 	if r <= trunk + 0.02:
 		return
-	_add(Vector3(o.x, o.z, r))
+	_add(Vector3(o.x, o.z, r + float(HEDGE.get(nm, GAP))))
 
 
 ## 그 자리의 줄기 반지름(없으면 -1)
