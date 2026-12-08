@@ -25,6 +25,7 @@ var watched: bool:
 		ui.state.tut_watched = v
 var _btn_fn := Callable()
 var _shown := ""
+var _bar := false
 var _tip_until := 0.0
 var _poll := 0.0
 var care_tab: bool:
@@ -115,9 +116,14 @@ func _touch() -> bool:
 # ---------------------------------------------------------------- 한 줄
 
 ## bar: 이 줄이 아래 띠의 단추(칸 칩, 갈래)를 가리킴. 띠가 접혀 있으면 폄
+## 띠를 가리키는 동안에는 띠의 '접기' 단추를 숨김(points_at_bar). 접어도 다음 장면에 다시 펴져 눌러도 아무 일 없는 단추로 보였음(12월 8일 폰 시험)
 func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false, bar: bool = false) -> void:
-	if bar and text != "" and ui.bars_folded():
+	var was := _bar
+	_bar = bar and text != ""
+	if _bar and ui.bars_folded():
 		ui.set_bars_folded(false)
+	if _bar != was:
+		ui._mark_dirty()
 	var key := text + "|" + btn + "|" + str(tip)
 	if key == _shown:
 		return
@@ -130,6 +136,11 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 	skip_btn.visible = not tip
 	if visible:
 		_place.call_deferred()
+
+
+## 이 줄이 아래 띠의 단추를 가리키는 중인가(그동안 띠는 펴 두고 접기 단추를 숨김)
+func points_at_bar() -> bool:
+	return _bar and visible
 
 
 ## 띠를 접거나 펴서 아래 자리가 바뀌었을 때
@@ -260,6 +271,7 @@ func hide_in_room() -> void:
 	if visible:
 		visible = false
 	_shown = ""
+	_bar = false
 
 
 ## 한 장면(웹 판 TU.frame). 시험이 직접 부를 수 있게 dt 를 받음
