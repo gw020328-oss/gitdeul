@@ -65,6 +65,9 @@ var settings := Settings.new()
 var mode := MODE_TEND
 ## 마지막으로 들어온 입력의 갈래. 바뀌면 Bus.input_kind
 var input_kind := INPUT_TOUCH if OS.has_feature("mobile") else INPUT_PC
+## 개발 스위치: 실행할 때 -- --phone 이면 "phone". 이 실행 동안만 설정 ui/layout보다 앞섬(설정 파일에는 쓰지 않음).
+## 디버그 판에서만 켜짐. F4(dev_layout)로 돌리는 중에 폰과 PC를 오감
+var launch_layout := ""
 
 
 func _ready() -> void:
@@ -75,6 +78,7 @@ func _ready() -> void:
 		get_window().min_size = MIN_WINDOW
 	if OS.is_debug_build() and "--touch" in OS.get_cmdline_user_args():
 		set_touch_emulation(true)
+	launch_layout = layout_from_args(OS.get_cmdline_user_args(), OS.is_debug_build())
 
 
 ## 가꾸는 화면과 걷는 화면을 오감. 실제로 카메라와 몸짓을 켜고 끄는 것은 Modes 아래 장면이 Bus.mode를 받아서 함
@@ -103,11 +107,27 @@ func apply_graphics() -> void:
 
 ## 화면 배치: "pc" 또는 "phone". 설정 ui/layout이 auto면 폰에서 phone, 그 밖에는 pc(설계 6장).
 ## 배치에 따른 글자와 단추의 크기는 ui/layout.gd(G7)가 정함. 사람이 더 곱하는 배율은 ui_scale()
+## 개발 스위치(launch_layout)가 켜져 있으면 그것이 먼저임
 func ui_layout() -> String:
+	if launch_layout == LAYOUT_PC or launch_layout == LAYOUT_PHONE:
+		return launch_layout
 	var l: String = settings.get_value("ui/layout")
 	if l == LAYOUT_PC or l == LAYOUT_PHONE:
 		return l
 	return LAYOUT_PHONE if OS.has_feature("mobile") else LAYOUT_PC
+
+
+## 실행 인자에서 개발용 배치를 읽음. -- --phone 이면 "phone", 아니면 "". 출시 판(debug가 false)에서는 늘 ""
+static func layout_from_args(args: PackedStringArray, debug: bool) -> String:
+	if debug and "--phone" in args:
+		return LAYOUT_PHONE
+	return ""
+
+
+## 개발 스위치: 돌리는 중에 배치를 폰과 PC로 오감(F4). 설정 파일에는 쓰지 않고, 화면은 ui/layout이 바뀐 것처럼 다시 지음
+func toggle_launch_layout() -> void:
+	launch_layout = LAYOUT_PC if ui_layout() == LAYOUT_PHONE else LAYOUT_PHONE
+	Bus.settings_changed.emit("ui/layout", launch_layout)
 
 
 ## 글자와 단추에 더 곱하는 배율(기준 1.0)
@@ -125,6 +145,9 @@ func set_touch_emulation(on: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if OS.is_debug_build() and event.is_action_pressed("dev_touch"):
 		set_touch_emulation(not Input.emulate_touch_from_mouse)
+		return
+	if OS.is_debug_build() and event.is_action_pressed("dev_layout"):
+		toggle_launch_layout()
 		return
 	var kind := input_kind_of(event)
 	if kind != "":
