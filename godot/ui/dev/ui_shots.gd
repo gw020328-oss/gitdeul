@@ -2,6 +2,7 @@ extends RefCounted
 ## 화면 틀(G7)의 그림 찍기 차림. tools/shots/sets.json 의 ui 묶음이 "setup"으로 부름.
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
+## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
 ## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
@@ -12,6 +13,10 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	var tree := main.get_tree()
 	var game: Node = tree.root.get_node("Game")
 	UiLayout.override_kind = str(a.get("layout", "pc"))
+	game.launch_layout = ""
+	if "launch" in a:
+		UiLayout.override_kind = ""
+		game.launch_layout = game.layout_from_args(PackedStringArray(a.launch), OS.is_debug_build())
 	UiLayout.use_override_insets = bool(a.get("notch", false))
 	UiLayout.override_insets = PHONE_INSETS if UiLayout.use_override_insets else Rect2()
 	if not Num.truthy(game.state.get("started")):
