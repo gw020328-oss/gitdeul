@@ -44,6 +44,8 @@ static func at(t: float, keys: Array = []) -> Dictionary:
 		out[k] = Color(a[k]).lerp(Color(b[k]), f)
 	for k in ["ae", "glow", "stars", "ex"]:
 		out[k] = lerpf(a[k], b[k], f)
+	# 마디가 따뜻하게 미는 세기를 줄일 수 있음(acc_warm, 없으면 1). 해 질 녘 끝의 푸른 보라 마디가 다시 주황으로 밀리지 않게
+	out["acc_warm"] = lerpf(float(a.get("acc_warm", 1.0)), float(b.get("acc_warm", 1.0)), f)
 	_accent(out, t)
 	return out
 
@@ -59,7 +61,7 @@ const NIGHT := {"sun": [Color(0.6, 0.74, 1.0), 0.35], "amb": [Color(0.3, 0.4, 0.
 
 
 static func _accent(out: Dictionary, t: float) -> void:
-	var warm := maxf((1.0 - _ss(0.02, 0.2, t)) * 0.75, _ss(0.6, 0.72, t) * (1.0 - _ss(0.79, 0.83, t))) * ACCENT
+	var warm := maxf((1.0 - _ss(0.02, 0.2, t)) * 0.75, _ss(0.6, 0.72, t) * (1.0 - _ss(0.79, 0.83, t))) * ACCENT * float(out.get("acc_warm", 1.0))
 	var night := clampf(float(out["stars"]), 0.0, 1.0) * ACCENT
 	for k in WARM:
 		out[k] = (out[k] as Color).lerp(WARM[k][0], WARM[k][1] * warm)

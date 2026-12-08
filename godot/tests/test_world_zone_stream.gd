@@ -164,7 +164,8 @@ func test_꽃잎과_빛() -> bool:
 	ok(p.petals[0].x > x0 or p.petals[0].x < -p.span + 1.0, "꽃잎이 흐르는 쪽으로 감")
 	var k := LightKeys.at(0.36, StreamLight.KEYS)
 	ok((k["top"] as Color).b > (k["top"] as Color).r, "봄 낮 하늘은 푸름")
-	eq(StreamLight.KEYS.size(), FieldZone.KEYS.size(), "빛 마디 수가 들녘과 같음")
+	# 들녘의 해 질 녘 끝 시안 마디(acc_warm 이 있는 마디)는 빼고 셈
+	eq(StreamLight.KEYS.size(), FieldZone.KEYS.filter(func(k): return not k.has("acc_warm")).size(), "빛 마디 수가 들녘과 같음")
 	eq(StreamLight.RIDGES.size(), FieldZone.RIDGES.size(), "먼 산 겹 수가 들녘과 같음")
 	return true
 

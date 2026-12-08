@@ -31,3 +31,15 @@ func test_네_구역() -> bool:
 			var raw := maxf(-_warmth(Color(ks[ks.size() - 2][key])), -_warmth(Color(ks[ks.size() - 1][key])))
 			ok(-_warmth(night[key]) > raw + 0.02, "%s: 밤의 %s 가 더 푸름" % [zid, key])
 	return true
+
+
+## 들녘 해 질 녘 끝(0.78 마디, 시안): 붉은 연보라 대신 푸른 보라. 따뜻하게 미는 세기를 그 마디에서 줄임
+func test_해_질_녘_끝() -> bool:
+	var k := LightKeys.at(0.77, FieldZone.KEYS)
+	var hor: Color = k["hor"]
+	ok(hor.b > hor.r, "0.77 지평선이 푸른 쪽 (%s)" % hor.to_html(false))
+	ok(float(k["warm"]) < 0.5, "따뜻하게 미는 세기가 줄어듦 (%.2f)" % float(k["warm"]))
+	ok((LightKeys.at(0.77, FieldZone.KEYS)["sun_dir"] as Vector3).y > 0.0, "해는 아직 지평선 위")
+	var other := LightKeys.at(0.77, StreamLight.KEYS)
+	near(float(other["acc_warm"]), 1.0, 0.0001, "다른 구역은 그대로")
+	return true
