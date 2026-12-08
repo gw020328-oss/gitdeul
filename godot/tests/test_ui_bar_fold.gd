@@ -10,6 +10,8 @@ var _kind0: String
 
 func _boot(kind: String, input: String) -> void:
 	_kind0 = Game.input_kind
+	# 앞의 그림 찍기 시험(ui_shots.gd)이 남긴 값을 지움
+	GameUi.test_bars_folded = -1
 	UiLayout.override_kind = kind
 	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	await frames(2)
