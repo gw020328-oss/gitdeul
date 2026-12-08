@@ -11,6 +11,8 @@
 		"dawn": 0.06,
 		"day": 0.36,
 		"dusk": 0.71,
+		"late_dusk": 0.77,
+		"nightfall": 0.82,
 		"night": 0.90
 	},
 	"scenes": {
@@ -309,6 +311,11 @@
 		"gfx_time_coast_pc_night": {"set": "gfx_time", "setup": "res://tools/shots/zone_view.gd", "mode": "walk", "time": "night", "tier": "pc_mid", "size": "pc", "zone": "coast", "args": {"layout": "pc", "input": "pc", "zones": ["stream", "forest", "coast"], "here": "coast", "open": []}},
 		"gfx_time_field_tend_dusk": {"set": "gfx_time", "setup": "res://tools/shots/zone_view.gd", "mode": "tend", "time": "dusk", "tier": "pc_mid", "size": "pc", "zone": "field", "args": {"layout": "pc", "input": "pc", "zones": ["stream", "forest", "coast"], "here": "field", "open": []}},
 		"gfx_time_coast_tend_night": {"set": "gfx_time", "setup": "res://tools/shots/zone_view.gd", "mode": "tend", "time": "night", "tier": "pc_mid", "size": "pc", "zone": "coast", "args": {"layout": "pc", "input": "pc", "zones": ["stream", "forest", "coast"], "here": "coast", "open": []}},
+		"gfx_night_field_tend_dusk": {"set": "gfx_night", "setup": "res://tools/shots/zone_view.gd", "mode": "tend", "time": "dusk", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "zones": ["stream", "forest", "coast"], "here": "field", "open": []}},
+		"gfx_night_field_tend_late_dusk": {"set": "gfx_night", "setup": "res://tools/shots/zone_view.gd", "mode": "tend", "time": "late_dusk", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "zones": ["stream", "forest", "coast"], "here": "field", "open": []}},
+		"gfx_night_field_tend_nightfall": {"set": "gfx_night", "setup": "res://tools/shots/zone_view.gd", "mode": "tend", "time": "nightfall", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "zones": ["stream", "forest", "coast"], "here": "field", "open": []}},
+		"gfx_night_field_tend_night": {"set": "gfx_night", "setup": "res://tools/shots/zone_view.gd", "mode": "tend", "time": "night", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "zones": ["stream", "forest", "coast"], "here": "field", "open": []}},
+		"gfx_night_field_walk_nightfall": {"set": "gfx_night", "setup": "res://tools/shots/zone_view.gd", "mode": "walk", "time": "nightfall", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "zones": ["stream", "forest", "coast"], "here": "field", "open": []}},
 		"photo_cam_phone": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "frames": 4, "args": {"step": "cam", "layout": "phone"}},
 		"photo_card_phone": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "frames": 4, "args": {"step": "card", "layout": "phone"}},
 		"photo_far_phone": {"set": "photo", "setup": "res://photo/dev/photo_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "frames": 4, "args": {"step": "far", "layout": "phone"}},
