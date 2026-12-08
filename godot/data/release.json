@@ -5,6 +5,7 @@
  "unlockNext": true,
  "map": true,
  "album": true,
+ "teamTools": true,
  "about": "겨울 들녘, 봄 냇가, 여름 숲, 가을 바닷가의 이웃 서른여섯 종과 함께하는 보호구역",
  "ending": {
   "title": "보호구역이 자리 잡았어요",

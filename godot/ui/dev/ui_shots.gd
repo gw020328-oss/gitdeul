@@ -1,7 +1,7 @@
 extends RefCounted
 ## 화면 틀(G7)의 그림 찍기 차림. tools/shots/sets.json 의 ui 묶음이 "setup"으로 부름.
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
-## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id)
+## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬)
 ## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
@@ -45,6 +45,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 				if game.sim.apply("field", k, {"t": "tile", "id": "marsh"}).get("ok", false):
 					n += 1
 	GameUi.test_bars_folded = 1 if bool(a.get("fold", false)) else 0
+	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
+	if bool(a.get("team", false)):
+		game.release.team_tools = true
 	if "tool" in a and ui.tend_node() != null:
 		ui.tend_node().set_tool_dict({"t": "tile", "id": str(a.tool)})
 	game._set_input_kind(str(a.get("input", "pc")))
@@ -102,6 +105,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.dex.open_dex("wfgoose")
 		"settings":
 			ui.settings.open()
+			if bool(a.get("team", false)):
+				# 팀 도구와 판 줄은 창의 맨 아래
+				await tree.process_frame
+				await tree.process_frame
+				ui.settings.scroll.scroll_vertical = 100000
 		"credits":
 			ui.credits.open()
 		"ending":

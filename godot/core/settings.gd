@@ -21,6 +21,7 @@ const DEFAULTS := {
 	"ui/scale": 1.0,              # 글자와 단추에 더 곱하는 배율. 1.0이 기준(사람이 바꾸는 설정은 발표 뒤, 설계 6장)
 	"graphics/quality": "auto",   # auto 또는 Quality의 단계 이름(phone_low, phone_mid, pc_low, pc_mid, pc_high)
 	"graphics/fps": 0,            # 초당 장면 수를 단계 값 대신 고를 때(30 또는 60). 0이면 단계 값
+	"dev/team_key": false,        # 팀 열쇠(설정 창의 판 줄을 일곱 번 누름). data/release.json의 teamTools가 참일 때만 뜻이 있음
 	"hud/bars_folded": false,     # 아래 띠(가꾸기 도구 칸, 걷기 단추와 글쇠 안내)를 단추 하나로 접었는가. 처음은 펴짐
 }
 
