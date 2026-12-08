@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bulkffw31xo3a"
-path="res://.godot/imported/launch_blank.png-85b95372c2b3a760e3344cd05f50454d.ctex"
+uid="uid://dufrmjncc5as4"
+path="res://.godot/imported/launch_logo@2x.png-55291eeb6f7d812afa5411f12bba9c47.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/export/launch/launch_blank.png"
-dest_files=["res://.godot/imported/launch_blank.png-85b95372c2b3a760e3344cd05f50454d.ctex"]
+source_file="res://tools/export/launch/launch_logo@2x.png"
+dest_files=["res://.godot/imported/launch_logo@2x.png-55291eeb6f7d812afa5411f12bba9c47.ctex"]
 
 [params]
 

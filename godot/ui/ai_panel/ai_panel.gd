@@ -427,7 +427,13 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		t.name = "HintToPlan"
 		row.add_child(t)
 	elif not (r.unk or r.usp or r.silent):
-		row.add_child(_hint_text(str(_exp.text)))
+		# 칸 수를 말하지 않는 구역(aiDetail lack, conflict)의 설명은 "이름: 까닭 한 줄"로 시작함. 바로 위 까닭 한 줄(Why)과 겹치는
+		# 앞부분은 빼고 남은 말(절충 등)만 보임(12월 8일 폰 시험: 바닷가 달랑게, 점박이물범에서 같은 말이 두 번)
+		var et := _without_why(str(_exp.text), str(sp.name), why)
+		if et != "":
+			var t := _hint_text(et)
+			t.name = "Explain"
+			row.add_child(t)
 	row.name = "Hint"
 	box.add_child(row)
 	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
@@ -652,6 +658,16 @@ func _tradeoff(zid: String, id: String, n: Dictionary) -> String:
 	if R == null or not R.has_method("tradeoff"):
 		return ""
 	return str(R.tradeoff(zid, id, n))
+
+
+## 설명 글에서 "이름: 까닭"으로 시작하는 앞부분(까닭 한 줄과 같은 말)을 뺌. 겹치지 않으면 그대로
+static func _without_why(text: String, sp_name: String, why: String) -> String:
+	if why == "":
+		return text
+	for head in [sp_name + ": " + why, why]:
+		if text.begins_with(head):
+			return text.substr(head.length()).strip_edges()
+	return text
 
 
 ## 권하는 칸(웹 판 hintChip): 육각 견본과 +개수. 누르면 그 칸(아이템)을 듦

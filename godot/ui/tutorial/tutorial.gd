@@ -25,6 +25,9 @@ var watched: bool:
 		ui.state.tut_watched = v
 var _btn_fn := Callable()
 var _shown := ""
+var _bar := false
+## 그림 찍기가 사람의 설정 파일을 건드리지 않고 걷는 방식을 정할 때(""이면 설정을 따름)
+static var test_walk_mode := ""
 var _tip_until := 0.0
 var _poll := 0.0
 var care_tab: bool:
@@ -115,9 +118,14 @@ func _touch() -> bool:
 # ---------------------------------------------------------------- 한 줄
 
 ## bar: 이 줄이 아래 띠의 단추(칸 칩, 갈래)를 가리킴. 띠가 접혀 있으면 폄
+## 띠를 가리키는 동안에는 띠의 '접기' 단추를 숨김(points_at_bar). 접어도 다음 장면에 다시 펴져 눌러도 아무 일 없는 단추로 보였음(12월 8일 폰 시험)
 func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false, bar: bool = false) -> void:
-	if bar and text != "" and ui.bars_folded():
+	var was := _bar
+	_bar = bar and text != ""
+	if _bar and ui.bars_folded():
 		ui.set_bars_folded(false)
+	if _bar != was:
+		ui._mark_dirty()
 	var key := text + "|" + btn + "|" + str(tip)
 	if key == _shown:
 		return
@@ -130,6 +138,11 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 	skip_btn.visible = not tip
 	if visible:
 		_place.call_deferred()
+
+
+## 이 줄이 아래 띠의 단추를 가리키는 중인가(그동안 띠는 펴 두고 접기 단추를 숨김)
+func points_at_bar() -> bool:
+	return _bar and visible
 
 
 ## 띠를 접거나 펴서 아래 자리가 바뀌었을 때
@@ -260,6 +273,7 @@ func hide_in_room() -> void:
 	if visible:
 		visible = false
 	_shown = ""
+	_bar = false
 
 
 ## 한 장면(웹 판 TU.frame). 시험이 직접 부를 수 있게 dt 를 받음
@@ -278,6 +292,9 @@ func frame(dt: float) -> void:
 	var walk := Game.mode == Game.MODE_WALK
 	var name: String = Game.content.sp[SP].name
 	var touch := _touch()
+	# 손가락이면 걷는 방식(누른 곳으로 걷기, 막대)에 맞는 말로. 걷는 화면(G4)의 설정만 읽음
+	var wm := test_walk_mode if test_walk_mode != "" else (Game.settings.walk_mode() if Game.settings != null else Settings.WALK_TAP)
+	var sticks := touch and wm == Settings.WALK_STICKS
 	var go_walk := "왼쪽 위 '걷기'를 눌러 들녘으로 내려가요." if touch else "M을 눌러 들녘으로 내려가요."
 	if st == 1:
 		if w != null:
@@ -287,7 +304,9 @@ func frame(dt: float) -> void:
 		if not walk:
 			say(go_walk)
 		else:
-			if touch:
+			if sticks:
+				say("오른쪽 반을 끌어 들녘을 둘러보세요." if t < 14 else "화면 오른쪽을 한 손가락으로 끌면 둘러볼 수 있어요.")
+			elif touch:
 				say("화면을 끌어 들녘을 둘러보세요." if t < 14 else "한 손가락으로 끌면 둘러볼 수 있어요.")
 			else:
 				say("마우스로 들녘을 둘러보세요." if t < 14 else "화면을 한 번 누르면 둘러볼 수 있어요.")
@@ -298,7 +317,9 @@ func frame(dt: float) -> void:
 		if not walk:
 			say(go_walk)
 		else:
-			if touch:
+			if sticks:
+				say("왼쪽 막대로 볏짚 놓인 논까지 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. 왼쪽 반에 엄지를 대고 그쪽으로 밀어요.")
+			elif touch:
 				say("볏짚 놓인 논을 눌러 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. 그쪽 땅을 눌러요.")
 			else:
 				say("W A S D로 볏짚 놓인 논까지 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. W로 걸어요.")
@@ -331,7 +352,7 @@ func frame(dt: float) -> void:
 			if t < 18:
 				say(name + " 무리예요. 자주 오는 '잦은 발길'이에요. 천천히 다가가요.")
 			else:
-				say(("두 번 누르지 말고 " if touch else "Shift 없이 ") + _which_way(_goose_spot()) + "으로 천천히 걸어가요.")
+				say(("막대를 끝까지 밀지 말고 " if sticks else "두 번 누르지 말고 " if touch else "Shift 없이 ") + _which_way(_goose_spot()) + "으로 천천히 걸어가요.")
 			if near and t > 4:
 				_set_step(4)
 		else:
