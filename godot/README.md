@@ -278,6 +278,7 @@ func test_칸_바꾸기() -> bool:
 
 넣지 않음: `.godot/`(가져오기 캐시와 확인 기록), 내보낸 판(`build/`, APK, 웹 판). `godot/.gitignore`에 적혀 있음
 
+- 판 번호는 두 곳에 있음: `export_presets.cfg`의 `application/version`(내보내는 판)과 `project.godot`의 `config/version`(설정 창 아래 줄). 올릴 때 함께 올림. 한쪽만 올리면 `tests/test_project_version.gd`가 걸림
 - `.uid` 파일은 스크립트와 함께 커밋함. 지우면 다른 세션의 장면이 그 스크립트를 못 찾을 수 있음
 - 파일을 옮기거나 이름을 바꾸면 그것을 부르는 장면(`.tscn`의 경로)도 함께 고침. 확인 명령이 못 찾는 경로를 `ERROR:`로 잡음
 
