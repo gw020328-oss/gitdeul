@@ -1,6 +1,6 @@
 class_name WalkNav
 extends RefCounted
-## 누른 곳으로 걷기의 길 찾기. 둘레의 들 전체를 0.5m 격자로 나눠, 설 수 없는 곳(깊은 물, 집, 나무 줄기, 바위, 들 밖)을 막고
+## 누른 곳으로 걷기의 길 찾기. 둘레의 들 전체를 0.5m 격자로 나눠, 설 수 없는 곳(깊은 물, 집, 나무 줄기, 바위, 구조물의 벽, 들 밖)을 막고
 ## 고도의 AStarGrid2D(C++)로 길을 찾음. 얕은 물과 갯벌처럼 느린 곳은 그만큼 멀게 침.
 ##
 ## 격자 짓기는 장면 몇 개에 나눠 함(build_some). 다 짓기 전에 누르면 곧장 걸어가고 막히면 멈춤.
@@ -9,6 +9,7 @@ extends RefCounted
 const CELL := 0.5
 const PER_STEP := 2500  # 한 장면에 살필 격자 수
 const REBUILD_WL := 0.05  # 물 높이가 이만큼(m) 바뀌면 다시 지음
+const WALL_PAD := 0.2  # 구조물의 얇은 벽은 이만큼 두껍게 막음(격자가 비스듬히 넘지 않게. 0.5m 격자의 대각 반)
 
 var body: WalkBody
 var grid := AStarGrid2D.new()
@@ -54,7 +55,7 @@ func build_some(n: int = PER_STEP) -> bool:
 	for i in range(_next, end):
 		var c := Vector2i(i % w - half, i / w - half)
 		var p := to_world(c)
-		if not body.ok_spot(p.x, p.y):
+		if not body.ok_spot(p.x, p.y) or body.near_wall(p.x, p.y, WALL_PAD):
 			grid.set_point_solid(c, true)
 		else:
 			var pc: float = body.pace(p.x, p.y)

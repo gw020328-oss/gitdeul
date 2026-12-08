@@ -122,24 +122,33 @@ func test_zone_키가_게임_상태의_구역도_옮김() -> bool:
 
 
 ## 위 띠의 알림과 오늘의 소식 카드가 같은 상태에서 나옴(12월 7일 어긋남의 원인은 ui_shots.gd가 따로 띄운 알림이었음)
+## 화면 틀이 카드를 다음 장면에 고치므로, 실제 시간에 기대지 않고 둘이 맞을 때까지 장면(프레임)을 세어 기다림
 func test_구역_그림의_알림과_소식_카드가_같음() -> bool:
 	var old: Variant = ShotKit.use_temp_settings(tree)
 	var cat := _cat()
 	for id in ["r_nb_stream_pc", "r_walk_forest_pc_day"]:
 		var built := await ShotKit.build(tree, cat, (cat["scenes"][id] as Dictionary).duplicate(true))
 		var ui: GameUi = built["main"].get_node("UI")
-		var msgs: Array = []
-		for c in ui.toasts.get_children():
-			if not c.is_queued_for_deletion():
-				msgs.append(str(c.get_meta("msg")))
-		eq(msgs.size(), 1, id + ": 알림이 하나")
-		var who: Label = ui.find_child("Who", true, false)
-		var card := who.text if who != null else ""
-		var heads: String = msgs[0] if msgs.size() > 0 else ""
-		if card.ends_with(" 왔어요"):
-			ok(heads.ends_with(card.trim_suffix(" 왔어요") + " 새로 왔어요"), id + ": 카드 '%s'와 알림 '%s'가 같은 이웃" % [card, heads])
-		else:
-			ok(heads.ends_with("아무도 오지 않았어요") and card == "아무도 오지 않았어요", id + ": 둘 다 아무도 오지 않음 ('%s' / '%s')" % [card, heads])
+		var msg := ""
+		var card := ""
+		var same := false
+		for i in 120:
+			var msgs: Array = []
+			for c in ui.toasts.get_children():
+				if not c.is_queued_for_deletion() and str(c.get_meta("kind")) == "morning":
+					msgs.append(str(c.get_meta("msg")))
+			msg = msgs[0] if msgs.size() == 1 else ""
+			var who: Label = ui.find_child("Who", true, false)
+			card = who.text if who != null else ""
+			if msg != "" and card != "":
+				if card.ends_with(" 왔어요"):
+					same = msg.ends_with(card.trim_suffix(" 왔어요") + " 새로 왔어요")
+				else:
+					same = msg.ends_with("아무도 오지 않았어요") and card == "아무도 오지 않았어요"
+			if same:
+				break
+			await tree.process_frame
+		ok(same, "%s: 카드 '%s'와 알림 '%s'가 같은 이웃" % [id, card, msg])
 		ShotKit.release(tree, built)
 	ShotKit.restore_settings(tree, old)
 	return true

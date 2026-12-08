@@ -2,11 +2,11 @@ class_name FarLand
 extends Node3D
 ## 들 너머의 너른 들과 먼 산 (웹 판 buildFar). 걷는 화면에서만 보임.
 ## 먼 산의 겹과 빛깔은 구역이 줌(zone.ridges(), plain_color()). 들녘은 네 겹, 빛깔표의 먼 산 빛을 쓰고, 안개가 겹마다 옅게 물러나게 함(공기 원근).
-## 웹 판은 누런 한 빛깔이었음. 실제 지형 자료는 쓰지 않음(내려받기라 따로 정함). 대신 능선을 잡음으로 지음.
+## 공기 원근(멀수록 하늘빛, 골짜기가 더 흐림)과 해 쪽 산등성이의 햇빛 테는 far_land.gdshader. 웹 판은 누런 한 빛깔이었음. 실제 지형 자료는 쓰지 않음(내려받기라 따로 정함). 대신 능선을 잡음으로 지음.
 
 const U := Terrain.U
 
-var mat: StandardMaterial3D
+var mat: ShaderMaterial
 var tris := 0
 
 
@@ -15,13 +15,9 @@ func build(t: Terrain) -> void:
 		c.free()
 	tris = 0
 	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.vertex_color_is_srgb = true
-		mat.roughness = 1.0
-		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# 공기 원근과 해 쪽 산등성이(그래픽 올리기 10). 빛 받는 방식은 예전 StandardMaterial3D 와 같음
+		mat = ShaderMaterial.new()
+		mat.shader = preload("res://world/far_land.gdshader")
 	_plain(t)
 	var o := t.r_in - 10.0  # 넓은 들이 있으면 능선을 들 바깥으로 밂 (웹 판과 같음)
 	for rd in t.zone.ridges():

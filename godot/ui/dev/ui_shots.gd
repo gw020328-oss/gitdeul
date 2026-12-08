@@ -1,7 +1,8 @@
 extends RefCounted
 ## 화면 틀(G7)의 그림 찍기 차림. tools/shots/sets.json 의 ui 묶음이 "setup"으로 부름.
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
-## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*)
+## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
+## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
 
@@ -43,6 +44,12 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			if game.state.z.field.tiles[k] == "paddy":
 				if game.sim.apply("field", k, {"t": "tile", "id": "marsh"}).get("ok", false):
 					n += 1
+	GameUi.test_bars_folded = 1 if bool(a.get("fold", false)) else 0
+	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
+	if bool(a.get("team", false)):
+		game.release.team_tools = true
+	if "tool" in a and ui.tend_node() != null:
+		ui.tend_node().set_tool_dict({"t": "tile", "id": str(a.tool)})
 	game._set_input_kind(str(a.get("input", "pc")))
 	var opens: Array = a.get("open", [])
 	ui.state.ai_open = "ai" in opens
@@ -80,6 +87,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		ui.open_settlement(true)
 	# 남은 창(G11): screen 은 intro, names, dex, settings, year_end. tut 는 첫 아침의 차례
 	var scr := str(a.get("screen", ""))
+	UiTutorial.test_walk_mode = str(a.get("walk_mode", ""))
 	if int(a.get("tut", 0)) > 0:
 		game.state.tut = {"done": false, "step": int(a.tut), "day0": game.state.day, "year0": game.state.year, "t0": 0.0, "straw": "", "ai": false}
 		ui.tutorial._enter(int(a.tut))
@@ -98,6 +106,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.dex.open_dex("wfgoose")
 		"settings":
 			ui.settings.open()
+			if bool(a.get("team", false)):
+				# 팀 도구와 판 줄은 창의 맨 아래
+				await tree.process_frame
+				await tree.process_frame
+				ui.settings.scroll.scroll_vertical = 100000
 		"credits":
 			ui.credits.open()
 		"ending":
@@ -113,7 +126,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.year_end.show_summary(game.sim.year_summary())
 	if scr == "" and int(a.get("tut", 0)) == 0:
 		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
-		var came: Array = game.state.today.get("came", {}).get(str(game.state.zone), [])
+		var came: Array = a.get("came", game.state.today.get("came", {}).get(str(game.state.zone), []))
 		ui.toasts.push(Num.js_str(game.state.day) + "일째 아침 · " + ui.morning_head(came), "", 60000, "morning")
 	await tree.process_frame
 	if ui.tutorial.visible:

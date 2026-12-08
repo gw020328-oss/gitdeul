@@ -25,6 +25,9 @@ const KEYS := [
 	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "ffe9d2", "si": 2.08, "amb": "9088b4", "ae": 0.64, "top": "a9bdd8", "hor": "f1d8c0", "fog": "e5d5c6", "glow": 0.4, "cl": "fff8f0", "cs": "c6c1d2", "stars": 0.0, "ex": 1.0},
 	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffdcb8", "si": 1.95, "amb": "8d84b2", "ae": 0.62, "top": "a6b8d6", "hor": "f2d4b8", "fog": "e6d2c0", "glow": 0.55, "cl": "fff0e0", "cs": "c4b9cc", "stars": 0.0, "ex": 1.0},
 	{"t": 0.74, "el": 0.12, "az": -4.6, "sun": "ffc59c", "si": 2.08, "amb": "917fae", "ae": 0.62, "top": "9da2cc", "hor": "f0c2a2", "fog": "e2b39b", "glow": 0.85, "cl": "ffd8b8", "cs": "a58fb2", "stars": 0.0, "ex": 1.0},
+	# 해 질 녘 끝(0.78): 해가 지평선에 닿는 때. 해 질 녘(살구)에서 밤(남보라)으로 곧장 섞으면 사이가 붉은 연보라가 되어 하나 넣음. 들녘에서 고른 값(12월 8일)이 해 질 녘과 밤의 가운데에서 벗어난 만큼을 이 구역의 가운데에 더함
+	# 견줌에서 고르지 않은 센 값: hor 8a84b0, top 4a5088, fog 7a78a4, amb 6e6c9c, acc_warm 0.2
+	{"t": 0.78, "el": 0.0, "az": -4.6, "sun": "e0b4bc", "si": 0.35, "amb": "7a70a0", "ae": 0.58, "top": "5a5a8c", "hor": "a88ea8", "fog": "9a8aa4", "glow": 0.50, "cl": "c0a8c0", "cs": "625e88", "stars": 0.2, "ex": 1.06, "acc_warm": 0.5},
 	{"t": 0.82, "el": 0.42, "az": -1.2, "sun": "a8b8ea", "si": 0.67, "amb": "5a5c8c", "ae": 0.55, "top": "28305a", "hor": "4b4d78", "fog": "3e4268", "glow": 0.25, "cl": "5f6390", "cs": "3c3f66", "stars": 0.8, "ex": 1.15},
 	{"t": 1.00, "el": 0.55, "az": -1.8, "sun": "a0b2e6", "si": 0.61, "amb": "4f5284", "ae": 0.5, "top": "1f2650", "hor": "3d406a", "fog": "353a60", "glow": 0.2, "cl": "4f5482", "cs": "33375e", "stars": 1.0, "ex": 1.15},
 ]
@@ -58,12 +61,17 @@ const PROPS := {  # 이름 -> 멀리서 끄는 거리의 갈래(vis), 그림자.
 	"bush": {"vis": "mid", "shadow": true},
 	"reed_clump": {"vis": "mid", "shadow": true},
 	"straw_sheaves": {"vis": "mid", "shadow": true},
+	"straw_sheaves_b": {"vis": "mid", "shadow": true},
+	"straw_sheaves_c": {"vis": "mid", "shadow": true},
+	"straw_sheaves_d": {"vis": "mid", "shadow": true},
 	"water_gate": {"vis": "mid", "shadow": true},
 	"sign_post": {"vis": "mid", "shadow": true},
 	"fence": {"vis": "mid", "shadow": true},
 	"stone_big": {"vis": "big", "shadow": true},
 	"bale_wrap": {"vis": "big", "shadow": true},
 	"straw_stack": {"vis": "big", "shadow": true},
+	"straw_stack_b": {"vis": "big", "shadow": true},
+	"straw_stack_c": {"vis": "big", "shadow": true},
 	"bare_tree": {"vis": "big", "shadow": true},
 	"snow_pine": {"vis": "big", "shadow": true},
 	"power_pole": {"vis": "big", "shadow": true},
@@ -76,12 +84,23 @@ const PROPS := {  # 이름 -> 멀리서 끄는 거리의 갈래(vis), 그림자.
 	"wire": {"vis": "big", "shadow": false},
 }
 
+## 볏단과 낟가리의 여러 꼴(12월 7일 모형 다시 만들기). 칸의 씨앗 난수로 고르고, 줄지어 놓는 곳은 이웃끼리 다른 꼴
+const SHEAVES := ["straw_sheaves", "straw_sheaves_b", "straw_sheaves_c", "straw_sheaves_d"]
+const STACKS := ["straw_stack", "straw_stack_b", "straw_stack_c"]
+
 ## 둘째 둑길의 자리(땅 단위). layout 에서 정함
 var ub := 0.0
 
 
 func light_keys() -> Array:
 	return KEYS
+
+
+## 겨울 들녘은 눈이 내림(웹 판 content.js 의 snow). 안개와 밝기는 바탕 값 그대로
+func env_values() -> Dictionary:
+	var e := super()
+	e["snow"] = true
+	return e
 
 
 func looks() -> Dictionary:
@@ -254,9 +273,11 @@ func board_cell(s: Scatter, key: String) -> Array:
 					continue
 				s.tuft(list, p, r, "stub")
 			# 볏단 세움: 웹 판의 작은 볏짚 더미 넷을 두 무더기로
+			var si := int(r.next() * SHEAVES.size())
 			for i in 2:
 				var p := s.rnd_in(key, r, 0.3)
-				s.put(list, "straw_sheaves", p.x, maxf(s.h_at(p), s.terrain.wl) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.15))
+				si = (si + 1 + int(r.next() * 2.0)) % SHEAVES.size()
+				s.put(list, SHEAVES[si], p.x, maxf(s.h_at(p), s.terrain.wl) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.15))
 			if s.terrain.items.has(key) and s.terrain.items[key].get("watergate", false):
 				s.put(list, "water_gate", c.x + 0.3, s.h_at(Vector2(c.x + 0.3, c.y)), c.y, PI / 2, Vector3.ONE)
 		"grass", "yard":
@@ -369,7 +390,7 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 	# 볏짚 낟가리: 논 가운데 드문드문
 	if not far_cell and not near_hide and off_road and rc > zr + 1.8 and ck == "paddy" and r.next() < 0.02:
 		var p := s.rnd_in(key, r, 0.3)
-		s.put(tmp, "straw_stack", p.x, s.h_at(p) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.85 + r.next() * 0.2))
+		s.put(tmp, STACKS[mini(int(r.next() * STACKS.size()), STACKS.size() - 1)], p.x, s.h_at(p) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.85 + r.next() * 0.2))
 		s.ring_solids.append(Vector3(p.x * U, p.y * U, 0.9))
 	# 논둑의 겨울나무
 	if rc > zr + 2.2 and r.next() < 0.035 and road_d > 1.0:
@@ -457,13 +478,14 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		s.bag_put(bag, "fence", f.x, s.h_at(f) - 0.01, f.y, atan2(f2.x - f.x, f2.y - f.y) + PI / 2, Vector3.ONE)
 	# 길가의 볏단 몇 무더기
 	var rs := WorldNoise.NoiseRng.new(4242)
+	var s0 := int(rs.next() * SHEAVES.size())
 	for i in 6:
 		var uu := zr + 5.5 + rs.next() * (t.field_r - zr - 6.0)
 		var p := s.uv(uu, road_v(uu) + (1.15 if rs.next() < 0.5 else -1.15) + (rs.next() - 0.5) * 0.3)
 		t.field_at(p.x, p.y)
 		if t.fo_kind == "ditch" or t.fo_kind == "flood":
 			continue
-		s.bag_put(bag, "straw_sheaves", p.x, s.h_at(p) - 0.01, p.y, rs.next() * TAU, Vector3.ONE * (0.8 + rs.next() * 0.3))
+		s.bag_put(bag, SHEAVES[(s0 + i) % SHEAVES.size()], p.x, s.h_at(p) - 0.01, p.y, rs.next() * TAU, Vector3.ONE * (0.8 + rs.next() * 0.3))
 
 
 ## 들 너머의 먼 숲 (웹 판 buildFar 의 소나무 몫). 덩어리로 모이게 각도에 잡음을 씀

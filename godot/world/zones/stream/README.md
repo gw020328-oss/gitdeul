@@ -17,7 +17,7 @@
 | `stream_water.gd` (`StreamWater`), `brook_water.gdshader` | 물 그물(깊이, 흐름, 빠르기를 꼭짓점에 구움)과 셰이더, 물고기의 물빛 |
 | `stream_scatter.gd` (`StreamScatter`) | 판의 칸과 둘레에 무엇을 어디에 놓나(목록만) |
 | `stream_petals.gd` (`StreamPetals`) | 떠내려가는 꽃잎(MultiMesh 하나) |
-| `stream_light.gd` (`StreamLight`) | 봄 하루의 빛 일곱 마디, 먼 산 네 겹, 너른 들 빛 |
+| `stream_light.gd` (`StreamLight`) | 봄 하루의 빛 여덟 마디(해 질 녘 끝 0.78 포함), 먼 산 네 겹, 너른 들 빛 |
 | `zone.gd` (`StreamZone`) | 구역 약속의 함수들. 위 클래스들을 땅에 이음(땅 다듬기, 물 끼우기, 걷기 빠르기, 흩뿌림 넘기기, 물고기 물빛 꽂기) |
 | `dev/brook_golden.js`, `.json` | 웹 판 원문을 node로 돌려 뽑은 금본 값 |
 

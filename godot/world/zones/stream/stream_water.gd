@@ -18,6 +18,7 @@ static func material(caustics := true) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter("ripple", ripple_texture())
+	m.set_shader_parameter("wave_nm", WaterTex.normal_map())
 	m.set_shader_parameter("shallow_color", StreamLooks.WATER_SHALLOW)
 	m.set_shader_parameter("deep_color", StreamLooks.WATER_DEEP)
 	m.set_shader_parameter("foam_color", StreamLooks.WATER_FOAM)

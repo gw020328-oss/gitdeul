@@ -5,13 +5,13 @@
    "id": "oak_tree",
    "name": "참나무",
    "use": "활엽수림 칸(broadleaf)의 주인공. 낮은 가지에 올빼미류가 앉음",
-   "tris": 668,
-   "verts": 356,
-   "glbKB": 17.4,
+   "tris": 1302,
+   "verts": 677,
+   "glbKB": 31.2,
    "size": [
-    4.6,
-    4.48,
-    6.92
+    4.15,
+    3.31,
+    6.71
    ],
    "colliders": [
     "oak_tree_1-colonly"
@@ -32,18 +32,24 @@
    "id": "hornbeam_tree",
    "name": "서어나무",
    "use": "활엽수림 칸과 둘레 숲의 둘째 나무. 높이를 섞음",
-   "tris": 444,
-   "verts": 234,
-   "glbKB": 12.3,
+   "tris": 862,
+   "verts": 451,
+   "glbKB": 21.5,
    "size": [
-    2.97,
-    2.78,
-    7.93
+    2.44,
+    2.28,
+    7.7
    ],
    "colliders": [
     "hornbeam_tree_1-colonly"
    ],
-   "perches": [],
+   "perches": [
+    [
+     0.9,
+     2.4,
+     -0.0
+    ]
+   ],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": true,
@@ -53,13 +59,13 @@
    "id": "red_pine",
    "name": "소나무",
    "use": "침엽수림 칸(conifer)과 숲 가장자리",
-   "tris": 492,
-   "verts": 264,
-   "glbKB": 13.5,
+   "tris": 960,
+   "verts": 510,
+   "glbKB": 23.9,
    "size": [
-    3.95,
-    3.24,
-    7.72
+    3.88,
+    3.22,
+    7.69
    ],
    "colliders": [
     "red_pine_1-colonly"
@@ -74,9 +80,9 @@
    "id": "fir_tree",
    "name": "전나무",
    "use": "침엽수림 칸과 먼 숲",
-   "tris": 572,
-   "verts": 296,
-   "glbKB": 15.0,
+   "tris": 1008,
+   "verts": 522,
+   "glbKB": 24.6,
    "size": [
     3.53,
     3.53,
@@ -92,15 +98,53 @@
    "problems": []
   },
   {
+   "id": "oak_mid",
+   "name": "먼 숲 활엽수 (낮은 판)",
+   "use": "숲 둘레의 먼 줄. forest_props.gd 의 대역을 바꿈",
+   "tris": 96,
+   "verts": 52,
+   "glbKB": 3.3,
+   "size": [
+    5.61,
+    5.02,
+    8.0
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "fir_mid",
+   "name": "먼 숲 침엽수 (낮은 판)",
+   "use": "숲 둘레의 먼 줄. forest_props.gd 의 대역을 바꿈",
+   "tris": 88,
+   "verts": 52,
+   "glbKB": 3.2,
+   "size": [
+    4.8,
+    4.16,
+    10.0
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
    "id": "dead_tree",
    "name": "고사목",
    "use": "숲 속에 드문드문. 손대지 않은 숲의 표시",
-   "tris": 368,
-   "verts": 196,
-   "glbKB": 10.7,
+   "tris": 632,
+   "verts": 342,
+   "glbKB": 16.8,
    "size": [
     1.82,
-    1.02,
+    1.06,
     4.56
    ],
    "colliders": [

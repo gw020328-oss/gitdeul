@@ -3,6 +3,7 @@ extends Control
 ## 걷는 화면의 아래(설계 5장, 6장).
 ## 손가락: 오른쪽 아래 큰 단추(앉기, 쌍안경, 사진기가 서면 사진기). PC: 아래 가운데 키 안내 한 줄.
 ## 둘 다: 쌍안경을 들었거나 탐조대 안, 길 위이면 그 상태를 한 줄로(웹 판 #tag 의 둘째 줄).
+## '접기'를 누르면 단추 줄(또는 글쇠 안내)이 단추 하나(Fold)로 줆. 막대와 누른 곳으로 걷기는 걷는 화면(G4)의 것이라 그대로 됨.
 
 var ui: GameUi
 var m: Dictionary
@@ -10,6 +11,7 @@ var _mg: Rect2
 var buttons: VBoxContainer
 var hint: PanelContainer
 var status: Label
+var fold_btn: Button
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -46,11 +48,19 @@ func refresh() -> void:
 	for c in hint.get_children():
 		hint.remove_child(c)
 		c.queue_free()
-	buttons.visible = touch and w != null
+	# 사진기를 든 동안은 사진기 장치(G10, 층 6)가 셔터, 렌즈, 내리기 단추를 그림. 같은 오른쪽 아래에 겹치지 않게 걷는 단추를 감춤
+	buttons.visible = touch and w != null and not bool(w.get("cam_on"))
 	hint.visible = not touch
 	var sit: bool = w != null and bool(w.sit)
 	var binoc: bool = w != null and bool(w.binoc)
-	if buttons.visible:
+	var folded := ui.bars_folded()
+	fold_btn = null
+	if buttons.visible and folded:
+		fold_btn = _fold_button("단추 펴기", false)
+		buttons.add_child(fold_btn)
+		buttons.reset_size()
+		buttons.position = vp - Vector2(_mg.size.x, _mg.size.y) - buttons.get_combined_minimum_size()
+	elif buttons.visible:
 		var bw := float(m.walk_btn) if float(m.walk_btn) > 0 else float(m.btn) * 1.4
 		var bs := UiKit.button("일어서기" if sit else "앉기", "eye", m, "ChipOn" if sit else "")
 		bs.name = "Sit"
@@ -74,9 +84,21 @@ func refresh() -> void:
 				w.set_cam(not w.cam_on)
 				refresh())
 			buttons.add_child(bc)
+		# 장면 위에 바로 놓이므로 바탕이 있는 단추로(글이 풀숲에 묻히지 않게)
+		fold_btn = _fold_button("접기", true, "")
+		fold_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+		buttons.add_child(fold_btn)
 		buttons.reset_size()
 		buttons.position = vp - Vector2(_mg.size.x, _mg.size.y) - buttons.get_combined_minimum_size()
-	if hint.visible:
+	if hint.visible and folded:
+		# 접힌 글쇠 안내: 단추 하나. 글쇠는 그대로 들음
+		fold_btn = _fold_button("글쇠 안내 펴기", false)
+		hint.add_child(fold_btn)
+		hint.reset_size()
+		var fs := hint.get_combined_minimum_size()
+		hint.size = fs
+		hint.position = Vector2((vp.x - fs.x) * 0.5, vp.y - _mg.size.y - fs.y)
+	elif hint.visible:
 		var row := UiKit.hbox(float(m.gap) * 1.4)
 		hint.add_child(row)
 		var keys := [["W A S D", "걷기"], ["F", "쌍안경"], ["C", "일어서기" if sit else "앉기"], ["Shift", "뛰기"], ["M", "가꾸기"]]
@@ -87,6 +109,8 @@ func refresh() -> void:
 			h.add_child(_kbd(k[0]))
 			h.add_child(UiKit.label(k[1], "Small"))
 			row.add_child(h)
+		fold_btn = _fold_button("접기", true)
+		row.add_child(fold_btn)
 		hint.reset_size()
 		var hs := hint.get_combined_minimum_size()
 		hint.size = hs
@@ -108,6 +132,15 @@ func refresh() -> void:
 	var above := (hint.position.y if hint.visible else vp.y - _mg.size.y) - float(m.gap)
 	status.size = ss
 	status.position = Vector2((vp.x - ss.x) * 0.5, above - ss.y)
+
+
+## 접기 단추(펴진 띠의 끝)와 펴기 단추(접힌 띠의 전부)
+func _fold_button(text: String, fold: bool, variation: String = "Flat") -> Button:
+	var b := UiKit.button(text, "", m, variation if fold else "")
+	b.name = "Fold"
+	b.tooltip_text = "아래 단추를 접어요. 걷기와 둘러보기는 그대로예요." if fold else "아래 단추를 다시 펴요."
+	b.pressed.connect(func(): ui.set_bars_folded(fold))
+	return b
 
 
 ## 키 모양(웹 판 kbd)

@@ -128,36 +128,85 @@ def grass_tuft():
     return p.finish(budget=160)
 
 
-def straw_stack():
-    """볏짚 낟가리. 볏짚을 둥글고 높게 쌓아 위로 갈수록 좁히고, 꼭대기에 짚으로 엮은 작은 고깔(주저리)을 씌운 것.
-    첫 판은 큰 지붕 탓에 초가집처럼, 둘째 판은 너무 둥글어 양파처럼 보였다. 높이 2.3m, 폭 1.7m."""
-    p = Prop('straw_stack', seed=61, ao=(0, 0.6, 0.72))
-    p.lathe([(0, 0), (0.74, 0.0), (0.84, 0.16), (0.87, 0.55), (0.82, 1.05), (0.68, 1.45), (0.46, 1.78), (0.22, 1.98), (0, 2.04)],
-            sides=14, color=P['straw'], wave=(0.035, 7, 0.3), grad=0.22)
-    for z, r in ((0.62, 0.875), (1.22, 0.765)):          # 새끼줄 두 줄
-        p.lathe([(r - 0.01, z - 0.035), (r + 0.03, z - 0.015), (r + 0.03, z + 0.015), (r - 0.01, z + 0.035)], sides=14, color=P['straw_dark'], grad=0.0)
-    p.lathe([(0, 2.3), (0.07, 2.25), (0.2, 2.05), (0.4, 1.8), (0.46, 1.72), (0.34, 1.75), (0, 1.95)],
+def _stack(name, seed, h=1.0, w=1.0, lean=0.0, snow=1, bands=2):
+    """볏짚 낟가리 꼴 하나. h, w 는 키와 폭의 배율, lean 은 전체 기울기(라디안), snow 는 눈의 양(0 없음, 1 꼭지, 2 많이), bands 는 새끼줄 수."""
+    p = Prop(name, seed=seed, ao=(0, 0.6, 0.72))
+    prof = [(0, 0), (0.74, 0.0), (0.84, 0.16), (0.87, 0.55), (0.82, 1.05), (0.68, 1.45), (0.46, 1.78), (0.22, 1.98), (0, 2.04)]
+    p.lathe([(r * w, z * h) for r, z in prof], sides=14, color=P['straw'], wave=(0.035, 7, seed * 0.1), grad=0.22)
+    for z, r in ((0.62, 0.875), (1.22, 0.765), (0.95, 0.83))[:bands]:          # 새끼줄
+        p.lathe([((r - 0.01) * w, (z - 0.035) * h), ((r + 0.03) * w, (z - 0.015) * h), ((r + 0.03) * w, (z + 0.015) * h), ((r - 0.01) * w, (z + 0.035) * h)], sides=14, color=P['straw_dark'], grad=0.0)
+    top = 2.04 * h
+    p.lathe([(0, top + 0.26), (0.07, top + 0.21), (0.2, top + 0.01), (0.4, top - 0.24), (0.46, top - 0.32), (0.34, top - 0.29), (0, top - 0.09)],
             sides=12, color=P['straw_dark'], wave=(0.035, 5, 0.9), grad=0.15)                                     # 주저리
-    p.lathe([(0, 2.14), (0.14, 2.08), (0.3, 1.9), (0.36, 1.82), (0.24, 1.84), (0, 1.98)], sides=12, color=P['snow'], wave=(0.03, 4, 2.0), grad=0.03, ao=False)
-    p.blob(0.06, loc=(0, 0, 2.31), scale=(1, 1, 1.4), subdiv=2, wobble=0.1, color=P['straw_dark'], ao=False)            # 꼭지 매듭
-    p.collider((1.6, 1.6, 2.0))
-    return p.finish(budget=700)
+    p.blob(0.06, loc=(0, 0, top + 0.27), scale=(1, 1, 1.4), subdiv=2, wobble=0.1, color=P['straw_dark'], ao=False)            # 꼭지 매듭
+    if snow >= 1:
+        k = 1.0 if snow == 1 else 1.45
+        p.lathe([(0, top + 0.1), (0.14 * k, top + 0.04), (0.3 * k, top - 0.14 * k), (0.36 * k, top - 0.22 * k), (0.24 * k, top - 0.2 * k), (0, top - 0.06)], sides=12, color=P['snow'], wave=(0.03, 4, 2.0), grad=0.03, ao=False)
+    if snow >= 2:                                                                     # 바람 받이 쪽 어깨에 쌓인 눈
+        p.blob(0.42, loc=(-0.66 * w, 0.15, 1.38 * h), scale=(0.55, 1.15, 0.28), rot=(0, 0.75, 0.2), subdiv=2, wobble=0.25, color=P['snow'], ao=False, grad=0.03)
+    if lean:
+        p.tilt_all(ry=lean)
+    p.collider((1.6 * w, 1.6 * w, 2.0 * h))
+    return p
+
+
+def straw_stack():
+    """볏짚 낟가리(첫째 꼴). 볏짚을 둥글고 높게 쌓아 위로 갈수록 좁히고, 꼭대기에 짚으로 엮은 작은 고깔(주저리)을 씌운 것. 꼭지에 눈. 높이 2.3m, 폭 1.7m."""
+    return _stack('straw_stack', 61).finish(budget=700)
+
+
+def straw_stack_b():
+    """볏짚 낟가리(둘째 꼴). 낮고 넓게 쌓았고 눈이 많이 얹혔다. 새끼줄 한 줄. 높이 1.8m, 폭 2.0m."""
+    return _stack('straw_stack_b', 62, h=0.8, w=1.18, snow=2, bands=1).finish(budget=900)
+
+
+def straw_stack_c():
+    """볏짚 낟가리(셋째 꼴). 높고 좁게 쌓아 한쪽으로 조금 기울었다. 눈 없음, 새끼줄 셋. 높이 2.5m."""
+    return _stack('straw_stack_c', 63, h=1.1, w=0.88, lean=0.09, snow=0, bands=3).finish(budget=800)
+
+
+def _sheaves(name, seed, n=7, tilt=0.32, ring=0.38, h=1.0, lean=0.0, snow=1, mix=0.5):
+    """볏단 세움 꼴 하나. 묶은 볏단 n 개를 서로 기대어 고깔처럼 세운 것. tilt 는 볏단의 기울기, ring 은 밑동 둘레의 반지름,
+    lean 은 전체가 한쪽으로 기운 정도, snow 는 눈의 양(0 없음, 1 꼭지, 2 꼭지와 어깨), mix 는 볏단 빛깔 섞임."""
+    p = Prop(name, seed=seed, ao=(0, 0.5, 0.75))
+    rng = p.rng
+    for i in range(n):
+        a = i / n * math.tau + rng.uniform(-0.15, 0.15)
+        tl = tilt + rng.uniform(-0.05, 0.05)
+        hk = h * rng.uniform(0.94, 1.06)
+        prof = [(0.0, 0.0), (0.15, 0.0), (0.16, 0.08), (0.1, 0.5), (0.085, 0.62), (0.11, 0.72), (0.15, 1.05), (0.1, 1.2), (0, 1.26)]
+        loc = (math.cos(a) * ring, math.sin(a) * ring, 0)
+        col = P['straw'] if rng.random() < mix else P['reed']
+        p.lathe([(r, z * hk) for r, z in prof], sides=8, loc=loc, rot=(0, -tl, a), color=col, grad=0.22, wave=(0.02, 4, i))
+        p.lathe([(0.095, 0.56 * hk), (0.11, 0.58 * hk), (0.11, 0.63 * hk), (0.095, 0.65 * hk)], sides=8, loc=loc, rot=(0, -tl, a), color=P['straw_dark'], grad=0.0)   # 묶은 끈
+    top = 1.26 * h * math.cos(tilt) - 0.06
+    if snow >= 1:
+        p.blob(0.15 + 0.07 * (snow - 1), loc=(0, 0, top - 0.02 * (snow - 1)), scale=(1.2, 1.2, 0.42 + 0.08 * (snow - 1)), subdiv=2, wobble=0.25, color=P['snow'], ao=False, grad=0.03)
+    if lean:
+        p.tilt_all(rx=lean * 0.4, ry=lean)
+    p.sit()
+    return p
 
 
 def straw_sheaves():
-    """볏단 세움. 묶은 볏단 일곱을 서로 기대어 고깔처럼 세운 것. 가을걷이 뒤 논에서 말리는 모습. 높이 1.3m."""
-    p = Prop('straw_sheaves', seed=65, ao=(0, 0.5, 0.75))
-    rng = p.rng
-    n = 7
-    for i in range(n):
-        a = i / n * math.tau + rng.uniform(-0.15, 0.15)
-        tilt = 0.32 + rng.uniform(-0.04, 0.04)
-        prof = [(0.0, 0.0), (0.15, 0.0), (0.16, 0.08), (0.1, 0.5), (0.085, 0.62), (0.11, 0.72), (0.15, 1.05), (0.1, 1.2), (0, 1.26)]
-        loc = (math.cos(a) * 0.38, math.sin(a) * 0.38, 0)
-        p.lathe(prof, sides=8, loc=loc, rot=(0, -tilt, a), color=P['straw'] if i % 2 else P['reed'], grad=0.22, wave=(0.02, 4, i))
-        p.lathe([(0.095, 0.56), (0.11, 0.58), (0.11, 0.63), (0.095, 0.65)], sides=8, loc=loc, rot=(0, -tilt, a), color=P['straw_dark'], grad=0.0)   # 묶은 끈
-    p.blob(0.15, loc=(0, 0, 1.2), scale=(1.2, 1.2, 0.42), subdiv=2, wobble=0.25, color=P['snow'], ao=False, grad=0.03)
-    return p.finish(budget=700)
+    """볏단 세움(첫째 꼴). 묶은 볏단 일곱을 서로 기대어 고깔처럼 세운 것. 가을걷이 뒤 논에서 말리는 모습. 꼭지에 눈. 높이 1.3m."""
+    return _sheaves('straw_sheaves', 65).finish(budget=700)
+
+
+def straw_sheaves_b():
+    """볏단 세움(둘째 꼴). 볏단 다섯, 가파르게 세웠고 눈이 없다. 빛깔이 옅다. 높이 1.25m."""
+    return _sheaves('straw_sheaves_b', 66, n=5, tilt=0.24, ring=0.3, h=0.96, snow=0, mix=0.25).finish(budget=600)
+
+
+def straw_sheaves_c():
+    """볏단 세움(셋째 꼴). 볏단 아홉을 넓게 둘러 세웠고 눈이 꼭지와 어깨에 많이 얹혔다. 높이 1.2m, 폭 1.3m."""
+    return _sheaves('straw_sheaves_c', 67, n=9, tilt=0.4, ring=0.48, snow=2, mix=0.7).finish(budget=1000)
+
+
+def straw_sheaves_d():
+    """볏단 세움(넷째 꼴). 볏단 여섯이 바람에 한쪽으로 기울었다. 꼭지에 눈 조금. 높이 1.2m."""
+    return _sheaves('straw_sheaves_d', 68, n=6, tilt=0.3, ring=0.34, lean=0.26, snow=1, mix=0.4).finish(budget=700)
+
 
 def bale_wrap():
     """곤포 사일리지. 비닐로 싼 둥근 볏짚 뭉치. 지름 1.2m, 길이 1.2m. 모서리를 크게 죽여 베개처럼 보인다."""
@@ -478,7 +527,12 @@ PROPS = [
     ('reed_clump', reed_clump, '갈대 포기'),
     ('grass_tuft', grass_tuft, '마른 풀 포기'),
     ('straw_stack', straw_stack, '볏짚 낟가리'),
+    ('straw_stack_b', straw_stack_b, '볏짚 낟가리 (낮고 눈 많은 꼴)', '낟가리와 섞어 놓음'),
+    ('straw_stack_c', straw_stack_c, '볏짚 낟가리 (높고 기운 꼴)', '낟가리와 섞어 놓음'),
     ('straw_sheaves', straw_sheaves, '볏단 세움'),
+    ('straw_sheaves_b', straw_sheaves_b, '볏단 세움 (다섯 단, 눈 없음)', '볏단과 섞어 놓음'),
+    ('straw_sheaves_c', straw_sheaves_c, '볏단 세움 (아홉 단, 눈 많음)', '볏단과 섞어 놓음'),
+    ('straw_sheaves_d', straw_sheaves_d, '볏단 세움 (기운 꼴)', '볏단과 섞어 놓음'),
     ('bale_wrap', bale_wrap, '곤포 사일리지'),
     ('stone_small', stone_small, '작은 돌'),
     ('stone_big', stone_big, '큰 돌'),

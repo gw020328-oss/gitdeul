@@ -1068,6 +1068,24 @@ func fit_release() -> Array:
 	return opened
 
 
+## 팀 열쇠로 아직 안 열린 구역을 엶(fit_release가 다음 구역을 여는 것과 같게: 열림, opened_ 표시, 아침이 왔으면 그날의 이웃).
+## 규칙 셈은 바꾸지 않음. 이 판에 든 구역만. 연 판에는 flags.team_key를 남김
+func team_open(zid: String) -> bool:
+	var s := S()
+	if s.is_empty() or not release.has_zone(zid) or not s.z.has(zid):
+		return false
+	s.flags["team_key"] = true
+	if Num.truthy(s.z[zid].open):
+		return false
+	var z: Dictionary = content.zone(zid)
+	s.flags["opened_" + zid] = true
+	s.z[zid].open = true
+	if typeof(s.get("today")) == TYPE_DICTIONARY:
+		arrive(z)
+		did().lv0[zid] = levels(zid)
+	return true
+
+
 func name_spot(sp_id: String, name: String) -> String:
 	var s := S()
 	var sp: Dictionary = content.sp[sp_id]

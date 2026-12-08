@@ -15,6 +15,7 @@ var phase: Label
 var sun: TextureRect
 var money: Label
 var coin_box: Control
+var team_tag: Label
 var right: HBoxContainer
 var sleep_btn: Button
 var screen_btns := {}
@@ -97,6 +98,14 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	money.name = "MoneyValue"
 	money.mouse_filter = Control.MOUSE_FILTER_PASS
 	coin_box.add_child(money)
+	# 팀 열쇠를 켠 동안 늘 보이는 작은 꼬리표(Game.team_key)
+	# 켜고 끄면 화면 틀을 다시 지으므로(설정 dev/team_key) 켜 있을 때만 만듦
+	team_tag = null
+	if Game.team_key():
+		team_tag = UiKit.label("팀 열쇠", "Small", NotebookTheme.C.accent)
+		team_tag.name = "TeamKey"
+		team_tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ir.add_child(team_tag)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -113,7 +122,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	sleep_btn.pressed.connect(func(): ui.open_settlement(false))
 	right.add_child(sleep_btn)
 	# 도감, 설정 같은 창(G11)은 이름이 올라왔을 때만 단추를 보임. 지도는 이 판이 지도를 둘 때만 올라오고, 열린 구역이 둘 이상일 때 보임
-	for sid in [["map", "map", "지도 (T)"], ["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
+	for sid in [["album", "cam", "사진첩 (P)"], ["map", "map", "지도 (T)"], ["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
 		if not ui.screens.has(sid[0]):
 			continue
 		var b := UiKit.button("", sid[1], m, "")
@@ -167,6 +176,8 @@ func refresh() -> void:
 	zmark.tooltip_text = str(z.name)
 	if screen_btns.has("map"):
 		(screen_btns.map as Button).visible = ui.map_available()
+	if team_tag != null:
+		team_tag.visible = Game.team_key()
 	var can: bool = Game.sim.can_sleep()
 	sleep_btn.visible = can
 	clock.sleep = can

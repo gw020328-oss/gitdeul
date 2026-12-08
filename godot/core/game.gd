@@ -141,8 +141,23 @@ static func input_kind_of(event: InputEvent) -> String:
 			return ""
 		return INPUT_PC
 	if event is InputEventKey:
+		# 화면 자판(아이폰 GDTKeyboardInputView)이 낸 글쇠는 PC로 치지 않음. 자판이 떠 있거나,
+		# 자판이 글자마다 내는 꼴(물리 글쇠 없음)이면 손가락 판 그대로 둠(이름을 쓴 뒤 폰이 PC 꼴로 바뀌지 않게)
+		var k := event as InputEventKey
+		if screen_keyboard_up() or (k.physical_keycode == KEY_NONE and k.keycode == KEY_NONE):
+			return ""
 		return INPUT_PC
 	return ""
+
+
+## 시험용: 0 이상이면 화면 자판의 높이로 씀
+static var test_screen_keyboard_h := -1
+
+
+static func screen_keyboard_up() -> bool:
+	if test_screen_keyboard_h >= 0:
+		return test_screen_keyboard_h > 0
+	return DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and DisplayServer.virtual_keyboard_get_height() > 0
 
 
 func _set_input_kind(kind: String) -> void:
@@ -300,6 +315,42 @@ func visible_species() -> Array:
 ## 지도 창을 두는가(첫 판은 없음)
 func has_map() -> bool:
 	return release.map and visible_zones().size() > 1
+
+
+## 팀 열쇠(팀 기기에서만). 이 판이 teamTools를 두고(Release.team_tools) 이 기기 설정(dev/team_key)이 켜졌을 때만 참.
+## teamTools가 거짓이면 설정이 켜져 있어도 꺼진 것으로 침
+func team_key() -> bool:
+	if release == null or not release.team_tools:
+		return false
+	if test_team_key >= 0:
+		return test_team_key == 1
+	return settings != null and bool(settings.get_value("dev/team_key"))
+
+
+## 그림 찍기가 사람의 설정 파일을 건드리지 않고 팀 열쇠를 켤 때(1 켬, 0 끔, -1 설정을 따름). teamTools가 거짓이면 그래도 꺼짐
+static var test_team_key := -1
+
+
+## 팀 열쇠를 켜거나 끔. teamTools가 거짓이면 아무것도 하지 않고 거짓을 돌려줌. 끄면 시간 빠르기를 되돌림
+func set_team_key(on: bool) -> bool:
+	if release == null or not release.team_tools:
+		return false
+	settings.set_value("dev/team_key", on)
+	if not on and sim != null:
+		sim.dev_speed = 1.0
+	return true
+
+
+## 팀 열쇠를 쓴 판에 표시를 남김(flags.team_key). 규칙 셈은 건드리지 않음
+func mark_team_key() -> void:
+	var s: Dictionary = state
+	if s.is_empty():
+		return
+	if not s.has("flags"):
+		s.flags = {}
+	s.flags["team_key"] = true
+	if store != null:
+		store.save()
 
 
 ## 그 구역이 완성됐는가

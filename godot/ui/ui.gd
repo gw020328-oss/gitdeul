@@ -8,6 +8,7 @@ extends CanvasLayer
 var state := {
 	"ai_open": false,       # 폰: AI 서랍이 열렸나. PC: 접혔나의 반대
 	"ai_pc_open": true,
+	"news_room_open": false, # 집 안에서 소식 서랍을 펼쳤나(들어갈 때마다 접힘)
 	"sel_sp": "",           # AI 패널에서 고른 이웃
 	"news_open": false,     # 폰: 소식이 펼쳐졌나
 	"news_pc_open": true,
@@ -37,6 +38,8 @@ var credits: UiCredits
 var ending: UiEnding
 var name_spot: UiNameSpot
 var map: UiMap
+## 사진첩(G10의 창). 이 판이 사진첩을 둘 때만(Game.release.album)
+var album: UiAlbum
 var zone_open: UiZoneOpen
 ## 구역을 넘어가는 동안(땅이 다시 서는 동안) 덮는 막
 var cover: Control
@@ -63,13 +66,25 @@ func _ready() -> void:
 		add_child(root)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	get_viewport().size_changed.connect(relayout)
-	Bus.input_kind.connect(func(_k): relayout())
+	get_viewport().size_changed.connect(_relayout_unless_typing)
+	Bus.input_kind.connect(func(_k): _relayout_unless_typing())
 	Bus.settings_changed.connect(_on_settings)
 	for s in [Bus.ui, Bus.land, Bus.zone, Bus.morning, Bus.actors, Bus.watched, Bus.record, Bus.objects, Bus.walk_state, Bus.sit, Bus.binoc, Bus.cam, Bus.trace]:
 		s.connect(_mark_dirty_any)
 	Bus.phase.connect(_on_phase)
 	Bus.mode.connect(func(_m): relayout())
+	# 집 안에서 V로 사진기를 들면 바로 내림(걷는 화면의 V는 방 안인지 보지 않음. G4에 알림)
+	Bus.cam.connect(func(on):
+		if on and in_room():
+			_lower_cam_in_room.call_deferred())
+	# 집 안(G13): 들어가고 나올 때 걷는 아래 줄과 안내 카드를 감추고 되돌림
+	Bus.room.connect(func(on):
+		state.news_room_open = false
+		# 방 안에서는 사진기를 들 수 없음(벽에 걸기만). 든 채 들어가면 내림
+		var w = walk_node()
+		if on and w != null and bool(w.get("cam_on")):
+			w.set_cam(false)
+		refresh())
 	Bus.toast.connect(_on_toast)
 	Bus.morning.connect(_on_morning)
 	Bus.night_end.connect(_on_night_end)
@@ -86,7 +101,7 @@ func _ready() -> void:
 
 
 func _on_settings(key: String, _v: Variant) -> void:
-	if key.begins_with("ui/"):
+	if key.begins_with("ui/") or key == "dev/team_key":
 		relayout()
 
 
@@ -152,6 +167,32 @@ func _mark_dirty_any(_a = null, _b = null, _c = null) -> void:
 	_dirty = true
 
 
+## 글 칸(이름 짓기 등)에 글을 쓰는 중이면 다시 짓기를 미룸. 다시 지으면 칸이 새로 생겨 쓰던 글과 화면 자판이 사라짐.
+## 아이폰의 화면 자판은 글자마다 InputEventKey를 내고(고도 GDTKeyboardInputView), 게임은 글쇠를 PC 입력으로 쳐서
+## Bus.input_kind가 울림. 그때 다시 지으면 첫 글자부터 지워짐. 칸에서 손을 떼면(포커스가 나가면) 그때 다시 지음
+func _relayout_unless_typing() -> void:
+	var f := typing_field()
+	if f == null:
+		relayout()
+		return
+	if not f.focus_exited.is_connected(_relayout_after_typing):
+		f.focus_exited.connect(_relayout_after_typing, CONNECT_ONE_SHOT)
+
+
+func _relayout_after_typing() -> void:
+	relayout.call_deferred()
+
+
+## 지금 글을 쓰고 있는 칸(포커스가 있는 LineEdit, TextEdit). 없으면 null
+func typing_field() -> Control:
+	if not is_inside_tree():
+		return null
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and (f is LineEdit or f is TextEdit) and f.is_visible_in_tree():
+		return f
+	return null
+
+
 ## 지금 배치로 조각을 모두 다시 지음
 func relayout() -> void:
 	if not is_inside_tree():
@@ -164,10 +205,11 @@ func relayout() -> void:
 	var sett_open := settlement != null and settlement.visible
 	var sett_forced := settlement != null and settlement.forced
 	var keep := {
-		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title",
+		"intro": intro != null and intro.visible, "intro_step": intro.step if intro != null else "title", "intro_typed": intro.typed.duplicate() if intro != null else {},
 		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "", "dex_zone": dex.dex_zone if dex != null else "",
 		"settings": settings != null and settings.visible,
 		"map": map != null and map.visible,
+		"album": album != null and album.visible, "album_zone": album.album_zone if album != null else "",
 		"year_end": year_end != null and year_end.visible, "summary": year_end.summary if year_end != null else {},
 	}
 	# 창 이름을 먼저 올려 위 띠에 단추가 생기게 함(첫 판: 도감, 설정. 지도와 사진첩은 다음 판)
@@ -177,10 +219,14 @@ func relayout() -> void:
 	screens["intro"] = func(): intro.show_intro()
 	screens["credits"] = func(): credits.open()
 	# 지도는 이 판이 지도를 둘 때만(Game.has_map). 단추는 열린 구역이 둘 이상일 때 보임(map_available)
-	if Game.has_map():
+	if Game.has_map() or Game.team_key():
 		screens["map"] = func(): open_map()
 	else:
 		screens.erase("map")
+	if album_available():
+		screens["album"] = func(): open_album()
+	else:
+		screens.erase("album")
 	for c in root.get_children():
 		root.remove_child(c)
 		c.queue_free()
@@ -251,11 +297,15 @@ func relayout() -> void:
 	zone_open.name = "ZoneOpen"
 	root.add_child(zone_open)
 	zone_open.setup(self, m, mg)
+	album = UiAlbum.new()
+	album.name = "Album"
+	root.add_child(album)
+	album.setup(self, m, mg)
 	intro = UiIntro.new()
 	intro.name = "Intro"
 	root.add_child(intro)
 	intro.setup(self, m, mg)
-	for sh in [dex, settings, year_end, credits, ending, name_spot, map, zone_open, intro]:
+	for sh in [dex, settings, year_end, credits, ending, name_spot, map, album, zone_open, intro]:
 		(sh as UiSheet).closed.connect(_next_queued)
 
 	fade = ColorRect.new()
@@ -281,10 +331,14 @@ func relayout() -> void:
 		settings.open()
 	if keep.map:
 		open_map()
+	if keep.album and album_available():
+		album.album_zone = keep.album_zone
+		open_album()
 	if keep.year_end:
 		year_end.show_summary(keep.summary)
 	if keep.intro:
 		intro.step = keep.intro_step
+		intro.typed.merge(keep.intro_typed, true)
 		intro.open()
 
 
@@ -314,9 +368,72 @@ func refresh() -> void:
 	tools.visible = not walk
 	if tools.visible:
 		tools.refresh()
-	walkbar.visible = walk
-	if walk:
+	# 집 안에서는 걷는 아래 줄(글쇠 안내, 손가락 단추)을 감춤. 방의 나가기, 꼬리표 단추가 대신함(room_hud.gd)
+	walkbar.visible = walk and not in_room()
+	if walkbar.visible:
 		walkbar.refresh()
+	if tutorial != null and in_room():
+		tutorial.hide_in_room()
+
+
+## 아래 띠(가꾸기 도구 칸, 걷기 단추와 글쇠 안내)를 접었는가. 설정(hud/bars_folded)에 남아 다음에 켜도 그대로
+func bars_folded() -> bool:
+	if test_bars_folded >= 0:
+		return test_bars_folded == 1
+	return Game.settings != null and bool(Game.settings.get_value("hud/bars_folded"))
+
+
+## 그림 찍기(ui_shots.gd)가 사람의 설정 파일을 건드리지 않고 접힘을 정할 때. -1이면 설정을 따름
+static var test_bars_folded := -1
+
+
+## 띠를 접거나 폄. 든 도구와 걷는 손가락 조작(막대, 누른 곳으로 걷기)은 그대로
+func set_bars_folded(v: bool) -> void:
+	if bars_folded() == v:
+		return
+	if test_bars_folded >= 0:
+		test_bars_folded = 1 if v else 0
+	elif Game.settings != null:
+		Game.settings.set_value("hud/bars_folded", v)
+	else:
+		return
+	refresh()
+	if tutorial != null and tutorial.visible:
+		tutorial.place_again()
+
+
+## 집 안(G13의 Room)에 들어가 있는가. Room은 그룹 room_root에 들고 on을 가짐
+func in_room() -> bool:
+	if not is_inside_tree():
+		return false
+	var r := get_tree().get_first_node_in_group("room_root")
+	return r != null and bool(r.get("on"))
+
+
+## 집 안에서 잠들면 잠드는 장면(G13의 Room.sleep_scene, 3.2초)을 먼저 보이고 아침으로. 방 밖이면 바로
+func _room_node() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_tree().get_first_node_in_group("room_root")
+
+
+func _lower_cam_in_room() -> void:
+	var w = walk_node()
+	if w != null and bool(w.get("cam_on")) and in_room():
+		w.set_cam(false)
+
+
+## 사진첩을 두는 판인가(data/release.json 의 album, 모두 열림 판은 참)
+func album_available() -> bool:
+	return Game.release != null and bool(Game.release.album)
+
+
+## 사진첩 창을 엶(위 띠 단추, P, screens["album"])
+func open_album() -> void:
+	if album == null or not album_available():
+		return
+	album.big = {}
+	album.open()
 
 
 func _started() -> bool:
@@ -400,6 +517,17 @@ func modal_open() -> bool:
 ## 잠들고 다음 아침으로(웹 판 UI.fadeTo + SIM.nextMorning)
 func sleep_to_morning() -> void:
 	Game.sim.paused = true
+	var r := _room_node()
+	if r != null and in_room() and r.has_method("sleep_scene"):
+		if bool(r.call("sleep_scene", _fade_to_morning)):
+			return
+	_fade_to_morning()
+
+
+func _fade_to_morning() -> void:
+	if not is_inside_tree():
+		return
+	Game.sim.paused = true
 	var tw := create_tween()
 	tw.tween_property(fade, "color:a", 1.0, 0.35)
 	tw.tween_callback(func():
@@ -454,6 +582,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("open_map", false, true) and not modal_open() and map_available():
 		open_map()
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("open_album", false, true) and not modal_open() and album_available():
+		open_album()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("back", false, true) and settlement != null and settlement.visible and not settlement.forced:
 		settlement.close()
@@ -609,7 +740,12 @@ func _quiet_dev_bars() -> void:
 
 ## 지도 단추와 T 키가 듣는가: 이 판이 지도를 두고(Game.has_map), 열린 구역이 둘 이상이고, 첫 아침이 끝났을 때
 func map_available() -> bool:
-	if not Game.has_map() or not _started():
+	if not _started():
+		return false
+	# 팀 열쇠를 켜면 지도 단추가 늘 보임(이 판의 구역 모두로 갈 수 있음)
+	if Game.team_key():
+		return true
+	if not Game.has_map():
 		return false
 	if tutorial != null and tutorial.active():
 		return false
@@ -619,6 +755,20 @@ func map_available() -> bool:
 func open_map() -> void:
 	if map != null and not modal_open():
 		map.open_map()
+
+
+## 지도에 그릴 구역: 늘 열린 구역. 팀 열쇠를 켜면 이 판의 구역 모두(안 열린 구역은 가면서 엶)
+static func map_zone_ids() -> Array:
+	return shown_zone_ids() if Game.team_key() else open_zone_ids()
+
+
+## 팀 열쇠로 구역에 감. 안 열렸으면 규칙의 다음 구역 열기와 같게 엶(구역이 열렸다는 창은 띄우지 않음)
+func team_go(zid: String) -> void:
+	if not Game.team_key():
+		return
+	Game.sim.team_open(zid)
+	Game.mark_team_key()
+	go_zone(zid)
 
 
 ## 다른 구역으로 넘어감(웹 판 GD.goZone): 어둡게 덮고, 구역을 바꾸고, 땅을 다시 지은 뒤 걷어 냄

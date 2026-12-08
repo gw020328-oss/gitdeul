@@ -12,8 +12,16 @@ GODOT="${GODOT:-godot}"
 mkdir -p .godot
 LOG=.godot/check.log
 
+# 여러 작업 사본이 같은 때에 확인을 돌려도 서로 부딪치지 않게, 이 실행만의 홈 폴더를 씀. 고도의 user://(설정, 저장, 사진)가 홈 아래에 있으므로
+# 진짜 user://settings.cfg와 save.json을 읽거나 쓰지 않고 다른 실행과 나누지도 않음(12월 7일 걷기 시험이 흔들린 일)
+# TMPDIR 끝의 /를 뗌: 경로에 //가 끼면 고도의 파일 이름 바꾸기(저장의 .bak)가 실패함
+CHECK_HOME="$(mktemp -d "$(printf '%s' "${TMPDIR:-/tmp}" | sed 's:/*$::')/gitdeul_check_home.XXXXXX")"
+trap 'rm -rf "$CHECK_HOME"' EXIT
+export HOME="$CHECK_HOME"
+
 "$GODOT" --headless --path . --import >"$LOG" 2>&1
 import_code=$?
+# --fixed-fps는 쓰지 않음: 따로 도는 셈(계획기, 설명)과 미뤄 쓰는 저장을 장면 수로 기다리는 시험이 깨짐
 "$GODOT" --headless --path . --script res://tests/run.gd -- "$@" >>"$LOG" 2>&1
 test_code=$?
 

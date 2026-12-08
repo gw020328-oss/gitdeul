@@ -27,7 +27,10 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://world/zones/coast/tide_water.gdshader")
+	m.set_shader_parameter("wave_nm", WaterTex.normal_map())
 	material_override = m
+	# 하늘빛과 해는 world.gd 의 set_time 이 이 무리의 재질에 넣음
+	add_to_group(Terrain.WATER_GROUP)
 
 
 func build(ground_fn: Callable, x_min_m: float, x_max_m: float, z_half_m: float, cell_m := 1.35, clip := Callable()) -> void:

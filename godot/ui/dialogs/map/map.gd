@@ -3,6 +3,7 @@ extends UiSheet
 ## 지도(웹 판 UI.map). 열린 구역만 그림. 아직 안 열린 구역은 잠긴 칸으로도 그리지 않음(심사 지침, G15).
 ## 위: 큰 육각형 구역과 그 안의 칸, 이름을 지은 자리(붉은 점). 아래: 구역마다 한 장(어려운 발길이 몇 종 깃들었나, 이름을 지은 자리, 가기 단추).
 ## 열린 구역이 둘 이상이고 이 판이 지도를 둘 때만 열림(GameUi.map_available).
+## 팀 열쇠(Game.team_key)를 켜면 이 판의 구역을 모두 그리고, 안 열린 구역에는 '팀 열쇠로 엶'을 작게 붙임. 가기를 누르면 열고 감.
 
 
 func _init() -> void:
@@ -15,7 +16,7 @@ func title() -> String:
 
 
 func _fill(b: VBoxContainer) -> void:
-	var ids := GameUi.open_zone_ids()
+	var ids := GameUi.map_zone_ids()
 	var art := MapArt.new()
 	art.name = "MapArt"
 	art.ui = ui
@@ -65,12 +66,20 @@ func _card(zid: String) -> Control:
 			names.append(str(n.name))
 	if names.size() > 0:
 		v.add_child(UiKit.para("이름을 지은 자리: " + ", ".join(names), "Small"))
+	var shut := not Num.truthy(s.z.get(zid, {}).get("open"))
+	if shut:
+		var tk := UiKit.label("팀 열쇠로 엶", "Small", NotebookTheme.C.ink_2)
+		tk.name = "TeamOpen"
+		v.add_child(tk)
 	if not here:
 		var go := UiKit.button("이 구역으로 가기", "", m, "Primary")
 		go.name = "Go"
 		go.pressed.connect(func():
 			close()
-			ui.go_zone(zid))
+			if shut:
+				ui.team_go(zid)
+			else:
+				ui.go_zone(zid))
 		v.add_child(go)
 	if here:
 		c.add_theme_stylebox_override("panel", NotebookTheme.card(m, NotebookTheme.C.paper, NotebookTheme.C.accent))

@@ -201,6 +201,14 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 			x = px
 			z = pz
 			break
+	# 물에 뜨는 새가 물 없는 칸(냇가의 물가 숲 따위)에 오면 가까운 물로 옮겨 띄우고 그 물을 집으로 삼음(G12가 찾음).
+	# 2칸 안에 물이 없으면 칸 가운데에 두고 Actor.place() 가 땅 위에 세움
+	if mv == "floater" and not a.ok(x, z):
+		var wp := land.nearest_water(c, 2.0 * U, 0.035 * U + 0.03, 0.1 * U)
+		if wp != Vector2.INF:
+			x = wp.x
+			z = wp.y
+			c = wp
 	a.p = Vector2(x, z)
 	a.home = c
 	a.tgt = a.p

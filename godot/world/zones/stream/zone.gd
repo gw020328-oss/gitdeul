@@ -136,6 +136,8 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	_petals.setup(land.brook, _t.field_r, float(q.get("scatter", 1.0)))
 	_petals.visible = str(world.get("mode")) == "walk"
 	parent.add_child(_petals)
+	if _ring_water != null:
+		_ring_water.visible = _petals.visible
 	_plug_fish()
 
 
@@ -161,6 +163,7 @@ func _water_node(parent: Node3D, nm: String, m: ArrayMesh) -> MeshInstance3D:
 	mi.mesh = m
 	mi.material_override = _water_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(Terrain.WATER_GROUP)  # 하늘빛과 해는 world.gd 의 set_time 이 넣음
 	parent.add_child(mi)
 	return mi
 
@@ -181,12 +184,6 @@ func cells_changed(_world2: Node3D, parent: Node3D, _keys: PackedStringArray) ->
 	_rebuild_water(parent, false)  # 둘레의 물은 칸과 상관없음
 
 
-func time_changed(_world2: Node3D, _parent: Node3D, t: float) -> void:
-	if _water_mat:
-		var k := LightKeys.at(t, StreamLight.KEYS)
-		_water_mat.set_shader_parameter("sky_color", (k["hor"] as Color).lerp(k["top"], 0.4))
-
-
 var _plug_t := 0.0
 
 
@@ -198,6 +195,9 @@ func process(world: Node3D, _parent: Node3D, dt: float) -> void:
 	if _petals == null or not is_instance_valid(_petals):
 		return
 	_petals.visible = str(world.get("mode")) == "walk"
+	# 둘레의 냇물은 걷는 화면에서만(가꾸는 화면은 판만 흙 덩어리로 보임, 그래픽 올리기 7)
+	if _ring_water != null and is_instance_valid(_ring_water):
+		_ring_water.visible = _petals.visible
 	if _petals.visible:
 		_petals.step(dt)
 

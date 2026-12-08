@@ -6,6 +6,7 @@ extends PanelContainer
 
 const SP := "wfgoose"
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
+const BAR_TIPS := ["care", "watergate"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
 
 var ui: GameUi
 var m: Dictionary
@@ -24,6 +25,9 @@ var watched: bool:
 		ui.state.tut_watched = v
 var _btn_fn := Callable()
 var _shown := ""
+var _bar := false
+## 그림 찍기가 사람의 설정 파일을 건드리지 않고 걷는 방식을 정할 때(""이면 설정을 따름)
+static var test_walk_mode := ""
 var _tip_until := 0.0
 var _poll := 0.0
 var care_tab: bool:
@@ -113,7 +117,15 @@ func _touch() -> bool:
 
 # ---------------------------------------------------------------- 한 줄
 
-func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false) -> void:
+## bar: 이 줄이 아래 띠의 단추(칸 칩, 갈래)를 가리킴. 띠가 접혀 있으면 폄
+## 띠를 가리키는 동안에는 띠의 '접기' 단추를 숨김(points_at_bar). 접어도 다음 장면에 다시 펴져 눌러도 아무 일 없는 단추로 보였음(12월 8일 폰 시험)
+func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false, bar: bool = false) -> void:
+	var was := _bar
+	_bar = bar and text != ""
+	if _bar and ui.bars_folded():
+		ui.set_bars_folded(false)
+	if _bar != was:
+		ui._mark_dirty()
 	var key := text + "|" + btn + "|" + str(tip)
 	if key == _shown:
 		return
@@ -124,6 +136,17 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 	act_btn.visible = btn != ""
 	act_btn.text = btn
 	skip_btn.visible = not tip
+	if visible:
+		_place.call_deferred()
+
+
+## 이 줄이 아래 띠의 단추를 가리키는 중인가(그동안 띠는 펴 두고 접기 단추를 숨김)
+func points_at_bar() -> bool:
+	return _bar and visible
+
+
+## 띠를 접거나 펴서 아래 자리가 바뀌었을 때
+func place_again() -> void:
 	if visible:
 		_place.call_deferred()
 
@@ -239,7 +262,18 @@ func finish(skipped: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if ui != null and ui.in_room():
+		hide_in_room()
+		return
 	frame(dt)
+
+
+## 집 안에서는 안내 한 줄을 감춤(방 위에 겹치지 않게). 나오면 다음 장면에서 다시 말함
+func hide_in_room() -> void:
+	if visible:
+		visible = false
+	_shown = ""
+	_bar = false
 
 
 ## 한 장면(웹 판 TU.frame). 시험이 직접 부를 수 있게 dt 를 받음
@@ -258,6 +292,9 @@ func frame(dt: float) -> void:
 	var walk := Game.mode == Game.MODE_WALK
 	var name: String = Game.content.sp[SP].name
 	var touch := _touch()
+	# 손가락이면 걷는 방식(누른 곳으로 걷기, 막대)에 맞는 말로. 걷는 화면(G4)의 설정만 읽음
+	var wm := test_walk_mode if test_walk_mode != "" else (Game.settings.walk_mode() if Game.settings != null else Settings.WALK_TAP)
+	var sticks := touch and wm == Settings.WALK_STICKS
 	var go_walk := "왼쪽 위 '걷기'를 눌러 들녘으로 내려가요." if touch else "M을 눌러 들녘으로 내려가요."
 	if st == 1:
 		if w != null:
@@ -267,7 +304,9 @@ func frame(dt: float) -> void:
 		if not walk:
 			say(go_walk)
 		else:
-			if touch:
+			if sticks:
+				say("오른쪽 반을 끌어 들녘을 둘러보세요." if t < 14 else "화면 오른쪽을 한 손가락으로 끌면 둘러볼 수 있어요.")
+			elif touch:
 				say("화면을 끌어 들녘을 둘러보세요." if t < 14 else "한 손가락으로 끌면 둘러볼 수 있어요.")
 			else:
 				say("마우스로 들녘을 둘러보세요." if t < 14 else "화면을 한 번 누르면 둘러볼 수 있어요.")
@@ -278,7 +317,9 @@ func frame(dt: float) -> void:
 		if not walk:
 			say(go_walk)
 		else:
-			if touch:
+			if sticks:
+				say("왼쪽 막대로 볏짚 놓인 논까지 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. 왼쪽 반에 엄지를 대고 그쪽으로 밀어요.")
+			elif touch:
 				say("볏짚 놓인 논을 눌러 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. 그쪽 땅을 눌러요.")
 			else:
 				say("W A S D로 볏짚 놓인 논까지 걸어가요." if t < 16 else "논은 " + _which_way(c) + "에 있어요. W로 걸어요.")
@@ -311,7 +352,7 @@ func frame(dt: float) -> void:
 			if t < 18:
 				say(name + " 무리예요. 자주 오는 '잦은 발길'이에요. 천천히 다가가요.")
 			else:
-				say(("두 번 누르지 말고 " if touch else "Shift 없이 ") + _which_way(_goose_spot()) + "으로 천천히 걸어가요.")
+				say(("막대를 끝까지 밀지 말고 " if sticks else "두 번 누르지 말고 " if touch else "Shift 없이 ") + _which_way(_goose_spot()) + "으로 천천히 걸어가요.")
 			if near and t > 4:
 				_set_step(4)
 		else:
@@ -331,9 +372,9 @@ func frame(dt: float) -> void:
 			say("왼쪽 위 '가꾸기'를 눌러 땅을 가꾸러 가요." if touch else "M을 눌러 땅을 가꾸러 가요.")
 		elif paints < 2 and float(s.money) >= 3:
 			var n := str(maxi(0, int(paints)))
-			say(("아래에서 칸을 골라 땅의 칸 둘을 바꿔요. (" + n + " / 2)") if t < 25 else ("습지나 물을 골라 풀밭 칸을 눌러요. (" + n + " / 2)"))
+			say(("아래에서 칸을 골라 땅의 칸 둘을 바꿔요. (" + n + " / 2)") if t < 25 else ("습지나 물을 골라 풀밭 칸을 눌러요. (" + n + " / 2)"), "", Callable(), false, true)
 		elif str(s.tut.get("straw", "")) == "":
-			say("'벌이'에서 볏짚을 팔거나, 먹이로 남겨요.", "남겨 둘게요", _leave_straw)
+			say("'벌이'에서 볏짚을 팔거나, 먹이로 남겨요.", "남겨 둘게요", _leave_straw, false, true)
 		elif not Num.truthy(s.tut.get("ai")):
 			say("오른쪽 'AI'를 열고 이웃 이름을 눌러 봐요." if ui.is_phone() else "오른쪽 AI의 판단에서 이웃 이름을 눌러 봐요.")
 		else:
@@ -442,6 +483,6 @@ func _tips(dt: float) -> void:
 		if hit:
 			s.seen[tp[0]] = 1
 			Game.store.save()
-			say(tp[2], "", Callable(), true)
+			say(tp[2], "", Callable(), true, tp[0] in BAR_TIPS and Game.mode == Game.MODE_TEND)
 			_tip_until = 10.0
 			return

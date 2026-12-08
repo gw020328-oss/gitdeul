@@ -13,6 +13,7 @@ const SQ3 := 1.7320508075688772
 ## 물의 높이(땅 단위). 땅 안에서는 build 때 Content.vis_wl()에서 읽은 wl 을 씀.
 ## 이 상수는 다른 폴더(걷기, 이웃)가 아직 Terrain.WL 로 읽어서 남긴 거울 값이고, 시험이 Content 의 값과 같은지 지킴
 const WL := -0.05
+const SNOW_NONE := -9.0  # 꼭짓점의 눈 값: 눈이 없는 곳(셰이더는 -5 아래를 눈 없음으로 봄)
 const OUT_H := TileLooks.OUT_H
 const BUND_H := 0.062
 const OUT := 2
@@ -75,11 +76,20 @@ var _vgrid := PackedInt32Array()
 var board_tris := PackedInt32Array()  # 판 칸의 세모 + 가장자리 띠
 var rim_edges: Array[Vector2i] = []  # 구역 가장자리의 변(꼭짓점 둘)
 var rim_line: MeshInstance3D
+## 흙 단면(그래픽 올리기 7): 가꾸는 화면에서 판을 두툼한 육각 덩어리로 보이게 함(웹 판 buildSkirt). 바닥 판은 덩어리의 그림자를 받음
+const SKIRT_BOT := -0.86  # 흙 단면의 바닥(땅 단위, 웹 판 BOT)
+var skirt: MeshInstance3D
+var skirt_material: ShaderMaterial
+var base_shadow: MeshInstance3D
+var _skirt_edges: Array[Vector2i] = []
 var _board_vid := PackedInt32Array()  # 판 그물의 꼭짓점 차례 -> 전체 꼭짓점
 var _board_local := {}  # 전체 꼭짓점 -> 판 그물의 차례
 var _vert_tris := {}  # 판 그물 꼭짓점 -> 닿은 세모(board_tris 안의 첫 자리)
 
 var material: ShaderMaterial
+## 물 그물이 드는 무리. world.gd 의 set_time 이 이 무리의 재질에 하늘빛과 해를 넣음(구역의 물도 이 무리에 듦)
+const WATER_GROUP := "water_surface"
+
 var water_material: ShaderMaterial
 var ice_material: ShaderMaterial
 var board_mi: MeshInstance3D
@@ -106,6 +116,9 @@ func _init() -> void:
 	ice_material = ShaderMaterial.new()
 	ice_material.shader = water_material.shader
 	ice_material.set_shader_parameter("ice", 1.0)
+	var nm := WaterTex.normal_map()
+	water_material.set_shader_parameter("wave_nm", nm)
+	ice_material.set_shader_parameter("wave_nm", nm)
 
 
 # ---------------------------------------------------------------- 짓기
@@ -141,6 +154,8 @@ func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int, z
 	for k in tp:
 		material.set_shader_parameter(k, tp[k])
 	material.set_shader_parameter("water_level", wl * U)
+	if snowy:
+		material.set_shader_parameter("hash_lut", WorldNoise.hash_lut())
 	# 물빛 따위는 구역이 준 것만 넣음(주지 않으면 water.gdshader 의 기본값)
 	var wp := zone.water(self)
 	for k in wp:
@@ -404,13 +419,13 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 			h = hv["h"]
 			c = hv["c"]
 			sb = hv["sb"]
-		# 눈: 꼭짓점에는 눈 잡음의 값(raw)만 넣고, 경계는 셰이더가 화소마다 그음(세모 모양으로 각지지 않게).
-		# 빛깔(c)은 눈 없는 흙빛 그대로. 높이와 묻기(snow_at)에는 웹 판과 같은 셈을 씀
-		var raw := -1.0
+		# 눈: 꼭짓점에는 칸의 눈 치우침(sb)만 넣고, 눈 잡음(fbm)과 경계는 셰이더가 화소마다 셈(세모 모양으로 각지지 않게. 그래픽 올리기 8).
+		# 눈이 없는 곳은 SNOW_NONE. 빛깔(c)은 눈 없는 흙빛 그대로. 높이와 묻기(snow_at)에는 웹 판과 같은 셈을 씀
+		var raw := SNOW_NONE
 		var sn := 0.0
 		if snowy and h >= wl + 0.014:
-			raw = WorldNoise.fbm(x * 0.9 + 3.0, z * 0.9 + 7.0) + sb
-			sn = WorldNoise.sstep(0.5, 0.6, raw)
+			raw = sb
+			sn = WorldNoise.sstep(0.5, 0.6, WorldNoise.fbm(x * 0.9 + 3.0, z * 0.9 + 7.0) + sb)
 		h += sn * 0.014
 		vh[i] = h
 		vsn[i] = raw
@@ -475,6 +490,9 @@ func _build_meshes() -> void:
 		ch.free()
 	ring_chunks.clear()
 	ring_near.clear()
+	rim_line = null
+	skirt = null
+	base_shadow = null
 	board_mi = MeshInstance3D.new()
 	board_mi.name = "Board"
 	board_mi.material_override = material
@@ -482,6 +500,8 @@ func _build_meshes() -> void:
 	add_child(board_mi)
 	_upload_board()
 	_build_rim()
+	_build_skirt()
+	_build_base_shadow()
 	# 둘레를 방향(여덟)과 거리(가까움, 멂)로 나눔. 가꾸는 화면은 가까운 것만 그림
 	var lim := pow(fade1 + 0.25, 2)
 	var parts: Array[PackedInt32Array] = []
@@ -619,6 +639,99 @@ func _build_rim() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
+## 흙 단면: 판 그물의 바깥 변마다 땅에서 바닥(SKIRT_BOT)까지 네 칸의 띠(웹 판 buildSkirt 와 같은 줄과 빛깔).
+## 웹 판은 물이 닿은 가장자리에 물의 단면을 그렸으나, 고도의 판 그물은 가장자리 띠 밖에 물이 없어 늘 흙으로 둠. 셰이더는 world/skirt.gdshader
+func _build_skirt() -> void:
+	if skirt == null:
+		skirt = MeshInstance3D.new()
+		skirt.name = "Skirt"
+		if skirt_material == null:
+			skirt_material = ShaderMaterial.new()
+			skirt_material.shader = preload("res://world/skirt.gdshader")
+		skirt.material_override = skirt_material
+		skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(skirt)
+	var pos := PackedVector3Array()
+	var nor := PackedVector3Array()
+	var col := PackedColorArray()
+	var idx := PackedInt32Array()
+	const DRY: Array[Color] = [Color(0.3, 0.22, 0.15), Color(0.31, 0.23, 0.16), Color(0.45, 0.33, 0.22), Color(0.56, 0.42, 0.29), Color(0.64, 0.5, 0.36)]
+	# 판 그물(구역의 칸 + 가장자리 띠)의 바깥 변을 따라 둘러야 띠가 처마처럼 튀어나오지 않음. 그물의 꼴은 칸을 바꿔도 같으므로 한 번만 셈
+	if _skirt_edges.is_empty():
+		var cnt := {}
+		for i in range(0, board_tris.size(), 3):
+			for k in 3:
+				var p0 := board_tris[i + k]
+				var p1 := board_tris[i + (k + 1) % 3]
+				var ek := Vector2i(mini(p0, p1), maxi(p0, p1))
+				cnt[ek] = int(cnt.get(ek, 0)) + 1
+		for ek: Vector2i in cnt:
+			if cnt[ek] == 1:
+				_skirt_edges.append(ek)
+	for e in _skirt_edges:
+		var a := e.x
+		var b := e.y
+		# 바깥쪽(판 가운데에서 먼 쪽)으로 향하는 수평 법선
+		var dx := vx[b] - vx[a]
+		var dz := vz[b] - vz[a]
+		var nrm := Vector3(dz, 0.0, -dx).normalized()
+		if nrm.dot(Vector3(vx[a] + vx[b], 0.0, vz[a] + vz[b])) < 0.0:
+			nrm = -nrm
+		var base := pos.size()
+		for vi in [a, b]:
+			var x: float = vx[vi]
+			var z: float = vz[vi]
+			var h: float = vh[vi]
+			var n := 0.86 + 0.28 * WorldNoise.vnoise(x * 2.3 + z * 1.7, 3.1)
+			var y4 := minf(-0.5, h - 0.25)
+			var ys := [h, h - 0.07, h - 0.2, y4, minf(SKIRT_BOT, y4 - 0.1)]
+			for r in 5:
+				var nn := 1.0 if r < 1 else n * (0.93 + 0.14 * WorldNoise.vnoise(x * 5.0 + z * 3.0, r * 3.3))
+				var c: Color = DRY[r]
+				pos.append(Vector3(x, ys[r], z) * U)
+				nor.append(nrm)
+				col.append(Color(c.r * nn, c.g * nn, c.b * nn))
+		# 세모: 고도의 앞면은 시계 방향이므로 바깥에서 보아 시계 방향이 되게 고름
+		var p0 := pos[base]
+		var p1 := pos[base + 1]
+		var pb := pos[base + 5]
+		var flip := (p1 - p0).cross(pb - p0).dot(nrm) > 0.0
+		for r in 4:
+			var i0 := base + r
+			var i1 := i0 + 1
+			var j0 := base + 5 + r
+			var j1 := j0 + 1
+			if flip:
+				idx.append_array([i0, j0, i1, i1, j0, j1])
+			else:
+				idx.append_array([i0, i1, j0, i1, j1, j0])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	var m := ArrayMesh.new()
+	if not idx.is_empty():
+		arr[Mesh.ARRAY_VERTEX] = pos
+		arr[Mesh.ARRAY_NORMAL] = nor
+		arr[Mesh.ARRAY_COLOR] = col
+		arr[Mesh.ARRAY_INDEX] = idx
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	skirt.mesh = m
+
+
+## 덩어리 밑의 바닥 그늘: 덩어리가 떠 보이지 않게 바닥에 부드러운 그늘을 깜(빛을 받지 않는 판 하나, 웹 판 바닥의 빛깔 5a4634)
+func _build_base_shadow() -> void:
+	base_shadow = MeshInstance3D.new()
+	base_shadow.name = "BaseShadow"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE * zone_r * 3.2 * U
+	base_shadow.mesh = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://world/base_shadow.gdshader")
+	mat.set_shader_parameter("r0", zone_r * U)
+	base_shadow.material_override = mat
+	base_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	base_shadow.position.y = SKIRT_BOT * U - 0.02
+	add_child(base_shadow)
+
 ## 물: 물 높이보다 낮은 꼭짓점이 있는 세모만 평평한 물로. 판의 물은 칸을 바꿀 때마다, 둘레의 물(얼음)은 처음 한 번
 func _build_water(first: bool) -> void:
 	if zone.replaces_water():
@@ -647,6 +760,7 @@ func _build_water(first: bool) -> void:
 
 func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInstance3D:
 	var pos := PackedVector3Array()
+	var uv := PackedVector2Array()
 	for i in range(0, tris.size(), 3):
 		var a := tris[i]
 		var b := tris[i + 1]
@@ -655,6 +769,10 @@ func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInsta
 			pos.append(Vector3(vx[a], wl, vz[a]) * U)
 			pos.append(Vector3(vx[c], wl, vz[c]) * U)
 			pos.append(Vector3(vx[b], wl, vz[b]) * U)
+			# 깊이(미터): 물 셰이더가 얕은 곳과 깊은 곳의 빛깔, 물가의 부드러운 가장자리를 냄. 물 밖 꼭짓점은 음수
+			uv.append(Vector2((wl - vh[a]) * U, 0.0))
+			uv.append(Vector2((wl - vh[c]) * U, 0.0))
+			uv.append(Vector2((wl - vh[b]) * U, 0.0))
 	if pos.is_empty():
 		return null
 	var nor := PackedVector3Array()
@@ -664,6 +782,7 @@ func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInsta
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pos
 	arr[Mesh.ARRAY_NORMAL] = nor
+	arr[Mesh.ARRAY_TEX_UV] = uv
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
@@ -671,6 +790,7 @@ func _water_mesh(tris: PackedInt32Array, mat: Material, nm: String) -> MeshInsta
 	mi.mesh = m
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(WATER_GROUP)
 	add_child(mi)
 	return mi
 
@@ -714,6 +834,7 @@ func update_cells(changed: Dictionary) -> float:
 	_normals_some(nlist)
 	_upload_board()
 	_build_rim()
+	_build_skirt()
 	_build_water(false)
 	return (Time.get_ticks_usec() - t0) / 1000.0
 

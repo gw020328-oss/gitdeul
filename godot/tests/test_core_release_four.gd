@@ -31,7 +31,7 @@ func test_네_구역_설정_파일() -> bool:
 	eq(r.zones, ORDER, "네 구역")
 	ok(r.unlock_next, "어려운 발길이 깃들면 다음 구역이 열림")
 	ok(r.map, "지도 있음")
-	ok(not r.album, "사진첩 창은 아직 고도 판에 없어 거짓")
+	ok(r.album, "사진첩 창이 있음(12월 7일, 집과 사진을 이번 판에)")
 	eq(Game.visible_zones().map(func(z): return z.id), ORDER, "보이는 구역")
 	var n := Game.visible_species().size()
 	eq(n, 36, "보이는 이웃 서른여섯 종")

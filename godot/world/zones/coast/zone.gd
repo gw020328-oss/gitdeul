@@ -17,6 +17,8 @@ const KEYS := [
 	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "ffe9d2", "si": 2.08, "amb": "8b83ac", "ae": 0.64, "top": "a9b9d2", "hor": "f2cfa6", "fog": "ead3b9", "glow": 0.4, "cl": "fff8f0", "cs": "c4bfd0", "stars": 0.0, "ex": 1.0},
 	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffdab4", "si": 1.95, "amb": "857caa", "ae": 0.62, "top": "a6b4d0", "hor": "f3caa0", "fog": "e8c8ae", "glow": 0.6, "cl": "fff0e0", "cs": "c2b6cb", "stars": 0.0, "ex": 1.0},
 	{"t": 0.74, "el": 0.12, "az": -4.6, "sun": "ffbf94", "si": 2.08, "amb": "8478a4", "ae": 0.62, "top": "9fa2c8", "hor": "f2b898", "fog": "e6ad8e", "glow": 0.95, "cl": "ffd0b4", "cs": "a58db0", "stars": 0.0, "ex": 1.0},
+	# 해 질 녘 끝(0.78): 해가 지평선에 닿는 때. 해 질 녘(살구)에서 밤(남보라)으로 곧장 섞으면 사이가 붉은 연보라가 되어 하나 넣음. 들녘에서 고른 값(12월 8일)이 해 질 녘과 밤의 가운데에서 벗어난 만큼을 이 구역의 가운데에 더함
+	{"t": 0.78, "el": 0.0, "az": -4.6, "sun": "e0b1b8", "si": 0.35, "amb": "746c9b", "ae": 0.58, "top": "5b5a8a", "hor": "a989a3", "fog": "9c879e", "glow": 0.55, "cl": "c0a4be", "cs": "625d87", "stars": 0.2, "ex": 1.06, "acc_warm": 0.5},
 	{"t": 0.82, "el": 0.42, "az": -1.2, "sun": "a8b8ea", "si": 0.67, "amb": "5a5c8c", "ae": 0.55, "top": "28305a", "hor": "4b4d78", "fog": "3e4268", "glow": 0.25, "cl": "5f6390", "cs": "3c3f66", "stars": 0.8, "ex": 1.15},
 	{"t": 1.00, "el": 0.55, "az": -1.8, "sun": "a0b2e6", "si": 0.61, "amb": "4f5284", "ae": 0.5, "top": "1f2650", "hor": "3d406a", "fog": "353a60", "glow": 0.2, "cl": "4f5482", "cs": "33375e", "stars": 1.0, "ex": 1.15},
 ]
@@ -36,10 +38,16 @@ const LOOKS := {
 ## 이름 -> 멀리서 끄는 거리의 갈래, 그림자, 자리. 이 구역의 물건은 DIR, 들녘에서 가져다 쓰는 것은 FIELD_DIR
 const PROPS := {
 	"saltwort": {"vis": "small", "shadow": false},
+	"saltwort_b": {"vis": "small", "shadow": false},
+	"saltwort_c": {"vis": "small", "shadow": false},
+	"saltwort_mat": {"vis": "small", "shadow": false},
 	"glasswort": {"vis": "small", "shadow": false},
+	"glasswort_b": {"vis": "small", "shadow": false},
 	"sea_aster": {"vis": "small", "shadow": false},
 	"dune_grass": {"vis": "small", "shadow": false},
 	"crab_hole": {"vis": "small", "shadow": false},
+	"crab_hole_b": {"vis": "small", "shadow": false},
+	"crab_hole_c": {"vis": "small", "shadow": false},
 	"coast_reed": {"vis": "mid", "shadow": true},
 	"mud_stakes": {"vis": "mid", "shadow": true},
 	"net_floats": {"vis": "mid", "shadow": true},
@@ -190,6 +198,10 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 		return x * x + z * z < fr * fr or x < -0.55 * edge
 	_tide.build(func(x: float, z: float) -> float: return t.height_at(x, z), -edge, x_max, edge, 1.35, clip)
 	_tide.set_colors(C_DEEP, Color(0.80, 0.84, 0.90))
+	# 가꾸는 화면은 판만 흙 덩어리로 보이므로 바다도 판 안만 그림(그래픽 올리기 7)
+	var tm := _tide.material_override as ShaderMaterial
+	tm.set_shader_parameter("cut_rings", float(t.rings))
+	tm.set_shader_parameter("cut_unit", U)
 	_far = CoastFar.new()
 	_far.name = "CoastFar"
 	parent.add_child(_far)
@@ -228,6 +240,7 @@ func _apply(world: Node3D, force: bool) -> void:
 	var walk: bool = world.mode == "walk"
 	if _far != null and (force or walk != _last_walk):
 		_far.visible = walk
+		(_tide.material_override as ShaderMaterial).set_shader_parameter("cut_on", 0.0 if walk else 1.0)
 	_last_walk = walk
 
 
@@ -235,6 +248,32 @@ func _apply(world: Node3D, force: bool) -> void:
 
 func _sink(s: Scatter, p: Vector2) -> float:
 	return s.h_at(p) - 0.004
+
+
+## 같은 물건의 여러 꼴(12월 7일 모형 다시 만들기) 가운데 하나. 칸마다의 씨앗 난수로 골라 다시 열어도 같은 자리에 같은 꼴
+const SALTWORTS := ["saltwort", "saltwort_b", "saltwort_c"]
+const GLASSWORTS := ["glasswort", "glasswort_b"]
+const CRAB_HOLES := ["crab_hole", "crab_hole_b", "crab_hole_c"]
+
+
+static func _pick(r: WorldNoise.NoiseRng, names: Array) -> String:
+	return names[mini(int(r.next() * names.size()), names.size() - 1)]
+
+
+## 칠면초 무리: 낮은 무더기(saltwort_mat)를 바닥에 촘촘히 깔고 그 사이에 떨기를 세움. 갯벌이 붉게 덮인 모습(실제 칠면초는 무릎 아래의 낮은 풀)
+## p 둘레 r_u(땅 단위) 안에 무더기 mats 개, 떨기 tufts 개
+func _saltwort_patch(s: Scatter, list: Array, r: WorldNoise.NoiseRng, p: Vector2, r_u: float, mats: int, tufts: int) -> void:
+	for i in mats + tufts:
+		var a := r.next() * TAU
+		var d := sqrt(r.next()) * r_u
+		var q := p + Vector2(cos(a), sin(a)) * d
+		var tint := Color(0.94 + r.next() * 0.12, 0.92 + r.next() * 0.08, 0.95)
+		if i < mats:
+			var ms := 1.0 + r.next() * 0.5
+			s.put(list, "saltwort_mat", q.x, _sink(s, q), q.y, r.next() * TAU, Vector3(ms, ms * (0.8 + r.next() * 0.4), ms), tint)
+		else:
+			var sc := 1.2 + r.next() * 0.8
+			s.put(list, _pick(r, SALTWORTS), q.x, _sink(s, q), q.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.4), sc), tint)
 
 
 func board_cell(s: Scatter, key: String) -> Array:
@@ -248,29 +287,27 @@ func board_cell(s: Scatter, key: String) -> Array:
 	var holes: Array[Vector3] = []
 	match veg:
 		"mud":
-			for i in roundi(5 * d):
-				var p := s.rnd_in(key, r)
-				var sc := 2.0 + r.next() * 1.2
-				s.put(list, "saltwort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.4), sc), Color(0.95 + r.next() * 0.1, 0.95, 0.95))
+			for i in roundi(7 * d):
+				_saltwort_patch(s, list, r, s.rnd_in(key, r, 0.08), 0.17, 5, 3)
 			for i in 3:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.2 + r.next() * 0.4
-				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
+				s.put(list, _pick(r, CRAB_HOLES), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
 				holes.append(Vector3(p.x * U, s.h_at(p) * U, p.y * U))
 			if r.next() < 0.4:
 				var p := s.rnd_in(key, r, 0.2)
-				s.put(list, "glasswort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (2.5 + r.next()))
+				s.put(list, _pick(r, GLASSWORTS), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (1.2 + r.next() * 0.8))
 		"mixed":
 			for i in roundi(4 * d):
 				s.stone(list, s.rnd_in(key, r, 0.08), r, 0.6)
 			for i in 1:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.1 + r.next() * 0.3
-				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
+				s.put(list, _pick(r, CRAB_HOLES), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
 				holes.append(Vector3(p.x * U, s.h_at(p) * U, p.y * U))
 			if r.next() < 0.5:
 				var p := s.rnd_in(key, r, 0.2)
-				s.put(list, "glasswort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (2.4 + r.next()))
+				s.put(list, _pick(r, GLASSWORTS), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3.ONE * (1.2 + r.next() * 0.8))
 		"sand":
 			for i in roundi(3 * d):
 				var p := s.rnd_in(key, r)
@@ -279,7 +316,7 @@ func board_cell(s: Scatter, key: String) -> Array:
 			for i in 2:
 				var p := s.rnd_in(key, r, 0.12)
 				var hs := 1.0 + r.next() * 0.3
-				s.put(list, "crab_hole", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
+				s.put(list, _pick(r, CRAB_HOLES), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(hs, hs, hs))
 				holes.append(Vector3(p.x * U, s.h_at(p) * U, p.y * U))
 			if s.terrain.items.has(key) and s.terrain.items[key].get("sandfence", false):
 				s.put(list, "sand_fence", c.x, _sink(s, c), c.y, 1.0 + r.next(), Vector3.ONE * 1.1)
@@ -328,11 +365,10 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 			var sc := 1.2 + r.next() * 0.6
 			s.put(tmp, "dune_grass", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc, sc, sc))
 		elif kd == "salt":
-			var sc2 := 2.2 + r.next() * 1.0
-			s.put(tmp, "saltwort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc2, sc2, sc2))
+			_saltwort_patch(s, tmp, r, p, 0.2, 5, 2)
 		elif kd == "flat" and r.next() < 0.12:
-			var sc3 := 2.2 + r.next()
-			s.put(tmp, "glasswort", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc3, sc3, sc3))
+			var sc3 := 1.2 + r.next() * 0.8
+			s.put(tmp, _pick(r, GLASSWORTS), p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(sc3, sc3, sc3))
 		elif kd == "reclaim" and r.next() < 0.5:
 			var rs := 0.45 + r.next() * 0.35
 			s.put(tmp, "coast_reed", p.x, _sink(s, p), p.y, r.next() * TAU, Vector3(rs, rs, rs))
