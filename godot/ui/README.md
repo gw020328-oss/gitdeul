@@ -54,6 +54,8 @@
 | 결산 | 가운데 띄운 창(70%) | 화면을 덮는 한 장 |
 
 - 배치는 `Game.ui_layout()`, 손가락인지는 `Game.input_kind`. 둘은 따로임(폰 배치에 마우스도 됨)
+- `Game.ui_layout()`이 고르는 차례: 개발 스위치(`Game.launch_layout`, 실행할 때 `-- --phone`, 돌리는 중에는 F4) 다음 설정 `ui/layout`(pc, phone) 다음 기기(auto면 폰에서 phone, 그 밖에는 pc). 스위치는 디버그 판에서만 먹고 설정 파일에는 쓰지 않음. 시험과 그림 찍기는 `UiLayout.override_kind`를 씀(이것이 가장 먼저)
+- 폰 배치를 컴퓨터에서 볼 때: `godot --path godot --resolution 1200x540 -- --touch --phone`
 - 노치와 둥근 모서리: 폰에서 `DisplayServer.get_display_safe_area()`를 기준 화소로 바꿔 양옆에 같게 들임(가로가 두 방향으로 돌아도 자리가 뛰지 않게)
 - 시험과 찍기는 사람의 설정 파일을 건드리지 않게 `UiLayout.override_kind`, `override_insets`를 씀
 
