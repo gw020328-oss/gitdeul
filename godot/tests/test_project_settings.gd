@@ -16,6 +16,7 @@ func test_기본값() -> bool:
 	eq(s.get_value("graphics/quality"), "auto", "품질 기본")
 	eq(s.get_value("ui/layout"), "auto", "배치 기본(폰이면 phone, 아니면 pc)")
 	eq(s.get_value("ui/scale"), 1.0, "글자와 단추 배율 기본")
+	eq(s.get_value("hud/bars_folded"), false, "아래 띠는 처음에 펴짐")
 	return true
 
 

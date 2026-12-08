@@ -376,6 +376,32 @@ func refresh() -> void:
 		tutorial.hide_in_room()
 
 
+## 아래 띠(가꾸기 도구 칸, 걷기 단추와 글쇠 안내)를 접었는가. 설정(hud/bars_folded)에 남아 다음에 켜도 그대로
+func bars_folded() -> bool:
+	if test_bars_folded >= 0:
+		return test_bars_folded == 1
+	return Game.settings != null and bool(Game.settings.get_value("hud/bars_folded"))
+
+
+## 그림 찍기(ui_shots.gd)가 사람의 설정 파일을 건드리지 않고 접힘을 정할 때. -1이면 설정을 따름
+static var test_bars_folded := -1
+
+
+## 띠를 접거나 폄. 든 도구와 걷는 손가락 조작(막대, 누른 곳으로 걷기)은 그대로
+func set_bars_folded(v: bool) -> void:
+	if bars_folded() == v:
+		return
+	if test_bars_folded >= 0:
+		test_bars_folded = 1 if v else 0
+	elif Game.settings != null:
+		Game.settings.set_value("hud/bars_folded", v)
+	else:
+		return
+	refresh()
+	if tutorial != null and tutorial.visible:
+		tutorial.place_again()
+
+
 ## 집 안(G13의 Room)에 들어가 있는가. Room은 그룹 room_root에 들고 on을 가짐
 func in_room() -> bool:
 	if not is_inside_tree():
