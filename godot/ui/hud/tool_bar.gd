@@ -3,6 +3,7 @@ extends PanelContainer
 ## 가꾸는 화면의 도구 칸(웹 판 #pal). 아래 가운데.
 ## 갈래 셋(칸, 돌봄, 벌이)과 그 갈래의 칩, 되돌리기. 칩을 누르면 가꾸는 화면(G3)이 그 도구를 듦. 다시 누르면 내려놓음.
 ## 폰은 칩에 이름만, PC는 개수를 작게 붙이고 마우스를 올리면 풀이. 꾸밈은 첫 판에서 뺌.
+## 왼쪽 끝의 '접기'를 누르면 띠가 단추 하나(Fold)로 줄고, 든 도구 이름만 작게 남음. 다시 누르면 펴짐(GameUi.set_bars_folded).
 
 const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
 
@@ -12,6 +13,7 @@ var chips: HBoxContainer
 var scroll: ScrollContainer
 var undo_btn: Button
 var info: Label
+var fold_btn: Button
 var _mg: Rect2
 
 
@@ -65,6 +67,15 @@ func refresh() -> void:
 	var phone := ui.is_phone()
 	var row := UiKit.hbox(m.gap)
 	add_child(row)
+	if ui.bars_folded():
+		_fill_folded(row)
+		return
+	fold_btn = UiKit.button("접기", "", m, "Flat")
+	fold_btn.name = "Fold"
+	fold_btn.tooltip_text = "도구 칸을 접어요. 든 도구는 그대로예요."
+	fold_btn.pressed.connect(func(): ui.set_bars_folded(true))
+	row.add_child(fold_btn)
+	row.add_child(_sep())
 	# 갈래
 	var tabs := UiKit.hbox(float(m.gap) * 0.4)
 	row.add_child(tabs)
@@ -113,6 +124,61 @@ func refresh() -> void:
 	info.visible = info.text != ""
 	row.add_child(info)
 	_fit()
+
+
+## 접힌 띠: 단추 하나. 든 도구가 있으면 그 빛깔과 이름을 작게 보임
+func _fill_folded(row: HBoxContainer) -> void:
+	chips = null
+	scroll = null
+	undo_btn = null
+	info = null
+	var cur := _tool()
+	var nm := tool_name(cur)
+	fold_btn = UiKit.button(("펴기 · " + nm) if nm != "" else "도구 펴기", "", m, "")
+	fold_btn.name = "Fold"
+	fold_btn.tooltip_text = "도구 칸을 다시 펴요."
+	if nm != "":
+		var s := UiKit.Swatch.new(_swatch(cur), float(m.icon) * 0.62)
+		fold_btn.add_child(s)
+		fold_btn.text = "      " + fold_btn.text
+		s.position = Vector2(float(m.gap) * 0.8, (float(m.btn) - s.custom_minimum_size.y) * 0.5)
+	fold_btn.pressed.connect(func(): ui.set_bars_folded(false))
+	row.add_child(fold_btn)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	reset_size()
+	size = get_combined_minimum_size()
+	var vp := get_viewport_rect().size
+	position = Vector2((vp.x - size.x) * 0.5, vp.y - _mg.size.y - size.y)
+
+
+## 든 도구의 이름(접힌 단추에 씀). 없으면 ""
+func tool_name(tool: Dictionary) -> String:
+	if tool.is_empty():
+		return ""
+	var z: Dictionary = Game.content.zone(ui.zone_id())
+	var id := str(tool.get("id", ""))
+	match str(tool.get("t", "")):
+		"tile":
+			if z.tile.has(id):
+				return str(z.tile[id].name)
+		"item":
+			for it in z.items:
+				if str(it.id) == id:
+					return str(it.name)
+		"small":
+			var sm = z.get("earn", {}).get("small")
+			if sm is Dictionary:
+				return str(sm.name)
+	return ""
+
+
+func _swatch(tool: Dictionary) -> Color:
+	match str(tool.get("t", "")):
+		"tile":
+			return ui.swatch(str(tool.id))
+		"item":
+			return NotebookTheme.C.coin.lightened(0.35)
+	return Color("d9bf6a")
 
 
 func _sep() -> Control:

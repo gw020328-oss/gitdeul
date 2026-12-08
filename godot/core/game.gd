@@ -317,6 +317,42 @@ func has_map() -> bool:
 	return release.map and visible_zones().size() > 1
 
 
+## 팀 열쇠(팀 기기에서만). 이 판이 teamTools를 두고(Release.team_tools) 이 기기 설정(dev/team_key)이 켜졌을 때만 참.
+## teamTools가 거짓이면 설정이 켜져 있어도 꺼진 것으로 침
+func team_key() -> bool:
+	if release == null or not release.team_tools:
+		return false
+	if test_team_key >= 0:
+		return test_team_key == 1
+	return settings != null and bool(settings.get_value("dev/team_key"))
+
+
+## 그림 찍기가 사람의 설정 파일을 건드리지 않고 팀 열쇠를 켤 때(1 켬, 0 끔, -1 설정을 따름). teamTools가 거짓이면 그래도 꺼짐
+static var test_team_key := -1
+
+
+## 팀 열쇠를 켜거나 끔. teamTools가 거짓이면 아무것도 하지 않고 거짓을 돌려줌. 끄면 시간 빠르기를 되돌림
+func set_team_key(on: bool) -> bool:
+	if release == null or not release.team_tools:
+		return false
+	settings.set_value("dev/team_key", on)
+	if not on and sim != null:
+		sim.dev_speed = 1.0
+	return true
+
+
+## 팀 열쇠를 쓴 판에 표시를 남김(flags.team_key). 규칙 셈은 건드리지 않음
+func mark_team_key() -> void:
+	var s: Dictionary = state
+	if s.is_empty():
+		return
+	if not s.has("flags"):
+		s.flags = {}
+	s.flags["team_key"] = true
+	if store != null:
+		store.save()
+
+
 ## 그 구역이 완성됐는가
 func is_zone_done(zone_id: String) -> bool:
 	return sim.zone_is_done(zone_id)

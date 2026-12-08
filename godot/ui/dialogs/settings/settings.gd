@@ -3,6 +3,8 @@ extends UiSheet
 ## 설정(웹 판 UI.settings). 첫 판 몫: 걷는 방식, 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 처음부터 다시.
 ## 걷는 방식은 기기 설정 controls/walk_mode(Settings.WALK_TAP, WALK_STICKS. modes/walk/README.md). 처음은 누른 곳으로 걷기.
 ## 웹 판의 파일 내보내기와 "이 데모에 대하여"는 뺌(앱에 맞지 않고, 다른 구역 이야기가 들어 있어서).
+## 맨 아래 판 줄(Version)을 일곱 번 누르면 팀 열쇠가 켜지고 꺼짐(이 판이 teamTools를 둘 때만. Game.set_team_key).
+## 켜면 '팀 도구' 묶음: 아침으로 넘기기, 돈 +50, 시간 빠르기(Sim.dev_speed). 쓰면 그 판에 flags.team_key를 남김.
 
 const QUALITY_PHONE := [["phone_low", "낮음"], ["phone_mid", "보통"]]
 const QUALITY_PC := [["pc_low", "낮음"], ["pc_mid", "보통"], ["pc_high", "높음"]]
@@ -10,6 +12,10 @@ const QUALITY_PC := [["pc_low", "낮음"], ["pc_mid", "보통"], ["pc_high", "�
 var keeper_edit: LineEdit
 var park_edit: LineEdit
 var confirm_reset := false
+## 판 줄을 누른 횟수(일곱 번이면 팀 열쇠를 켜고 끔)
+var version_taps := 0
+const TEAM_TAPS := 7
+const TEAM_SPEEDS := [["1", "1배"], ["4", "4배"], ["12", "12배"]]
 
 
 func title() -> String:
@@ -103,6 +109,66 @@ func _fill(b: VBoxContainer) -> void:
 		confirm_reset = true
 		rb.text = "지금까지의 땅, 도감, 돈이 모두 지워져요. 한 번 더 누르면 지워요")
 	b.add_child(rb)
+	if Game.team_key():
+		_team_tools(b)
+	# 판 줄. 팀 기기에서만 일곱 번 눌러 팀 열쇠를 켬(teamTools가 없는 판에서는 그냥 글)
+	var vb := UiKit.button(version_text(), "", m, "Flat")
+	vb.name = "Version"
+	vb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	vb.add_theme_font_size_override("font_size", int(m.small))
+	vb.add_theme_color_override("font_color", NotebookTheme.C.ink_2)
+	vb.pressed.connect(_tap_version)
+	b.add_child(vb)
+
+
+## 판 줄의 글: 이름과 판 번호
+static func version_text() -> String:
+	var v := str(ProjectSettings.get_setting("application/config/version", ""))
+	return "깃들" + (" " + v if v != "" else "")
+
+
+func _tap_version() -> void:
+	if Game.release == null or not Game.release.team_tools:
+		version_taps = 0
+		return
+	version_taps += 1
+	if version_taps < TEAM_TAPS:
+		return
+	version_taps = 0
+	var on := not Game.team_key()
+	if Game.set_team_key(on):
+		Bus.toast.emit("팀 열쇠를 켰어요" if on else "팀 열쇠를 껐어요", "", 0)
+		# 설정이 바뀌면 화면 틀을 다시 지으며 이 창도 새로 열림(GameUi._on_settings). 남아 있을 때만 다시 채움
+		if is_inside_tree():
+			rebuild()
+
+
+## 팀 도구(팀 열쇠를 켰을 때만): 아침으로 넘기기, 돈 +50, 시간 빠르기
+func _team_tools(b: VBoxContainer) -> void:
+	_head(b, "팀 도구")
+	var h := UiKit.hbox(float(m.gap) * 0.5)
+	h.name = "TeamTools"
+	b.add_child(h)
+	var mb := UiKit.button("아침으로 넘기기", "", m)
+	mb.name = "TeamMorning"
+	mb.pressed.connect(func():
+		Game.mark_team_key()
+		close()
+		ui.sleep_to_morning())
+	h.add_child(mb)
+	var cb := UiKit.button("돈 +50", "", m)
+	cb.name = "TeamMoney"
+	cb.pressed.connect(func():
+		Game.mark_team_key()
+		Game.state.money = Game.state.money + 50
+		Game.store.save()
+		Bus.ui.emit())
+	h.add_child(cb)
+	var cur := str(int(Game.sim.dev_speed)) if Game.sim != null else "1"
+	b.add_child(UiKit.label("시간 빠르기", "Small"))
+	_seg(b, "TeamSpeed", TEAM_SPEEDS, cur, func(v):
+		Game.mark_team_key()
+		Game.sim.dev_speed = float(v))
 
 
 ## 처리방침과 지원 주소(G1의 Game.release). 비면 그 줄을 숨김

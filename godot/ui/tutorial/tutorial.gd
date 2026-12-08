@@ -6,6 +6,7 @@ extends PanelContainer
 
 const SP := "wfgoose"
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
+const BAR_TIPS := ["care", "watergate"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
 
 var ui: GameUi
 var m: Dictionary
@@ -113,7 +114,10 @@ func _touch() -> bool:
 
 # ---------------------------------------------------------------- 한 줄
 
-func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false) -> void:
+## bar: 이 줄이 아래 띠의 단추(칸 칩, 갈래)를 가리킴. 띠가 접혀 있으면 폄
+func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false, bar: bool = false) -> void:
+	if bar and text != "" and ui.bars_folded():
+		ui.set_bars_folded(false)
 	var key := text + "|" + btn + "|" + str(tip)
 	if key == _shown:
 		return
@@ -124,6 +128,12 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 	act_btn.visible = btn != ""
 	act_btn.text = btn
 	skip_btn.visible = not tip
+	if visible:
+		_place.call_deferred()
+
+
+## 띠를 접거나 펴서 아래 자리가 바뀌었을 때
+func place_again() -> void:
 	if visible:
 		_place.call_deferred()
 
@@ -341,9 +351,9 @@ func frame(dt: float) -> void:
 			say("왼쪽 위 '가꾸기'를 눌러 땅을 가꾸러 가요." if touch else "M을 눌러 땅을 가꾸러 가요.")
 		elif paints < 2 and float(s.money) >= 3:
 			var n := str(maxi(0, int(paints)))
-			say(("아래에서 칸을 골라 땅의 칸 둘을 바꿔요. (" + n + " / 2)") if t < 25 else ("습지나 물을 골라 풀밭 칸을 눌러요. (" + n + " / 2)"))
+			say(("아래에서 칸을 골라 땅의 칸 둘을 바꿔요. (" + n + " / 2)") if t < 25 else ("습지나 물을 골라 풀밭 칸을 눌러요. (" + n + " / 2)"), "", Callable(), false, true)
 		elif str(s.tut.get("straw", "")) == "":
-			say("'벌이'에서 볏짚을 팔거나, 먹이로 남겨요.", "남겨 둘게요", _leave_straw)
+			say("'벌이'에서 볏짚을 팔거나, 먹이로 남겨요.", "남겨 둘게요", _leave_straw, false, true)
 		elif not Num.truthy(s.tut.get("ai")):
 			say("오른쪽 'AI'를 열고 이웃 이름을 눌러 봐요." if ui.is_phone() else "오른쪽 AI의 판단에서 이웃 이름을 눌러 봐요.")
 		else:
@@ -452,6 +462,6 @@ func _tips(dt: float) -> void:
 		if hit:
 			s.seen[tp[0]] = 1
 			Game.store.save()
-			say(tp[2], "", Callable(), true)
+			say(tp[2], "", Callable(), true, tp[0] in BAR_TIPS and Game.mode == Game.MODE_TEND)
 			_tip_until = 10.0
 			return

@@ -71,13 +71,33 @@ func _tab_input(e: InputEvent) -> void:
 ## 오른쪽 자리: 위 띠 아래부터 도구 칸 위까지
 func _place(c: Control, w: float, full_h: bool) -> void:
 	var vp := get_viewport_rect().size
-	var top := _mg.position.y + float(m.top_h) + float(m.gap) * 1.5
-	var bottom_res := _mg.size.y + float(m.btn) + float(m.gap) * 3.2
+	var top := _top_y()
 	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	var sz := c.get_combined_minimum_size()
-	var h := (vp.y - top - bottom_res) if full_h else minf(sz.y, vp.y - top - bottom_res)
-	c.size = Vector2(w if w > 0 else sz.x, h)
+	var cw := w if w > 0 else sz.x
+	var room := _bottom_y(cw) - top
+	var h := room if full_h else minf(sz.y, room)
+	c.size = Vector2(cw, h)
 	c.position = Vector2(vp.x - _mg.size.x - c.size.x, top)
+
+
+func _top_y() -> float:
+	return _mg.position.y + float(m.top_h) + float(m.gap) * 1.5
+
+
+## 창의 아래 끝이 닿아도 되는 곳. 도구 칸이 창 밑에 있으면 그 위까지, 띠를 접어 창 밑이 비면 안전 영역 위까지
+func _bottom_y(w: float) -> float:
+	var vp := get_viewport_rect().size
+	var y := vp.y - _mg.size.y - float(m.gap)
+	var t: Control = ui.tools if ui != null else null
+	if t == null or not t.is_visible_in_tree() or t.size.y <= 0.0:
+		# 도구 칸이 아직 자리를 잡기 전이면 펴진 띠의 몫을 비워 둠
+		return vp.y - (_mg.size.y + float(m.btn) + float(m.gap) * 3.2) if t != null and t.visible else y
+	var x0 := vp.x - _mg.size.x - w
+	var tr := t.get_global_rect()
+	if tr.end.x > x0 and tr.position.x < vp.x - _mg.size.x:
+		y = minf(y, tr.position.y - float(m.gap))
+	return y
 
 
 func refresh() -> void:
@@ -104,13 +124,28 @@ func _fit() -> void:
 		return
 	if not is_instance_valid(scroll) or not is_instance_valid(rows_box) or not is_instance_valid(sheet) or not sheet.visible:
 		return
-	var vp := get_viewport_rect().size
-	var avail := vp.y - (_mg.position.y + float(m.top_h) + float(m.gap) * 1.5) - (_mg.size.y + float(m.btn) + float(m.gap) * 3.2)
+	var w := float(m.ai_w) if float(m.ai_w) > 0 else sheet.get_combined_minimum_size().x
+	var avail := _bottom_y(w) - _top_y()
 	scroll.custom_minimum_size.y = 0.0
 	sheet.reset_size()
 	var other := sheet.get_combined_minimum_size().y
-	scroll.custom_minimum_size.y = clampf(rows_box.get_combined_minimum_size().y, 0.0, maxf(float(m.btn) * 2.0, avail - other))
+	scroll.custom_minimum_size.y = clampf(rows_box.get_combined_minimum_size().y, 0.0, maxf(0.0, avail - other))
 	_place(sheet, float(m.ai_w), false)
+	# 줄바꿈 글은 너비를 받은 뒤 높이를 다시 셈함. 줄의 높이가 바뀌면 한 번 더 맞춤(창이 도구 칸 뒤로 넘치지 않게)
+	if not rows_box.minimum_size_changed.is_connected(_refit):
+		rows_box.minimum_size_changed.connect(_refit)
+
+
+var _refit_queued := false
+
+
+func _refit() -> void:
+	if _refit_queued:
+		return
+	_refit_queued = true
+	(func():
+		_refit_queued = false
+		_fit()).call_deferred()
 
 
 ## 줄마다 셈(웹 판 aiPanel 의 for)
@@ -375,24 +410,26 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	var hh = null
 	if not R.silent(id) and not r.usp and not r.unk and L < 2 and detail == "count":
 		hh = R.hint(id, n, zid)
-	var row := UiKit.hbox(float(m.gap) * 0.6)
-	row.name = "Hint"
-	box.add_child(row)
+	var row: BoxContainer = UiKit.hbox(float(m.gap) * 0.6)
 	if hh != null:
-		row.add_child(_chip(zid, z, hh))
-		row.add_child(UiKit.para(Text.josa(str(sp.name), "이/가") + " '" + str(LV[mini(2, int(hh.L) + 1)]) + "'으로 올라요", ""))
+		var chip := _chip(zid, z, hh)
+		# 칩과 글이 한 줄에 안 들어가면(좁은 폰) 글을 칩 아래로 내림
+		if _hint_room() - chip.get_combined_minimum_size().x - float(m.gap) * 0.6 < float(m.body) * 7.0:
+			row = UiKit.vbox(float(m.gap) * 0.4)
+			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		row.add_child(chip)
+		row.add_child(_hint_text(Text.josa(str(sp.name), "이/가") + " '" + str(LV[mini(2, int(hh.L) + 1)]) + "'으로 올라요"))
 	elif L == 2 and not R.silent(id) and not r.usp and not r.unk:
-		row.add_child(UiKit.para("머물게 하려면 돌봄을 놓아 보세요.", ""))
+		row.add_child(_hint_text("머물게 하려면 돌봄을 놓아 보세요."))
 	elif not (r.unk or r.usp or r.silent) and L < 2 and plan_available(zid, id):
 		# 한 종류 칸 몇 개로는 안 될 때(규칙의 글은 "칸 몇 개로는 부족해요"). 잘라 말하지 않고 계획으로 이끎
-		var t := UiKit.para("한 가지 칸만 바꿔서는 어려워요. 아래 계획으로 여러 칸을 함께 바꾸는 길을 찾아봐요.", "")
+		var t := _hint_text("한 가지 칸만 바꿔서는 어려워요. 아래 계획으로 여러 칸을 함께 바꾸는 길을 찾아봐요.")
 		t.name = "HintToPlan"
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(t)
 	elif not (r.unk or r.usp or r.silent):
-		var t := UiKit.para(str(_exp.text), "")
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(t)
+		row.add_child(_hint_text(str(_exp.text)))
+	row.name = "Hint"
+	box.add_child(row)
 	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
 	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
 	if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
@@ -618,6 +655,21 @@ func _tradeoff(zid: String, id: String, n: Dictionary) -> String:
 
 
 ## 권하는 칸(웹 판 hintChip): 육각 견본과 +개수. 누르면 그 칸(아이템)을 듦
+## 귀띔의 글. 줄 안의 남은 넓이를 다 쓰고 줄바꿈함(넓히기가 없으면 hbox에서 한 글자 넓이로 줄어 세로로 내려감, 1.0.4)
+func _hint_text(text: String) -> Label:
+	var l := UiKit.para(text, "")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size.x = float(m.body) * 6.0
+	return l
+
+
+## 귀띔 줄이 쓸 수 있는 넓이(창 너비에서 창과 줄의 안쪽 여백을 뺌). PC 창은 너비가 정해져 있지 않아 넉넉히 봄
+func _hint_room() -> float:
+	if float(m.ai_w) <= 0.0:
+		return float(m.body) * 30.0
+	return float(m.ai_w) - float(m.pad) * 2.0 - float(m.gap) * 2.0
+
+
 func _chip(zid: String, z: Dictionary, h: Dictionary) -> Button:
 	var T: String = h.T
 	var item := T.begins_with("@")
@@ -625,6 +677,8 @@ func _chip(zid: String, z: Dictionary, h: Dictionary) -> Button:
 	var def: Dictionary = (z.item if item else z.tile).get(id, {})
 	var b := UiKit.button(str(def.get("name", id)) + " " + ("-" if Num.truthy(h.get("less")) else "+") + Num.js_str(h.k), "", m, "ChipOn")
 	b.name = "HintChip"
+	# 곁의 글이 몇 줄이든 칩은 제 높이
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.tooltip_text = "누르면 " + str(def.get("name", id)) + "을 골라요"
 	var sw := UiKit.Swatch.new(ui.swatch(id) if not item else NotebookTheme.C.coin, float(m.icon) * 0.6)
 	sw.position = Vector2(float(m.gap) * 0.6, (float(m.btn) - sw.custom_minimum_size.y) * 0.5)

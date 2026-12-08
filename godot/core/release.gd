@@ -11,6 +11,8 @@ extends RefCounted
 ##   r.has_zone("stream")                이 판에 든 구역인가
 ##   r.unlock_next                       어려운 발길이 깃들면 다음 구역이 열리는가(이 판에 든 구역까지만)
 ##   r.map, r.album                      지도 창, 사진첩 창을 두는가
+##   r.team_tools                        팀 열쇠(팀 기기에서만 켜는 도구)를 두는가. 거짓이거나 없으면 켤 수 없고, 켜 둔 설정도 꺼진 것으로 침.
+##                                       심사에 내는 판은 거짓(앱 스토어 지침 2.3.1, 숨은 기능 없음)
 ##   r.about, r.privacy_url, r.support_url   화면에 쓰는 글과 주소(비면 그 줄을 보이지 않음)
 ##   r.ending_title, r.ending_text       판 전체의 맺는 글. 이 판의 구역이 모두 완성된 뒤에만 글을 돌려주고, 그 전에는 빈 글
 ##                                       (그래서 구역 하나를 완성했을 때 화면은 웹 판의 구역 맺음 글을 씀). 늘 읽으려면 final_title, final_text
@@ -24,6 +26,7 @@ var zones: Array = ALL_ZONES.duplicate()
 var unlock_next := true
 var map := true
 var album := true
+var team_tools := false
 var about := ""
 ## 판 전체의 맺는 글(설정 파일 그대로)
 var final_title := ""
@@ -59,6 +62,7 @@ static func load_file(path: String = PATH) -> Release:
 	r.final_text = str(e.get("text", ""))
 	r.privacy_url = str(d.get("privacyUrl", ""))
 	r.support_url = str(d.get("supportUrl", ""))
+	r.team_tools = d.get("teamTools", false) == true
 	if not Num.truthy(d.get("on")):
 		return r
 	r.on = true
