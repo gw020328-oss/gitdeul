@@ -70,12 +70,15 @@ func refresh() -> void:
 	if ui.bars_folded():
 		_fill_folded(row)
 		return
-	fold_btn = UiKit.button("접기", "", m, "Flat")
-	fold_btn.name = "Fold"
-	fold_btn.tooltip_text = "도구 칸을 접어요. 든 도구는 그대로예요."
-	fold_btn.pressed.connect(func(): ui.set_bars_folded(true))
-	row.add_child(fold_btn)
-	row.add_child(_sep())
+	# 첫 아침 안내가 이 띠의 단추를 가리키는 동안에는 접기 단추를 두지 않음(안내가 곧 다시 펴서 죽은 단추가 됨)
+	fold_btn = null
+	if not (ui.tutorial != null and ui.tutorial.points_at_bar()):
+		fold_btn = UiKit.button("접기", "", m, "Flat")
+		fold_btn.name = "Fold"
+		fold_btn.tooltip_text = "도구 칸을 접어요. 든 도구는 그대로예요."
+		fold_btn.pressed.connect(func(): ui.set_bars_folded(true))
+		row.add_child(fold_btn)
+		row.add_child(_sep())
 	# 갈래
 	var tabs := UiKit.hbox(float(m.gap) * 0.4)
 	row.add_child(tabs)

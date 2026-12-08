@@ -212,3 +212,45 @@ func test_teamTools가_거짓이면_아무것도_없음() -> bool:
 	ok(not _texts(ui.map).contains("팀 열쇠"), "지도에 팀 열쇠 글 없음")
 	await _done()
 	return true
+
+
+## 일곱째 누름 뒤 창이 맨 위로 튀지 않음(12월 8일 폰 시험). 판 줄이 보이는 맨 아래에 머물고, 같은 자리를 다시 누르면 판 줄이 받음
+func test_켜고_꺼도_판_줄이_보이는_자리에_머묾() -> bool:
+	await _boot(true)
+	tree.root.size = Vector2i(1200, 540)
+	ui.relayout()
+	await frames(2)
+	ui.open_screen("settings")
+	await frames(3)
+	var sc: ScrollContainer = ui.settings.scroll
+	sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
+	await frames(2)
+	ok(sc.scroll_vertical > 0, "길어서 굴릴 수 있음")
+	for round in ["켬", "끔"]:
+		for i in 7:
+			_version().pressed.emit()
+		await frames(5)
+		var v := _version()
+		var s2: ScrollContainer = ui.settings.scroll
+		ok(ui.settings.visible, round + ": 창이 열려 있음")
+		ok(s2.scroll_vertical > 0, round + ": 맨 위로 튀지 않음 " + str(s2.scroll_vertical))
+		var bar := s2.get_v_scroll_bar()
+		ok(absf(float(s2.scroll_vertical) - (bar.max_value - bar.page)) <= 1.0, round + ": 맨 아래 " + str(s2.scroll_vertical) + " / " + str(bar.max_value - bar.page))
+		ok(s2.get_global_rect().grow(1.0).encloses(v.get_global_rect()), round + ": 판 줄이 보임")
+	# 고르는 단추로 다시 채워도 굴린 자리 그대로
+	var s3: ScrollContainer = ui.settings.scroll
+	var at := s3.scroll_vertical
+	var look: Button = ui.settings.find_child("Look_1", true, false)
+	ok(look != null, "둘러보는 빠르기 단추")
+	if look != null:
+		look.pressed.emit()
+		await frames(4)
+		eq(ui.settings.scroll.scroll_vertical, at, "다시 채워도 굴린 자리")
+	# 새로 열면 맨 위부터
+	ui.settings.close()
+	ui.open_screen("settings")
+	await frames(4)
+	eq(ui.settings.scroll.scroll_vertical, 0, "새로 열면 맨 위")
+	tree.root.size = Vector2i(1920, 1080)
+	await _done()
+	return true

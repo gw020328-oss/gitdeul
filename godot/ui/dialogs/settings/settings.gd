@@ -22,6 +22,40 @@ func title() -> String:
 	return "설정"
 
 
+## 굴린 자리 지키기. 고르는 단추나 팀 열쇠로 창을 다시 채워도 맨 위로 튀지 않게(12월 8일 폰 시험: 일곱째 누름 뒤 맨 위로 튀어
+## 다음 누름이 '느리게'에 닿음). 팀 열쇠를 켜고 끄면 화면 틀을 다시 지어 이 창도 새로 열리므로 static에 남김. -1 없음, -2 맨 아래
+static var _keep_scroll := -1
+var _fresh := false
+
+
+func open() -> void:
+	_fresh = true
+	super.open()
+
+
+func rebuild() -> void:
+	var at := -1
+	if not _fresh and scroll != null and is_instance_valid(scroll):
+		at = scroll.scroll_vertical
+	_fresh = false
+	if _keep_scroll != -1:
+		at = _keep_scroll
+		_keep_scroll = -1
+	super.rebuild()
+	if at != -1:
+		_restore_scroll(at)
+
+
+func _restore_scroll(at: int) -> void:
+	var sc := scroll
+	# 몸의 높이가 정해진 뒤에 굴림(바로 하면 아직 굴릴 길이가 없음)
+	for i in 2:
+		await get_tree().process_frame
+		if not is_instance_valid(sc) or sc != scroll:
+			return
+		sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value) if at == -2 else at
+
+
 func _fill(b: VBoxContainer) -> void:
 	var s: Dictionary = Game.state
 	confirm_reset = false
@@ -136,11 +170,15 @@ func _tap_version() -> void:
 		return
 	version_taps = 0
 	var on := not Game.team_key()
+	# 다시 열린 창에서도 판 줄이 보이는 맨 아래에 머묾
+	_keep_scroll = -2
 	if Game.set_team_key(on):
 		Bus.toast.emit("팀 열쇠를 켰어요" if on else "팀 열쇠를 껐어요", "", 0)
 		# 설정이 바뀌면 화면 틀을 다시 지으며 이 창도 새로 열림(GameUi._on_settings). 남아 있을 때만 다시 채움
 		if is_inside_tree():
 			rebuild()
+	else:
+		_keep_scroll = -1
 
 
 ## 팀 도구(팀 열쇠를 켰을 때만): 아침으로 넘기기, 돈 +50, 시간 빠르기

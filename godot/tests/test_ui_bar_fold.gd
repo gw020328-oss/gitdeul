@@ -142,6 +142,23 @@ func test_안내가_띠를_가리키면_저절로_폄() -> bool:
 	eq(Game.settings.get_value("hud/bars_folded"), false, "띠의 칩을 가리키면 저절로 폄")
 	ok(ui.tools.find_children("Chip_*", "Button", true, false).size() > 0, "칩이 보임")
 	ok(ui.tutorial.get_global_rect().end.y <= ui.tools.get_global_rect().position.y + 1.0, "안내 줄이 띠 위에 놓임")
+	# 안내가 띠를 가리키는 동안에는 접기 단추가 없음(눌러도 곧 다시 펴지는 죽은 단추였음, 12월 8일 폰 시험)
+	ok(ui.tutorial.points_at_bar(), "안내가 띠를 가리킴")
+	ok(_fold(ui.tools) == null, "가리키는 동안 접기 단추를 숨김")
+	for i in 3:
+		ui.tutorial.frame(0.1)
+		await frames(1)
+	ok(_fold(ui.tools) == null, "여러 장면 뒤에도 숨김")
+	# 안내를 건너뛰면 접기가 돌아오고 접힘
+	ui.tutorial.finish(true)
+	await frames(2)
+	ok(not ui.tutorial.points_at_bar(), "건너뛰면 가리키지 않음")
+	var fb := _fold(ui.tools)
+	ok(fb != null and fb.text.contains("접기"), "건너뛴 뒤 접기 단추")
+	if fb != null:
+		fb.pressed.emit()
+		await frames(2)
+		eq(Game.settings.get_value("hud/bars_folded"), true, "건너뛴 뒤에는 접힘")
 	await _done()
 	return true
 
