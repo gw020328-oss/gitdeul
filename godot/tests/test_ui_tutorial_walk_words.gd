@@ -11,6 +11,9 @@ var _kind0: String
 func _boot(mode: String) -> void:
 	_mode0 = Game.settings.walk_mode()
 	_kind0 = Game.input_kind
+	# 앞의 그림 찍기 시험(ui_shots.gd)이 남긴 값을 지움
+	UiTutorial.test_walk_mode = ""
+	GameUi.test_bars_folded = -1
 	Game.settings.set_value("controls/walk_mode", mode)
 	UiLayout.override_kind = UiLayout.PHONE
 	main = add_node((load("res://main.tscn") as PackedScene).instantiate())

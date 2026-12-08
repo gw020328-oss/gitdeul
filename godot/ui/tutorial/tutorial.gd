@@ -26,6 +26,8 @@ var watched: bool:
 var _btn_fn := Callable()
 var _shown := ""
 var _bar := false
+## 그림 찍기가 사람의 설정 파일을 건드리지 않고 걷는 방식을 정할 때(""이면 설정을 따름)
+static var test_walk_mode := ""
 var _tip_until := 0.0
 var _poll := 0.0
 var care_tab: bool:
@@ -291,7 +293,8 @@ func frame(dt: float) -> void:
 	var name: String = Game.content.sp[SP].name
 	var touch := _touch()
 	# 손가락이면 걷는 방식(누른 곳으로 걷기, 막대)에 맞는 말로. 걷는 화면(G4)의 설정만 읽음
-	var sticks := touch and Game.settings != null and Game.settings.walk_mode() == Settings.WALK_STICKS
+	var wm := test_walk_mode if test_walk_mode != "" else (Game.settings.walk_mode() if Game.settings != null else Settings.WALK_TAP)
+	var sticks := touch and wm == Settings.WALK_STICKS
 	var go_walk := "왼쪽 위 '걷기'를 눌러 들녘으로 내려가요." if touch else "M을 눌러 들녘으로 내려가요."
 	if st == 1:
 		if w != null:
