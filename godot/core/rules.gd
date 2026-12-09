@@ -610,3 +610,8 @@ func explain_ready(_zone_id: String, id: String, n: Dictionary) -> bool:
 func warm(_zone_id: String, id: String, n: Dictionary) -> void:
 	if is_f(id):
 		fm.warm(id, n)
+
+
+## 점수 기여표(core/contrib.gd): 처음 땅과 견준 땅마다의 기여와 말, 막대. 들녘 7종만. 그 밖과 모름은 Contrib.empty()
+func contrib(_zone_id: String, id: String, n: Dictionary) -> Dictionary:
+	return fm.contrib(id, n) if is_f(id) else Contrib.empty()

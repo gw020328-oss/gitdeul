@@ -48,6 +48,8 @@ var _c_logit := {}
 var _c_ratio := {}
 var _c_hint := {}
 var _c_lae := {}
+var _c_contrib := {}
+var _x_base := PackedFloat64Array()  ## 점수 기여표의 기준 판(Contrib.BASE)의 입력
 ## 기억한 답의 수를 넘으면 비움(판이 아주 많이 바뀌는 균형 모의에서도 쌓이지 않게)
 const CACHE_MAX := 200000
 
@@ -162,7 +164,7 @@ func _cache_set(c: Dictionary, k: String, v: Variant) -> void:
 ## 기억한 답을 모두 지움
 func clear_cache() -> void:
 	_lock.lock()
-	for c in [_c_score, _c_logit, _c_ratio, _c_hint, _c_lae]:
+	for c in [_c_score, _c_logit, _c_ratio, _c_hint, _c_lae, _c_contrib]:
 		c.clear()
 	_lock.unlock()
 
@@ -426,12 +428,13 @@ func hint(id: String, n: Dictionary) -> Variant:
 	return v
 
 
-## 이 판의 설명에 드는 셈(모든 종의 기록 범위 거리, 이 종의 귀띔과 모자란 것)을 이미 해 두었는가
+## 이 판의 설명에 드는 셈(모든 종의 기록 범위 거리, 이 종의 귀띔과 모자란 것, 점수 기여표)을 이미 해 두었는가
 func explain_ready(id: String, n: Dictionary) -> bool:
 	var lk := _land_key(n)
 	var nk := id + "|" + Rules.n_key(n)
+	var ck := _contrib_key(id, n)
 	_lock.lock()
-	var hit := _c_hint.has(nk) and _c_lae.has(nk)
+	var hit := _c_hint.has(nk) and _c_lae.has(nk) and _c_contrib.has(ck)
 	for o in species_ids:
 		hit = hit and _c_ratio.has(o + "|" + lk)
 	_lock.unlock()
@@ -444,6 +447,49 @@ func warm(id: String, n: Dictionary) -> void:
 		ratio(o, n)
 	hint(id, n)
 	lack_and_excess(id, n)
+	contrib(id, n)
+
+
+# ---------- 점수 기여표 (core/contrib.gd) ----------
+
+## 기여표의 열쇠: 칸 개수(모델이 보는 것)와, 두루미면 잠자리 값(물꼬 수를 씀)
+func _contrib_key(id: String, n: Dictionary) -> String:
+	return id + "|" + _land_key(n) + ("|" + Num.js_str(roost(n)) if id == "crane" else "")
+
+
+## 처음 땅과 견준 땅마다의 기여, 말과 막대. 모름이거나 모델에 없는 종이면 Contrib.empty().
+## 판이 바뀔 때만 셈하고 답을 기억함(따로 도는 일에서 불러도 됨)
+func contrib(id: String, n: Dictionary) -> Dictionary:
+	if not has(id):
+		return Contrib.empty()
+	var key := _contrib_key(id, n)
+	var v = _cache_get(_c_contrib, key)
+	if v != null:
+		return v
+	var res: Dictionary
+	if unknown(n) or ratio(id, n) > H:
+		res = Contrib.empty()
+	else:
+		var x := features(n)
+		var z := _base_x()
+		var c := Contrib.new(x.size())
+		var main := c.shap(_trees[id][0], x, z)
+		var folds := []
+		for f in _trees[id][1]:
+			folds.append(c.shap(f, x, z))
+		var cu: PackedFloat64Array = _cuts[id]
+		res = Contrib.explain(main, folds, x, z, cu[2] - cu[1], roost(n) if id == "crane" else -1.0, _dirs[id], _land)
+	_cache_set(_c_contrib, key, res)
+	return res
+
+
+func _base_x() -> PackedFloat64Array:
+	_lock.lock()
+	if _x_base.is_empty():
+		_x_base = features(Contrib.BASE)
+	var x := _x_base
+	_lock.unlock()
+	return x
 
 
 func _hint(id: String, n: Dictionary) -> Variant:

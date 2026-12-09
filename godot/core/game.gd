@@ -301,6 +301,13 @@ func _poll_explain() -> void:
 		request_explain(p[0], p[1])
 
 
+## 점수 기여표: 처음 땅과 견주어 어느 땅이 그 종의 판단을 올리고 내렸는가(core/contrib.gd, 꼴은 core/README.md).
+## 지금 판으로 셈함. request_explain의 explain_ready가 온 뒤에 부르면 기억한 답이라 곧바로 옴(따로 도는 일에서 함께 셈함).
+## 기억이 없을 때 바로 부르면 이 자리에서 셈함(이 맥에서 한 종 2ms 안팎). 모름이거나 들녘 7종이 아니면 shown이 거짓인 빈 답
+func contrib(zone_id: String, species_id: String) -> Dictionary:
+	return rules.contrib(zone_id, species_id, rules.counts(zone_id))
+
+
 ## 따로 도는 설명 셈이 남아 있는가
 func explain_pending() -> bool:
 	return not _explain_jobs.is_empty()
