@@ -103,6 +103,7 @@ def model(cst=None):
     if cst is not None: kw["monotonic_cst"] = cst
     return HistGradientBoostingClassifier(**kw)
 
+FOLD_LAST = {}   # 마지막으로 돈 공간 블록 시험의 묶음마다 AUC (그림용)
 def spatial(X, y, cst, fix=None):
     p = np.full(len(y), np.nan); fa = []; fms = []
     for k in range(5):
@@ -114,6 +115,7 @@ def spatial(X, y, cst, fix=None):
             for j, v in fix.items(): Xt[:, j] = v
         p[te] = m.decision_function(Xt)
         if y[te].sum() >= 10 and y[te].sum() < len(te): fa.append(roc_auc_score(y[te], p[te]))
+        FOLD_LAST[k] = {"auc": round(float(roc_auc_score(y[te], p[te])), 3) if 0 < y[te].sum() < len(te) else None, "det": int(y[te].sum()), "units": int(len(te))}
     ok = ~np.isnan(p)
     return p, round(roc_auc_score(y[ok], p[ok]), 3), (round(float(np.mean(fa)), 3) if fa else None), fms
 
@@ -170,7 +172,8 @@ for gid, kor, sci, dirs, why in SPECIES:
         X = U[flist].values.astype(float); c = cst_for(flist, dirs, name)
         p, auc_s, fm, fms = spatial(X, y, c)
         pt = model(c).fit(X[tr], y[tr]).decision_function(X[te])
-        r[name] = {"spatial": auc_s, "fold_mean": fm, "next_years": round(roc_auc_score(y[te], pt), 3), "site": site_auc(p, y)}
+        r[name] = {"spatial": auc_s, "fold_mean": fm, "next_years": round(roc_auc_score(y[te], pt), 3), "site": site_auc(p, y),
+                   "folds": [FOLD_LAST.get(k) for k in range(5)]}
         if name == "A" and kor == "어름치":   # exp14b 와 같은지 (방향 묶음 없는 판도)
             p0, a0, f0, _ = spatial(X, y, None); pt0 = model(None).fit(X[tr], y[tr]).decision_function(X[te])
             r["A_unbound"] = {"spatial": a0, "fold_mean": f0, "next_years": round(roc_auc_score(y[te], pt0), 3)}
