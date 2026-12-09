@@ -366,6 +366,9 @@ static func sweep_stale() -> void:
 static func _pid_alive(pid: int) -> bool:
 	if pid <= 0:
 		return false
+	# 윈도우에는 /bin/kill이 없음(늘 "죽었다"로 읽어 남의 임시 자리를 지울 수 있음). 모르면 살아 있다고 보고 치우지 않음
+	if OS.get_name() == "Windows":
+		return true
 	return OS.execute("/bin/kill", ["-0", str(pid)], [], true) == 0
 
 

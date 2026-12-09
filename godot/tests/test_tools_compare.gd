@@ -53,7 +53,7 @@ func _rm(dir: String) -> void:
 func test_같은_그림과_다른_그림() -> bool:
 	_python = _find_python()
 	if _python == "":
-		print("  건너뜀: python3와 numpy, Pillow가 없음(compare.py를 못 돌림)")
+		skip("python3와 numpy, Pillow가 없음(compare.py를 못 돌림)")
 		return true
 	_setup()
 	_png(DIR + "/a/same.png", Color("cda769"))
@@ -108,6 +108,7 @@ func test_같은_그림과_다른_그림() -> bool:
 func test_웹판과_같은_숫자() -> bool:
 	_python = _find_python()
 	if _python == "":
+		skip("python3와 numpy, Pillow가 없음")
 		return true
 	_setup()
 	# 회색 100과 110: 세 채널이 모두 10 어두워/밝아짐 -> 평균 차이 10, 크게 다른 화소(12 초과) 0%, 빨강 초록 파랑 +10, 밝기 100과 110

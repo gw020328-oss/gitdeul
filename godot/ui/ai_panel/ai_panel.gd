@@ -18,6 +18,10 @@ var _exp := {"sp": "", "key": "", "text": "", "busy": false}
 ## 예산 계획: 지금 보이는 답의 열쇠(구역|이웃|칸 수|판|돈), 기다리는 중인가, 답
 var _plan := {"key": "", "busy": false, "res": null}
 var _mg: Rect2
+## 펼친 줄(고른 이웃). 창 높이가 바뀌어도 이 줄의 머리(이름, 올 가능성)가 보이게 다시 맞춤
+var _sel_row: Control
+## 시험, 찍기용: "모름" 뒤 문장(unknown, 배열)과 절충 한 줄(tradeoff)을 이 글로 바꿈. 비면 규칙의 글. 견본 글 자체는 ui/dev와 시험에만 둠
+static var test_more := {}
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -131,6 +135,9 @@ func _fit() -> void:
 	var other := sheet.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = clampf(rows_box.get_combined_minimum_size().y, 0.0, maxf(0.0, avail - other))
 	_place(sheet, float(m.ai_w), false)
+	# 굴림 칸의 높이가 바뀌었으니 펼친 줄의 머리가 보이게 다시 맞춤
+	if is_instance_valid(_sel_row) and _sel_row.is_inside_tree():
+		_show_row(scroll, _sel_row)
 	# 줄바꿈 글은 너비를 받은 뒤 높이를 다시 셈함. 줄의 높이가 바뀌면 한 번 더 맞춤(창이 도구 칸 뒤로 넘치지 않게)
 	if not rows_box.minimum_size_changed.is_connected(_refit):
 		rows_box.minimum_size_changed.connect(_refit)
@@ -258,6 +265,7 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 		if r.id == sel:
 			sel_row = rc
 	# 고른 줄이 서랍 아래로 잘리지 않게 그 줄까지 굴려 둠(손으로도 굴릴 수 있음)
+	_sel_row = sel_row
 	if sel_row != null:
 		_show_row.call_deferred(scroll, sel_row)
 	# 근거 보기(접힘)
@@ -340,12 +348,25 @@ func _show_row(sc: ScrollContainer, row: Control) -> void:
 
 
 func _show_row_later(sc: ScrollContainer, row: Control) -> void:
-	if is_instance_valid(sc) and is_instance_valid(row) and sc.is_inside_tree():
-		sc.ensure_control_visible(row)
+	if is_instance_valid(sc) and is_instance_valid(row) and sc.is_inside_tree() and row.is_inside_tree():
+		sc.scroll_vertical = row_scroll(sc.scroll_vertical, row.position.y, row.size.y, sc.size.y)
+
+
+## 펼친 줄을 보이게 할 굴림 자리. 줄이 보이는 칸에 다 들어가면 줄 전체가 보이게(가장 덜 움직임),
+## 칸보다 길면 줄의 위(이름과 올 가능성)에 맞춤. 아래는 손으로 굴려 봄(12월 9일 폰: 긴 "모름" 글과 계획 답에서 이름이 위로 잘렸음)
+static func row_scroll(now: float, top: float, h: float, view: float) -> int:
+	if view <= 0.0:
+		return int(now)
+	if h >= view or top < now:
+		return int(top)
+	if top + h > now + view:
+		return int(top + h - view)
+	return int(now)
 
 
 func _pick(id: String) -> void:
 	ui.state.sel_sp = "" if ui.state.sel_sp == id else id
+	ui.state.ai_more = false
 	Bus.ai_pick.emit(id)
 	refresh()
 
@@ -392,16 +413,34 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	wl.name = "Why"
 	box.add_child(wl)
 	# "모름" 뒤의 문장 자리(닮은 실제 땅, 낯선 까닭, 판단의 출처)와 절충 한 줄 자리. 내용은 뒤에 채움(_unknown_lines, _tradeoff)
+	# 폰은 한 화면을 넘기 쉬워 첫 문장(닮은 실제 땅)만 두고, 둘째 문장부터와 절충 한 줄은 "자세히"로 접음(PC는 다 펼침)
+	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
+	var trade_text := _tradeoff(zid, id, n)
+	var fold := ui.is_phone() and (unk_lines.size() > 1 or trade_text != "")
+	var more: bool = not fold or bool(ui.state.get("ai_more", false))
 	var unk_box := UiKit.vbox(float(m.gap) * 0.2)
 	unk_box.name = "Unknown"
-	for line in (_unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []):
-		unk_box.add_child(UiKit.para(str(line), "Small"))
-	unk_box.visible = unk_box.get_child_count() > 0
+	for i in unk_lines.size():
+		var p := UiKit.para(str(unk_lines[i]), "Small")
+		p.visible = i == 0 or more
+		unk_box.add_child(p)
+	unk_box.visible = unk_lines.size() > 0
 	box.add_child(unk_box)
-	var trade := UiKit.para(_tradeoff(zid, id, n), "Small")
+	var trade := UiKit.para(trade_text, "Small")
 	trade.name = "Tradeoff"
-	trade.visible = trade.text != ""
+	trade.visible = trade_text != "" and more
 	box.add_child(trade)
+	if fold:
+		var mb := UiKit.button("자세히 접기" if more else "자세히", "", m, "Flat")
+		mb.name = "More"
+		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		mb.add_theme_font_size_override("font_size", int(m.small))
+		mb.tooltip_text = "AI가 모르는 까닭과 절충을 더 보여요" if not more else "접어요"
+		mb.pressed.connect(func():
+			ui.state.ai_more = not bool(ui.state.get("ai_more", false))
+			refresh())
+		box.add_child(mb)
 	# 귀띔(웹 판 exp): 칸 기호와 한 문장
 	var traced := Num.truthy(Game.state.traceRec.get(id))
 	var detail: String = str(z.aiDetail)
@@ -411,8 +450,9 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	if not R.silent(id) and not r.usp and not r.unk and L < 2 and detail == "count":
 		hh = R.hint(id, n, zid)
 	var row: BoxContainer = UiKit.hbox(float(m.gap) * 0.6)
+	var chip: Button = null
 	if hh != null:
-		var chip := _chip(zid, z, hh)
+		chip = _chip(zid, z, hh)
 		# 칩과 글이 한 줄에 안 들어가면(좁은 폰) 글을 칩 아래로 내림
 		if _hint_room() - chip.get_combined_minimum_size().x - float(m.gap) * 0.6 < float(m.body) * 7.0:
 			row = UiKit.vbox(float(m.gap) * 0.4)
@@ -439,7 +479,12 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
 	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
 	if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
-		box.add_child(_plan_box(r, zid, z, n, hh != null))
+		var pb := _plan_box(r, zid, z, n, hh != null)
+		box.add_child(pb)
+		# 귀띔 칩과 "계획 세우기"는 위아래로 놓이니 폭을 긴 쪽에 맞춤(12월 9일 폰: 각자 글 길이만큼이라 어긋나 보였음)
+		var go: Control = pb.find_child("PlanGo", true, false)
+		if chip != null and go != null:
+			_same_width.call_deferred(chip, go)
 		# 계획을 찾았으면 그 답이 귀띔을 대신함(귀띔의 "칸 몇 개로는 부족해요"와 서로 다른 말을 하지 않게)
 		if _plan.res != null and Num.truthy(_plan.res.get("ok")):
 			row.visible = false
@@ -483,7 +528,8 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 	go.disabled = _plan.busy
 	go.pressed.connect(func(): _ask_plan(zid, id))
 	bar.add_child(go)
-	var minus := UiKit.button("-", "", m, "Flat")
+	# - n칸 + : 테두리 있는 기본 단추(Flat은 닫기, 소식 넘기기 등이 함께 써서 테마는 그대로). 눈에 띄게, 누르는 크기는 btn 그대로
+	var minus := UiKit.button("-", "", m)
 	minus.name = "PlanLess"
 	minus.tooltip_text = "바꿀 칸 줄이기"
 	minus.disabled = plan_budget() <= 1 or _plan.busy
@@ -494,7 +540,7 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 	bl.tooltip_text = "한 번에 바꿀 칸 수"
 	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(bl)
-	var plus := UiKit.button("+", "", m, "Flat")
+	var plus := UiKit.button("+", "", m)
 	plus.name = "PlanMore"
 	plus.tooltip_text = "바꿀 칸 늘리기"
 	plus.disabled = plan_budget() >= 5 or _plan.busy
@@ -535,6 +581,17 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 				c.name = "PlanChip_" + to
 				chips.add_child(c)
 	return box
+
+
+## 두 단추의 폭을 긴 쪽에 맞춤. 글의 넓이는 테마를 받은 뒤(창에 붙은 뒤)에야 알 수 있어 미뤄 부름
+func _same_width(a: Control, b: Control) -> void:
+	if not is_instance_valid(a) or not is_instance_valid(b) or not a.is_inside_tree() or not b.is_inside_tree():
+		return
+	a.custom_minimum_size.x = 0.0
+	b.custom_minimum_size.x = 0.0
+	var w := maxf(maxf(a.get_combined_minimum_size().x, b.get_combined_minimum_size().x), float(m.btn))
+	a.custom_minimum_size.x = w
+	b.custom_minimum_size.x = w
 
 
 func _set_budget(k: int) -> void:
@@ -639,6 +696,8 @@ static func plan_lines(res: Dictionary, zid: String, id: String, has_hint: bool 
 ## "모름" 뒤에 붙일 문장(차례대로: 닮은 실제 땅, 낯선 까닭 한 줄, 판단의 출처). 규칙 쪽에 unknown_detail(구역, 이웃, 칸 수)이 서면
 ## {similar, why, source}를 읽어 비지 않은 것만 보임. 아직 없으면 빈 목록(자리만 있음)
 func _unknown_lines(zid: String, id: String, n: Dictionary) -> Array:
+	if test_more.has("unknown"):
+		return (test_more.unknown as Array).duplicate()
 	var R = Game.rules
 	if R == null or not R.has_method("unknown_detail"):
 		return []
@@ -654,6 +713,8 @@ func _unknown_lines(zid: String, id: String, n: Dictionary) -> Array:
 
 ## 절충 한 줄(이 이웃을 위해 바꾸면 다른 이웃이나 벌이가 무엇을 잃는가). 규칙 쪽에 tradeoff(구역, 이웃, 칸 수)가 서면 그 글. 아직 없으면 ""(줄이 안 보임)
 func _tradeoff(zid: String, id: String, n: Dictionary) -> String:
+	if test_more.has("tradeoff"):
+		return str(test_more.tradeoff)
 	var R = Game.rules
 	if R == null or not R.has_method("tradeoff"):
 		return ""
