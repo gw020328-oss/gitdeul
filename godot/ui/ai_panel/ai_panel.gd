@@ -431,8 +431,9 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	if not R.silent(id) and not r.usp and not r.unk and L < 2 and detail == "count":
 		hh = R.hint(id, n, zid)
 	var row: BoxContainer = UiKit.hbox(float(m.gap) * 0.6)
+	var chip: Button = null
 	if hh != null:
-		var chip := _chip(zid, z, hh)
+		chip = _chip(zid, z, hh)
 		# 칩과 글이 한 줄에 안 들어가면(좁은 폰) 글을 칩 아래로 내림
 		if _hint_room() - chip.get_combined_minimum_size().x - float(m.gap) * 0.6 < float(m.body) * 7.0:
 			row = UiKit.vbox(float(m.gap) * 0.4)
@@ -459,7 +460,12 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
 	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
 	if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
-		box.add_child(_plan_box(r, zid, z, n, hh != null))
+		var pb := _plan_box(r, zid, z, n, hh != null)
+		box.add_child(pb)
+		# 귀띔 칩과 "계획 세우기"는 위아래로 놓이니 폭을 긴 쪽에 맞춤(12월 9일 폰: 각자 글 길이만큼이라 어긋나 보였음)
+		var go: Control = pb.find_child("PlanGo", true, false)
+		if chip != null and go != null:
+			_same_width.call_deferred(chip, go)
 		# 계획을 찾았으면 그 답이 귀띔을 대신함(귀띔의 "칸 몇 개로는 부족해요"와 서로 다른 말을 하지 않게)
 		if _plan.res != null and Num.truthy(_plan.res.get("ok")):
 			row.visible = false
@@ -503,7 +509,8 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 	go.disabled = _plan.busy
 	go.pressed.connect(func(): _ask_plan(zid, id))
 	bar.add_child(go)
-	var minus := UiKit.button("-", "", m, "Flat")
+	# - n칸 + : 테두리 있는 기본 단추(Flat은 닫기, 소식 넘기기 등이 함께 써서 테마는 그대로). 눈에 띄게, 누르는 크기는 btn 그대로
+	var minus := UiKit.button("-", "", m)
 	minus.name = "PlanLess"
 	minus.tooltip_text = "바꿀 칸 줄이기"
 	minus.disabled = plan_budget() <= 1 or _plan.busy
@@ -514,7 +521,7 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 	bl.tooltip_text = "한 번에 바꿀 칸 수"
 	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(bl)
-	var plus := UiKit.button("+", "", m, "Flat")
+	var plus := UiKit.button("+", "", m)
 	plus.name = "PlanMore"
 	plus.tooltip_text = "바꿀 칸 늘리기"
 	plus.disabled = plan_budget() >= 5 or _plan.busy
@@ -555,6 +562,17 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 				c.name = "PlanChip_" + to
 				chips.add_child(c)
 	return box
+
+
+## 두 단추의 폭을 긴 쪽에 맞춤. 글의 넓이는 테마를 받은 뒤(창에 붙은 뒤)에야 알 수 있어 미뤄 부름
+func _same_width(a: Control, b: Control) -> void:
+	if not is_instance_valid(a) or not is_instance_valid(b) or not a.is_inside_tree() or not b.is_inside_tree():
+		return
+	a.custom_minimum_size.x = 0.0
+	b.custom_minimum_size.x = 0.0
+	var w := maxf(maxf(a.get_combined_minimum_size().x, b.get_combined_minimum_size().x), float(m.btn))
+	a.custom_minimum_size.x = w
+	b.custom_minimum_size.x = w
 
 
 func _set_budget(k: int) -> void:
