@@ -366,6 +366,7 @@ static func row_scroll(now: float, top: float, h: float, view: float) -> int:
 
 func _pick(id: String) -> void:
 	ui.state.sel_sp = "" if ui.state.sel_sp == id else id
+	ui.state.ai_more = false
 	Bus.ai_pick.emit(id)
 	refresh()
 
@@ -412,16 +413,34 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	wl.name = "Why"
 	box.add_child(wl)
 	# "모름" 뒤의 문장 자리(닮은 실제 땅, 낯선 까닭, 판단의 출처)와 절충 한 줄 자리. 내용은 뒤에 채움(_unknown_lines, _tradeoff)
+	# 폰은 한 화면을 넘기 쉬워 첫 문장(닮은 실제 땅)만 두고, 둘째 문장부터와 절충 한 줄은 "자세히"로 접음(PC는 다 펼침)
+	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
+	var trade_text := _tradeoff(zid, id, n)
+	var fold := ui.is_phone() and (unk_lines.size() > 1 or trade_text != "")
+	var more: bool = not fold or bool(ui.state.get("ai_more", false))
 	var unk_box := UiKit.vbox(float(m.gap) * 0.2)
 	unk_box.name = "Unknown"
-	for line in (_unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []):
-		unk_box.add_child(UiKit.para(str(line), "Small"))
-	unk_box.visible = unk_box.get_child_count() > 0
+	for i in unk_lines.size():
+		var p := UiKit.para(str(unk_lines[i]), "Small")
+		p.visible = i == 0 or more
+		unk_box.add_child(p)
+	unk_box.visible = unk_lines.size() > 0
 	box.add_child(unk_box)
-	var trade := UiKit.para(_tradeoff(zid, id, n), "Small")
+	var trade := UiKit.para(trade_text, "Small")
 	trade.name = "Tradeoff"
-	trade.visible = trade.text != ""
+	trade.visible = trade_text != "" and more
 	box.add_child(trade)
+	if fold:
+		var mb := UiKit.button("자세히 접기" if more else "자세히", "", m, "Flat")
+		mb.name = "More"
+		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		mb.add_theme_font_size_override("font_size", int(m.small))
+		mb.tooltip_text = "AI가 모르는 까닭과 절충을 더 보여요" if not more else "접어요"
+		mb.pressed.connect(func():
+			ui.state.ai_more = not bool(ui.state.get("ai_more", false))
+			refresh())
+		box.add_child(mb)
 	# 귀띔(웹 판 exp): 칸 기호와 한 문장
 	var traced := Num.truthy(Game.state.traceRec.get(id))
 	var detail: String = str(z.aiDetail)
