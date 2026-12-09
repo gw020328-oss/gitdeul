@@ -209,7 +209,7 @@ z.<구역>: open, done, rings, tiles{"q,r": 칸}, items{"q,r": {아이템: 1}}, 
 
 - 나눗셈은 실수로(`/ 2.0`). 정수끼리는 몫만 남음
 - 반올림은 `Num.js_round`(고도 `round(-2.5)`는 -3)
-- 숫자를 글로는 `Num.js_str`. 고도 `str(3.0)`은 "3.0", `str(0.1+0.2)`는 "0.3", `String.num_scientific`도 3,530개 가운데 35개가 가장 짧지 않음
+- 숫자를 글로는 `Num.js_str`. 고도 `str(3.0)`은 "3.0", `str(0.1+0.2)`는 "0.3", `String.num_scientific`도 3,530개 가운데 35개가 가장 짧지 않음. `Num.js_str`은 운영체제의 C 런타임(`String.num`의 `snprintf`, `log`, `pow`)에 기대지 않고 정수 셈만 씀(윈도우에서 끝자리가 달랐음, 12월 9일). 맥에서 옛 것과의 견주기는 `tests/fixtures/core/js_str_compare.gd`
 - JSON 읽기는 `Num.parse_json`(고도 `JSON.parse`는 숫자를 18자리에서 자름. 학생 모델의 0.001081081081081081이 5 ulp 다름)
 - 같은 값의 차례가 중요한 정렬은 `Num.stable_sort`(고도 `sort_custom`은 안정 정렬이 아님)
 - 자바스크립트에서 없는 열쇠는 거짓. 고도에서 없는 열쇠를 `d.x`로 읽으면 오류라 `d.get("x")`와 `Num.truthy`를 씀

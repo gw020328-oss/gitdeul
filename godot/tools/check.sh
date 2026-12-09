@@ -18,6 +18,10 @@ LOG=.godot/check.log
 CHECK_HOME="$(mktemp -d "$(printf '%s' "${TMPDIR:-/tmp}" | sed 's:/*$::')/gitdeul_check_home.XXXXXX")"
 trap 'rm -rf "$CHECK_HOME"' EXIT
 export HOME="$CHECK_HOME"
+# 고도의 user://는 맥에서는 $HOME 아래이지만, 리눅스는 $XDG_DATA_HOME, 윈도우는 %APPDATA% 아래임. 맥이 아닌 곳에서는 이 둘도 이 실행만의 자리로 돌림
+# (맥에서는 아래 두 줄이 아무 일도 안 함. 리눅스와 윈도우에서는 확인 못 함)
+export XDG_DATA_HOME="$CHECK_HOME/.local/share"
+if command -v cygpath >/dev/null 2>&1; then export APPDATA="$(cygpath -w "$CHECK_HOME")"; fi
 
 "$GODOT" --headless --path . --import >"$LOG" 2>&1
 import_code=$?
@@ -36,6 +40,8 @@ fi
 if ! grep -q "^결과:" "$LOG"; then echo "걸림: 시험 달리개가 끝까지 돌지 못함(결과: 줄이 없음)"; bad=1; fi
 
 grep -E "^결과:|FAIL" "$LOG"
+# 이 운영체제에서 못 돌려 건너뛴 시험(결과 줄 맨 끝의 ", 건너뜀 N"과 같은 것)을 이름과 까닭까지 보임. 맥에서는 없음
+grep -E "^  건너뜀:" "$LOG" | sort | uniq -c | head -20
 if [ $bad -ne 0 ]; then
 	echo "확인 실패. 전체 출력: godot/$LOG"
 	exit 1

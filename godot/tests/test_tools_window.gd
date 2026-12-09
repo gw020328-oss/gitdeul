@@ -1,13 +1,20 @@
 extends TestCase
 ## tools/run_window.py의 종료 코드 읽기와 시간 넘김을, 고도 대신 가짜 실행 파일로 봄. 창을 띄우지 않음(--visible 길).
-## python3가 없으면 건너뜀(출력에 알림).
+## run_window.py는 맥 전용(open, ioreg, 잠금 fcntl)이고 이 시험은 sh 가짜 실행 파일을 쓰므로, 맥이 아니거나 python3가 없으면 건너뜀(실패가 아님. 건너뛴 수는 결과 줄 끝에 나옴).
 
 var DIR := "user://test_tools_window_%d" % OS.get_process_id()
 
 
+## 못 도는 환경이면 건너뜀을 알리고 ""를 돌려줌(각 시험은 ""면 바로 끝냄)
 func _py() -> String:
+	if OS.get_name() != "macOS":
+		skip("run_window.py는 맥 전용이라 %s에서는 안 돎" % OS.get_name())
+		return ""
 	var out := []
-	return "python3" if OS.execute("python3", ["-c", "pass"], out, true) == 0 else ""
+	if OS.execute("python3", ["-c", "pass"], out, true) != 0:
+		skip("python3가 없음")
+		return ""
+	return "python3"
 
 
 ## 이 시험이 쓰는 잠금 파일. 진짜 잠금($TMPDIR/gitdeul_godot_window.lock)을 건드리지 않음
@@ -43,7 +50,6 @@ func _rm() -> void:
 func test_종료_표시를_읽음() -> bool:
 	var py := _py()
 	if py == "":
-		print("  건너뜀: python3가 없음")
 		return true
 	var r := _run(py, _fake("ok.sh", 'echo "hello $@"; echo EXIT_CODE=0'), [])
 	eq(r["code"], 0, "표시가 0이면 0")

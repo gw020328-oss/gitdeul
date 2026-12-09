@@ -26,6 +26,7 @@ godot/tools/check.sh
 - 마지막 조건이 있는 까닭: 구문 오류로 시험 달리개가 아예 돌지 못하면 고도는 0으로 끝남(G0이 실제로 봄). `godot --headless --path godot --script res://tests/run.gd`만 돌리면 이것을 놓침
 - 시험 일부만: `godot/tools/check.sh --only=core`(파일 이름에 core가 든 것)
 - 출력 전체는 `godot/.godot/check.log`
+- 맥이 아닌 곳(윈도우, 리눅스)에서는 맥 전용 시험이 실패가 아니라 건너뜀으로 끝나고, 건너뛴 수가 `결과:` 줄 맨 끝에 `, 건너뜀 N`으로 붙음(맥에서는 줄이 그대로). 윈도우에서 도는 법은 `tools/README.md`의 "윈도우에서"
 - 시험이 없는 스크립트도 구문 오류가 걸리게, `tests/test_project_scripts.gd`가 프로젝트의 모든 `.gd`를 읽어 봄
 - 끝날 때 남은 노드나 자원이 있다는 `ERROR:`(leaked, still in use)도 걸림. 시험에서 만든 것은 지움
 

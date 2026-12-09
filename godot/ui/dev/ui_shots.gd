@@ -3,9 +3,19 @@ extends RefCounted
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
 ## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
+## long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
 ## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
+## long: "모름" 뒤 문장 셋과 절충 한 줄을 이 견본 긴 글로(12월 9일 GD-50 영현의 견본). 게임의 글은 그대로이고 찍는 동안만 UiAiPanel.test_more로 넣음
+const LONG_SAMPLE := {
+	"unknown": [
+		"철원 동송읍의 논과 닮았어요. 물을 댄 논이 넓고 둘레에 갈대밭이 있는 곳이에요.",
+		"숲이 이렇게 많은 들녘은 기록에 거의 없어서 AI에게 낯설어요.",
+		"판단의 출처: 모델이 배운 것이 아니라 문헌 규칙(겨울 철새 서식지 조사)이에요.",
+	],
+	"tradeoff": "이 변화는 쇠기러기와 큰기러기에게 불리해요. 논이 줄면 겨울에 먹을 낟알이 줄어요.",
+}
 
 
 func shot_setup(main: Node, scene: Dictionary) -> void:
@@ -53,14 +63,31 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
 	if bool(a.get("team", false)):
 		game.release.team_tools = true
+	UiAiPanel.test_more = LONG_SAMPLE if bool(a.get("long", false)) else {}
 	if "tool" in a and ui.tend_node() != null:
 		ui.tend_node().set_tool_dict({"t": "tile", "id": str(a.tool)})
+		if int(a.get("stroke", 0)) > 0:
+			var t = ui.tend_node()
+			game.state.money = maxf(float(game.state.money), 60.0)
+			t._begin_stroke()
+			var keys: Array = game.state.z[here].tiles.keys()
+			keys.sort()
+			var k := 0
+			for key in keys:
+				if k >= int(a.stroke):
+					break
+				if game.state.z[here].tiles[key] == "paddy" and t.use_cell(key).get("ok", false):
+					k += 1
+			t._end_stroke()
 	game._set_input_kind(str(a.get("input", "pc")))
+	if "tab" in a:
+		ui.state.tab = str(a.tab)
 	var opens: Array = a.get("open", [])
 	ui.state.ai_open = "ai" in opens
 	ui.state.news_open = "news" in opens
 	if "pick" in a:
 		ui.state.sel_sp = str(a.pick)
+	ui.state.ai_more = bool(a.get("more", false))
 	ui.relayout()
 	await tree.process_frame
 	if "pick" in a:
