@@ -91,7 +91,10 @@ func _ready() -> void:
 	_wire_gestures()
 	_make_bar()
 	Bus.mode.connect(_apply)
-	Bus.land.connect(func(_z, _k, _a): _refresh_marks())
+	Bus.land.connect(_on_land)
+	Bus.objects.connect(_check_undo)
+	Bus.actors.connect(_check_undo)
+	Bus.ui.connect(_check_undo)
 	Bus.morning.connect(func(): undo.clear(); _refresh_bar())
 	Bus.zone.connect(func(_z): undo.clear(); set_tool(""))
 	Bus.built.connect(func(_z): _refresh_marks())
@@ -332,11 +335,31 @@ func _drag_paints() -> bool:
 
 
 func stroke_info() -> Dictionary:
+	_check_undo()
 	return {"changed": undo.stroke_count, "can_undo": undo.can_undo()}
 
 
 func can_undo() -> bool:
+	_check_undo()
 	return undo.can_undo()
+
+
+## 붓 밖에서 판이나 돈이 바뀌었으면 되돌리기 기록을 비움(땅 넓히기, 벌이, 손님, 불청객, 흔적, 다른 데서 칸 바꾸기, 해 넘김 들).
+## 길마다 알림을 따로 받지 않고, 마지막 붓 뒤의 판 도장과 지금 판을 견줌. 그래서 나중에 생기는 길도 걸림
+func _check_undo() -> void:
+	if Game.state.is_empty() or undo.in_stroke():
+		return
+	if undo.stale(Game.state):
+		undo.clear()
+		_refresh_bar()
+
+
+func _on_land(_z: String, _k: PackedStringArray, all: bool) -> void:
+	# 판 전체가 바뀜(땅 넓히기, 새로 하기, 해 넘김)은 붓 안의 일이 아님
+	if all and not undo.in_stroke():
+		undo.clear()
+	_check_undo()
+	_refresh_marks()
 
 
 func _begin_stroke() -> void:
@@ -349,7 +372,7 @@ func _begin_stroke() -> void:
 
 func _end_stroke() -> void:
 	if undo.in_stroke():
-		undo.end()
+		undo.end(Game.state)
 	_painting = false
 	_last_key = ""
 	_refresh_bar()
@@ -383,6 +406,7 @@ func _paint_line(a: Vector2, b: Vector2) -> void:
 ## 마지막 붓을 되돌림(되돌리기 단추, Ctrl+Z)
 func undo_last() -> bool:
 	_end_stroke()
+	_check_undo()
 	var r := undo.undo(Game.state)
 	if r.is_empty():
 		return false
