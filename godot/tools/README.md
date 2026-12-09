@@ -45,6 +45,32 @@ godot/tools/run_window.sh -- --path godot --resolution 1920x1080 --fixed-fps 30 
 | `fonts/` | 글꼴 줄이기 | G7 |
 | `export/` | 내보내기 | G9 |
 
+## 윈도우에서 (12월 9일, G8이 영현의 메모를 읽고 적음. 윈도우에서는 G8이 돌려 보지 않음)
+
+위의 `run_window`와 `shots/run.py`는 맥 전용임(`open`, `ioreg`, `ps -axo`, `fcntl`을 씀). 윈도우에서는 돌지 않음. 아래는 영현이 윈도우에서 해 본 것을 옮긴 것이고, "확인 안 함"이라고 적은 것은 윈도우에서 확인하지 못한 것임.
+
+- 고도: 4.7.2 표준판(mono, .NET 아님). 시험과 가져오기는 콘솔판(`Godot_v4.7.2-stable_win64_console.exe`), 창을 띄울 때는 보통판. 영현이 확인함
+- 확인 명령은 Git Bash에서, 저장소 맨 위에서. 영현이 확인함(30분쯤)
+
+```bash
+GODOT="<고도 폴더>/Godot_v4.7.2-stable_win64_console.exe" bash godot/tools/check.sh
+```
+
+- 처음 한 번은 가져오기가 필요함(30초쯤): `"<고도 폴더>/Godot_v4.7.2-stable_win64_console.exe" --headless --path godot --import`. 영현이 확인함
+- 맥 전용 시험은 윈도우에서 실패가 아니라 건너뜀으로 끝남(`tests/test_tools_window.gd`의 시험들. 이름 없는 `python3`가 없거나 numpy, Pillow가 없을 때의 `test_tools_compare.gd`도 같음). 건너뛴 수는 `결과:` 줄 맨 끝에 `, 건너뜀 N`으로 붙고 이름과 까닭은 그 아래에 나옴. 맥에서는 건너뜀이 없어서 줄이 그대로임. 이 건너뜀 고침 뒤의 윈도우 실행은 확인 안 함
+- 윈도우에서만 걸리던 나머지 13개(`test_core_num`, `test_core_golden`, `test_core_store`의 숫자 글자 끝자리 차이)는 이 고침과 상관없음(G1이 따로 봄)
+- 확인 명령은 시험마다 이 실행만의 홈 폴더를 씀. 맥은 `HOME`으로 `user://`가 갈라지는 것을 확인함. 리눅스(`XDG_DATA_HOME`)와 윈도우(`APPDATA`)로 갈라지는 줄도 `check.sh`에 있지만 확인 안 함. 그래도 시험은 진짜 `settings.cfg`를 쓰지 않음(`tests/run.gd`가 시험마다 이 프로세스만의 설정 파일을 씀)
+- 그림 찍기(영현이 확인함): 맥용 `run_window`가 안 돌아서 고도를 바로 불러 찍음. 창이 잠깐 뜸. 저장소 맨 위에서
+
+```bash
+"<고도 폴더>/Godot_v4.7.2-stable_win64.exe" --path godot --resolution 1920x1080 --fixed-fps 30 --script res://tools/shots/shots.gd -- --set=ui_phone_phone_ai,ui_pc_pc_tend --out=<절대 경로 폴더>
+```
+
+  장면 이름은 `godot/tools/shots/sets.json`에 있음. `--hidden`은 맥에서 숨긴 창을 그리게 하는 것이라 윈도우에서는 붙이지 않음(`--hidden`을 붙인 윈도우 실행은 확인 안 함)
+- 폰 크기 창: `--resolution 1200x540 -- --touch`. 폰 글자 크기로 보려면 `%APPDATA%\Godot\app_userdata\깃들\settings.cfg`에 `[ui]`, `layout="phone"`을 적음(영현이 확인함. 다 보면 `layout="auto"`로 돌림)
+- 두 그림을 견주는 `compare.py`와 `shots/run.py`의 견주기: Pillow와 numpy가 있는 파이썬이 필요함. 영현은 아나콘다 파이썬(`~/anaconda3/python.exe`)을 씀. `shots/run.py` 자체는 `ps -axo`를 써서 윈도우에서는 확인 안 함
+- 줄 끝은 저장소 `.gitattributes`가 LF로 맞춤(`* text=auto eol=lf`). `check.sh`가 `\r` 때문에 걸린다면 `git config core.autocrlf false` 뒤 다시 받음(확인 안 함)
+
 ## 장면 찍기, 견주기, 빠르기 재기 (G8)
 
 웹 판의 `shots.js`와 `--bench=1`에 해당하는 도구임. 사람 없이 "그림이 어떻게 바뀌었는지"와 "느려지지 않았는지"를 확인함. 설계는 `docs/엔진_옮기기/설계.md` 12장.

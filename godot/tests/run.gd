@@ -14,6 +14,7 @@ var _real_settings: Variant = null
 
 var files_run := 0
 var tests_run := 0
+var skipped := 0
 var passed := 0
 var failed := 0
 
@@ -40,7 +41,8 @@ func _initialize() -> void:
 	if files_run == 0:
 		failed += 1
 		printerr("FAIL 돌린 시험 파일이 없음")
-	print("결과: 파일 %d, 시험 %d, 확인 %d 통과, %d 실패" % [files_run, tests_run, passed, failed])
+	# 건너뛴 시험이 있을 때만 줄 맨 끝에 덧붙임(맥에서는 없어서 줄이 그대로임. 이 줄을 읽는 쪽이 앞부분만 보아도 같음)
+	print("결과: 파일 %d, 시험 %d, 확인 %d 통과, %d 실패%s" % [files_run, tests_run, passed, failed, (", 건너뜀 %d" % skipped) if skipped > 0 else ""])
 	quit(1 if failed > 0 else 0)
 
 
@@ -83,6 +85,7 @@ func _run_file(path: String) -> void:
 		case._cleanup()
 	passed += case.passed
 	failed += case.failed
+	skipped += case.skipped
 
 
 ## 시험 하나마다 설정을 기본값으로 되돌림(앞 시험이 막대 방식을 켜 두었거나 사람의 설정 파일이 있어도 같은 출발)

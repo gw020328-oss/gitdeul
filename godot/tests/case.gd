@@ -19,6 +19,8 @@ extends RefCounted
 var tree: SceneTree
 var passed := 0
 var failed := 0
+## 이 운영체제나 환경에서 돌릴 수 없어 건너뛴 시험 수(run.gd가 결과 줄 맨 끝에 덧붙임)
+var skipped := 0
 var current := ""
 var _nodes: Array[Node] = []
 
@@ -49,6 +51,12 @@ func near(actual: float, expected: float, eps: float, label: String) -> void:
 	else:
 		failed += 1
 		printerr("  FAIL %s: %s. 바란 값 %s(±%s), 나온 값 %s" % [current, label, expected, eps, actual])
+
+
+## 이 환경에서 못 도는 시험을 건너뜀(실패가 아님). 시험 함수에서 이 줄을 부르고 return true
+func skip(why: String) -> void:
+	skipped += 1
+	print("  건너뜀: %s: %s" % [current, why])
 
 
 func fail(label: String) -> void:
