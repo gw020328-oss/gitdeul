@@ -46,7 +46,7 @@ const ACTIONS := {
 	"run": [KEY_SHIFT], "sit": [KEY_C], "binoculars": [KEY_F], "camera": [KEY_V], "shoot": [KEY_SPACE],
 	"lens_1": [KEY_1], "lens_2": [KEY_2], "lens_3": [KEY_3], "door": [KEY_R], "back": [KEY_ESCAPE],
 	"toggle_mode": [KEY_M], "open_dex": [KEY_B], "open_album": [KEY_P], "open_map": [KEY_T], "sleep": [KEY_Z],
-	"toggle_sound": [KEY_N], "dev_panel": [KEY_F1], "dev_touch": [KEY_F2], "dev_fps": [KEY_F3], "dev_screenshot": [KEY_F12],
+	"toggle_sound": [KEY_N], "dev_panel": [KEY_F1], "dev_touch": [KEY_F2], "dev_fps": [KEY_F3], "dev_layout": [KEY_F4], "dev_screenshot": [KEY_F12],
 }
 
 

@@ -393,6 +393,24 @@ func add_targets(id: String) -> Array:
 	return PAINT.filter(func(t): return t != "grass" or likes(id, t))
 
 
+## 귀띔은 문헌 방향이 있는 땅만 권함(12월 8일, 학생 JSON의 hintRule "literature"). 웹 판 field_model.js, model/serve/judge.py와 같음.
+## 늘리라는 말은 늘수록 좋은 땅, 줄이라는 말은 늘수록 나쁜 땅만. 판단(점수)은 그대로이고 권하는 말만 가림
+func _lit_only() -> bool:
+	return str(M.get("hintRule", "")) == "literature"
+
+
+func _dir_of(id: String, t: String) -> float:
+	return float(M.species[id].dirs.get(M.tile2land[t], 0))
+
+
+func _ok_add(id: String, t: String) -> bool:
+	return not _lit_only() or _dir_of(id, t) > 0
+
+
+func _ok_rm(id: String, t: String) -> bool:
+	return not _lit_only() or _dir_of(id, t) < 0
+
+
 ## 가장 적게 바꿔 단계가 오르는 길. { T, k, L, less, m, agree, stable } 또는 null.
 ## 무거움(이 컴퓨터에서 한 번 수십~수백 ms). 같은 판의 답은 기억함
 func hint(id: String, n: Dictionary) -> Variant:
@@ -435,9 +453,13 @@ func _hint(id: String, n: Dictionary) -> Variant:
 	var best = null
 	var tries := []
 	for T in add_targets(id):
+		if not _ok_add(id, T):
+			continue
 		for k in range(1, 11):
 			tries.append([T, k, false])
 	for T in ["greenhouse", "wood"]:
+		if not _ok_rm(id, T):
+			continue
 		for k in range(1, int(minf(10.0, g(n, T))) + 1):
 			tries.append([T, k, true])
 	for t in tries:
@@ -484,6 +506,8 @@ func _lack_and_excess(id: String, n: Dictionary) -> Dictionary:
 		var mm = add_tiles(id, n, "marsh", 1)
 		return {"lack": {"T": "marsh" if mm != null and not unknown_sp(id, mm) and not uncertain_sp(id, mm) else "water", "g": 1}, "excess": null}
 	for T in add_targets(id):
+		if not _ok_add(id, T):
+			continue
 		var m = add_tiles(id, n, T, 2)
 		if m == null or unknown_sp(id, m):
 			continue
@@ -491,6 +515,8 @@ func _lack_and_excess(id: String, n: Dictionary) -> Dictionary:
 		if gg > GAIN and (lack == null or gg > lack.g):
 			lack = {"T": T, "g": gg}
 	for T in ["greenhouse", "wood", "grass", "paddy", "water", "marsh", "reedbed"]:
+		if not _ok_rm(id, T):
+			continue
 		var m = remove_tiles(n, T, 2)
 		if m == null:
 			continue

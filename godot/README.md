@@ -43,11 +43,15 @@ PC의 큰 창이나 넓은 모니터처럼
 godot --path godot --resolution 1920x1080
 ```
 
-폰 크기 창(1200x540, 20:9). `-- --touch`를 붙이면 마우스 왼쪽 단추가 손가락 하나가 됨(개발 스위치. 돌리는 중에는 F2로 켜고 끔). 화면 배치를 폰으로 보려면 설정 `ui/layout`을 `phone`으로 둠(G7의 배치가 선 뒤)
+폰 크기 창(1200x540, 20:9)에 폰 배치로. 폰에서 보는 화면을 컴퓨터에서 볼 때는 이 한 줄을 그대로 침
 
 ```bash
-godot --path godot --resolution 1200x540 -- --touch
+godot --path godot --resolution 1200x540 -- --touch --phone
 ```
+
+- `--touch`: 마우스 왼쪽 단추가 손가락 하나가 됨. 돌리는 중에는 F2로 켜고 끔
+- `--phone`: 글자, 단추, 띠가 폰 배치가 됨(폰 글자 body 32, small 26). 이것 없이 창 크기만 줄이면 PC 배치(body 20, small 16)가 작게 뜸. 돌리는 중에는 F4로 폰과 PC를 오감
+- 둘 다 개발 스위치라 디버그 판(편집기, `godot` 명령)에서만 먹고, 내보낸 판에서는 무시됨. 설정 파일(`user://settings.cfg`)에는 쓰지 않아 그 실행 동안만 감. 따로 써도 되고 함께 써도 됨
 
 그림 찍기와 빠르기 재기. 창이 뜨는 고도 명령을 직접 돌리지 않음. `tools/run_window.sh` 하나만 거치고(`tools/shots/run.py`가 이것을 씀), 창을 숨겨서 바로 띄움(12월 7일 규원이 정함). `--idle=300`을 주면 그 초 넘게 손을 안 댈 때까지 기다리고, 기다려도 안 되면 아무것도 띄우지 않고 종료 코드 75(미뤘음)로 끝남. 쓰는 법은 `tools/README.md` 맨 위
 
@@ -141,7 +145,7 @@ Bus.land.connect(_on_land)
 | `back` | Esc (방에서 나오기, 창 닫기) |
 | `toggle_mode` | M |
 | `open_dex`, `open_album`, `open_map`, `sleep`, `toggle_sound` | B, P, T, Z, N |
-| `dev_panel`, `dev_touch`, `dev_fps`, `dev_screenshot` | F1, F2, F3, F12 (개발용. 디버그 판에서만 씀) |
+| `dev_panel`, `dev_touch`, `dev_fps`, `dev_layout`, `dev_screenshot` | F1, F2, F3, F4, F12 (개발용. 디버그 판에서만 씀. F4는 폰과 PC 배치를 오감) |
 
 손가락과 마우스를 따로 받는 약속
 
@@ -274,6 +278,7 @@ func test_칸_바꾸기() -> bool:
 
 넣지 않음: `.godot/`(가져오기 캐시와 확인 기록), 내보낸 판(`build/`, APK, 웹 판). `godot/.gitignore`에 적혀 있음
 
+- 판 번호는 두 곳에 있음: `export_presets.cfg`의 `application/version`(내보내는 판)과 `project.godot`의 `config/version`(설정 창 아래 줄). 올릴 때 함께 올림. 한쪽만 올리면 `tests/test_project_version.gd`가 걸림
 - `.uid` 파일은 스크립트와 함께 커밋함. 지우면 다른 세션의 장면이 그 스크립트를 못 찾을 수 있음
 - 파일을 옮기거나 이름을 바꾸면 그것을 부르는 장면(`.tscn`의 경로)도 함께 고침. 확인 명령이 못 찾는 경로를 `ERROR:`로 잡음
 

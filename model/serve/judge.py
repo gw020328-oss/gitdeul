@@ -9,7 +9,8 @@
 come, stay 는 0~1 이고 확률이 아니다. 실제 들녘 지점 사이의 순위를 늘인 값이라 0.4 아래가 낮음, 0.7 위가 높음이다."""
 import json, math
 from pathlib import Path
-M = json.load(open(Path(__file__).resolve().parents[1] / "export/student_field.json", encoding="utf-8"))
+import os
+M = json.load(open(os.environ.get("GD_MODEL_JSON") or (Path(__file__).resolve().parents[1] / "export/student_field.json"), encoding="utf-8"))   # 다른 판을 견줄 때만 GD_MODEL_JSON 으로 바꿈
 LAND = M["land"]; LI = {k: i for i, k in enumerate(LAND)}
 CODE2TILE = {"P": "paddy", "Q": "paddy", "S": "paddy", "M": "marsh", "W": "water", "R": "reedbed", "F": "wood", "G": "grass", "V": "house", "H": "greenhouse"}
 TILE2CODE = {"paddy": "P", "marsh": "M", "water": "W", "reedbed": "R", "wood": "F", "grass": "G", "house": "V", "greenhouse": "H"}
@@ -86,11 +87,16 @@ def remove_tiles(n, T, k):
     if n.get(T, 0) < k: return None
     m = dict(n); m[T] -= k; m["grass"] = m.get("grass", 0) + k; return m
 def add_targets(sp): return [t for t in PAINT if t != "grass" or likes(sp, t)]
+# 귀띔은 문헌 방향이 있는 땅만 권함 (12월 8일, hintRule "literature". field_model.js 와 같음). 판단 숫자는 그대로
+def lit_only(): return M.get("hintRule") == "literature"
+def dir_of(sp, t): return M["species"][sp]["dirs"].get(M["tile2land"][t], 0)
+def ok_add(sp, t): return not lit_only() or dir_of(sp, t) > 0
+def ok_rm(sp, t): return not lit_only() or dir_of(sp, t) < 0
 def hint(sp, n):
     L = level(score(sp, n))
     if L == 2: return None
-    best = None; tries = [(T, k, False) for T in add_targets(sp) for k in range(1, 11)]
-    tries += [(T, k, True) for T in ("greenhouse", "wood") for k in range(1, min(10, n.get(T, 0)) + 1)]
+    best = None; tries = [(T, k, False) for T in add_targets(sp) if ok_add(sp, T) for k in range(1, 11)]
+    tries += [(T, k, True) for T in ("greenhouse", "wood") if ok_rm(sp, T) for k in range(1, min(10, n.get(T, 0)) + 1)]
     for T, k, less in tries:     # JS 와 같은 차례로 본다
         if best and k >= best["k"]: continue
         m = remove_tiles(n, T, k) if less else add_tiles(sp, n, T, k)
@@ -103,12 +109,12 @@ def lack_excess(sp, n):
     if sp == "crane" and roost(n) < 1:   # 잠잘 물가가 모자라면 그것부터 (문헌 규칙). 습지를 더하면 범위 밖이면 물
         mm = add_tiles(sp, n, "marsh", 1); return ("marsh" if mm is not None and not unknown_sp(sp, mm) and not uncertain_sp(sp, mm) else "water", 1.0), None
     x0 = logit(sp, features(n)); lack = excess = None
-    for T in add_targets(sp):
+    for T in [t for t in add_targets(sp) if ok_add(sp, t)]:
         m = add_tiles(sp, n, T, 2)
         if m is None or unknown_sp(sp, m): continue   # 그 종에게 모름이 되는 칸은 권하지 않는다
         g = logit(sp, features(m)) - x0
         if g > GAIN and (lack is None or g > lack[1]): lack = (T, g)
-    for T in ("greenhouse", "wood", "grass", "paddy", "water", "marsh", "reedbed"):
+    for T in [t for t in ("greenhouse", "wood", "grass", "paddy", "water", "marsh", "reedbed") if ok_rm(sp, t)]:
         m = remove_tiles(n, T, 2)
         if m is None: continue
         g = logit(sp, features(m)) - x0
