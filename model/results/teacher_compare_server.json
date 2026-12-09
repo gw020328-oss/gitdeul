@@ -1,0 +1,130 @@
+{
+ "설명": "GD-22 선생과 학생(서버)의 견줌 표. 판마다 teacher_values_field.json 의 request 를 서버 POST /judge 에 보내 comeLevel 을 선생의 level 과 견줌. 자세한 것은 docs/주고받는_값.md 의 \"서버로 견준 표\"",
+ "만든_날": "2026-12-09",
+ "서버": [
+  "https://gitdeul-judge.onrender.com"
+ ],
+ "서버의_모델": {
+  "file": "student_field.json",
+  "version": "2026-11-30",
+  "md5": "959ede99b06472ebfc47527438f80258"
+ },
+ "판_수": 400,
+ "열쇠": {
+  "same": "teacher 와 단계가 같은 판",
+  "high": "학생이 teacher 보다 높게 말한 판",
+  "low": "낮게 말한 판",
+  "site_same": "teacher_site 와 같은 판",
+  "in_n": "학생이 범위 안(unknown 도 uncertain 도 아님)인 판",
+  "in_same": "그 가운데 teacher 와 같은 판"
+ },
+ "종": {
+  "crane": {
+   "name": "두루미",
+   "same_pct": 92,
+   "site_same_pct": 91.5,
+   "in_same_pct": 93.8,
+   "same": 368,
+   "high": 20,
+   "low": 12,
+   "site_same": 366,
+   "site_high": 16,
+   "site_low": 18,
+   "in_n": 341,
+   "in_same": 320
+  },
+  "stork": {
+   "name": "황새",
+   "same_pct": 90.3,
+   "site_same_pct": 84,
+   "in_same_pct": 93.5,
+   "same": 361,
+   "high": 13,
+   "low": 26,
+   "site_same": 336,
+   "site_high": 28,
+   "site_low": 36,
+   "in_n": 322,
+   "in_same": 301
+  },
+  "swan": {
+   "name": "큰고니",
+   "same_pct": 84.8,
+   "site_same_pct": 74,
+   "in_same_pct": 92.4,
+   "same": 339,
+   "high": 52,
+   "low": 9,
+   "site_same": 296,
+   "site_high": 51,
+   "site_low": 53,
+   "in_n": 327,
+   "in_same": 302
+  },
+  "kestrel": {
+   "name": "황조롱이",
+   "same_pct": 94.8,
+   "site_same_pct": 89.5,
+   "in_same_pct": 95.6,
+   "same": 379,
+   "high": 11,
+   "low": 10,
+   "site_same": 358,
+   "site_high": 26,
+   "site_low": 16,
+   "in_n": 339,
+   "in_same": 324
+  },
+  "beangoose": {
+   "name": "큰기러기",
+   "same_pct": 93.3,
+   "site_same_pct": 82.8,
+   "in_same_pct": 95.4,
+   "same": 373,
+   "high": 8,
+   "low": 19,
+   "site_same": 331,
+   "site_high": 10,
+   "site_low": 59,
+   "in_n": 325,
+   "in_same": 310
+  },
+  "wfgoose": {
+   "name": "쇠기러기",
+   "same_pct": 93.3,
+   "site_same_pct": 88.5,
+   "in_same_pct": 95.4,
+   "same": 373,
+   "high": 19,
+   "low": 8,
+   "site_same": 354,
+   "site_high": 20,
+   "site_low": 26,
+   "in_n": 324,
+   "in_same": 309
+  },
+  "mallard": {
+   "name": "청둥오리",
+   "same_pct": 89,
+   "site_same_pct": 66,
+   "in_same_pct": 89.7,
+   "same": 356,
+   "high": 17,
+   "low": 27,
+   "site_same": 264,
+   "site_high": 13,
+   "site_low": 123,
+   "in_n": 339,
+   "in_same": 304
+  }
+ },
+ "모두": {
+  "same_pct": 91,
+  "high": 140,
+  "low": 111,
+  "site_same_pct": 82.3,
+  "in_n": 2317,
+  "in_same_pct": 93.7
+ },
+ "다시_만드는_명령": "GD_JUDGE_URL=<서버 주소> node model/connect/teacher_compare.js"
+}
