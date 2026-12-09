@@ -100,7 +100,9 @@ static func bits(x: float) -> String:
 
 ## String(x): 자바스크립트가 숫자를 글로 쓰는 법(가장 짧게 되돌아오는 자릿수, 그 가운데 가장 가까운 것).
 ## 고도의 num_scientific은 가장 짧지 않을 때가 있어(3,530개 가운데 35개) 직접 셈함.
-## 자릿수 k마다 libc의 정확한 반올림(String.num)으로 k자리 값을 만들고, 되읽어 같은 실수가 되는 가장 작은 k를 고름
+## 운영체제의 C 런타임(String.num의 snprintf, log, pow)에 기대지 않고 정수 셈만 씀(12월 9일. 윈도우에서 끝자리가 달랐음):
+## x의 유효 숫자 18자리를 큰 정수로 꼭 맞게 구한 뒤(버린 것이 있는지도), 자릿수 k마다 거기서 반올림한 값과 그 이웃을
+## 되읽어 같은 실수가 되는 가장 작은 k를 고름
 static func js_str(v: Variant) -> String:
 	if typeof(v) == TYPE_INT:
 		return str(v)
@@ -155,74 +157,76 @@ static func dec_to_float(d: int, e: int) -> float:
 
 ## 양수 ax의 가장 짧은 자릿수. [숫자들(앞뒤 0 없음), n]: ax = 0.숫자들 * 10^n
 static func _shortest(ax: float) -> Array:
-	var e10 := int(floorf(log(ax) / log(10.0)))
-	var best = null
+	var mq := _decompose(ax)
+	var m: int = mq[0]
+	var q: int = mq[1]
+	var e10 := _e10(ax, m, q)          # 10^e10 <= ax < 10^(e10+1)
+	var tt := _t18(m, q, e10)          # [T, sticky]: T = floor(ax * 10^(17-e10)), 18자리. sticky = 버린 것이 0이 아님
+	var T: int = tt[0]
+	var sticky: bool = tt[1]
 	for k in range(1, 18):
-		var cands := _round_k(ax, k, e10)
-		if cands.is_empty():
-			break
-		for c in cands:
-			if round_trips(c[0].to_int(), c[1] - c[0].length(), ax):
-				best = c
-				break
-		if best != null:
-			break
-	if best == null:
-		# 자릿수를 구하지 못한 아주 작거나 큰 수: 고도의 글을 꼴만 바꿔 씀
-		var s := String.num_scientific(ax)
-		var ex := 0
-		var ei := s.find("e")
-		if ei >= 0:
-			ex = s.substr(ei + 1).to_int()
-			s = s.substr(0, ei)
-		var dot := s.find(".")
-		var il := s.length() if dot < 0 else dot
-		var ds := s.replace(".", "")
-		var lead := 0
-		while lead < ds.length() - 1 and ds[lead] == "0":
-			lead += 1
-		best = [ds.substr(lead), il - lead + ex]
-	var dg: String = best[0]
-	var end := dg.length()
-	while end > 1 and dg[end - 1] == "0":
-		end -= 1
-	return [dg.substr(0, end), best[1]]
+		var p: int = _I10[18 - k]
+		var h := T / p
+		var tail := T % p
+		var half := p / 2
+		if tail > half or (tail == half and (sticky or h % 2 == 1)):
+			h += 1  # 가장 가까운 쪽, 같으면 짝수 쪽(꼭 맞는 값에서 한 번만 반올림)
+		var e := e10 + 1 - k
+		if h == _I10[k]:
+			h = _I10[k - 1]  # 올림으로 한 자리 늘면 같은 값을 k자리로(이웃이 k번째 자리에서 하나 차이)
+			e += 1
+		for c in [h, h + 1, h - 1]:
+			if c > 0 and round_trips(c, e, ax):
+				var ds := str(c)
+				var n := e + ds.length()
+				var end := ds.length()
+				while end > 1 and ds[end - 1] == "0":
+					end -= 1
+				return [ds.substr(0, end), n]
+	# 17자리면 늘 되돌아오므로 여기에 오지 않음
+	return [str(T / 10), e10 + 1]
 
 
-## ax를 유효 숫자 k자리로 반올림한 값(가장 가까운 것 먼저)과 그 이웃. 각각 [숫자들, n]. 만들 수 없으면 []
-static func _round_k(ax: float, k: int, e10: int) -> Array:
-	var d := k - 1 - e10
-	var s: String
-	if d > 32:
-		s = _round_small(ax, d)
-	elif d >= 0 and ax < 9007199254740992.0:
-		s = String.num(ax, d)
-	else:
-		# 큰 정수: 실수 그대로가 정수라 int로 꼭 맞는 글을 얻음(String.num(ax, 0)은 끝자리가 틀림). 자릿수 반올림을 직접 함(같으면 짝수 쪽)
-		s = _round_int_str(str(int(ax)) if ax < 9.2e18 else String.num(ax, 0), maxi(0, -d))
-	var dot := s.find(".")
-	var il := s.length() if dot < 0 else dot
-	var ds := s.replace(".", "")
-	var lead := 0
-	while lead < ds.length() - 1 and ds[lead] == "0":
-		lead += 1
-	ds = ds.substr(lead)
-	var n := il - lead
-	# 꼭 k자리로 맞춤(뒤의 0을 채우거나 뗌). 그래야 이웃이 k번째 자리에서 하나 차이
-	if ds.length() < k:
-		ds += "0".repeat(k - ds.length())
-	elif ds.length() > k:
-		ds = ds.substr(0, k)
-	var near := [ds, n]
-	# 이웃: 끝자리를 하나 올리거나 내림(반올림 구간이 한쪽으로 좁은 2의 거듭제곱 언저리를 위해)
-	var di := ds.to_int()
-	var out := [near]
-	var hi := str(di + 1)
-	out.append([hi, n + (hi.length() - ds.length())])
-	if di > 1:
-		var lo := str(di - 1)
-		out.append([lo, n - (ds.length() - lo.length())])
-	return out
+## 0..18의 10의 거듭제곱(정수)
+const _I10 := [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000, 10000000000, 100000000000,
+	1000000000000, 10000000000000, 100000000000000, 1000000000000000, 10000000000000000, 100000000000000000, 1000000000000000000]
+
+
+## 양수 ax(= m * 2^q)의 10진 지수: 10^e <= ax < 10^(e+1). 로그로 어림한 뒤 꼭 맞는 견주기로 바로잡음(로그는 C 런타임마다 끝자리가 다를 수 있음)
+static func _e10(ax: float, m: int, q: int) -> int:
+	var e := int(floorf(log(ax) / log(10.0)))
+	while _cmp_p10(e, ax, m, q) > 0:
+		e -= 1
+	while _cmp_p10(e + 1, ax, m, q) <= 0:
+		e += 1
+	return e
+
+
+## 10^e와 ax(= m * 2^q)를 견줌: 10^e가 작으면 -1, 같으면 0, 크면 1. 10^0~10^22는 실수로 꼭 맞아 그대로, 그 밖은 큰 정수로
+static func _cmp_p10(e: int, ax: float, m: int, q: int) -> int:
+	if e >= 0 and e <= 22:
+		var p: float = _p10[e]
+		return -1 if p < ax else (0 if p == ax else 1)
+	return _cmp_dec_bin(1, e, m, q)
+
+
+## T = floor(m * 2^q * 10^(17-e10))(18자리 정수)와, 버린 것이 0이 아닌가
+static func _t18(m: int, q: int, e10: int) -> Array:
+	var d := 17 - e10
+	if d >= 0:
+		var n := _bshl(_bpow5(_big(m), d), d)  # m * 10^d
+		if q >= 0:
+			return [_bint(_bshl(n, q)), false]
+		return [_bint(_bshr(n, -q)), _blow(n, -q)]
+	# ax >= 10^18: 정수. m * 2^q를 10^(-d)로 나눔
+	var a := _bshl(_big(m), q)
+	var sticky := false
+	for i in -d:
+		var qr := _bdiv(a, 10)
+		a = qr[0]
+		if qr[1] != 0:
+			sticky = true
+	return [_bint(a), sticky]
 
 
 ## 정수 d * 10^e가 되읽혀 꼭 x가 되는가(가장 가까운 실수가 x인가. 같으면 짝수 쪽). 빠른 길이 안 되면 큰 정수로 견줌
@@ -252,19 +256,6 @@ static func _decompose(x: float) -> Array:
 	if ex == 0:
 		return [fr, -1074, false]
 	return [fr | (1 << 52), ex - 1075, fr == 0 and ex > 1]
-
-
-## 아주 작은 수(유효 숫자를 내려면 소수 32자리를 넘음): 꼭 맞는 값을 큰 정수로 반올림해 "0.000…숫자" 꼴의 글로
-static func _round_small(ax: float, d: int) -> String:
-	var mq := _decompose(ax)
-	var n := _bshl(_bpow5(_big(mq[0]), d), d)  # m * 10^d
-	var sh: int = -mq[1]
-	var qv := _bint(_bshr(n, sh))
-	var h := _bhalf(n, sh)
-	if h > 0 or (h == 0 and qv % 2 == 1):
-		qv += 1
-	var ds := str(qv)
-	return "0." + "0".repeat(d - ds.length()) + ds
 
 
 ## 정수 d * 10^e와 B * 2^p를 견줌: 작으면 -1, 같으면 0, 크면 1
@@ -317,7 +308,10 @@ static func _bpow5(a: Array, k: int) -> Array:
 		a = _bmul(a, 9765625)
 		k -= 10
 	if k > 0:
-		a = _bmul(a, int(pow(5, k)))
+		var p := 1
+		for i in k:
+			p *= 5
+		a = _bmul(a, p)
 	return a
 
 
@@ -373,6 +367,33 @@ static func _bhalf(a: Array, n: int) -> int:
 	return 1 if low else 0
 
 
+## a의 아래 n비트 가운데 1이 있는가
+static func _blow(a: Array, n: int) -> bool:
+	for i in a.size():
+		if i * 24 >= n:
+			break
+		var v: int = a[i]
+		if (i + 1) * 24 > n:
+			v &= (1 << (n - i * 24)) - 1
+		if v != 0:
+			return true
+	return false
+
+
+## a를 작은 정수 s로 나눔. [몫, 나머지]
+static func _bdiv(a: Array, s: int) -> Array:
+	var out := []
+	out.resize(a.size())
+	var rem := 0
+	for i in range(a.size() - 1, -1, -1):
+		var cur: int = (rem << 24) | a[i]
+		out[i] = cur / s
+		rem = cur % s
+	while out.size() > 0 and out[-1] == 0:
+		out.pop_back()
+	return [out, rem]
+
+
 static func _bcmp(a: Array, b: Array) -> int:
 	var na := a.size()
 	while na > 0 and a[na - 1] == 0:
@@ -386,20 +407,6 @@ static func _bcmp(a: Array, b: Array) -> int:
 		if a[i] != b[i]:
 			return -1 if a[i] < b[i] else 1
 	return 0
-
-
-## 정수 글 s의 뒤 r자리를 반올림해 0으로(가장 가까운 쪽, 같으면 짝수)
-static func _round_int_str(s: String, r: int) -> String:
-	if r <= 0:
-		return s
-	if r >= s.length():
-		return "0"
-	var head := s.substr(0, s.length() - r)
-	var tail := s.substr(s.length() - r)
-	var half := "5" + "0".repeat(r - 1)
-	var up := tail > half or (tail == half and int(head[-1]) % 2 == 1)
-	var h := head.to_int() + (1 if up else 0)
-	return str(h) + "0".repeat(r)
 
 
 ## JSON.parse. 고도의 JSON 읽기는 숫자를 18자리에서 자르고 여러 번 반올림해 드물게 끝자리가 다름
