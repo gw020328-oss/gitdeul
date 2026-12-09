@@ -401,6 +401,19 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	var sp: Dictionary = Game.content.sp[id]
 	var L := int(r.L)
 	var LV: Array = Game.content.words.LV
+	var phone := ui.is_phone()
+	# 점수 기여표(core/contrib.gd): 처음 땅과 견주어 어느 땅이 판단을 올리고 내렸는가. 지난 걸음이라 지금의 판단 글보다 먼저.
+	# 모름이거나 들녘 일곱 종이 아니면 자리째 없음. 폰은 두 줄까지 밖에, 나머지(두루미의 잠자리 줄 등)는 "자세히"로
+	var cb := contrib_of(zid, id, r)
+	var c_lines: Array = cb.get("lines", [])
+	var c_bars: Array = cb.get("bars", [])
+	var c_out := c_lines.size() if not phone else mini(2, c_lines.size())
+	if c_out > 0:
+		var cbx := UiKit.vbox(float(m.gap) * 0.2)
+		cbx.name = "Contrib"
+		for i in c_out:
+			cbx.add_child(UiKit.para(str(c_lines[i]), "Small"))
+		box.add_child(cbx)
 	# 까닭 한 줄(웹 판 row p)
 	var why := ""
 	if r.unk or r.usp:
@@ -416,8 +429,12 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	# 폰은 한 화면을 넘기 쉬워 첫 문장(닮은 실제 땅)만 두고, 둘째 문장부터와 절충 한 줄은 "자세히"로 접음(PC는 다 펼침)
 	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
 	var trade_text := _tradeoff(zid, id, n)
-	var fold := ui.is_phone() and (unk_lines.size() > 1 or trade_text != "")
-	var more: bool = not fold or bool(ui.state.get("ai_more", false))
+	var open_more := bool(ui.state.get("ai_more", false))
+	var fold := phone and (unk_lines.size() > 1 or trade_text != "")
+	var more: bool = not fold or open_more
+	# "자세히"에 들 기여표: 밖에 못 둔 줄과 막대, 끝의 한 줄(PC, 폰 모두 막대는 자세히 안에만)
+	var c_rest := c_lines.slice(c_out)
+	var c_detail := not c_bars.is_empty() or not c_rest.is_empty()
 	var unk_box := UiKit.vbox(float(m.gap) * 0.2)
 	unk_box.name = "Unknown"
 	for i in unk_lines.size():
@@ -430,17 +447,19 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	trade.name = "Tradeoff"
 	trade.visible = trade_text != "" and more
 	box.add_child(trade)
-	if fold:
-		var mb := UiKit.button("자세히 접기" if more else "자세히", "", m, "Flat")
+	if fold or c_detail:
+		var mb := UiKit.button("자세히 접기" if open_more else "자세히", "", m, "Flat")
 		mb.name = "More"
 		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		mb.add_theme_font_size_override("font_size", int(m.small))
-		mb.tooltip_text = "AI가 모르는 까닭과 절충을 더 보여요" if not more else "접어요"
+		mb.tooltip_text = ("AI가 어느 땅에 반응했는지 더 보여요" if c_detail else "AI가 모르는 까닭과 절충을 더 보여요") if not open_more else "접어요"
 		mb.pressed.connect(func():
 			ui.state.ai_more = not bool(ui.state.get("ai_more", false))
 			refresh())
 		box.add_child(mb)
+	if c_detail and open_more:
+		box.add_child(_contrib_detail(c_rest, c_bars, str(cb.get("note", ""))))
 	# 귀띔(웹 판 exp): 칸 기호와 한 문장
 	var traced := Num.truthy(Game.state.traceRec.get(id))
 	var detail: String = str(z.aiDetail)
@@ -489,6 +508,94 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		if _plan.res != null and Num.truthy(_plan.res.get("ok")):
 			row.visible = false
 	return box
+
+
+# ---------------------------------------------------------------- 점수 기여표
+
+## 펼친 이웃의 기여표(Game.contrib). explain_ready 뒤라 기억한 답이 옴. 모름이거나 들녘 일곱 종이 아니면 {}
+static func contrib_of(zid: String, id: String, r: Dictionary) -> Dictionary:
+	if zid != "field" or bool(r.get("unk", false)) or bool(r.get("usp", false)) or bool(r.get("silent", false)):
+		return {}
+	if not Game.has_method("contrib") or Game.rules == null or Game.rules.fm == null or not Game.rules.is_f(id):
+		return {}
+	var c: Dictionary = Game.contrib(zid, id)
+	return c if bool(c.get("shown", false)) else {}
+
+
+## "자세히" 안의 기여표: 밖에 못 둔 줄, 땅마다 막대(숫자 없이 길이와 방향), 끝의 한 줄
+func _contrib_detail(rest: Array, bars: Array, note: String) -> Control:
+	var v := UiKit.vbox(float(m.gap) * 0.3)
+	v.name = "ContribDetail"
+	for l in rest:
+		v.add_child(UiKit.para(str(l), "Small"))
+	if not bars.is_empty():
+		var grid := GridContainer.new()
+		grid.name = "ContribBars"
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", int(float(m.gap) * 0.6))
+		grid.add_theme_constant_override("v_separation", int(float(m.gap) * 0.3))
+		for b in bars:
+			var up := str(b.dir) == "up"
+			var col: Color = NotebookTheme.C.link if up else NotebookTheme.C.stamp
+			var nm := UiKit.hbox(float(m.gap) * 0.6)
+			nm.name = "Bar_" + str(b.name)
+			nm.add_child(UiKit.label(str(b.name) + (" 늘어" if str(b.change) == "more" else " 줄어"), "Small"))
+			# 문헌 방향이 있는 땅: 작은 글로(근거 도장은 폭이 커서 폰에서 막대를 밀어냄)
+			if bool(b.get("lit", false)):
+				var lt := UiKit.label("문헌", "Small", NotebookTheme.C.b_lit)
+				lt.name = "Lit"
+				lt.tooltip_text = "이 땅의 방향은 문헌(겨울 철새 서식지 조사)과 같게 묶여 있어요"
+				nm.add_child(lt)
+			grid.add_child(nm)
+			var bar := ContribBar.new(up, float(b.len), col, float(m.small))
+			bar.name = "Len_" + str(b.name)
+			bar.tooltip_text = str(b.name) + (" 늘어 " if str(b.change) == "more" else " 줄어 ") + ("올렸어요" if up else "내렸어요")
+			grid.add_child(bar)
+			# 색만으로 가르지 않게 글로도
+			var dl := UiKit.label("올림" if up else "내림", "Small", col)
+			dl.name = "Dir_" + str(b.name)
+			grid.add_child(dl)
+		v.add_child(grid)
+	if note != "":
+		var nl := UiKit.para(note, "Small")
+		nl.name = "ContribNote"
+		v.add_child(nl)
+	return v
+
+
+## 가운데에서 갈라지는 막대: 올림은 오른쪽으로, 내림은 왼쪽으로(끝에 화살촉). 길이 len(0~1)만 보이고 숫자는 없음
+class ContribBar:
+	extends Control
+	var up := true
+	var amount := 0.0
+	var col := Color.BLACK
+
+	func _init(is_up: bool, length: float, c: Color, s: float) -> void:
+		up = is_up
+		amount = clampf(length, 0.0, 1.0)
+		col = c
+		custom_minimum_size = Vector2(s * 6.0, s * 0.9)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	func _draw() -> void:
+		var C := NotebookTheme.C
+		var w := size.x
+		var h := size.y
+		var mid := w * 0.5
+		var th := maxf(1.0, h * 0.08)
+		draw_line(Vector2(0, h * 0.5), Vector2(w, h * 0.5), C.line, th)
+		draw_line(Vector2(mid, h * 0.1), Vector2(mid, h * 0.9), C.ink_2, th)
+		var lw := maxf(h * 0.3, amount * (mid - h * 0.4))
+		var bh := h * 0.56
+		var y := (h - bh) * 0.5
+		var r := Rect2(mid, y, lw, bh) if up else Rect2(mid - lw, y, lw, bh)
+		draw_rect(r, col)
+		# 끝에 화살촉(모양으로도 방향을 보임)
+		var tip := r.end.x if up else r.position.x
+		var d := h * 0.4 if up else -h * 0.4
+		draw_colored_polygon(PackedVector2Array([Vector2(tip, h * 0.1), Vector2(tip + d, h * 0.5), Vector2(tip, h * 0.9)]), col)
 
 
 # ---------------------------------------------------------------- 예산 계획
