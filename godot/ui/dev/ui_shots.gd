@@ -87,6 +87,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	ui.state.news_open = "news" in opens
 	if "pick" in a:
 		ui.state.sel_sp = str(a.pick)
+	ui.state.ai_more = bool(a.get("more", false))
 	ui.relayout()
 	await tree.process_frame
 	if "pick" in a:

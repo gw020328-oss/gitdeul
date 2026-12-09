@@ -15,6 +15,7 @@ var state := {
 	"news_idx": 0,
 	"tab": "tile",          # 도구 칸의 갈래: tile, care, earn
 	"basis_open": false,    # AI 패널의 근거 보기
+	"ai_more": false,       # 폰 AI 패널: 펼친 이웃의 "모름" 뒤 둘째 문장부터와 절충 한 줄을 펼쳤나(이웃을 바꾸면 접힘)
 }
 
 ## 다른 창(G10, G11)이 스스로 이름을 올리는 곳. id -> Callable(열기)
