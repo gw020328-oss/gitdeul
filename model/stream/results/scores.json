@@ -1,0 +1,1288 @@
+{
+ "made": "2026-12-09",
+ "sklearn": "1.9.1",
+ "units": 32084,
+ "sites": 3039,
+ "blocks": 56,
+ "test": {
+  "spatial": "50km 네모 블록을 다섯 묶음에 무작위로(seed 0), 한 묶음씩 가리고 맞힘. 조사 줄 단위 AUC",
+  "fold_mean": "묶음마다 잰 AUC의 평균(잡힌 줄 10개 넘는 묶음만)",
+  "next_years": "2020년까지로 배워 2021~2025년을 맞힌 AUC",
+  "site": "공간 블록 예측을 지점마다 평균내 지점 단위로 잰 AUC"
+ },
+ "species": {
+  "eoreumchi": {
+   "name": "어름치",
+   "sci": "Hemibarbus mylodon",
+   "detections": 447,
+   "det_sites": 78,
+   "dirs": {
+    "건물": -1,
+    "농경지": -1,
+    "숲": 1,
+    "물": -1
+   },
+   "dirs_note": "exp14b(예전 어름치 실험)과 같음: 맑은 중상류 자갈 여울, 하천 공사와 개발에 약함(2024 무주남대천 산란탑 연구, 2026 멸종위기종 소개). 물 -1은 고인 물(댐, 보)",
+   "unbound": [
+    "풀밭"
+   ],
+   "A": {
+    "spatial": 0.925,
+    "fold_mean": 0.838,
+    "next_years": 0.983,
+    "site": 0.898,
+    "folds": [
+     {
+      "auc": 0.925,
+      "det": 117,
+      "units": 7295
+     },
+     {
+      "auc": null,
+      "det": 0,
+      "units": 5828
+     },
+     {
+      "auc": 0.519,
+      "det": 20,
+      "units": 7329
+     },
+     {
+      "auc": 0.975,
+      "det": 38,
+      "units": 6341
+     },
+     {
+      "auc": 0.934,
+      "det": 272,
+      "units": 5291
+     }
+    ]
+   },
+   "A_unbound": {
+    "spatial": 0.903,
+    "fold_mean": 0.808,
+    "next_years": 0.984
+   },
+   "B": {
+    "spatial": 0.885,
+    "fold_mean": 0.817,
+    "next_years": 0.97,
+    "site": 0.86,
+    "folds": [
+     {
+      "auc": 0.924,
+      "det": 117,
+      "units": 7295
+     },
+     {
+      "auc": null,
+      "det": 0,
+      "units": 5828
+     },
+     {
+      "auc": 0.46,
+      "det": 20,
+      "units": 7329
+     },
+     {
+      "auc": 0.99,
+      "det": 38,
+      "units": 6341
+     },
+     {
+      "auc": 0.895,
+      "det": 272,
+      "units": 5291
+     }
+    ]
+   },
+   "B0": {
+    "spatial": 0.831,
+    "fold_mean": 0.677,
+    "next_years": 0.848,
+    "site": 0.796
+   },
+   "C": {
+    "spatial": 0.779,
+    "fold_mean": 0.752,
+    "next_years": 0.947,
+    "site": 0.746,
+    "folds": [
+     {
+      "auc": 0.813,
+      "det": 117,
+      "units": 7295
+     },
+     {
+      "auc": null,
+      "det": 0,
+      "units": 5828
+     },
+     {
+      "auc": 0.535,
+      "det": 20,
+      "units": 7329
+     },
+     {
+      "auc": 0.833,
+      "det": 38,
+      "units": 6341
+     },
+     {
+      "auc": 0.829,
+      "det": 272,
+      "units": 5291
+     }
+    ]
+   },
+   "bands": {
+    "cut_logits": [
+     -11.61078,
+     -7.84152,
+     -4.28227,
+     -0.26664
+    ],
+    "detection_rate_low_mid_high": [
+     0.0021,
+     0.0241,
+     0.0469
+    ],
+    "share_of_units": [
+     0.558,
+     0.35,
+     0.092
+    ]
+   },
+   "export_max_diff": 1.2e-05
+  },
+  "gamdol": {
+   "name": "감돌고기",
+   "sci": "Pseudopungtungia nigra",
+   "detections": 295,
+   "det_sites": 52,
+   "dirs": {
+    "물": -1
+   },
+   "dirs_note": "물 -1: 보와 댐 공사로 물이 고이면 나쁨(species.json 꺼리는 칸 보, https://jinan.grandculture.net/jinan/toc/GC05800006). 마을(건물)은 species.json 에서 짐작이라 안 묶음",
+   "unbound": [
+    "숲",
+    "풀밭",
+    "농경지",
+    "건물"
+   ],
+   "A": {
+    "spatial": 0.687,
+    "fold_mean": 0.751,
+    "next_years": 0.981,
+    "site": 0.706,
+    "folds": [
+     {
+      "auc": null,
+      "det": 0,
+      "units": 7295
+     },
+     {
+      "auc": 0.664,
+      "det": 133,
+      "units": 5828
+     },
+     {
+      "auc": 0.838,
+      "det": 157,
+      "units": 7329
+     },
+     {
+      "auc": 0.39,
+      "det": 5,
+      "units": 6341
+     },
+     {
+      "auc": null,
+      "det": 0,
+      "units": 5291
+     }
+    ]
+   },
+   "B": {
+    "spatial": 0.627,
+    "fold_mean": 0.689,
+    "next_years": 0.975,
+    "site": 0.689,
+    "folds": [
+     {
+      "auc": null,
+      "det": 0,
+      "units": 7295
+     },
+     {
+      "auc": 0.607,
+      "det": 133,
+      "units": 5828
+     },
+     {
+      "auc": 0.772,
+      "det": 157,
+      "units": 7329
+     },
+     {
+      "auc": 0.441,
+      "det": 5,
+      "units": 6341
+     },
+     {
+      "auc": null,
+      "det": 0,
+      "units": 5291
+     }
+    ]
+   },
+   "B0": {
+    "spatial": 0.563,
+    "fold_mean": 0.622,
+    "next_years": 0.478,
+    "site": 0.596
+   },
+   "C": {
+    "spatial": 0.548,
+    "fold_mean": 0.642,
+    "next_years": 0.952,
+    "site": 0.599,
+    "folds": [
+     {
+      "auc": null,
+      "det": 0,
+      "units": 7295
+     },
+     {
+      "auc": 0.52,
+      "det": 133,
+      "units": 5828
+     },
+     {
+      "auc": 0.764,
+      "det": 157,
+      "units": 7329
+     },
+     {
+      "auc": 0.291,
+      "det": 5,
+      "units": 6341
+     },
+     {
+      "auc": null,
+      "det": 0,
+      "units": 5291
+     }
+    ]
+   },
+   "bands": {
+    "cut_logits": [
+     -11.42374,
+     -9.02277,
+     -6.19138,
+     -0.02459
+    ],
+    "detection_rate_low_mid_high": [
+     0.006,
+     0.0137,
+     0.0024
+    ],
+    "share_of_units": [
+     0.399,
+     0.473,
+     0.128
+    ]
+   },
+   "export_max_diff": 1.4e-05
+  },
+  "ssogari": {
+   "name": "쏘가리",
+   "sci": "Siniperca scherzeri",
+   "detections": 393,
+   "det_sites": 199,
+   "dirs": {},
+   "dirs_note": "species.json 의 좋아하는 칸(깊은 물, 여울)은 땅 지도에 없음. 안 묶음",
+   "unbound": [
+    "숲",
+    "풀밭",
+    "농경지",
+    "건물",
+    "물"
+   ],
+   "A": {
+    "spatial": 0.846,
+    "fold_mean": 0.849,
+    "next_years": 0.868,
+    "site": 0.873,
+    "folds": [
+     {
+      "auc": 0.823,
+      "det": 94,
+      "units": 7295
+     },
+     {
+      "auc": 0.836,
+      "det": 68,
+      "units": 5828
+     },
+     {
+      "auc": 0.859,
+      "det": 80,
+      "units": 7329
+     },
+     {
+      "auc": 0.855,
+      "det": 103,
+      "units": 6341
+     },
+     {
+      "auc": 0.872,
+      "det": 48,
+      "units": 5291
+     }
+    ]
+   },
+   "B": {
+    "spatial": 0.833,
+    "fold_mean": 0.842,
+    "next_years": 0.862,
+    "site": 0.865,
+    "folds": [
+     {
+      "auc": 0.805,
+      "det": 94,
+      "units": 7295
+     },
+     {
+      "auc": 0.863,
+      "det": 68,
+      "units": 5828
+     },
+     {
+      "auc": 0.833,
+      "det": 80,
+      "units": 7329
+     },
+     {
+      "auc": 0.849,
+      "det": 103,
+      "units": 6341
+     },
+     {
+      "auc": 0.863,
+      "det": 48,
+      "units": 5291
+     }
+    ]
+   },
+   "B0": {
+    "spatial": 0.727,
+    "fold_mean": 0.76,
+    "next_years": 0.725,
+    "site": 0.727
+   },
+   "C": {
+    "spatial": 0.778,
+    "fold_mean": 0.797,
+    "next_years": 0.837,
+    "site": 0.791,
+    "folds": [
+     {
+      "auc": 0.789,
+      "det": 94,
+      "units": 7295
+     },
+     {
+      "auc": 0.795,
+      "det": 68,
+      "units": 5828
+     },
+     {
+      "auc": 0.774,
+      "det": 80,
+      "units": 7329
+     },
+     {
+      "auc": 0.801,
+      "det": 103,
+      "units": 6341
+     },
+     {
+      "auc": 0.824,
+      "det": 48,
+      "units": 5291
+     }
+    ]
+   },
+   "bands": {
+    "cut_logits": [
+     -8.15077,
+     -6.49953,
+     -4.18704,
+     -1.99636
+    ],
+    "detection_rate_low_mid_high": [
+     0.0015,
+     0.0109,
+     0.0357
+    ],
+    "share_of_units": [
+     0.286,
+     0.553,
+     0.161
+    ]
+   },
+   "export_max_diff": 8.2e-06
+  },
+  "ayu": {
+   "name": "은어",
+   "sci": "Plecoglossus altivelis",
+   "detections": 836,
+   "det_sites": 264,
+   "dirs": {
+    "물": -1
+   },
+   "dirs_note": "물 -1: 보가 있으면 오르내리기 어려움(species.json, http://www.grandculture.net/seongju/toc/GC08400258)",
+   "unbound": [
+    "숲",
+    "풀밭",
+    "농경지",
+    "건물"
+   ],
+   "A": {
+    "spatial": 0.83,
+    "fold_mean": 0.825,
+    "next_years": 0.894,
+    "site": 0.773,
+    "folds": [
+     {
+      "auc": 0.814,
+      "det": 116,
+      "units": 7295
+     },
+     {
+      "auc": 0.896,
+      "det": 131,
+      "units": 5828
+     },
+     {
+      "auc": 0.695,
+      "det": 73,
+      "units": 7329
+     },
+     {
+      "auc": 0.81,
+      "det": 339,
+      "units": 6341
+     },
+     {
+      "auc": 0.91,
+      "det": 177,
+      "units": 5291
+     }
+    ]
+   },
+   "B": {
+    "spatial": 0.775,
+    "fold_mean": 0.784,
+    "next_years": 0.868,
+    "site": 0.723,
+    "folds": [
+     {
+      "auc": 0.779,
+      "det": 116,
+      "units": 7295
+     },
+     {
+      "auc": 0.867,
+      "det": 131,
+      "units": 5828
+     },
+     {
+      "auc": 0.667,
+      "det": 73,
+      "units": 7329
+     },
+     {
+      "auc": 0.741,
+      "det": 339,
+      "units": 6341
+     },
+     {
+      "auc": 0.866,
+      "det": 177,
+      "units": 5291
+     }
+    ]
+   },
+   "B0": {
+    "spatial": 0.58,
+    "fold_mean": 0.616,
+    "next_years": 0.753,
+    "site": 0.568
+   },
+   "C": {
+    "spatial": 0.693,
+    "fold_mean": 0.728,
+    "next_years": 0.84,
+    "site": 0.634,
+    "folds": [
+     {
+      "auc": 0.699,
+      "det": 116,
+      "units": 7295
+     },
+     {
+      "auc": 0.817,
+      "det": 131,
+      "units": 5828
+     },
+     {
+      "auc": 0.657,
+      "det": 73,
+      "units": 7329
+     },
+     {
+      "auc": 0.668,
+      "det": 339,
+      "units": 6341
+     },
+     {
+      "auc": 0.799,
+      "det": 177,
+      "units": 5291
+     }
+    ]
+   },
+   "bands": {
+    "cut_logits": [
+     -8.66237,
+     -5.04536,
+     -3.52086,
+     0.64075
+    ],
+    "detection_rate_low_mid_high": [
+     0.0143,
+     0.0246,
+     0.0933
+    ],
+    "share_of_units": [
+     0.512,
+     0.39,
+     0.098
+    ]
+   },
+   "export_max_diff": 1.6e-05
+  },
+  "pirami": {
+   "name": "피라미",
+   "sci": "Zacco platypus",
+   "detections": 21155,
+   "det_sites": 2622,
+   "dirs": {},
+   "dirs_note": "여울만 좋아함(땅 지도에 없음). 안 묶음",
+   "unbound": [
+    "숲",
+    "풀밭",
+    "농경지",
+    "건물",
+    "물"
+   ],
+   "A": {
+    "spatial": 0.795,
+    "fold_mean": 0.797,
+    "next_years": 0.858,
+    "site": 0.859,
+    "folds": [
+     {
+      "auc": 0.797,
+      "det": 5138,
+      "units": 7295
+     },
+     {
+      "auc": 0.778,
+      "det": 3551,
+      "units": 5828
+     },
+     {
+      "auc": 0.804,
+      "det": 5224,
+      "units": 7329
+     },
+     {
+      "auc": 0.847,
+      "det": 4326,
+      "units": 6341
+     },
+     {
+      "auc": 0.759,
+      "det": 2916,
+      "units": 5291
+     }
+    ]
+   },
+   "B": {
+    "spatial": 0.78,
+    "fold_mean": 0.784,
+    "next_years": 0.849,
+    "site": 0.852,
+    "folds": [
+     {
+      "auc": 0.788,
+      "det": 5138,
+      "units": 7295
+     },
+     {
+      "auc": 0.765,
+      "det": 3551,
+      "units": 5828
+     },
+     {
+      "auc": 0.799,
+      "det": 5224,
+      "units": 7329
+     },
+     {
+      "auc": 0.837,
+      "det": 4326,
+      "units": 6341
+     },
+     {
+      "auc": 0.73,
+      "det": 2916,
+      "units": 5291
+     }
+    ]
+   },
+   "B0": {
+    "spatial": 0.698,
+    "fold_mean": 0.72,
+    "next_years": 0.768,
+    "site": 0.759
+   },
+   "C": {
+    "spatial": 0.736,
+    "fold_mean": 0.744,
+    "next_years": 0.824,
+    "site": 0.793,
+    "folds": [
+     {
+      "auc": 0.763,
+      "det": 5138,
+      "units": 7295
+     },
+     {
+      "auc": 0.716,
+      "det": 3551,
+      "units": 5828
+     },
+     {
+      "auc": 0.747,
+      "det": 5224,
+      "units": 7329
+     },
+     {
+      "auc": 0.777,
+      "det": 4326,
+      "units": 6341
+     },
+     {
+      "auc": 0.717,
+      "det": 2916,
+      "units": 5291
+     }
+    ]
+   },
+   "bands": {
+    "cut_logits": [
+     -3.71393,
+     1.05842,
+     1.93489,
+     2.43674
+    ],
+    "detection_rate_low_mid_high": [
+     0.5073,
+     0.7952,
+     0.8557
+    ],
+    "share_of_units": [
+     0.501,
+     0.358,
+     0.14
+    ]
+   },
+   "export_max_diff": 1.2e-05
+  },
+  "galgyeoni": {
+   "name": "참갈겨니",
+   "sci": "Zacco koreanus",
+   "detections": 12789,
+   "det_sites": 1789,
+   "dirs": {},
+   "dirs_note": "물가 숲은 species.json 에서 짐작이라 안 묶음",
+   "unbound": [
+    "숲",
+    "풀밭",
+    "농경지",
+    "건물",
+    "물"
+   ],
+   "A": {
+    "spatial": 0.897,
+    "fold_mean": 0.898,
+    "next_years": 0.947,
+    "site": 0.895,
+    "folds": [
+     {
+      "auc": 0.884,
+      "det": 3201,
+      "units": 7295
+     },
+     {
+      "auc": 0.927,
+      "det": 2105,
+      "units": 5828
+     },
+     {
+      "auc": 0.902,
+      "det": 2617,
+      "units": 7329
+     },
+     {
+      "auc": 0.872,
+      "det": 2593,
+      "units": 6341
+     },
+     {
+      "auc": 0.906,
+      "det": 2273,
+      "units": 5291
+     }
+    ]
+   },
+   "B": {
+    "spatial": 0.865,
+    "fold_mean": 0.867,
+    "next_years": 0.937,
+    "site": 0.866,
+    "folds": [
+     {
+      "auc": 0.859,
+      "det": 3201,
+      "units": 7295
+     },
+     {
+      "auc": 0.887,
+      "det": 2105,
+      "units": 5828
+     },
+     {
+      "auc": 0.862,
+      "det": 2617,
+      "units": 7329
+     },
+     {
+      "auc": 0.84,
+      "det": 2593,
+      "units": 6341
+     },
+     {
+      "auc": 0.885,
+      "det": 2273,
+      "units": 5291
+     }
+    ]
+   },
+   "B0": {
+    "spatial": 0.846,
+    "fold_mean": 0.848,
+    "next_years": 0.903,
+    "site": 0.849
+   },
+   "C": {
+    "spatial": 0.86,
+    "fold_mean": 0.86,
+    "next_years": 0.93,
+    "site": 0.861,
+    "folds": [
+     {
+      "auc": 0.849,
+      "det": 3201,
+      "units": 7295
+     },
+     {
+      "auc": 0.873,
+      "det": 2105,
+      "units": 5828
+     },
+     {
+      "auc": 0.871,
+      "det": 2617,
+      "units": 7329
+     },
+     {
+      "auc": 0.837,
+      "det": 2593,
+      "units": 6341
+     },
+     {
+      "auc": 0.867,
+      "det": 2273,
+      "units": 5291
+     }
+    ]
+   },
+   "bands": {
+    "cut_logits": [
+     -5.87483,
+     -0.54109,
+     2.11606,
+     3.11333
+    ],
+    "detection_rate_low_mid_high": [
+     0.1357,
+     0.6465,
+     0.8761
+    ],
+    "share_of_units": [
+     0.529,
+     0.373,
+     0.098
+    ]
+   },
+   "export_max_diff": 1.4e-05
+  },
+  "beodeulchi": {
+   "name": "버들치",
+   "sci": "Rhynchocypris oxycephalus",
+   "detections": 5780,
+   "det_sites": 1312,
+   "dirs": {},
+   "dirs_note": "물가 숲, 깊은 물 모두 species.json 에서 짐작이라 안 묶음",
+   "unbound": [
+    "숲",
+    "풀밭",
+    "농경지",
+    "건물",
+    "물"
+   ],
+   "A": {
+    "spatial": 0.824,
+    "fold_mean": 0.825,
+    "next_years": 0.893,
+    "site": 0.815,
+    "folds": [
+     {
+      "auc": 0.822,
+      "det": 1418,
+      "units": 7295
+     },
+     {
+      "auc": 0.819,
+      "det": 1123,
+      "units": 5828
+     },
+     {
+      "auc": 0.822,
+      "det": 1532,
+      "units": 7329
+     },
+     {
+      "auc": 0.794,
+      "det": 763,
+      "units": 6341
+     },
+     {
+      "auc": 0.867,
+      "det": 944,
+      "units": 5291
+     }
+    ]
+   },
+   "B": {
+    "spatial": 0.811,
+    "fold_mean": 0.814,
+    "next_years": 0.883,
+    "site": 0.798,
+    "folds": [
+     {
+      "auc": 0.814,
+      "det": 1418,
+      "units": 7295
+     },
+     {
+      "auc": 0.805,
+      "det": 1123,
+      "units": 5828
+     },
+     {
+      "auc": 0.803,
+      "det": 1532,
+      "units": 7329
+     },
+     {
+      "auc": 0.794,
+      "det": 763,
+      "units": 6341
+     },
+     {
+      "auc": 0.853,
+      "det": 944,
+      "units": 5291
+     }
+    ]
+   },
+   "B0": {
+    "spatial": 0.782,
+    "fold_mean": 0.787,
+    "next_years": 0.838,
+    "site": 0.781
+   },
+   "C": {
+    "spatial": 0.787,
+    "fold_mean": 0.788,
+    "next_years": 0.872,
+    "site": 0.782,
+    "folds": [
+     {
+      "auc": 0.799,
+      "det": 1418,
+      "units": 7295
+     },
+     {
+      "auc": 0.764,
+      "det": 1123,
+      "units": 5828
+     },
+     {
+      "auc": 0.777,
+      "det": 1532,
+      "units": 7329
+     },
+     {
+      "auc": 0.77,
+      "det": 763,
+      "units": 6341
+     },
+     {
+      "auc": 0.833,
+      "det": 944,
+      "units": 5291
+     }
+    ]
+   },
+   "bands": {
+    "cut_logits": [
+     -6.85666,
+     -1.95565,
+     0.08289,
+     1.69898
+    ],
+    "detection_rate_low_mid_high": [
+     0.0658,
+     0.2959,
+     0.4934
+    ],
+    "share_of_units": [
+     0.564,
+     0.365,
+     0.071
+    ]
+   },
+   "export_max_diff": 1.6e-05
+  }
+ },
+ "boards": {
+  "데모 처음 땅 (둔치 27) / 둔치 안 셈": {
+   "counts": {
+    "riffle": 2,
+    "pool": 1,
+    "bankwood": 2,
+    "farm": 2,
+    "village": 3,
+    "bank": 27
+   },
+   "shares": {
+    "숲": 0.286,
+    "풀밭": 0.0,
+    "농경지": 0.286,
+    "건물": 0.429,
+    "물": 0.0,
+    "바다": 0.0
+   },
+   "species": {
+    "어름치": {
+     "score": 0.0,
+     "r": 1.99
+    },
+    "감돌고기": {
+     "score": 0.234,
+     "r": 2.29
+    },
+    "쏘가리": {
+     "score": 0.162,
+     "r": 1.95
+    },
+    "은어": {
+     "score": 0.312,
+     "r": 2.59
+    },
+    "피라미": {
+     "score": 0.601,
+     "r": 1.4
+    },
+    "참갈겨니": {
+     "score": 0.242,
+     "r": 1.35
+    },
+    "버들치": {
+     "score": 0.86,
+     "r": 1.23
+    }
+   }
+  },
+  "데모 처음 땅 (둔치 27) / 둔치=풀밭": {
+   "counts": {
+    "riffle": 2,
+    "pool": 1,
+    "bankwood": 2,
+    "farm": 2,
+    "village": 3,
+    "bank": 27
+   },
+   "shares": {
+    "숲": 0.059,
+    "풀밭": 0.794,
+    "농경지": 0.059,
+    "건물": 0.088,
+    "물": 0.0,
+    "바다": 0.0
+   },
+   "species": {
+    "어름치": {
+     "score": 0.5,
+     "r": 17.56
+    },
+    "감돌고기": {
+     "score": 0.407,
+     "r": 19.17
+    },
+    "쏘가리": {
+     "score": 0.357,
+     "r": 18.24
+    },
+    "은어": {
+     "score": 0.252,
+     "r": 21.85
+    },
+    "피라미": {
+     "score": 0.342,
+     "r": 11.67
+    },
+    "참갈겨니": {
+     "score": 0.095,
+     "r": 10.65
+    },
+    "버들치": {
+     "score": 0.339,
+     "r": 10.58
+    }
+   }
+  },
+  "물가 숲 10, 마을 1 / 둔치 안 셈": {
+   "counts": {
+    "riffle": 4,
+    "pool": 2,
+    "bankwood": 10,
+    "farm": 2,
+    "village": 1,
+    "bank": 18
+   },
+   "shares": {
+    "숲": 0.769,
+    "풀밭": 0.0,
+    "농경지": 0.154,
+    "건물": 0.077,
+    "물": 0.0,
+    "바다": 0.0
+   },
+   "species": {
+    "어름치": {
+     "score": 0.291,
+     "r": 1.44
+    },
+    "감돌고기": {
+     "score": 0.322,
+     "r": 1.29
+    },
+    "쏘가리": {
+     "score": 0.06,
+     "r": 1.14
+    },
+    "은어": {
+     "score": 0.28,
+     "r": 1.46
+    },
+    "피라미": {
+     "score": 0.272,
+     "r": 0.88
+    },
+    "참갈겨니": {
+     "score": 0.5,
+     "r": 0.84
+    },
+    "버들치": {
+     "score": 0.838,
+     "r": 0.81
+    }
+   }
+  },
+  "물가 숲 10, 마을 1 / 둔치=풀밭": {
+   "counts": {
+    "riffle": 4,
+    "pool": 2,
+    "bankwood": 10,
+    "farm": 2,
+    "village": 1,
+    "bank": 18
+   },
+   "shares": {
+    "숲": 0.323,
+    "풀밭": 0.581,
+    "농경지": 0.065,
+    "건물": 0.032,
+    "물": 0.0,
+    "바다": 0.0
+   },
+   "species": {
+    "어름치": {
+     "score": 0.56,
+     "r": 8.95
+    },
+    "감돌고기": {
+     "score": 0.583,
+     "r": 9.88
+    },
+    "쏘가리": {
+     "score": 0.13,
+     "r": 9.25
+    },
+    "은어": {
+     "score": 0.542,
+     "r": 11.26
+    },
+    "피라미": {
+     "score": 0.389,
+     "r": 5.77
+    },
+    "참갈겨니": {
+     "score": 0.251,
+     "r": 5.2
+    },
+    "버들치": {
+     "score": 0.5,
+     "r": 5.26
+    }
+   }
+  },
+  "논밭 10, 마을 6, 보 2 / 둔치 안 셈": {
+   "counts": {
+    "riffle": 1,
+    "pool": 1,
+    "bankwood": 1,
+    "farm": 10,
+    "village": 6,
+    "weir": 2,
+    "bank": 16
+   },
+   "shares": {
+    "숲": 0.053,
+    "풀밭": 0.0,
+    "농경지": 0.526,
+    "건물": 0.316,
+    "물": 0.105,
+    "바다": 0.0
+   },
+   "species": {
+    "어름치": {
+     "score": 0.0,
+     "r": 2.88
+    },
+    "감돌고기": {
+     "score": 0.059,
+     "r": 2.76
+    },
+    "쏘가리": {
+     "score": 0.145,
+     "r": 2.97
+    },
+    "은어": {
+     "score": 0.052,
+     "r": 2.7
+    },
+    "피라미": {
+     "score": 0.218,
+     "r": 2.67
+    },
+    "참갈겨니": {
+     "score": 0.104,
+     "r": 2.5
+    },
+    "버들치": {
+     "score": 0.185,
+     "r": 2.26
+    }
+   }
+  },
+  "논밭 10, 마을 6, 보 2 / 둔치=풀밭": {
+   "counts": {
+    "riffle": 1,
+    "pool": 1,
+    "bankwood": 1,
+    "farm": 10,
+    "village": 6,
+    "weir": 2,
+    "bank": 16
+   },
+   "shares": {
+    "숲": 0.029,
+    "풀밭": 0.457,
+    "농경지": 0.286,
+    "건물": 0.171,
+    "물": 0.057,
+    "바다": 0.0
+   },
+   "species": {
+    "어름치": {
+     "score": 0.17,
+     "r": 4.6
+    },
+    "감돌고기": {
+     "score": 0.051,
+     "r": 4.7
+    },
+    "쏘가리": {
+     "score": 0.555,
+     "r": 4.37
+    },
+    "은어": {
+     "score": 0.025,
+     "r": 4.68
+    },
+    "피라미": {
+     "score": 0.152,
+     "r": 3.59
+    },
+    "참갈겨니": {
+     "score": 0.055,
+     "r": 3.73
+    },
+    "버들치": {
+     "score": 0.028,
+     "r": 3.95
+    }
+   }
+  }
+ }
+}
