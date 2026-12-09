@@ -3,7 +3,7 @@ extends RefCounted
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
 ## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
-## long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
+## paints(여러 칸을 칠함), more(AI 창의 자세히를 엶), long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
 ## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
@@ -59,6 +59,17 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			if game.state.z.field.tiles[k] == "paddy":
 				if game.sim.apply("field", k, {"t": "tile", "id": "marsh"}).get("ok", false):
 					n += 1
+	# paints: [[칸 id, 몇 칸], ...] 논을 차례로 그 칸으로 바꿈(기여표의 보통 판: 습지와 물)
+	for pk in a.get("paints", []):
+		game.state.money = maxf(float(game.state.money), 200.0)
+		var pn := 0
+		var pkeys: Array = game.state.z.field.tiles.keys()
+		pkeys.sort()
+		for k in pkeys:
+			if pn >= int(pk[1]):
+				break
+			if game.state.z.field.tiles[k] == "paddy" and game.sim.apply("field", k, {"t": "tile", "id": str(pk[0])}).get("ok", false):
+				pn += 1
 	GameUi.test_bars_folded = 1 if bool(a.get("fold", false)) else 0
 	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
 	if bool(a.get("team", false)):
@@ -163,6 +174,17 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	await tree.process_frame
 	if ui.tutorial.visible:
 		ui.tutorial._place()
+	# ai_scroll: AI 창의 굴림을 그만큼 내림(폰에서 펼친 줄 아래의 막대를 보일 때. 손으로 굴린 것과 같음)
+	if "ai_scroll" in a:
+		for i in 4:
+			await tree.process_frame
+		var y := int(a.ai_scroll)
+		# "detail"이면 기여표 자세히의 위가 창 위에 오게
+		var d: Control = ui.ai.find_child("ContribDetail", true, false)
+		if str(a.ai_scroll) == "detail" and d != null:
+			y = int(d.get_global_rect().position.y - ui.ai.rows_box.get_global_rect().position.y) - int(ui.ai.m.gap) * 4
+		ui.ai.scroll.scroll_vertical = y
+		await tree.process_frame
 
 
 ## 쇠기러기를 도감에 k단계까지 적음(장면마다 같은 그림이 나오게, 이미 적었으면 더 적지 않음)

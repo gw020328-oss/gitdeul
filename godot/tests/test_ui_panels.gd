@@ -279,7 +279,11 @@ func test_폰_서랍에서_고른_줄은_다_보임() -> bool:
 	if row != null and sc != null:
 		var rr := row.get_global_rect()
 		var sr := sc.get_global_rect()
-		ok(sr.grow(1.0).encloses(rr), "고른 줄이 굴림 칸 안에 다 보임 " + str(rr) + " / " + str(sr))
+		# 줄이 굴림 칸보다 길면(기여표가 붙은 뒤) 줄의 위(이름과 올 가능성)가 보이면 됨(UiAiPanel.row_scroll)
+		if rr.size.y <= sr.size.y + 1.0:
+			ok(sr.grow(1.0).encloses(rr), "고른 줄이 굴림 칸 안에 다 보임 " + str(rr) + " / " + str(sr))
+		else:
+			ok(absf(rr.position.y - sr.position.y) <= 1.0, "긴 줄은 위가 굴림 칸 위에 맞음 " + str(rr) + " / " + str(sr))
 	_done()
 	return true
 

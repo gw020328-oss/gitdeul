@@ -38,6 +38,10 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 
 func open(is_forced: bool) -> void:
 	forced = is_forced
+	# 폰은 결산이 화면 거의 전부를 덮으니 뒤의 AI 서랍을 접음(덮인 글이 결산의 글자 수에 얹히지 않게)
+	if ui.is_phone() and bool(ui.state.ai_open):
+		ui.state.ai_open = false
+		ui.refresh()
 	_build()
 	visible = true
 	Game.sim.paused = true
