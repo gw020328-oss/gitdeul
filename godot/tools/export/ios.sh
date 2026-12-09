@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 깃들 아이폰 내보내기. 화면 없이 Xcode 프로젝트를 뽑음. Xcode가 없어도 돎(프로젝트만 뽑고 빌드는 안 함).
-#   godot/tools/export/ios.sh <내보낼 폴더> [--debug] [--no-smoke]
+#   godot/tools/export/ios.sh <내보낼 폴더> [--debug] [--no-smoke] [--review]
 #   GD_IOS_TEAM_ID=ABCDE12XYZ GD_IOS_BUNDLE_ID=io.github.gw020328oss.gitdeul godot/tools/export/ios.sh ~/Desktop/dev/깃들/내보낸_것/ios
 #
 # 하는 일
@@ -9,6 +9,8 @@
 #   3. 가져오기, 내보내기(--export-release, --debug면 --export-debug)
 #   4. 뽑힌 것 확인, 리소스 묶음(pck)을 화면 없이 한 번 돌려 오류가 없는지 봄
 #   5. 크기를 적음. 임시 폴더는 지움
+# --review: 심사에 넣는 판. 뽑기 전에 review_check.py로 teamTools 거짓, 처리방침과 문의 주소, 권한 설명 글을 봄. 걸리면 뽑지 않음
+#           --review 없이 teamTools가 참이면 팀원 시험 판이라고 끝에 한 줄 적음
 # 환경 변수: GODOT(고도 실행 파일, 기본 godot), GD_IOS_TEAM_ID(없으면 자리 채움 값. 서명은 안 됨),
 #            GD_IOS_BUNDLE_ID(없으면 export_presets.cfg의 값)
 # 끝 코드: 0 성공, 1 실패, 2 쓰는 법이 틀림. 창을 띄우지 않음.
@@ -16,11 +18,12 @@ set -u
 
 usage() { sed -n '2,3p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
-OUT=""; MODE="release"; SMOKE=1
+OUT=""; MODE="release"; SMOKE=1; REVIEW=0
 for a in "$@"; do
 	case "$a" in
 		--debug) MODE="debug" ;;
 		--no-smoke) SMOKE=0 ;;
+		--review) REVIEW=1 ;;
 		-h|--help) usage ;;
 		-*) echo "모르는 옵션: $a"; usage ;;
 		*) if [ -z "$OUT" ]; then OUT="$a"; else echo "내보낼 폴더가 둘임"; usage; fi ;;
@@ -37,6 +40,11 @@ OUT="$(cd "$OUT" && pwd)"
 case "$OUT" in
 	"$SRC"|"$SRC"/*) rmdir "$OUT" 2>/dev/null; echo "내보낼 폴더가 godot/ 안임. 저장소 밖으로 잡을 것: $OUT"; exit 2 ;;
 esac
+
+if [ $REVIEW -eq 1 ]; then
+	python3 -I "$SRC/tools/export/review_check.py" "$SRC" || { echo "심사 판을 뽑지 않음. 위의 것을 고친 뒤 다시 뽑음"; exit 1; }
+fi
+TEAMTOOLS="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("teamTools") is True)' "$SRC/data/release.json")"
 
 if ! command -v "$GODOT" >/dev/null 2>&1; then echo "고도를 못 찾음: $GODOT"; exit 1; fi
 VER="$("$GODOT" --version)"
@@ -109,5 +117,8 @@ echo "전체 $(du -sh "$OUT" | cut -f1)"
 echo "리소스 묶음(pck) $(du -sh "$OUT/gitdeul.pck" | cut -f1)"
 echo "  gitdeul.xcframework(고도 엔진, 기기용과 시뮬레이터용) $(du -sh "$OUT/gitdeul.xcframework" | cut -f1)"
 echo "  MoltenVK.xcframework $(du -sh "$OUT/MoltenVK.xcframework" | cut -f1)"
+if [ $REVIEW -eq 0 ] && [ "$TEAMTOOLS" = "True" ]; then
+	echo "주의: teamTools 참. 팀원 시험 판(TestFlight)으로만 씀. 심사 판은 teamTools를 거짓으로 하고 --review로 뽑음"
+fi
 echo "다음: Xcode에서 gitdeul.xcodeproj를 열고 Signing & Capabilities에서 팀을 고름(docs/내보내기.md)"
 exit 0
