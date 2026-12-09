@@ -3,6 +3,7 @@ extends PanelContainer
 ## 가꾸는 화면의 도구 칸(웹 판 #pal). 아래 가운데.
 ## 갈래 셋(칸, 돌봄, 벌이)과 그 갈래의 칩, 되돌리기. 칩을 누르면 가꾸는 화면(G3)이 그 도구를 듦. 다시 누르면 내려놓음.
 ## 폰은 칩에 이름만, PC는 개수를 작게 붙이고 마우스를 올리면 풀이. 꾸밈은 첫 판에서 뺌.
+## 칩마다 한 번에 드는 돈을 숫자와 동전 기호로 붙임(폰, PC 모두. 고르기 전에 값이 보이게). 칠하는 동안과 칠한 뒤에는 되돌리기 옆에 이번 붓에 쓴 돈.
 ## 왼쪽 끝의 '접기'를 누르면 띠가 단추 하나(Fold)로 줄고, 든 도구 이름만 작게 남음. 다시 누르면 펴짐(GameUi.set_bars_folded).
 
 const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
@@ -124,6 +125,10 @@ func refresh() -> void:
 		var si: Dictionary = t.stroke_info()
 		if int(si.get("changed", 0)) > 0 and bool(si.get("can_undo", false)):
 			info.text = str(si.changed) + "칸 바뀜"
+			# 이번 붓에 쓴 돈(위 띠의 남은 돈과 헷갈리지 않게 "이번에"를 붙임)
+			var sp = spent()
+			if sp != null and absf(float(sp)) > 0.0:
+				info.text += "\n이번에 " + Num.js_str(absf(float(sp))) + (" 씀" if float(sp) > 0.0 else " 돌려받음")
 	info.visible = info.text != ""
 	row.add_child(info)
 	_fit()
@@ -193,10 +198,12 @@ func _sep() -> Control:
 	return s
 
 
-func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, off: bool = false) -> Button:
+func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, off: bool = false, price = null) -> Button:
 	var cur := _tool()
 	var on: bool = not tool.is_empty() and cur.get("t") == tool.get("t") and cur.get("id") == tool.get("id")
 	var b := UiKit.button(label + ("  " + em if em != "" and not ui.is_phone() else ""), "", m, "ChipOn" if on else "")
+	if price != null:
+		_price(b, price)
 	b.name = "Chip_" + str(tool.get("id", tool.get("t", "")))
 	b.tooltip_text = tip
 	b.disabled = off
@@ -207,6 +214,34 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 	if not tool.is_empty():
 		b.pressed.connect(func(): pick(tool))
 	return b
+
+
+## 칩 끝에 값: 숫자와 동전 기호(Price). 글은 "이름  값" 꼴이고 기호는 단추의 오른쪽 기호 자리에 둠
+func _price(b: Button, price) -> void:
+	b.text += (" " if ui.is_phone() else " · ") + Num.js_str(price)
+	b.icon = UiKit.tex("coin")
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.add_theme_constant_override("icon_max_width", int(float(m.icon) * 0.62))
+	b.add_theme_constant_override("h_separation", int(float(m.gap) * 0.3))
+	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+		b.add_theme_color_override(k, NotebookTheme.C.coin)
+	b.set_meta("price", price)
+
+
+## 이번 붓(칠하는 중이면 지금 붓, 끝났으면 마지막 붓)에 든 돈. 돌려받았으면 음수. 알 수 없으면 null
+func spent() -> Variant:
+	var t = _tend()
+	if t == null or not (t.get("undo") is Object):
+		return null
+	var u = t.undo
+	var base = null
+	if u.in_stroke():
+		base = u._open.get("money")
+	elif u.can_undo():
+		base = u.stack.back().get("money")
+	if base == null:
+		return null
+	return float(base) - float(Game.state.money)
 
 
 ## 웹 판 palette() 의 칩들
@@ -222,24 +257,24 @@ func _fill_chips() -> void:
 				if Num.truthy(t.get("money")):
 					continue
 				var tip: String = str(t.name) + ": " + str(t.get("goodFor", "")) + ". 한 칸에 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + "."
-				chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip))
+				chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip, false, Game.sim.tile_cost(zid, t.id)))
 		"care":
 			for it in z.items:
 				var open: bool = Game.sim.item_open(zid, it.id)
 				var st := float(Z.stock.get(it.id, 0))
 				var tip: String = str(it.name) + ": " + str(it.get("does", "")) + ". 돈 " + Num.js_str(Game.sim.item_cost(zid, it.id)) + "." + ("" if open else " 어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.")
-				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open))
+				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open, Game.sim.item_cost(zid, it.id)))
 		"earn":
 			for t in z.tiles:
 				if Num.truthy(t.get("money")):
 					var tip: String = "돈 되는 칸은 짓는 데 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + ", 매일 +" + Num.js_str(cfg.income.big) + ". 헐면 절반이 돌아와요."
-					chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip))
+					chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip, false, Game.sim.tile_cost(zid, t.id)))
 			var sm = z.get("earn", {}).get("small")
 			if sm is Dictionary:
 				var left := Rules.g(n, "soldable") - Rules.g(n, "sold")
 				chips.add_child(_chip({"t": "small"}, Color("d9bf6a"), str(sm.name), "남은 칸 " + Num.js_str(left), str(sm.name) + "는 한 칸에 한 해 한 번, 돈 +" + Num.js_str(cfg.income.small) + ". 남기면 먹이가 돼요."))
 			var ec = Game.sim.expand_cost(zid)
-			var b := _chip({}, Color("c9d6c2"), "땅 넓히기", "다 넓혔어요" if ec == null else "돈 " + Num.js_str(ec), "땅을 한 둘레 넓혀요.", ec == null)
+			var b := _chip({}, Color("c9d6c2"), "땅 넓히기", "다 넓혔어요" if ec == null else "", "땅을 한 둘레 넓혀요." + ("" if ec == null else " 돈 " + Num.js_str(ec) + "."), ec == null, ec)
 			b.name = "Chip_expand"
 			b.pressed.connect(_expand)
 			chips.add_child(b)
