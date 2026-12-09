@@ -18,6 +18,10 @@ var _exp := {"sp": "", "key": "", "text": "", "busy": false}
 ## 예산 계획: 지금 보이는 답의 열쇠(구역|이웃|칸 수|판|돈), 기다리는 중인가, 답
 var _plan := {"key": "", "busy": false, "res": null}
 var _mg: Rect2
+## 펼친 줄(고른 이웃). 창 높이가 바뀌어도 이 줄의 머리(이름, 올 가능성)가 보이게 다시 맞춤
+var _sel_row: Control
+## 시험, 찍기용: "모름" 뒤 문장(unknown, 배열)과 절충 한 줄(tradeoff)을 이 글로 바꿈. 비면 규칙의 글. 견본 글 자체는 ui/dev와 시험에만 둠
+static var test_more := {}
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -131,6 +135,9 @@ func _fit() -> void:
 	var other := sheet.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = clampf(rows_box.get_combined_minimum_size().y, 0.0, maxf(0.0, avail - other))
 	_place(sheet, float(m.ai_w), false)
+	# 굴림 칸의 높이가 바뀌었으니 펼친 줄의 머리가 보이게 다시 맞춤
+	if is_instance_valid(_sel_row) and _sel_row.is_inside_tree():
+		_show_row(scroll, _sel_row)
 	# 줄바꿈 글은 너비를 받은 뒤 높이를 다시 셈함. 줄의 높이가 바뀌면 한 번 더 맞춤(창이 도구 칸 뒤로 넘치지 않게)
 	if not rows_box.minimum_size_changed.is_connected(_refit):
 		rows_box.minimum_size_changed.connect(_refit)
@@ -258,6 +265,7 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 		if r.id == sel:
 			sel_row = rc
 	# 고른 줄이 서랍 아래로 잘리지 않게 그 줄까지 굴려 둠(손으로도 굴릴 수 있음)
+	_sel_row = sel_row
 	if sel_row != null:
 		_show_row.call_deferred(scroll, sel_row)
 	# 근거 보기(접힘)
@@ -340,8 +348,20 @@ func _show_row(sc: ScrollContainer, row: Control) -> void:
 
 
 func _show_row_later(sc: ScrollContainer, row: Control) -> void:
-	if is_instance_valid(sc) and is_instance_valid(row) and sc.is_inside_tree():
-		sc.ensure_control_visible(row)
+	if is_instance_valid(sc) and is_instance_valid(row) and sc.is_inside_tree() and row.is_inside_tree():
+		sc.scroll_vertical = row_scroll(sc.scroll_vertical, row.position.y, row.size.y, sc.size.y)
+
+
+## 펼친 줄을 보이게 할 굴림 자리. 줄이 보이는 칸에 다 들어가면 줄 전체가 보이게(가장 덜 움직임),
+## 칸보다 길면 줄의 위(이름과 올 가능성)에 맞춤. 아래는 손으로 굴려 봄(12월 9일 폰: 긴 "모름" 글과 계획 답에서 이름이 위로 잘렸음)
+static func row_scroll(now: float, top: float, h: float, view: float) -> int:
+	if view <= 0.0:
+		return int(now)
+	if h >= view or top < now:
+		return int(top)
+	if top + h > now + view:
+		return int(top + h - view)
+	return int(now)
 
 
 func _pick(id: String) -> void:
@@ -639,6 +659,8 @@ static func plan_lines(res: Dictionary, zid: String, id: String, has_hint: bool 
 ## "모름" 뒤에 붙일 문장(차례대로: 닮은 실제 땅, 낯선 까닭 한 줄, 판단의 출처). 규칙 쪽에 unknown_detail(구역, 이웃, 칸 수)이 서면
 ## {similar, why, source}를 읽어 비지 않은 것만 보임. 아직 없으면 빈 목록(자리만 있음)
 func _unknown_lines(zid: String, id: String, n: Dictionary) -> Array:
+	if test_more.has("unknown"):
+		return (test_more.unknown as Array).duplicate()
 	var R = Game.rules
 	if R == null or not R.has_method("unknown_detail"):
 		return []
@@ -654,6 +676,8 @@ func _unknown_lines(zid: String, id: String, n: Dictionary) -> Array:
 
 ## 절충 한 줄(이 이웃을 위해 바꾸면 다른 이웃이나 벌이가 무엇을 잃는가). 규칙 쪽에 tradeoff(구역, 이웃, 칸 수)가 서면 그 글. 아직 없으면 ""(줄이 안 보임)
 func _tradeoff(zid: String, id: String, n: Dictionary) -> String:
+	if test_more.has("tradeoff"):
+		return str(test_more.tradeoff)
 	var R = Game.rules
 	if R == null or not R.has_method("tradeoff"):
 		return ""
