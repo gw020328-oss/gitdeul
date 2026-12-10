@@ -11,6 +11,8 @@ extends Node3D
 
 const U := 2.7
 const NEAR_M := 4.3  # 렌즈에서 이 거리 안의 물고기만 창에 잡힘
+const MIN_M := 0.45  # 이보다 가까운 물고기는 창에 그리지 않고 잡지도 않음(렌즈 바로 앞에서 몸이 창을 덮었음)
+const FOLLOW_M := 1.6  # 렌즈가 따라 돌아보는 물고기의 거리
 const WATCH_SEC := 3.5  # 웹 판 바라보기와 같은 시간
 const STILL_SEC := 0.4
 const TIP := ["수중 카메라예요", "물속 이웃을 놀라게 하지 않고 볼 수 있어요. 가만히 서서 창을 보면 도감에 적혀요."]
@@ -160,9 +162,9 @@ func _build_view() -> void:
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.msaa_3d = Viewport.MSAA_DISABLED
 	_cam = Camera3D.new()
-	_cam.fov = 62.0
+	_cam.fov = 40.0  # 물고기 몸이 창 너비의 삼분의 일쯤(0.5~1m 거리)으로 들어오게 좁게
 	_cam.cull_mask = 0xFFFFF & ~LENS_LAYER
-	_cam.near = 0.02
+	_cam.near = MIN_M
 	_cam.far = 16.0
 	_cam.environment = _env()
 	_vp.add_child(_cam)
@@ -281,6 +283,7 @@ func _process(dt: float) -> void:
 
 func _open(i: int) -> void:
 	open_i = i
+	_dir = Vector3.ZERO
 	obs = 0.0
 	obs_sp = ""
 	_look_t = {}
@@ -320,14 +323,47 @@ func _aim(i: int) -> void:
 	var b := land.brook.at(wa.x, wa.y)
 	var surf := land.wl * U
 	var bed := float(_bed_at(wa))
-	var y := minf(surf - 0.05, lerpf(bed, surf, 0.55))
+	# 렌즈는 바닥 가까이(물이 얕아 가운데에 두면 바닥이 렌즈 바로 아래라 창에 안 들어옴). 바닥이 앞으로 깔려 보임
+	var y := minf(surf - 0.03, bed + 0.05)
 	var lk: Vector2 = c.look
 	var sway := 0.04 * sin(_t * 0.7)
-	var dir := Vector3(lk.x, -0.3, lk.y).normalized().rotated(Vector3.UP, sway)
 	var at := Vector3(wa.x * U, y, wa.y * U)
-	_cam.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), at)
+	var dir := Vector3(lk.x, -0.1, lk.y).normalized().rotated(Vector3.UP, sway)
+	# 알맞은 거리(MIN_M~FOLLOW_M)에 있는 가장 가까운 물고기 쪽으로 천천히 돌아봄. 바닥 자갈이 함께 보이게 조금 숙임
+	var f := _follow(at, Vector3(lk.x, 0, lk.y).normalized())
+	if f != Vector3.INF:
+		var to := (f - at)
+		to.y = minf(to.y, 0.0) - 0.1 * to.length()
+		_dir = _dir.slerp(to.normalized(), 0.06) if _dir != Vector3.ZERO else to.normalized()
+	elif _dir == Vector3.ZERO:
+		_dir = dir
+	else:
+		_dir = _dir.slerp(dir, 0.02)
+	_cam.transform = Transform3D(Basis.looking_at(_dir.normalized(), Vector3.UP), at)
 	if b.is_empty():
 		return
+
+
+var _dir := Vector3.ZERO
+
+
+## 렌즈 앞 반쪽(바라보는 쪽에서 70도 안)에서 MIN_M~FOLLOW_M 거리의 가장 가까운 물고기 자리. 없으면 INF
+func _follow(at: Vector3, fwd: Vector3) -> Vector3:
+	if not is_inside_tree():
+		return Vector3.INF
+	var best := Vector3.INF
+	var bd := FOLLOW_M
+	for a in get_tree().get_nodes_in_group("actors"):
+		if not (a is Node3D) or str(a.get("kind")) != "fish" or bool(a.get("gone")) or bool(a.get("intruder")):
+			continue
+		var p: Vector3 = (a as Node3D).global_position
+		var v := p - at
+		var d := v.length()
+		var h := Vector3(v.x, 0, v.z).normalized()
+		if d > MIN_M + 0.1 and d < bd and h.dot(fwd) > 0.34:
+			bd = d
+			best = p
+	return best
 
 
 func _bed_at(wa: Vector2) -> float:
@@ -347,7 +383,7 @@ func fish_in_view() -> Array:
 			continue
 		var p: Vector3 = (a as Node3D).global_position
 		var d := lens.distance_to(p)
-		if d < NEAR_M and _cam.is_position_in_frustum(p):
+		if d > MIN_M and d < NEAR_M and _cam.is_position_in_frustum(p):
 			out.append([d, str(a.get("sp"))])
 	out.sort_custom(func(x, y): return x[0] < y[0])
 	return out.map(func(x): return x[1])
