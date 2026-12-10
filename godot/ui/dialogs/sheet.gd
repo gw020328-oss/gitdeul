@@ -83,6 +83,8 @@ func rebuild() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	_fill(body)
+	# 단추와 카드 위에 손가락을 대고 밀어도 굴림 칸이 밀리게(GD-46)
+	UiKit.let_scroll(body)
 	btn_row = UiKit.hbox(m.gap)
 	btn_row.name = "Buttons"
 	btn_row.alignment = BoxContainer.ALIGNMENT_END

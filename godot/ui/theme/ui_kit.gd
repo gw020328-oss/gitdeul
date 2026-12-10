@@ -102,6 +102,19 @@ static func button(text: String, icon_name: String, m: Dictionary, variation: St
 
 ## 근거 도장(웹 판 .tag): 기운 네모. kind 는 model, literature, temp, game
 ## variation: 글 꼴(기본 "Small"). 도감의 폰은 ""(본문 크기)
+## 굴림 칸 안에서 손가락 밀기가 막히지 않게 함(GD-46, 3차 회의: 사진첩과 AI 판단 목록이 밀리지 않던 것).
+## 누름을 먹는 조각(STOP: 단추, 카드)에 손가락을 대고 밀면 굴림 칸이 움직임을 받지 못함. 넘기게(PASS) 바꾸면 굴림 칸이 밀리고,
+## 고도는 밀기가 시작되면 단추의 누름을 취소함(4.7.2에서 화면 없이 확인. 민 뒤에 단추가 눌리지 않음). 짧게 누르면 단추는 그대로 눌림.
+## 글 칸(LineEdit, TextEdit)과 막대(Range), 안의 굴림 칸은 그대로 둠. 굴림 칸 바깥 어딘가에 STOP인 조각(창 틀)이 있어야 누름이 땅으로 새지 않음
+static func let_scroll(root: Node) -> void:
+	for c in root.get_children():
+		if c is Control and not (c is LineEdit or c is TextEdit or c is Range or c is ScrollContainer):
+			if (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+				(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		let_scroll(c)
+
+
+## variation: 글 꼴(기본 "Small"). 도감의 폰은 ""(본문 크기)
 static func stamp(kind: String, m: Dictionary, variation: String = "Small") -> Control:
 	var words: Dictionary = {}
 	var g = Engine.get_main_loop().root.get_node_or_null("Game") if Engine.get_main_loop() is SceneTree else null
