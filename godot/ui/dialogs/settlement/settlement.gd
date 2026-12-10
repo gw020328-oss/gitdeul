@@ -48,6 +48,8 @@ func open(is_forced: bool) -> void:
 	if ui.is_phone() and bool(ui.state.ai_open):
 		ui.state.ai_open = false
 		ui.refresh()
+	# 하루 끝에 지금 구역의 전경을 한 장 찍어 둠(지도 카드의 그림. 화면 없는 실행과 걷는 화면에서는 건너뜀)
+	ZoneShot.shoot(ui, ui.zone_id())
 	_build()
 	visible = true
 	Game.sim.paused = true
