@@ -215,6 +215,9 @@ func _cam_layout() -> void:
 		var stand: Vector2 = c + n * (hw + off)
 		var water: Vector2 = c + n * (hw * 0.55)
 		var flow := Vector2(float(b.fx), float(b.fz))
-		var look := (flow * (1.0 if i == 0 else -1.0) - n * 0.55).normalized()
+		# 렌즈는 물줄기를 따라 그 칸 가운데 쪽(물고기가 머무는 곳)을 봄
+		var to_c: Vector2 = WorldHex.center_k(CAM_CELLS[i]) - water
+		var sgn := 1.0 if flow.dot(to_c) >= 0.0 else -1.0
+		var look := (flow * sgn - n * 0.35).normalized()
 		cams.append({"stand": stand, "water": water, "look": look, "cell": CAM_CELLS[i], "flow": flow, "normal": n})
 		hides.append(stand)
