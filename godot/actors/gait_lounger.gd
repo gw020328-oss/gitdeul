@@ -23,7 +23,8 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	var rock_flooded := a.hole != Vector2.ZERO and a.land.covered(a.hole, 0.05)
 	if d < r_b or a.state == "flee" or rock_flooded:
 		if a.state != "flee":
-			ActorMove.spook(a)
+			if d < r_b:  # 사람이 가까이 왔을 때만 놀람. 바위가 잠겨 스스로 물로 가는 것은 세지 않음
+				ActorMove.spook(a)
 			a.state = "flee"
 		if in_water:
 			a.spot = a.p

@@ -21,7 +21,8 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	var flooded := a.land.covered(a.spot)
 	if d < r_b or a.state == "hide" or flooded:
 		if a.state != "hide":
-			ActorMove.spook(a)
+			if d < r_b:  # 사람이 가까이 왔을 때만 놀람. 물이 차서 스스로 숨는 것은 세지 않음
+				ActorMove.spook(a)
 			a.state = "hide"
 		var e := a.spot - a.p
 		if e.length() < 0.12:
