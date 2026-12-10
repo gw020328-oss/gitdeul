@@ -12,6 +12,8 @@ var _water_mat: ShaderMaterial
 var _board_water: MeshInstance3D
 var _ring_water: MeshInstance3D
 var _petals: StreamPetals
+## 걷는 화면이 읽는 자리 이름(world.hide_at). 냇가의 "알아채지 않는 자리"는 탐조대가 아니라 수중 카메라
+var hide_name := "water_cam"
 
 
 # ---------------------------------------------------------------- 하늘과 빛

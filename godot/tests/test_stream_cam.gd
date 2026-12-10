@@ -50,8 +50,8 @@ func test_수중_카메라_자리() -> bool:
 	eq(w.world.hide_spots().size(), 2, "탐조대 자리는 카메라 자리 둘뿐")
 	for c: Dictionary in cam.cams:
 		var st: Vector2 = c.stand * Terrain.U
-		ok(w.body.ok_spot(st.x, st.y), "카메라 자리에 설 수 있음 %s depth %.2f clear %s near %s" % [c.cell, w.body.depth(st.x, st.y), w.body.clear(st.x, st.y), w.body.nearest_ok(st) - st])
-		eq(w.world.hide_at(st.x, st.y), "hide", "카메라 자리는 탐조대 규칙 %s" % c.cell)
+		ok(w.body.ok_spot(st.x, st.y), "카메라 자리에 설 수 있음 %s" % c.cell)
+		eq(w.world.hide_at(st.x, st.y), "water_cam", "카메라 자리는 water_cam(탐조대 규칙) %s" % c.cell)
 	# 걸어서 들어가면 창이 열림
 	StreamCam.told = false
 	var st0: Vector2 = cam.cams[0].stand * Terrain.U
