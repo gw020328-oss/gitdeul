@@ -1,0 +1,10 @@
+{
+ "_": "구역마다 놓는 것(작업_설명서/구역_꾸미기와_돈_설계.md 2장). habitat은 서식지 요소(가까운 이웃의 편안함만 조금, 예보에는 넣지 않음, config.json decorEffect로 끔), decor는 순수 꾸밈",
+ "field": [
+  {"id": "perch", "name": "맹금 횃대", "kind": "habitat", "placeOn": ["grass", "paddy"], "does": "맹금이 앉아 들쥐를 살피는 나무 기둥", "helps": ["kestrel"], "note": "쥐를 줄여 주지는 않아요", "from": "설계 2장(맹금 일반의 근거, 황조롱이 연구는 없음)"},
+  {"id": "restisle", "name": "쉼섬", "kind": "habitat", "placeOn": ["water"], "does": "물 위에 띄운 작은 풀섬. 사람 길에서 멀수록 잘 써요", "helps": ["mallard"], "farFromHouse": 3, "note": "집에서 세 칸 넘게 떨어져야 효과가 있어요", "from": "설계 2장"},
+  {"id": "fence", "name": "싸리 울타리", "kind": "decor", "placeOn": ["*"], "does": "칸 가에 두르는 낮은 울타리"},
+  {"id": "ricestack", "name": "볏가리", "kind": "decor", "placeOn": ["paddy", "grass"], "does": "볏단을 둥글게 쌓은 더미. 볏짚 남기기(먹이)와는 달라요"},
+  {"id": "bench", "name": "나무 벤치", "kind": "decor", "placeOn": ["grass"], "does": "논둑에 놓는 긴 의자"}
+ ]
+}

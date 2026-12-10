@@ -253,7 +253,7 @@
     const watched = Object.keys(T.watched).filter(id => GD.SP[id]).map(id => GD.SP[id].name);
     if (watched.length) rows.push([U.joinNames(watched) + ' 관찰', '편안함이 오름']);
     T.recs.forEach(r => rows.push([GD.SP[r.sp].name + '의 ' + GD.STG[r.k] + '을 도감에 적음', '돈 +' + CFG.income.record[r.k - 1]]));
-    if (T.traces.length) rows.push(['흔적 ' + T.traces.length + '개 찾음', 'AI가 ' + U.joinNames(T.traces.filter((v, i, a) => a.indexOf(v) === i).map(id => GD.SP[id].name)) + '에 대해 더 자세히 말해 줌']);
+    if (T.traces.length) rows.push(['흔적 ' + T.traces.length + '개 찾음', '예보가 ' + U.joinNames(T.traces.filter((v, i, a) => a.indexOf(v) === i).map(id => GD.SP[id].name)) + '에 대해 더 자세히 말해 줌']);
     if (T.trash) rows.push(['폐비닐 ' + T.trash + '개 주움', '돈 +' + T.trash * CFG.income.trash + '. 와 있는 이웃의 편안함이 오름']);
     for (const zid in T.guest) rows.push([T.guest[zid] === 'taken' ? '손님을 받음' : '손님을 돌려보냄', T.guest[zid] === 'taken' ? '돈 +' + CFG.income.guest + '. 편안함이 깎임' : '이웃이 조용히 지냄']);
     openZones().forEach(z => { const Z = s.z[z.id]; if (Z.guest && Z.guest.state === 'waiting') rows.push(['구경꾼을 내버려 둠', '이웃의 편안함이 깎임']); if (Z.intruder) rows.push([U.josa(GD.INTRUDER[Z.intruder.id].name, '을/를') + ' 내버려 둠', '이웃의 편안함이 깎임']); });

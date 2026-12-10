@@ -207,8 +207,8 @@
      흔적을 찾은 종은 한 단계 더 자세히 말해 준다. */
   RL.explain = function (zoneId, spId, n) {
     const z = GD.zone(zoneId), sp = GD.SP[spId], traced = !!GD.S.traceRec[spId];
-    if (RL.unknown(zoneId, n)) return '이런 땅은 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요.';
-    if (RL.silent(spId)) return sp.stub ? U.josa(sp.name, '은/는') + ' 아직 내용 자료가 없어요.' : U.josa(sp.name, '은/는') + ' 관찰 기록이 없어서 AI가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.';
+    if (RL.unknown(zoneId, n)) return '이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요.';
+    if (RL.silent(spId)) return sp.stub ? U.josa(sp.name, '은/는') + ' 아직 내용 자료가 없어요.' : U.josa(sp.name, '은/는') + ' 관찰 기록이 없어서 예보가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.';
     const L = RL.level(RL.score(spId, n));
     let detail = z.aiDetail; if (traced) detail = detail === 'unknown' ? 'lack' : 'count';
     if (L === 2) return U.josa(sp.name, '이/가') + ' 올 가능성이 높아요. 그래도 매번 오는 건 아니에요. 머물게 하려면 조용히 지켜보고 돌봄 아이템을 놓아 보세요.';

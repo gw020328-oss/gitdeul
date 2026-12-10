@@ -103,7 +103,7 @@
       if (walk) { glow('bMode'); say('M을 눌러 땅을 가꾸러 가요.'); }
       else if (paints < 2 && s.money >= 3) { glow('pal'); say(t < 25 ? '아래에서 칸을 골라 땅의 칸 둘을 바꿔요. (' + Math.max(0, paints) + ' / 2)' : '습지나 물을 골라 풀밭 칸을 눌러요. (' + Math.max(0, paints) + ' / 2)'); }
       else if (!s.tut.straw) { glow('pal'); say('\'벌이\'에서 볏짚을 팔거나, 먹이로 남겨요.', '남겨 둘게요', () => { s.tut.straw = 'left'; t = 0; GD.ui.toast('볏짚을 남겨 뒀어요', '기러기와 두루미가 낟알을 주워 먹어요.'); }); }
-      else if (!s.tut.ai) { glow('ai'); say('왼쪽 AI의 판단에서 이웃 이름을 눌러 봐요.'); }
+      else if (!s.tut.ai) { glow('ai'); say('왼쪽 예보에서 이웃 이름을 눌러 봐요.'); }
       else setStep(7);
     } else if (st === 7) {
       if (s.day !== s.tut.day0 || s.year !== s.tut.year0) { setStep(8); return; }

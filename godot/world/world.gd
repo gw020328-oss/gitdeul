@@ -24,6 +24,7 @@ const SUB := {"phone_low": 3, "phone_mid": 4, "pc_low": 4, "pc_mid": 5, "pc_high
 var zone: WorldZone
 ## 구역이 덧붙인 노드(build_extra)를 담는 곳. 구역이 바뀌면 통째로 지워짐
 var zone_extra: Node3D
+var decor_props: DecorProps
 var terrain: Terrain
 var scatter: Scatter
 var far: FarLand
@@ -59,6 +60,9 @@ func _ready() -> void:
 		Bus.land.connect(_on_land)
 	if not Bus.settings_changed.is_connected(_on_settings):
 		Bus.settings_changed.connect(_on_settings)
+	# 구역을 완성하면 솟대가 섬
+	if Game.get("sim") != null and not Game.sim.zone_done.is_connected(_on_zone_done):
+		Game.sim.zone_done.connect(_on_zone_done)
 	set_mode(Game.mode)
 	set_time(time_of_day)
 
@@ -269,7 +273,7 @@ func _tiles_from_state() -> Array:
 func build(zid: String, zn: WorldZone = null) -> void:
 	var t0 := Time.get_ticks_usec()
 	zone_id = zid
-	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall"]:
+	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall", "DecorProps"]:
 		var old := get_node_or_null(nm)
 		if old:
 			old.free()
@@ -294,6 +298,11 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	zone_extra.name = "ZoneExtra"
 	add_child(zone_extra)
 	zone.build_extra(self, zone_extra)
+	# 구역마다 놓는 것과 완성의 솟대(world/decor_props.gd)
+	decor_props = DecorProps.new()
+	decor_props.name = "DecorProps"
+	add_child(decor_props)
+	decor_props.setup(self)
 	snowfall = null
 	if bool(zone.env_values().get("snow", false)):
 		snowfall = Snowfall.new()
@@ -317,6 +326,8 @@ func update_cells(keys: PackedStringArray, changed: Dictionary = {}) -> float:
 	terrain.update_cells(ch)
 	scatter.update_board(keys)
 	zone.cells_changed(self, zone_extra, keys)
+	if decor_props != null:
+		decor_props.rebuild()
 	return (Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -326,6 +337,11 @@ func _on_land(zid: String, keys: PackedStringArray, all: bool) -> void:
 		build(zid)
 	elif zid == zone_id:
 		update_cells(keys)
+
+
+func _on_zone_done(_zid: String) -> void:
+	if decor_props != null:
+		decor_props.rebuild()
 
 
 ## 구역을 옮김(Bus.zone). 땅이 그 구역으로 다시 섬

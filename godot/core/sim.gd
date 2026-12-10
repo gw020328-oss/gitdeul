@@ -473,6 +473,53 @@ func start_day(opt: Dictionary = {}) -> void:
 
 # ---------- 하루의 끝: 편안함을 셈함 ----------
 
+## 구역마다 놓는 것(zone_decor.json)을 고를 때 늘 붙는 말
+const DECOR_NOTE := "이웃의 예보와는 상관이 없어요."
+
+
+## 그 구역의 놓는 것이 이 땅에 놓일 수 있는가
+func decor_fits(z: Dictionary, def: Dictionary, tile_id: String) -> bool:
+	var t: Dictionary = z.tile.get(tile_id, {})
+	if Num.truthy(t.get("fixed")) or Num.truthy(t.get("money")):
+		return false
+	return "*" in def.placeOn or tile_id in def.placeOn
+
+
+func decor_where(z: Dictionary, def: Dictionary) -> String:
+	if "*" in def.placeOn:
+		return "아무 칸"
+	return ", ".join(def.placeOn.map(func(id): return str(z.tile[id].name) if z.tile.has(id) else str(id)))
+
+
+## 서식지 요소가 이웃 하나에게 주는 하루 편안함(설계 1장: 이웃이 와 있고, 그 자리에서 두 칸 안이면 +2, 둘 넘게 놓아도 +3까지).
+## 오는가(예보)에는 넣지 않음. config.json decorEffect 에서 요소마다 끔
+func decor_comfort(z: Dictionary, Z: Dictionary, sp_id: String) -> float:
+	if not Z.here.has(sp_id) or not Z.has("decor"):
+		return 0.0
+	var at: String = str(Z.here[sp_id].get("cell", ""))
+	if at == "":
+		return 0.0
+	var DC: Dictionary = CFG.get("decorComfort", {"each": 2, "max": 3, "near": 2})
+	var a := Hex.parse(at)
+	var houses: Array = Z.tiles.keys().filter(func(k): return Z.tiles[k] == "house")
+	var n := 0
+	for k in Z.decor:
+		var def = z.get("decorBy", {}).get(Z.decor[k])
+		if def == null or def.kind != "habitat" or not sp_id in def.get("helps", []):
+			continue
+		if not Num.truthy(CFG.get("decorEffect", {}).get(def.id, true)):
+			continue
+		var b := Hex.parse(k)
+		if Hex.dist(a.x - b.x, a.y - b.y) > float(DC.near):
+			continue
+		if def.has("farFromHouse") and houses.any(func(h):
+				var c := Hex.parse(h)
+				return Hex.dist(c.x - b.x, c.y - b.y) <= float(def.farFromHouse)):
+			continue
+		n += 1
+	return minf(float(DC.each) * n, float(DC.max))
+
+
 func account() -> Dictionary:
 	var s := S()
 	var C: Dictionary = CFG.comfort
@@ -502,7 +549,7 @@ func account() -> Dictionary:
 			var c1 := c0
 			if Z.here.has(sp.id):
 				var SL := rules.level(rules.stay_score(sp.id, n, z.id))
-				var gain: float = float(C.stayGain[SL]) + (float(C.watched) if Num.truthy(T.watched.get(sp.id)) else 0.0) + care_pts - (float(C.spooked) if Num.truthy(T.spooked.get(sp.id)) else 0.0) - (float(C.dug) if Num.truthy(T.dug.get(sp.id)) else 0.0) - hit
+				var gain: float = float(C.stayGain[SL]) + (float(C.watched) if Num.truthy(T.watched.get(sp.id)) else 0.0) + care_pts + decor_comfort(z, Z, sp.id) - (float(C.spooked) if Num.truthy(T.spooked.get(sp.id)) else 0.0) - (float(C.dug) if Num.truthy(T.dug.get(sp.id)) else 0.0) - hit
 				c1 = maxf(0.0, minf(100.0, c0 + gain))
 			elif c0 > 0:
 				c1 = floorf(c0 / 2.0) if rules.level(rules.score(sp.id, n)) == 0 else maxf(0.0, c0 - float(C.awayDrop))
@@ -816,6 +863,10 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 				Z.items.erase(key)
 		Z.sold.erase(key)
 		Z.tiles[key] = tool.id
+		# 새 땅에 놓일 수 없는 구역의 놓는 것은 거둠(쉼섬은 물에만)
+		var zd = z.get("decorBy", {}).get(str(Z.decor.get(key, "")))
+		if zd != null and not decor_fits(z, zd, tool.id):
+			Z.decor.erase(key)
 		var pk: String = zone_id + "|" + cur + "|" + tool.id
 		var rk: String = zone_id + "|" + tool.id + "|" + cur
 		if Num.truthy(T.paint.get(rk)):
@@ -879,9 +930,21 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 	elif tt == "decor":
 		if curT.fixed:
 			return {"ok": false, "msg": Text.josa(curT.name, "은/는") + " 그대로 둬요"}
+		var zdef = z.get("decorBy", {}).get(tool.id)
 		if Z.decor.get(key) == tool.id:
 			Z.decor.erase(key)
 			res.msg = "꾸밈을 거뒀어요"
+		elif zdef != null and not decor_fits(z, zdef, cur):
+			return {"ok": false, "msg": Text.josa(zdef.name, "은/는") + " " + decor_where(z, zdef) + "에만 놓아요"}
+		elif zdef != null:
+			var zcost := float(Num.or_(CFG.decorCost, tool.id, 3))
+			if s.money < zcost:
+				return _poor()
+			s.money -= zcost
+			Z.decor[key] = tool.id
+			T.decor += 1
+			res.msg = Text.josa(zdef.name, "을/를") + " 놓았어요"
+			res.sub = DECOR_NOTE if zdef.kind == "decor" else "가까이 머무는 이웃이 조금 더 편안해져요. " + DECOR_NOTE
 		else:
 			var cost := float(Num.or_(CFG.decorCost, tool.id, 3))
 			if s.money < cost:

@@ -59,7 +59,21 @@
  "decorCost": {
   "wall": 3,
   "path": 3,
-  "pavilion": 12
+  "pavilion": 12,
+  "perch": 6,
+  "restisle": 8,
+  "fence": 3,
+  "ricestack": 4,
+  "bench": 5
+ },
+ "decorEffect": {
+  "perch": true,
+  "restisle": true
+ },
+ "decorComfort": {
+  "each": 2,
+  "max": 3,
+  "near": 2
  },
  "levelCut": [
   0.4,

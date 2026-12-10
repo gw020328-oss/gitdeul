@@ -616,7 +616,14 @@ func cursor_style(k: String) -> String:
 				return "block"
 			return "ok"
 		"decor":
-			return "block" if fixed else "ok"
+			if fixed:
+				return "block"
+			if Z.decor.get(k) == tool_id:
+				return "ok"  # 거둘 수 있음
+			var zdef = z.get("decorBy", {}).get(tool_id)
+			if zdef != null and not Game.sim.decor_fits(z, zdef, cur):
+				return "block"
+			return "ok"
 	return "same"
 
 
