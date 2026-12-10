@@ -108,8 +108,8 @@ func test_길_위와_탐조대_안() -> bool:
 	eq(w.hide, "hide", "탐조대 안")
 	ok(bool(w.observer().hide), "탐조대 안이면 이웃이 알아채지 않음(observer.hide)")
 	near(float(w.observer().k), 1.0, 1e-9, "탐조대 안은 길이 아님")
-	# 탐조대 가에서 0.3 땅 단위(0.81m)의 0.85배 밖이면 안이 아님
-	w.pos = Vector2(spots[0]) + Vector2(0.81, 0)
+	# 벽 안 바닥은 다 탐조대 안(world._in_hide_floor). 뒤 문 밖 1.5m면 안이 아님
+	w.pos = Vector2(spots[0]) + Vector2(spots[0]).normalized() * 1.5
 	w.step(DT)
 	eq(w.hide, "", "탐조대 밖")
 	_done(w)

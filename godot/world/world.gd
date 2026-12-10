@@ -445,7 +445,7 @@ func field_kind_at(x: float, z: float) -> String:
 	return terrain.fo_kind
 
 
-## 탐조대 안인가: "pavilion", "hide", "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
+## 탐조대 안인가: "pavilion", "hide", 구역만의 자리(zone.watch_spot_at. 바닷가 "mud_cam"), "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
 func hide_at(x: float, z: float) -> String:
 	var r := 0.3 * Terrain.U
 	# 구역이 제 자리 이름을 두면(냇가 수중 카메라 "water_cam") 그 이름. 셈은 탐조대와 같음
@@ -459,9 +459,24 @@ func hide_at(x: float, z: float) -> String:
 		if Vector2(x, z).distance_to(c) < r:
 			return "pavilion"
 	for h in terrain.hides:
-		if Vector2(x, z).distance_to(h * Terrain.U) < r * 0.85:
+		var hm: Vector2 = h * Terrain.U
+		if Vector2(x, z).distance_to(hm) < r * 0.85 or _in_hide_floor(Vector2(x, z), hm):
 			return "hide"
+	if zone != null:
+		return zone.watch_spot_at(self, x, z)  # 구역만의 자리(바닷가 갯벌 카메라 "mud_cam")
 	return ""
+
+
+## 탐조대 벽 안의 바닥(모형 bird_hide: 옆벽 ±1.11m, 창 난 앞벽 +0.945m, 뒤는 트임). 탐조대는 늘 판 가운데를 봄(yaw = atan2(-x, -z)).
+## 가운데 0.69m 원만 보면 창가나 옆벽 가에 선 사람은 이웃이 알아챘음(3차 회의, 탐조대 안인데 놀람). 몸 반지름을 빼고 뒤는 문턱까지
+static func _in_hide_floor(p: Vector2, hm: Vector2) -> bool:
+	if hm.length() < 1e-4:
+		return false
+	var fwd := -hm.normalized()  # 창 쪽(판 가운데)
+	var d := p - hm
+	var along := d.dot(fwd)
+	var side := absf(d.x * fwd.y - d.y * fwd.x)
+	return side < 0.85 and along > -0.95 and along < 0.7
 
 
 ## 탐조대 자리(미터)

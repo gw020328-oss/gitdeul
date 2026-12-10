@@ -47,6 +47,11 @@ static func hides(zr: float) -> Array[Vector2]:
 	return [Vector2(sea_x(2.0, xd0), 2.0), Vector2(cos(1.75) * (zr + 1.2), sin(1.75) * (zr + 1.2))]
 
 
+## 갯벌 카메라 자리(땅 단위): 판의 남서쪽 가장자리 바로 밖 갯벌. 펄과 섞인 칸이 모인 판 쪽을 봄. 썰물에만 걸어 들어감
+static func mud_cam(zr: float) -> Vector2:
+	return Vector2.from_angle(-2.2) * (zr + 0.35)
+
+
 ## 먼 마을 자리: 각, 거리, 채 수 (웹 판 FL.village)
 static func village(field_r: float) -> Dictionary:
 	return {"a": -0.35, "r": field_r - 1.3, "n": 5}
