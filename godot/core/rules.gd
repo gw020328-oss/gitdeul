@@ -295,10 +295,17 @@ func _tile_name(sp: Dictionary, id: String) -> String:
 	return id
 
 
-## 가장 모자란 것 하나
+## 가장 모자란 것 하나. 강하게 좋아하는 땅이 있는 이웃은 조금만 좋아하는 땅(weight some)을 맨 뒤로 미룸.
+## 전에는 칠게(펄과 섞인 바닥을 강하게, 모래를 조금 좋아함)에게 "모래가 없어요"라고 했음(3차 회의 8번). 아이템과 나머지 차례는 그대로.
+## 글과 절충 말에만 쓰고 점수에는 쓰지 않음
 func lacking(sp: Dictionary, n: Dictionary) -> Variant:
 	var ps := _like_parts(sp, n).filter(func(p): return p.part < 1)
+	var has_strong: bool = sp.likes.any(func(l): return l.weight == "strong")
+	var late := func(p: Dictionary) -> float: return 1.0 if has_strong and p.l.weight == "some" else 0.0
 	Num.stable_sort(ps, func(a, b):
+		var dl: float = late.call(a) - late.call(b)
+		if dl != 0.0:
+			return dl
 		var d: float = a.part - b.part
 		return d if d != 0.0 else b.w - a.w)
 	return ps[0] if ps.size() > 0 else null
@@ -319,7 +326,12 @@ func generic_why(sp: Dictionary, n: Dictionary) -> String:
 	var dk = _too_much(sp, n)
 	var s := ""
 	if lk != null:
-		s = Text.josa(_tile_name(sp, lk.l.tile), "이/가") + (" 없어요." if lk.part == 0 else " 모자라요.") + (" (" + lk.l.why + ")" if Num.truthy(lk.l.get("why")) else "")
+		var soft: bool = lk.l.weight == "some" and sp.likes.any(func(l): return l.weight == "strong")
+		if soft:  # 강하게 좋아하는 땅은 넉넉하고, 조금만 좋아하는 땅이 남음
+			s = _tile_name(sp, lk.l.tile) + "도 있으면 조금 더 좋아해요."
+		else:
+			s = Text.josa(_tile_name(sp, lk.l.tile), "이/가") + (" 없어요." if lk.part == 0 else " 모자라요.")
+		s += (" (" + lk.l.why + ")" if Num.truthy(lk.l.get("why")) else "")
 	else:
 		s = "바라는 땅이 갖춰졌어요." if sp.likes.size() > 0 else "바라는 땅을 아직 몰라요."
 	if dk != null:

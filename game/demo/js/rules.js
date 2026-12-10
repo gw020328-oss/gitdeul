@@ -105,13 +105,18 @@
     return s;
   }
   const tileName = (sp, id) => { const z = GD.zone(sp.zone); return (z.tile[id] || z.item[id] || { name: id }).name; };
-  // 가장 모자란 것 하나
-  function lacking(sp, n) { const ps = likeParts(sp, n).filter(p => p.part < 1); ps.sort((a, b) => (a.part - b.part) || (b.w - a.w)); return ps[0] || null; }
+  // 가장 모자란 것 하나. 강하게 좋아하는 땅이 있는 이웃은 조금만 좋아하는 땅을 맨 뒤로 미룸(3차 회의 8번: 칠게에게 "모래가 없어요"). 글에만 씀
+  function lacking(sp, n) {
+    const ps = likeParts(sp, n).filter(p => p.part < 1), strong = sp.likes.some(l => l.weight === 'strong');
+    const late = p => (strong && p.l.weight === 'some') ? 1 : 0;
+    ps.sort((a, b) => (late(a) - late(b)) || (a.part - b.part) || (b.w - a.w)); return ps[0] || null;
+  }
   function tooMuch(sp, n) { return sp.dislikes.filter(d => { const p = PEN[d.weight] || PEN.some; return cnt(n, d.tile) > p.free; })[0] || null; }
   function genericWhy(sp, n) {
     if (sp.stub) return '아직 내용 자료가 없는 이웃이에요.';
     const lk = lacking(sp, n), dk = tooMuch(sp, n);
-    let s = lk ? U.josa(tileName(sp, lk.l.tile), '이/가') + (lk.part === 0 ? ' 없어요.' : ' 모자라요.') + (lk.l.why ? ' (' + lk.l.why + ')' : '')
+    const soft = lk && lk.l.weight === 'some' && sp.likes.some(l => l.weight === 'strong');  // 강하게 좋아하는 땅은 넉넉하고 조금만 좋아하는 땅이 남음
+    let s = lk ? (soft ? tileName(sp, lk.l.tile) + '도 있으면 조금 더 좋아해요.' : U.josa(tileName(sp, lk.l.tile), '이/가') + (lk.part === 0 ? ' 없어요.' : ' 모자라요.')) + (lk.l.why ? ' (' + lk.l.why + ')' : '')
       : (sp.likes.length ? '바라는 땅이 갖춰졌어요.' : '바라는 땅을 아직 몰라요.');
     if (dk) s += ' ' + U.josa(tileName(sp, dk.tile), '이/가') + ' 많아 꺼려요.';
     return s;
