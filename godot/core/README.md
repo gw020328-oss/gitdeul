@@ -225,6 +225,7 @@ flags{careOpen, allOpen, opened_<구역>}, comfort{종: 0~100}, met{}, rec{종: 
 settledOn{}, firstDay{}, photo{lens, use, n, alb}, house{wall}, today{...}, annals[], tally{}, watchedYesterday
 z.<구역>: open, done, rings, tiles{"q,r": 칸}, items{"q,r": {아이템: 1}}, stock{}, sold{}, decor{}, here{종: {cell, away}},
           traces[{sp, type, what, cell, x, z, found}], trash[{cell, x, z, got}], guest{state}, intruder{id, days}, hardCame, cleaned
+first.<구역>: rings, tiles{}, items{}, decor{}   (구역을 처음 연 날의 판. 고도만의 것, Game이 남김. 옛 저장에서 이미 열려 있던 구역은 없음)
 ```
 
 - 숫자는 JSON에서 읽으면 모두 실수(3은 3.0). 글에 넣을 때는 `Num.js_str`(3.0을 "3"으로), 배열의 번호로 쓸 때는 `int()`
