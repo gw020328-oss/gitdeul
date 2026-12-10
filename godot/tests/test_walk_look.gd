@@ -5,9 +5,17 @@ extends TestCase
 ## 겹친 이웃은 화면 가운데에 가장 가까운 쪽, 4도 안으로 겹치면 나와 가까운 쪽(WalkWatch.pick). 화면 없이 돎.
 
 const DT := 1.0 / 30.0
+const MOVES := ["move_forward", "move_back", "move_left", "move_right", "turn_left", "turn_right", "run"]
+
+
+## 앞 시험이 눌러 둔 글쇠를 뗌(전체 확인에서 test_ui_intro_typing 이 W 를 누른 채 끝나 몸이 계속 걸었음. 멈춰 서야 차는 바라보기가 0 에 머묾)
+func _release() -> void:
+	for a in MOVES:
+		Input.action_release(a)
 
 
 func _rig() -> WalkMode:
+	_release()
 	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	main.name = "Main"
 	Game.new_game("", "")
@@ -24,6 +32,7 @@ func _rig() -> WalkMode:
 
 
 func _done(w: WalkMode) -> void:
+	_release()
 	Game.set_mode(Game.MODE_TEND)
 	w.release_mouse()
 	Game.new_game("", "")
