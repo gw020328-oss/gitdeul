@@ -59,7 +59,7 @@ func pick(tool: Dictionary) -> void:
 	t.set_tool_dict({} if same else tool.duplicate())
 	# 돌봄 도구를 들면 풀이를 알림으로 띄움(폰은 마우스를 올려 보는 풀이가 없음). 네 구역의 돌봄 도구 모두
 	if not same and str(tool.get("t", "")) == "item":
-		Bus.toast.emit(tool_name(tool), TendText.item_desc(ui.zone_id(), str(tool.get("id", ""))), 0)
+		Bus.toast.emit(TendText.item_head(ui.zone_id(), str(tool.get("id", ""))), TendText.item_desc(ui.zone_id(), str(tool.get("id", ""))), 0)
 	if tool.t == "item":
 		ui.state.tab = "care"
 	elif tool.t == "small" or _is_money(str(tool.get("id", ""))):
@@ -108,7 +108,7 @@ func refresh() -> void:
 			# '돌봄'이 무엇인지 모르겠다는 말(3차 회의). 처음 열 때 한 번 풀어 줌
 			if id == "care" and not _care_told:
 				_care_told = true
-				Bus.toast.emit("돌봄 도구", CARE_TOLD, 0)
+				Bus.toast.emit("돌봄 도구 · 칸에 놓는 물건", CARE_TOLD, 0)
 			Bus.pal_tab.emit(id))
 		tabs.add_child(b)
 	row.add_child(_sep())

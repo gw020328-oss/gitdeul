@@ -164,6 +164,14 @@ static func item_likers(zid: String, id: String) -> PackedStringArray:
 	return out
 
 
+## 알림의 첫 줄(폰은 첫 줄만 보이고 누르면 풀이가 펼쳐짐): "물꼬 · 논에 놓아요"
+static func item_head(zid: String, id: String) -> String:
+	var def = _zone(zid).item.get(id)
+	if def == null:
+		return ""
+	return str(def.name) + " · " + ("아무 칸에나 놓아요" if "*" in def.placeOn else _names(zid, def.placeOn) + "에 놓아요")
+
+
 ## 돌봄 도구 풀이: 무엇을 하는지, 어디에 놓는지, 누구에게 좋은지, 돈. 여러 줄
 static func item_desc(zid: String, id: String) -> String:
 	var z := _zone(zid)
