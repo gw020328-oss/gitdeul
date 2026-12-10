@@ -435,8 +435,8 @@ func _tip_list() -> Array:
 		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 것은 흔적이에요. 가까이 가면 찾아요."],
 		["guest", func(_s, Z): return Z.get("guest") is Dictionary and Z.guest.get("state") == "waiting", "손님이 왔어요. 왼쪽 위에서 받을지 골라요."],
 		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary, "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
-		["care", func(s, _Z): return Num.truthy(s.flags.get("careOpen")), "이제 '돌봄'에서 푯말과 가림막을 살 수 있어요."],
-		["watergate", func(s, _Z): return care_tab and s.zone == "field", "물꼬를 논에 놓으면 얕은 물이 고여요."],
+		["care", func(s, _Z): return Num.truthy(s.flags.get("careOpen")), "이제 아래 '돌봄'에서 푯말과 가림막을 살 수 있어요. 하나만 놓아도 들녘 이웃 모두가 날마다 더 편안해져요."],
+		["watergate", func(s, _Z): return care_tab and s.zone == "field", "물꼬를 논에 놓으면 얕은 물이 고여요. 두루미와 황새가 좋아해요."],
 		["stay", func(s, Z): return _stage_due(s, Z, 2), "머무는 이웃이 있어요. 바라보면 '머묾'이 적혀요."],
 		["settled", func(s, Z): return _stage_due(s, Z, 3), "깃든 이웃이 있어요. 바라보면 자리에 이름을 지어요."],
 	]
