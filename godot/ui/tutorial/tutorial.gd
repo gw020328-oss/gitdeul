@@ -7,11 +7,15 @@ extends PanelContainer
 const SP := "wfgoose"
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
 const BAR_TIPS := ["care", "watergate"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
+## 첫 화면의 세 걸음(GD-46). 첫 아침의 차례가 어느 걸음인지 줄 앞에 그림으로 보임. [기호, 말, 이 걸음에 드는 차례]
+const STEPS := [["sprout", "땅을 가꾸면", [6]], ["bird", "이웃이 찾아와", [1, 2, 3, 4, 5]], ["feather", "깃들어요", [7, 8]]]
 
 var ui: GameUi
 var m: Dictionary
 var _mg: Rect2
 var line: Label
+## 줄 앞의 세 걸음 표시(지금 걸음은 짙게와 말, 한 걸음은 채운 빛, 남은 걸음은 옅게)
+var steps_box: HBoxContainer
 var act_btn: Button
 var skip_btn: Button
 var t := 0.0
@@ -47,6 +51,10 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	visible = false
 	var row := UiKit.hbox(m.gap)
 	add_child(row)
+	steps_box = UiKit.hbox(float(m.gap) * 0.4)
+	steps_box.name = "Steps"
+	steps_box.visible = false
+	row.add_child(steps_box)
 	line = UiKit.para("", "")
 	line.name = "Line"
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -131,6 +139,7 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 		return
 	_shown = key
 	_btn_fn = fn
+	_fill_steps(not tip and active())
 	visible = text != ""
 	line.text = text
 	act_btn.visible = btn != ""
@@ -138,6 +147,40 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 	skip_btn.visible = not tip
 	if visible:
 		_place.call_deferred()
+
+
+## 세 걸음 표시를 지금 차례에 맞게 채움
+func _fill_steps(on: bool) -> void:
+	for c in steps_box.get_children():
+		steps_box.remove_child(c)
+		c.queue_free()
+	steps_box.visible = on
+	if not on:
+		return
+	var st := int(_tut().get("step", 0))
+	var cur := -1
+	for i in STEPS.size():
+		if st in STEPS[i][2]:
+			cur = i
+	for i in STEPS.size():
+		var done: bool = cur >= 0 and STEPS[i][2].max() < st and i != cur
+		var col: Color = NotebookTheme.C.accent if i == cur else (Color(NotebookTheme.C.accent, 0.45) if done else Color(NotebookTheme.C.line, 0.9))
+		var ic := UiKit.icon(str(STEPS[i][0]), float(m.icon) * 0.8, col)
+		ic.name = "Step%d" % i + ("_now" if i == cur else ("_done" if done else ""))
+		ic.tooltip_text = str(STEPS[i][1])
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		steps_box.add_child(ic)
+		if i == cur:
+			var l := UiKit.label(str(STEPS[i][1]), "Small", NotebookTheme.C.accent)
+			l.name = "StepWord"
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			steps_box.add_child(l)
+
+
+## 지금 걸음의 말(시험과 찍기가 읽음). 첫 아침이 아니면 ""
+func step_word() -> String:
+	var l: Label = steps_box.get_node_or_null("StepWord") if steps_box.visible else null
+	return l.text if l != null else ""
 
 
 ## 이 줄이 아래 띠의 단추를 가리키는 중인가(그동안 띠는 펴 두고 접기 단추를 숨김)
@@ -179,6 +222,8 @@ func _fit_line(w: float) -> void:
 		side += act_btn.get_combined_minimum_size().x + float(m.gap)
 	if skip_btn.visible:
 		side += skip_btn.get_combined_minimum_size().x + float(m.gap)
+	if steps_box.visible:
+		side += steps_box.get_combined_minimum_size().x + float(m.gap)
 	var lw := maxf(float(m.body) * 6.0, w - side)
 	line.custom_minimum_size = Vector2(lw, 0)
 	# 줄바꿈 글의 높이는 지금 너비로 셈하므로 너비를 먼저 씌움
@@ -329,7 +374,8 @@ func frame(dt: float) -> void:
 			if walked > 0.9 * U and d < 3.2 * U:
 				_set_step(3)
 	elif st == 3 or st == 4:
-		if st == 4 and watched:
+		# 이미 바라봐 적었으면 다가가기와 바라보기를 다시 말하지 않음
+		if watched:
 			_set_step(5)
 			return
 		if not walk:
