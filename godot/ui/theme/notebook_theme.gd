@@ -20,8 +20,8 @@ const C := {
 	"b_model": Color("2a5032"), "b_lit": Color("2d4c6c"), "b_temp": Color("57437a"), "b_game": Color("6b4f15"),
 	# 하루의 때
 	"t_dawn": Color("e7c9a8"), "t_day": Color("efe2b8"), "t_dusk": Color("d9a47c"), "t_night": Color("6f7a8f"),
-	# 세 단계: 들름 흙빛, 머묾 숲빛, 깃듦 인주빛. 빨강은 깃듦에만
-	"stg_visit": Color("73603f"), "stg_stay": Color("3b6a4b"), "stg_settle": Color("a23f29"), "stg_on": Color("fffaf0"), "stg_off": Color("b3a689"),
+	# 세 단계: 들름 갈색, 머묾 노랑, 깃듦 초록(3차 회의 민영: 가장 좋은 단계가 빨강이라 어색함). 땅이 익어 가는 차례
+	"stg_visit": Color("7a5c3a"), "stg_stay": Color("b0820f"), "stg_settle": Color("3b6a4b"), "stg_on": Color("fffaf0"), "stg_off": Color("b3a689"),
 	# 가능성 막대
 	"lvm_low": Color("9c8a66"), "lvm_mid": Color("b88a1e"), "lvm_high": Color("3b6a4b"),
 	# 동전
@@ -87,13 +87,20 @@ static func _system(which: String) -> SystemFont:
 	return sf
 
 
+## 종이 판의 비침(1이면 안 비침)과 둥근 정도(단추보다 둥긂)
+const CARD_ALPHA := 0.9
+static func card_radius(m: Dictionary) -> int:
+	return int(round(float(m.radius) * 1.8))
+
+
 ## 종이 판(웹 판 .card): 종이빛 바탕, 줄 빛 테두리, 둥근 모서리, 옅은 그림자
 static func card(m: Dictionary, bg: Color = C.paper, edge: Color = C.line) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
+	# 상자는 조금 더 둥글고 살짝 비침(3차 회의 민영). 글이 흐려지지 않게 비침은 작게
+	sb.bg_color = Color(bg, bg.a * CARD_ALPHA)
 	sb.border_color = edge
 	sb.set_border_width_all(int(m.border))
-	sb.set_corner_radius_all(int(m.radius))
+	sb.set_corner_radius_all(card_radius(m))
 	sb.shadow_color = C.shadow
 	sb.shadow_size = int(m.radius) + 4
 	sb.shadow_offset = Vector2(0, 3)
@@ -183,6 +190,7 @@ static func build(m: Dictionary) -> Theme:
 	t.add_type("Sheet")
 	t.set_type_variation("Sheet", "PanelContainer")
 	var sheet := card(m, C.paper, C.line)
+	sheet.bg_color.a = 0.97   # 긴 글을 읽는 창은 거의 안 비침
 	sheet.content_margin_left = float(m.pad)
 	sheet.content_margin_right = float(m.pad)
 	sheet.content_margin_top = float(m.pad) * 0.7
