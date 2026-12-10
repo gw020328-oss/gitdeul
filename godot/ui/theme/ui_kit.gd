@@ -101,7 +101,8 @@ static func button(text: String, icon_name: String, m: Dictionary, variation: St
 
 
 ## 근거 도장(웹 판 .tag): 기운 네모. kind 는 model, literature, temp, game
-static func stamp(kind: String, m: Dictionary) -> Control:
+## variation: 글 꼴(기본 "Small"). 도감의 폰은 ""(본문 크기)
+static func stamp(kind: String, m: Dictionary, variation: String = "Small") -> Control:
 	var words: Dictionary = {}
 	var g = Engine.get_main_loop().root.get_node_or_null("Game") if Engine.get_main_loop() is SceneTree else null
 	if g != null and g.content != null:
@@ -119,7 +120,7 @@ static func stamp(kind: String, m: Dictionary) -> Control:
 	sb.content_margin_bottom = 1
 	pc.add_theme_stylebox_override("panel", sb)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := label(str(words.get(kind, kind)), "Small", col)
+	var l := label(str(words.get(kind, kind)), variation, col)
 	pc.add_child(l)
 	pc.rotation_degrees = NotebookTheme.TILT
 	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER

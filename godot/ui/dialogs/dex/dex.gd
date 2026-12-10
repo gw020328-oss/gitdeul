@@ -87,22 +87,38 @@ func _list_row(sp: Dictionary, Z: Dictionary) -> Control:
 	var b := UiKit.button("", "", m, "ChipOn" if sel == sp.id else "Flat")
 	b.name = "Sp_" + sp.id
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var h := UiKit.hbox(float(m.gap) * 0.5)
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = float(m.gap)
-	b.add_child(h)
+	var phone := ui.is_phone()
+	var sep := float(m.gap) * 0.5
+	# 단계 기호: 폰은 조금 크게(GD-15). PC는 그대로
+	var stg := float(m.stg) * (1.0 if phone else 0.8)
+	var stages := UiKit.hbox(sep)
+	stages.name = "Stages"
 	for i in [1, 2, 3]:
-		h.add_child(UiKit.Stage.new(i, UiKit.stage_state(sp.id, i), float(m.stg) * 0.8))
+		stages.add_child(UiKit.Stage.new(i, UiKit.stage_state(sp.id, i), stg))
+	var line := UiKit.hbox(sep)
 	var met: bool = Num.truthy(s.rec.get(sp.id)) or Num.truthy(s.met.get(sp.id))
 	var nm := UiKit.label(str(sp.name), "", NotebookTheme.C.ink if met else NotebookTheme.C.ink_2)
 	nm.add_theme_font_override("font", NotebookTheme.font("title"))
-	h.add_child(nm)
+	line.add_child(nm)
+	# 폭은 글꼴로 잼. 창에 들기 전이라 get_combined_minimum_size는 테마 글 크기를 모르고 작게 잼(폰에서 ⛰가 칸 밖으로 나가던 까닭)
+	var line_w := NotebookTheme.font("title").get_string_size(str(sp.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.body)).x
 	if sp.tier == "hard":
-		h.add_child(UiKit.icon("peak", float(m.icon) * 0.6, NotebookTheme.C.ink_2))
+		line.add_child(UiKit.icon("peak", float(m.icon) * 0.6, NotebookTheme.C.ink_2))
+		line_w += sep + float(m.icon) * 0.6
 	if Z.here.has(sp.id):
 		var here := ui.ai._here_word(Z, sp) == "지금 와 있어요" if ui.ai != null else true
-		h.add_child(UiKit.icon("eye", float(m.icon) * 0.7, NotebookTheme.C.ink if here else NotebookTheme.C.stg_off))
-	b.custom_minimum_size = Vector2(h.get_combined_minimum_size().x + float(m.gap) * 2.0, float(m.btn))
+		line.add_child(UiKit.icon("eye", float(m.icon) * 0.7, NotebookTheme.C.ink if here else NotebookTheme.C.stg_off))
+		line_w += sep + float(m.icon) * 0.7
+	var stg_w := stg * (0.75 + 0.86 + 1.0) + sep * 2.0
+	# 한 줄 그대로 두고 목록 칸이 가장 긴 이름에 맞춰 넓어짐(GD-15. 단계 기호를 아래 줄로 내린 꼴과 그림으로 견줘 고름)
+	var box := UiKit.hbox(sep)
+	box.add_child(stages)
+	box.add_child(line)
+	var w := stg_w + sep + line_w
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = float(m.gap)
+	b.add_child(box)
+	b.custom_minimum_size = Vector2(w + float(m.gap) * 2.5, float(m.btn))
 	var id: String = sp.id
 	b.pressed.connect(func():
 		sel = id
@@ -147,13 +163,16 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 			var l := UiKit.label(str(bd), "Small", NotebookTheme.C.stamp)
 			bh.add_child(l)
 		det.add_child(bh)
+	# 근거 도장: 폰은 본문 크기로(GD-15). PC는 그대로
+	var bv := "" if ui.is_phone() else "Small"
 	var bl := UiKit.hbox(float(m.gap) * 0.5)
-	bl.add_child(UiKit.label("올", "Small"))
+	bl.name = "Basis"
+	bl.add_child(UiKit.label("올", bv))
 	for kk in ui.ai._sp_basis(sp.id, _zid()):
-		bl.add_child(UiKit.stamp(kk, m))
-	bl.add_child(UiKit.label("머묾", "Small"))
-	bl.add_child(UiKit.stamp("model", m))
-	bl.add_child(UiKit.stamp("literature", m))
+		bl.add_child(UiKit.stamp(kk, m, bv))
+	bl.add_child(UiKit.label("머묾", bv))
+	bl.add_child(UiKit.stamp("model", m, bv))
+	bl.add_child(UiKit.stamp("literature", m, bv))
 	det.add_child(bl)
 	var nmd = s.names.get(sp.id)
 	if nmd is Dictionary:
@@ -206,9 +225,10 @@ func _cell(sp: Dictionary, i: int, info: Array, scenes: Array) -> Control:
 	if scenes[i - 1]:
 		v.add_child(UiKit.para(str(scenes[i - 1]), ""))
 	var key: String = str(sp.id) + str(i)
-	var more := UiKit.button("자세히" if not _open.get(key, false) else "접기", "", m, "Flat")
+	# 누를 수 있게 보이도록 테두리 있는 기본 단추(GD-15). 다른 Flat 단추는 그대로
+	var more := UiKit.button("자세히" if not _open.get(key, false) else "접기", "", m)
+	more.custom_minimum_size = Vector2(float(m.btn) * 1.6, float(m.btn) * 0.75)
 	more.name = "More" + str(i)
-	more.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	more.mouse_filter = Control.MOUSE_FILTER_STOP
 	more.pressed.connect(func():
