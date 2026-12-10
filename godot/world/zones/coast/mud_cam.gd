@@ -2,14 +2,18 @@ class_name MudCam
 extends Node3D
 ## 갯벌 카메라(바닷가). 판의 남서쪽 가장자리 바로 밖 갯벌에 낮게 놓인 카메라 하나. 처음부터 있음(사지 않음).
 ## 그 자리(R 안)에 서면 world.hide_at 이 "mud_cam"(탐조대와 같은 규칙: 이웃이 알아채지 않고 바라보기가 멀리까지 됨).
-## 걷는 화면에서 그 자리에 서 있으면 펄 바닥 높이(H)에서 사람이 보는 쪽을 담은 창(오른쪽 위)이 뜸. 둘레의 게가 크게 보임.
+## 걷는 화면에서 그 자리에 서 있으면 펄 바닥 높이(H)의 창(왼쪽 위)이 뜸. 사람이 보는 쪽(앞 70도 안)에서 가장 가까이 나와 있는 게를
+## 따라가며 당겨 찍어(게가 창의 세로 1/4쯤) 둘레의 게가 크게 보임. 게가 없으면 사람이 보는 쪽을 넓게 담음.
 ## 창은 서 있는 동안만 그림(나머지 때는 SubViewport 를 멈춰 폰의 그리기 수를 늘리지 않음).
 ##   var c := MudCam.new(); parent.add_child(c); c.build(world, spot_m)
 ##   c.update(world)   장면마다(zone.process)
 
 const R := 0.95  # 서는 자리의 반지름(m)
 const H := 0.16  # 카메라 렌즈 높이(땅에서 m)
-const FOV := 34.0
+const FOV := 34.0  # 게가 없을 때
+const FOV_MIN := 5.0
+const CRAB_R := 14.0  # 따라갈 게의 거리(m)
+const FRAME_H := 0.45  # 게 둘레로 담을 세로 폭(m)
 
 var spot := Vector2.ZERO  # 미터
 var face := 0.0  # 카메라 몸이 보는 쪽(판 가운데)
@@ -18,6 +22,10 @@ var _layer: CanvasLayer
 var _vp: SubViewport
 var _cam: Camera3D
 var _walk: Node = null
+var target := ""  # 지금 따라가는 게(종 id). 시험과 그림이 읽음
+var _aim := Vector3.ZERO
+var _fov := FOV
+var _title: Label
 
 
 func _init() -> void:
@@ -110,10 +118,10 @@ func _view() -> void:
 	sb.set_content_margin_all(6)
 	sb.content_margin_top = 4
 	frame.add_theme_stylebox_override("panel", sb)
-	frame.anchor_left = 0.60
-	frame.anchor_right = 0.985
-	frame.anchor_top = 0.15
-	frame.anchor_bottom = 0.58
+	frame.anchor_left = 0.135
+	frame.anchor_right = 0.545
+	frame.anchor_top = 0.14
+	frame.anchor_bottom = 0.62
 	root.add_child(frame)
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -122,7 +130,9 @@ func _view() -> void:
 	var name_l := Label.new()
 	name_l.text = "갯벌 카메라 · 펄 바닥에서"
 	name_l.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
-	name_l.add_theme_font_size_override("font_size", 15)
+	name_l.add_theme_font_size_override("font_size", 32)  # 기준 화면 1920x1080
+	name_l.name = "Title"
+	_title = name_l
 	box.add_child(name_l)
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
@@ -154,9 +164,51 @@ func update(world: Node3D) -> void:
 	_set_on(on)
 	if on:
 		var g: float = world.height_at(spot.x, spot.y)
-		var f := Vector3(-sin(yaw), 0.0, -cos(yaw))
-		_cam.global_position = Vector3(spot.x, g + H, spot.y) + f * 0.12
-		_cam.global_rotation = Vector3(-0.05, yaw, 0.0)
+		var eye := Vector3(spot.x, g + H, spot.y)
+		var f := Vector2(-sin(yaw), -cos(yaw))
+		var best: Node3D = null
+		var bd := 1e9
+		for a in get_tree().get_nodes_in_group("actors"):
+			if String(a.get("move")) != "burrower" or bool(a.get("gone")) or not (a as Node3D).visible:
+				continue
+			var ap: Vector3 = (a as Node3D).global_position
+			var d := Vector2(ap.x, ap.z) - spot
+			var l := d.length()
+			if l < 0.3 or l > CRAB_R or d.dot(f) / l < cos(deg_to_rad(70.0)):
+				continue
+			if l < bd:
+				bd = l
+				best = a
+		var want_aim: Vector3
+		var want_fov: float
+		if best != null:
+			target = String(best.get("sp"))
+			want_aim = best.global_position + Vector3(0, 0.03, 0)
+			want_fov = clampf(rad_to_deg(2.0 * atan(FRAME_H * 0.5 / maxf(bd, 0.5))), FOV_MIN, FOV)
+			_title.text = "갯벌 카메라 · " + _sp_name(target)
+		else:
+			target = ""
+			want_aim = eye + Vector3(f.x, -0.05, f.y) * 4.0
+			want_fov = FOV
+			_title.text = "갯벌 카메라 · 펄 바닥에서"
+		var k := 1.0 if _aim == Vector3.ZERO else 0.15
+		_aim = _aim.lerp(want_aim, k)
+		_fov = lerpf(_fov, want_fov, k)
+		_cam.fov = _fov
+		var to := Vector2(_aim.x - eye.x, _aim.z - eye.z)
+		var lens := eye + (Vector3(to.x, 0, to.y).normalized() * 0.25 if to.length() > 0.01 else Vector3.ZERO)  # 카메라 몸 밖(렌즈 앞)
+		_cam.global_position = lens
+		if lens.distance_to(_aim) > 0.05:
+			_cam.look_at(_aim, Vector3.UP)
+	else:
+		target = ""
+		_aim = Vector3.ZERO
+
+
+func _sp_name(id: String) -> String:
+	if Game.content != null and Game.content.sp.has(id):
+		return String(Game.content.sp[id].name)
+	return id
 
 
 func _set_on(on: bool) -> void:

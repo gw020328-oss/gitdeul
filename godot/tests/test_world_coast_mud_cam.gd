@@ -59,6 +59,25 @@ func test_갯벌_카메라_자리() -> bool:
 	ok(bool(w.observer().hide), "이웃이 알아채지 않음")
 	await frames(2)
 	ok(cam.view_on, "창이 뜸")
+	ok(cam.target == "", "게가 없으면 따라가지 않음")
+	# 낮에 게가 와 있으면 앞쪽의 가까운 게를 따라가 당겨 찍음
+	var Z: Dictionary = Game.state.z["coast"]
+	Z.here.clear()
+	Z.here["sandbubbler"] = {"cell": "0,-3"}
+	Game.state.clock = Game.sim.phase_start("day") + 1
+	Bus.actors.emit()
+	await frames(4)
+	var root: ActorsRoot = w.get_tree().root.find_child("Actors", true, false)
+	var crab: Actor = root.of_species("sandbubbler")[0]
+	var d := (crab.p - s).normalized()
+	w.yaw = atan2(-d.x, -d.y)
+	w.step(DT)
+	await frames(2)
+	eq(cam.target, "sandbubbler", "앞의 엽낭게를 따라감")
+	w.yaw += PI
+	w.step(DT)
+	await frames(2)
+	eq(cam.target, "", "뒤돌면 따라가지 않음")
 	w.pos = s + Vector2(3.0, 0.0)
 	w.step(DT)
 	await frames(2)
