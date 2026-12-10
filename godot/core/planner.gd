@@ -106,9 +106,22 @@ static func reach(s0: Array, kmax: int) -> Dictionary:
 
 
 ## 상태를 바꾸는 데 드는 돈과, 그날 가진 돈으로 할 수 있는가.
-## cost: 칸 종류마다 그 칸으로 바꾸는 값(Sim.tile_cost). refund: 비닐하우스를 헐면 돌아오는 돈.
+## cost: 칸 종류마다 그 칸으로 바꾸는 값(Sim.tile_cost). refund: 비닐하우스를 헐면 돌아오는 돈(한 칸 값, 또는 칸마다의 값을
+## 작은 차례로 늘어놓은 배열. 배열이면 헐 g칸은 작은 것부터 셈함. 처음 놓인 칸은 0, Sim.refund_of)
 ## 비닐하우스를 먼저 헐어(돌아오는 돈을 먼저 받음) 나머지를 바꾸는 차례로 봄. 바꾸는 한 걸음마다 그 값이 있어야 함
-static func affordable(s0: Array, s: Array, money: float, cost: Dictionary, refund: float) -> bool:
+## 비닐하우스 g칸을 헐면 돌아오는 돈의 합
+static func refund_sum(refund: Variant, g: int) -> float:
+	if g <= 0:
+		return 0.0
+	if typeof(refund) == TYPE_ARRAY:
+		var t := 0.0
+		for i in mini(g, refund.size()):
+			t += float(refund[i])
+		return t
+	return float(refund) * g
+
+
+static func affordable(s0: Array, s: Array, money: float, cost: Dictionary, refund: Variant) -> bool:
 	var total := 0.0
 	var maxc := 0.0
 	for i in 5:
@@ -119,7 +132,7 @@ static func affordable(s0: Array, s: Array, money: float, cost: Dictionary, refu
 	var g: int = s0[5] - s[5]
 	if g > 0 and money < maxc:
 		return false
-	return money + g * refund - total >= -1e-9
+	return money + refund_sum(refund, g) - total >= -1e-9
 
 
 ## 계획 하나. 순수한 셈이라 따로 도는 일에서 불러도 됨(학생 모델의 기억은 잠금).
@@ -184,7 +197,7 @@ func _plan(n0: Dictionary, targets: Array, k: int, max_try: int, spend: Variant)
 	var ns := []
 	var obj := PackedFloat64Array()
 	for j in S.size():
-		if spend != null and not affordable(s0, S[j], float(spend.money), spend.cost, float(spend.refund)):
+		if spend != null and not affordable(s0, S[j], float(spend.money), spend.cost, spend.refund):
 			continue
 		var n := n_of(S[j], n0)
 		var o := 0.0
@@ -270,7 +283,7 @@ static func _cost(s0: Array, s: Array, spend: Variant) -> float:
 	for i in 5:
 		if s[i] > s0[i]:
 			total += float(spend.cost.get(LANDS[i], 0.0)) * (s[i] - s0[i])
-	return total - float(s0[5] - s[5]) * float(spend.refund)
+	return total - refund_sum(spend.refund, s0[5] - s[5])
 
 
 ## 바꾸는 일: 줄이는 칸과 느는 칸을 열 차례로 짝지음(기준 구현의 explain). [{from, to, n}]

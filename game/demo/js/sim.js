@@ -303,6 +303,19 @@
   /* ---------- 가꾸기 ---------- */
   function costOf(z, t) { return t.decor ? (CFG.decorCost[t.id] || 3) : (CFG.cost[t.costLevel] || 3); }
   SIM.tileCost = (zoneId, id) => { const z = GD.zone(zoneId); return costOf(z, z.tile[id]); };
+  // 구역의 처음 판에 놓여 있던 돈 되는 칸인가(아직 헐지 않음). 헐었던 처음 칸은 Z.torn 에 남겨, 같은 자리에 다시 지은 칸은 지은 칸으로 센다
+  SIM.isInitialMoney = function (zoneId, key) {
+    const z = GD.zone(zoneId), Z = S().z[zoneId], cur = Z.tiles[key], t = cur !== undefined ? z.tile[cur] : null;
+    if (!t || !t.money) return false;
+    if (((z.cfg && z.cfg.start) || {})[key] !== cur) return false;
+    return !(Z.torn && Z.torn[key]);
+  };
+  // 이 칸을 헐면 돌아오는 돈. 돈 되는 칸이 아니거나 처음부터 놓여 있던 칸이면 0, 지은 돈 되는 칸이면 지은 값의 절반
+  SIM.refundOf = function (zoneId, key) {
+    const z = GD.zone(zoneId), cur = S().z[zoneId].tiles[key], t = cur !== undefined ? z.tile[cur] : null;
+    if (!t || !t.money || SIM.isInitialMoney(zoneId, key)) return 0;
+    return Math.round(costOf(z, t) * CFG.bigRefund);
+  };
   SIM.itemCost = (zoneId, id) => CFG.cost['보통'];
   SIM.itemOpen = function (zoneId, id) { return !(zoneId === 'field' && (id === 'sign' || id === 'blind')) || S().flags.careOpen; };
   const poor = () => ({ ok: false, msg: '돈이 모자라요', sub: '아침마다 수입이 들어와요. 작은 벌이를 하거나 폐비닐을 주울 수도 있어요.' });
@@ -323,7 +336,13 @@
       if (cur === tool.id) return { ok: false };
       const cost = costOf(z, t); if (s.money < cost) return poor();
       s.money -= cost;
-      if (curT.money) { const back = Math.round(costOf(z, curT) * CFG.bigRefund); s.money += back; res.msg = U.josa(curT.name, '을/를') + ' 헐었어요 · 돈 +' + back; res.sub = '지은 값의 절반이 돌아와요.'; }
+      if (curT.money) {   // 처음부터 놓여 있던 돈 되는 칸은 돌려주지 않는다(12월 11일). 지은 칸만 절반
+        const back = SIM.refundOf(zoneId, key);
+        if (SIM.isInitialMoney(zoneId, key)) { Z.torn = Z.torn || {}; Z.torn[key] = 1; }
+        s.money += back;
+        if (back > 0) { res.msg = U.josa(curT.name, '을/를') + ' 헐었어요 · 돈 +' + back; res.sub = '지은 값의 절반이 돌아와요.'; }
+        else { res.msg = U.josa(curT.name, '을/를') + ' 헐었어요'; res.sub = '처음부터 있던 칸이라 돌아오는 돈이 없어요. 날마다 들어오던 수입이 사라져요.'; }
+      }
       // 새 칸에 놓을 수 없는 아이템은 거둬 둔다
       const it = Z.items[key];
       if (it) { for (const id in it) { const def = z.item[id]; if (!def || (def.placeOn.indexOf('*') < 0 && def.placeOn.indexOf(tool.id) < 0)) { delete it[id]; Z.stock[id] = (Z.stock[id] || 0) + 1; res.msg = res.msg || U.josa(def ? def.name : id, '은/는') + ' 거둬 뒀어요'; res.sub = res.sub || '다른 칸에 다시 놓을 때는 돈이 들지 않아요.'; } } if (!Object.keys(it).length) delete Z.items[key]; }

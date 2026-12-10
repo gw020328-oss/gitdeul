@@ -431,8 +431,14 @@ func plan_spend(zone_id: String) -> Dictionary:
 	var cost := {}
 	for land in ["paddy", "grass", "wood", "water", "marsh"]:
 		cost[land] = sim.tile_cost(zone_id, land)
-	var refund := Num.js_round(sim.tile_cost(zone_id, "greenhouse") * float(cfg.bigRefund)) if content.zone(zone_id).tile.has("greenhouse") else 0.0
-	return {"money": float(state.money), "cost": cost, "refund": refund}
+	# 비닐하우스 칸마다 헐면 돌아오는 돈(Sim.refund_of. 처음 놓인 칸은 0). 계획기는 작은 것부터 셈함(어느 칸을 헐지는 화면이 정하므로)
+	var refunds := []
+	var Z: Dictionary = state.z[zone_id]
+	for k in Z.tiles:
+		if Z.tiles[k] == "greenhouse":
+			refunds.append(sim.refund_of(zone_id, k))
+	refunds.sort()
+	return {"money": float(state.money), "cost": cost, "refund": refunds}
 
 
 func _poll_plan() -> void:

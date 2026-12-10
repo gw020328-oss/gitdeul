@@ -21,8 +21,8 @@ static func _names(zid: String, ids: Array) -> String:
 	return ", ".join(out)
 
 
-## 헐 때 돌아오는 돈을 읽는 곳은 refund_at 하나임. 규칙(G1, 가지 fix/GD-46-initial-money-tile-refund)이 "처음부터 놓여 있던 돈 되는 칸은
-## 돌려주지 않고, 지은 칸만 절반"으로 바뀌면 그 함수를 refund_at 안에서만 부름
+## 헐 때 돌아오는 돈을 읽는 곳은 refund_at 하나임. 규칙의 Sim.refund_of를 그대로 씀
+## (처음부터 놓여 있던 돈 되는 칸은 0, 지은 칸만 절반. 12월 11일)
 const NO_REFUND_LINE := "이 칸은 헐어도 돈이 돌아오지 않아요. 날마다 들어오던 수입이 사라져요."
 
 
@@ -30,7 +30,7 @@ const NO_REFUND_LINE := "이 칸은 헐어도 돈이 돌아오지 않아요. 날
 static func refund_at(zid: String, k: String) -> float:
 	if Game.state.is_empty() or not Game.state.z[zid].tiles.has(k):
 		return 0.0
-	return refund(zid, str(Game.state.z[zid].tiles[k]))
+	return Game.sim.refund_of(zid, k)
 
 
 ## 그 종류의 칸을 지었다 헐면 돌아오는 돈(돈 되는 칸만). 규칙의 값(CFG.bigRefund)을 그대로 읽음
