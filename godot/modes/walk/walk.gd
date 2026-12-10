@@ -350,6 +350,8 @@ func set_sit(on: bool) -> void:
 	if Game.sim != null:
 		Game.sim.speed = cfg.sit_speed if on else 1.0
 	Bus.sit.emit(on)
+	if on:
+		_tip_once("sit", "숨죽이고 기다려요", "시간이 빨리 가고, 이웃이 더 가까이 와야 알아채요. 탐조대만큼 숨지는 못해요.")
 
 
 func set_binoc(on: bool) -> void:
@@ -641,4 +643,9 @@ func _blockers() -> Array[Vector2]:
 ##   on 걷는 화면인가, still 가만히 선 시간, fast 뛰는 중, hide 탐조대 안(알아채지 않음), k 알아채는 거리의 배율(길 위 0.6)
 func observer() -> Dictionary:
 	var act := active()
-	return {"x": pos.x, "z": pos.y, "on": act, "still": still_t, "fast": fast and moving, "hide": hide != "", "k": cfg.path_wary if on_path else 1.0}
+	return {"x": pos.x, "z": pos.y, "on": act, "still": still_t, "fast": fast and moving, "hide": hide != "", "k": wary_k()}
+
+
+## 알아채는 거리와 달아나는 거리에 곱하는 값: 길 위(path_wary 0.6) x 숨죽이고 기다리기(앉기, sit_wary 0.7). 탐조대는 hide 로 따로(아예 알아채지 않음)
+func wary_k() -> float:
+	return (cfg.path_wary if on_path else 1.0) * (cfg.sit_wary if sit else 1.0)

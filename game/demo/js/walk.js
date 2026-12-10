@@ -94,7 +94,7 @@
     WK.sitK += ((WK.sit ? 1 : 0) - WK.sitK) * Math.min(1, dt * 4);
     const target = Math.max(W3.sample(pos.x, pos.z), WL) + Wk.eye - WK.sitK * .22 + Math.sin(WK.bob) * .006;
     WK.eyeY += (target - WK.eyeY) * Math.min(1, dt * 8);
-    return { x: pos.x, z: pos.z, on: on, still: WK.stillT, fast: WK.fast && mv, hide: !!WK.hide, k: WK.path ? Wk.pathWary : 1 };
+    return { x: pos.x, z: pos.z, on: on, still: WK.stillT, fast: WK.fast && mv, hide: !!WK.hide, k: (WK.path ? Wk.pathWary : 1) * (WK.sit ? (Wk.sitWary || .7) : 1) };  // 앉기는 숨죽이고 기다리기(12월 10일 회의): 알아채는 거리가 줄어듦. 탐조대보다 약함
   };
 
   // 줍기와 바라보기. 한 일이 있으면 알림으로 내보낸다.

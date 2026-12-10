@@ -1,7 +1,7 @@
 class_name UiWalkBar
 extends Control
 ## 걷는 화면의 아래(설계 5장, 6장).
-## 손가락: 오른쪽 아래 큰 단추(앉기, 쌍안경, 사진기가 서면 사진기). PC: 아래 가운데 키 안내 한 줄.
+## 손가락: 오른쪽 아래 큰 단추(기다리기(숨죽이고 앉기), 쌍안경, 사진기가 서면 사진기). PC: 아래 가운데 키 안내 한 줄.
 ## 둘 다: 쌍안경을 들었거나 탐조대 안, 길 위이면 그 상태를 한 줄로(웹 판 #tag 의 둘째 줄).
 ## '접기'를 누르면 단추 줄(또는 글쇠 안내)이 단추 하나(Fold)로 줆. 막대와 누른 곳으로 걷기는 걷는 화면(G4)의 것이라 그대로 됨.
 ## 바라보는 이웃의 이름 카드(12월 10일 회의: 하얀 고리만 차서 렉인 줄 앎, 이름과 오늘 봤는지 모름): 화면 가운데 고리 바로 아래에
@@ -125,6 +125,8 @@ func _status_text(w) -> String:
 		return "쌍안경으로 보는 중 · 가만히 바라보면 도감에 적혀요" if _any_recordable(w) else "쌍안경으로 보는 중"
 	if str(w.hide) != "":
 		return "탐조대 안 · 이웃이 알아채지 않아요"
+	if bool(w.sit):
+		return "숨죽이고 기다리는 중 · 시간이 빨리 가요"
 	if bool(w.on_path):
 		return "길 위 · 이웃이 덜 놀라요"
 	return ""
@@ -168,7 +170,7 @@ func refresh() -> void:
 		buttons.position = vp - Vector2(_mg.size.x, _mg.size.y) - buttons.get_combined_minimum_size()
 	elif buttons.visible:
 		var bw := float(m.walk_btn) if float(m.walk_btn) > 0 else float(m.btn) * 1.4
-		var bs := UiKit.button("일어서기" if sit else "앉기", "eye", m, "ChipOn" if sit else "")
+		var bs := UiKit.button("일어서기" if sit else "기다리기", "eye", m, "ChipOn" if sit else "")
 		bs.name = "Sit"
 		bs.custom_minimum_size = Vector2(bw * 2.0, bw)
 		bs.pressed.connect(func():
@@ -207,7 +209,7 @@ func refresh() -> void:
 	elif hint.visible:
 		var row := UiKit.hbox(float(m.gap) * 1.4)
 		hint.add_child(row)
-		var keys := [["W A S D", "걷기"], ["F", "쌍안경"], ["C", "일어서기" if sit else "앉기"], ["Shift", "뛰기"], ["M", "가꾸기"]]
+		var keys := [["W A S D", "걷기"], ["F", "쌍안경"], ["C", "일어서기" if sit else "기다리기"], ["Shift", "뛰기"], ["M", "가꾸기"]]
 		if w != null and bool(w.get("cam_ready")):
 			keys.insert(2, ["V", "사진기"])
 		for k in keys:

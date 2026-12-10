@@ -73,7 +73,7 @@ func _ready() -> void:
 	buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	buttons.add_theme_constant_override("separation", 18)
 	root.add_child(buttons)
-	_btn.sit = _button(buttons, "앉기", func(): walk.set_sit(not walk.sit))
+	_btn.sit = _button(buttons, "기다리기", func(): walk.set_sit(not walk.sit))
 	_btn.binoc = _button(buttons, "쌍안경", func(): walk.set_binoc(not walk.binoc))
 	_btn.cam = _button(buttons, "사진기", func(): walk.set_cam(not walk.cam_on))
 
@@ -173,7 +173,7 @@ func _layout() -> void:
 	hint.visible = not touch and show_dev_ui
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.offset_bottom = -22
-	hint.text = "W A S D 걷기 · Shift 뛰기 · 누르면 둘러보기(Esc 풂) · C 앉기 · F 쌍안경 · M 가꾸는 화면"
+	hint.text = "W A S D 걷기 · Shift 뛰기 · 누르면 둘러보기(Esc 풂) · C 기다리기 · F 쌍안경 · M 가꾸는 화면"
 	_btn.mode.text = "걷는 방식: " + ("막대" if Game.settings.walk_mode() == Settings.WALK_STICKS else "누른 곳")
 	_refresh()
 
@@ -181,7 +181,7 @@ func _layout() -> void:
 func _refresh() -> void:
 	if _btn.is_empty():
 		return
-	_btn.sit.text = "일어서기" if walk.sit else "앉기"
+	_btn.sit.text = "일어서기" if walk.sit else "기다리기"
 	_btn.binoc.text = "쌍안경 내리기" if walk.binoc else "쌍안경"
 	_btn.cam.disabled = not walk.cam_ready
 	_btn.cam.visible = walk.cam_ready

@@ -256,6 +256,43 @@ func test_앉기() -> bool:
 	return true
 
 
+## 숨죽이고 기다리기(12월 10일 회의): 앉으면 이웃이 알아채는 거리와 달아나는 거리가 0.7배. 길 위면 0.6 과 곱해 0.42. 탐조대는 아예 알아채지 않음
+func test_숨죽이고_기다리면_덜_알아챔() -> bool:
+	var w: WalkMode = await _rig()
+	var toasts := []
+	var cb := func(msg, _sub, _k): toasts.append(msg)
+	Bus.toast.connect(cb)
+	w.on_path = false
+	w.hide = ""
+	near(float(w.observer().k), 1.0, 1e-6, "서 있으면 1")
+	w.set_sit(true)
+	near(float(w.observer().k), 0.7, 1e-6, "앉으면 0.7")
+	ok(toasts.has("숨죽이고 기다려요"), "처음 앉으면 한 번 안내")
+	w.on_path = true
+	near(float(w.observer().k), 0.6 * 0.7, 1e-6, "길 위에 앉으면 0.42")
+	# 이웃 눈으로: 서서 3m 는 알아채는 거리(1.35 땅 = 3.65m) 안, 앉아서 3m 는 밖(3 / 0.7 = 4.29)
+	var a := Actor.new()
+	a.wary = 1.0
+	a.p = Vector2(3.0, 0.0)
+	var P: Dictionary = w.observer()
+	P.x = 0.0
+	P.z = 0.0
+	P.k = 1.0
+	ok(ActorMove.sight(a, P) < w.cfg.alert, "서 있으면 3m 에서 알아챔")
+	P.k = w.cfg.sit_wary
+	ok(ActorMove.sight(a, P) > w.cfg.alert, "앉아 있으면 3m 에서 못 알아챔")
+	P.hide = true
+	ok(ActorMove.sight(a, P) >= 99.0, "탐조대는 아예 못 알아챔(앉기보다 셈)")
+	a.free()
+	w.on_path = false
+	w.set_sit(false)
+	w.set_sit(true)
+	eq(toasts.count("숨죽이고 기다려요"), 1, "안내는 한 번만")
+	Bus.toast.disconnect(cb)
+	_done(w)
+	return true
+
+
 func test_줍기() -> bool:
 	var w: WalkMode = await _rig()
 	var Z: Dictionary = Game.state.z.field
