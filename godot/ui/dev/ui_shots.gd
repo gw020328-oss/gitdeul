@@ -131,6 +131,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		await tree.process_frame
 	if "settlement" in opens:
 		ui.open_settlement(true)
+	# basis: AI 판단의 근거 창을 엶(고른 이웃 pick 의 근거. 3차 회의 민영)
+	if bool(a.get("basis", false)):
+		ui.ai.open_basis(str(a.get("pick", "")))
+		for i in 4:
+			await tree.process_frame
 	# 남은 창(G11): screen 은 intro, names, dex, settings, year_end. tut 는 첫 아침의 차례
 	var scr := str(a.get("screen", ""))
 	UiTutorial.test_walk_mode = str(a.get("walk_mode", ""))
