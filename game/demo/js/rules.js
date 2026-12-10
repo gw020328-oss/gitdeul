@@ -140,6 +140,8 @@
     return { ratio: cl(c / 3), list, foodLeft: left };
   };
   // 머무는가: 오는 조건이 넉넉하고, 돌봄이 돼 있고, 불청객이 없을수록 머문다.
+  // 꺼림과 같은 꼴의 몫(0~pen): 칸이 free를 넘으면 span에 걸쳐 pen까지 오름. 불청객이 더 잘 오는 몫에도 씀
+  RL.overPart = function (weight, c) { const p = PEN[weight] || PEN.some; return p.pen * cl((c - p.free) / p.span); };
   RL.stayScore = function (spId, n, zoneId) {
     const care = RL.care(zoneId || GD.SP[spId].zone, n);
     return cl(RL.score(spId, n) * (.74 + .26 * care.ratio) * (n.intruder ? .8 : 1));

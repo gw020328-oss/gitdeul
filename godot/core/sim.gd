@@ -321,14 +321,17 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 	var gid = z.earn.guest.get("id") if Num.truthy(z.earn.get("guest")) else null
 	var iid = z.intruder.get("id") if Num.truthy(z.get("intruder")) else null
 	if Num.truthy(Z.hardCame) and came.size() > 0 and not force:
-		if Num.truthy(gid) and r.next() < float(CFG.guestP):
+		var g_need = z.earn.guest.get("needs") if Num.truthy(gid) else null
+		if Num.truthy(gid) and (not Num.truthy(g_need) or g(n, g_need) > 0) and r.next() < float(CFG.guestP):
 			Z.guest = {"state": "waiting"}
 		if Num.truthy(iid) and iid != gid and not Num.truthy(Z.intruder):
 			var money := 0.0
 			for t in z.tiles:
 				if t.money:
 					money += g(n, t.id)
-			if r.next() < float(CFG.intruderP) * (1.0 if money != 0 else 0.4):
+			var mo = z.intruder.get("more")
+			var more := 1.0 + Rules.over_part(mo.weight, g(n, mo.tile)) if Num.truthy(mo) else 1.0
+			if r.next() < float(CFG.intruderP) * (1.0 if money != 0 else 0.4) * more:
 				var ids := []
 				for x in content.base.intruderTable:
 					if x[2] == z.id and x[3] != "person":
