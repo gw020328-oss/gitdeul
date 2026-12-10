@@ -20,7 +20,12 @@ var wl := -0.05
 
 # 배치 (웹 판 brookLayout)
 var lc := 0.0  # 냇물의 가운데 선에서 둑까지
-var hides: Array[Vector2] = []  # 탐조대 둘: 위쪽 냇둑, 아래쪽 둔치. 둘 다 판을 바라봄
+## 수중 카메라 자리 둘(탐조대 대신. 규원 12월 10일: 수중 카메라는 냇가에 원래 있는 것). 걷는 화면의 탐조대 규칙(world.hide_at)이
+## 이 자리를 읽어 이웃이 알아채지 않고 바라보기가 빨리 참. 판 안 물줄기 곁(여울 칸 -1,0 과 깊은 물 칸 0,0 의 처음 자리)의 둑
+var hides: Array[Vector2] = []
+## 카메라마다 {stand 사람이 서는 둑(땅 단위), water 물속 렌즈 자리, look 렌즈가 보는 쪽(단위), cell 처음 곁의 칸}
+var cams: Array[Dictionary] = []
+const CAM_CELLS := ["-1,0", "0,0"]
 var village := {}  # 둑 너머 마을 {a 방향, r 거리, n 채 수}
 var stones := Vector2.ZERO  # 판 밖 첫 여울의 징검다리 가운데
 
@@ -47,9 +52,7 @@ func setup(zr: float, water_level: float, bh: float) -> void:
 
 func _layout() -> void:
 	lc = zone_r + 1.5
-	var up := -(zone_r + 2.7)
-	var dn := zone_r + 3.4
-	hides = [Vector2(up, brook.z_at(up) + 1.35), Vector2(dn - 0.6, -(zone_r + 0.9))]
+	_cam_layout()
 	village = {"a": 1.78, "r": field_r - 1.3, "n": 4}
 	# 징검다리: 판에서 내려간 첫 여울을 건넘
 	var bx := zone_r + 1.8
@@ -187,3 +190,31 @@ func field_at(x: float, z: float) -> void:
 	fo_c = c
 	fo_path = path
 	fo_kind = kind
+
+
+## 수중 카메라: 칸 가운데의 x 에서 물줄기 가운데 선 위(+z) 둑에 섬. 렌즈는 물가 바로 안쪽 물속에서 비스듬히 물줄기를 따라 봄
+func _cam_layout() -> void:
+	cams = []
+	hides = []
+	for i in CAM_CELLS.size():
+		var off := 0.25 if i == 0 else 0.42  # 깊은 물 칸은 판의 물이 넓어 더 물러섬
+		# 사람이 그 칸 안의 둑에 서도록 칸 가운데에서 x 를 조금씩 옮겨 봄
+		var x := 0.0
+		for dx: float in [0.18, 0.0, 0.28, 0.08, -0.08, 0.38, -0.18]:
+			x = WorldHex.center_k(CAM_CELLS[i]).x + dx
+			var b0 := brook.at(x, brook.z_at(x))
+			var st0 := Vector2(x, brook.z_at(x) + float(b0.hw) + off)
+			if WorldHex.at_k(st0.x, st0.y) == CAM_CELLS[i]:
+				break
+		var b := brook.at(x, brook.z_at(x))
+		var hw: float = b.hw
+		var n := Vector2(-float(b.fz), float(b.fx))  # 흐름에 수직(+z 쪽)
+		if n.y < 0.0:
+			n = -n
+		var c := Vector2(x, brook.z_at(x))
+		var stand: Vector2 = c + n * (hw + off)
+		var water: Vector2 = c + n * (hw * 0.55)
+		var flow := Vector2(float(b.fx), float(b.fz))
+		var look := (flow * (1.0 if i == 0 else -1.0) - n * 0.55).normalized()
+		cams.append({"stand": stand, "water": water, "look": look, "cell": CAM_CELLS[i], "flow": flow, "normal": n})
+		hides.append(stand)

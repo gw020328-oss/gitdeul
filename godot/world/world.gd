@@ -448,6 +448,12 @@ func field_kind_at(x: float, z: float) -> String:
 ## 탐조대 안인가: "pavilion", "hide", "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
 func hide_at(x: float, z: float) -> String:
 	var r := 0.3 * Terrain.U
+	# 구역이 제 자리 이름을 두면(냇가 수중 카메라 "water_cam") 그 이름. 셈은 탐조대와 같음
+	var nm = zone.get("hide_name") if zone != null else null
+	if nm != null:
+		for h in terrain.hides:
+			if Vector2(x, z).distance_to(h * Terrain.U) < r * 0.85:
+				return String(nm)
 	if tile_at(x, z) == "pavilion":
 		var c := WorldHex.center_k(cell_key_at(x, z)) * Terrain.U
 		if Vector2(x, z).distance_to(c) < r:

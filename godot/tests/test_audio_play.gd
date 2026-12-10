@@ -28,7 +28,7 @@ func _names(a: AudioRoot) -> Array:
 
 func test_만들어지고_버스가_섬() -> bool:
 	var a := _rig()
-	ok(a.bank != null and a.bank.names().size() == 14, "소리 열넷")
+	ok(a.bank != null and a.bank.names().size() == 17, "소리 열일곱(냇가 물 발소리 셋 더함)")
 	for n in [AudioRoot.MASTER_BUS, AudioRoot.WIND_BUS, AudioRoot.SFX_BUS]:
 		ok(AudioServer.get_bus_index(n) >= 0, "버스 %s" % n)
 	near(AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(AudioRoot.MASTER_BUS)), 0.9, 1e-4, "전체 크기 0.9(웹 판)")
@@ -221,4 +221,22 @@ func test_밤에_소쩍새가_있을_때만_욺() -> bool:
 	a.played.clear()
 	_walk(a, 40.0, false, 0.0)
 	eq(_names(a).filter(func(x: String) -> bool: return x == "hoot").size(), 0, "낮에는 안 욺")
+	return true
+
+
+func test_냇가의_물에서는_물을_가르는_발소리() -> bool:
+	var a := _rig()
+	a.played.clear()
+	_walk(a, 1.0, true, 6.0, {"wet": true, "stream": true})
+	var names := _names(a).filter(func(n: String) -> bool: return n.begins_with("foot_"))
+	ok(names.size() > 0 and names.all(func(n: String) -> bool: return n.begins_with("foot_splash_")), "냇가 물 위 발소리는 splash %s" % [names])
+	a.played.clear()
+	_walk(a, 1.0, true, 6.0, {"wet": true, "stream": false})
+	names = _names(a).filter(func(n: String) -> bool: return n.begins_with("foot_"))
+	ok(names.size() > 0 and names.all(func(n: String) -> bool: return n.begins_with("foot_wet_")), "다른 구역의 물은 그대로 wet")
+	var bank := SoundBank.new()
+	for v in SoundBank.FOOT_VARIANTS:
+		var nm := "foot_splash_%d" % v
+		ok(bank.peak(nm) < 0.9 and bank.peak(nm) > 0.05, "%s 크기 알맞음 (%.2f)" % [nm, bank.peak(nm)])
+		ok(bank.seconds(nm) > 0.2, "%s 길이" % nm)
 	return true
