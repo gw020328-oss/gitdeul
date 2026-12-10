@@ -1087,6 +1087,39 @@ func team_open(zid: String) -> bool:
 	return true
 
 
+## 깃든 이웃에게 짓는 이름의 꼴(3차 회의 뒤 규원이 고름). 새와 젖먹이동물은 처음 깃든 그 한 마리의 이름("neighbor"),
+## 물고기와 게와 풀은 깃든 자리의 이름("spot"). 깃듦은 종 단위 그대로임
+static func name_kind(sp: Dictionary) -> String:
+	return "neighbor" if str(sp.get("kind", "")) in ["bird", "mammal"] else "spot"
+
+
+## 이웃 이름을 비워 두었을 때의 이름
+static func neighbor_suggest(sp: Dictionary) -> String:
+	return "첫 " + str(sp.name)
+
+
+## 깃든 그 한 마리의 이름. 이웃 이름이 아니면(자리 이름이거나 아직 없음) 빈 글.
+## 꼴(kind)이 없는 옛 저장의 이름은 모두 자리 이름으로 침(그때는 자리에만 이름을 지었음)
+func neighbor_name(sp_id: String) -> String:
+	var nm = S().names.get(sp_id)
+	if nm is Dictionary and str(nm.get("kind", "spot")) == "neighbor":
+		return str(nm.get("name", ""))
+	return ""
+
+
+## 깃든 그 한 마리에게 이름을 지음(새와 젖먹이동물). 팻말과 지도는 자리 이름과 같은 칸(names[종])을 쓰고, 꼴만 "neighbor"를 더함.
+## name_spot 은 웹 판과 같게 둠(저장의 꼴이 웹 판 각본과 글자까지 같아야 함)
+func name_neighbor(sp_id: String, name: String) -> String:
+	var sp: Dictionary = content.sp[sp_id]
+	name = name.strip_edges().substr(0, 12)
+	if name == "":
+		name = neighbor_suggest(sp)
+	name_spot(sp_id, name)
+	S().names[sp_id]["kind"] = "neighbor"
+	_save_now()
+	return name
+
+
 func name_spot(sp_id: String, name: String) -> String:
 	var s := S()
 	var sp: Dictionary = content.sp[sp_id]

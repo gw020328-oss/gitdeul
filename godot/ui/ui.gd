@@ -334,8 +334,10 @@ func relayout() -> void:
 	if keep.map:
 		open_map()
 	if keep.album and album_available():
-		album.album_zone = keep.album_zone
 		open_album()
+		if keep.album_zone != "":
+			album.album_zone = keep.album_zone
+			album.rebuild()
 	if keep.year_end:
 		year_end.show_summary(keep.summary)
 	if keep.intro:
@@ -435,6 +437,8 @@ func open_album() -> void:
 	if album == null or not album_available():
 		return
 	album.big = {}
+	# 열 때는 지금 구역(도감의 open_dex 와 같음). 앞서 고른 구역 갈래에 머물면 방금 찍은 사진이 안 보였음(3차 회의 나영)
+	album.album_zone = ""
 	album.open()
 
 

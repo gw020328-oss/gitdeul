@@ -176,7 +176,10 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 	det.add_child(bl)
 	var nmd = s.names.get(sp.id)
 	if nmd is Dictionary:
-		det.add_child(UiKit.para("깃든 자리의 이름 " + str(nmd.name) + " (" + Num.js_str(nmd.y) + "해째 " + Num.js_str(nmd.d) + "일째)", ""))
+		var what := "깃든 이웃의 이름 " if str(nmd.get("kind", "spot")) == "neighbor" else "깃든 자리의 이름 "
+		var nml := UiKit.para(what + str(nmd.name) + " (" + Num.js_str(nmd.y) + "해째 " + Num.js_str(nmd.d) + "일째)", "")
+		nml.name = "GivenName"
+		det.add_child(nml)
 	if Num.truthy(s.traceRec.get(sp.id)):
 		det.add_child(UiKit.label("찾은 흔적: " + Num.js_str(s.traceRec[sp.id]) + "번", "Small"))
 	# 단계마다의 기록
