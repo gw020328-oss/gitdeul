@@ -23,6 +23,7 @@ func _boot() -> void:
 	ui.relayout()
 	game.state.money = 100.0
 	tend.undo.clear()
+	tend.ask_here = false  # 이웃이 있는 칸 묻기는 test_tend_ask.gd에서 봄
 	tend.set_tool("")
 	tend._touch_zoom_set = true
 	await frames(2)

@@ -75,6 +75,11 @@ var _on := false
 var _touch_zoom_set := false
 ## 묻는 중인 칸(이웃이 있는 칸). 비면 묻는 중이 아님
 var _ask_k := ""
+## 이웃이 있는 칸을 바꾸기 전에 묻는가(시험이 끌 수 있음)
+var ask_here := true
+## 오늘 물은 칸("해|날|구역|칸")
+var _asked := {}
+const ASK_TEXT := "여기 이웃이 있어요. 바꾸면 놀라요."
 ## 찍기 도구가 쓰는 개발용: 0보다 크면 이 device의 마우스 사건만 받음(창 위의 진짜 마우스가 끼어들지 않게)
 var only_mouse_device := 0
 ## 개발용 띠(땅 고르기 단추와 되돌리기)를 보이는가. 진짜 도구 칸은 ui/(G7)의 것이라 처음에는 끔.
@@ -331,6 +336,9 @@ func set_tool_dict(t: Dictionary) -> void:
 		push_warning("모르는 도구: %s" % t)
 		t = {}
 		kind = ""
+	if overlay != null and overlay.asking():
+		overlay.close_ask()
+		_ask_k = ""
 	tool = t.duplicate()
 	tool_id = "small" if kind == "small" else str(t.get("id", ""))
 	if bar != null:
@@ -398,6 +406,13 @@ func use_cell(k: String) -> Dictionary:
 	if k == "" or tool.is_empty() or k == _last_key:
 		return {}
 	_last_key = k
+	# 이웃이 와 있는 칸을 바꾸려 하면 한 번 물음(같은 날 같은 칸은 다시 묻지 않음). 묻는 동안 그 칸은 그대로 둠
+	if overlay != null and overlay.asking():
+		return {}
+	if ask_here and tool_kind() == "tile" and cursor_style(k) == "ok" and neighbour_at(k) != "" and not _asked.has(_ask_key(k)):
+		_asked[_ask_key(k)] = true
+		_ask_neighbour(k)
+		return {"ok": false, "ask": true}
 	var pv := TendText.preview(zone_id(), k, tool)
 	var res: Dictionary = Game.sim.apply(zone_id(), k, tool)
 	if res.get("ok", false):
@@ -415,6 +430,39 @@ func use_cell(k: String) -> Dictionary:
 	_refresh_bar()
 	_refresh_cursor()
 	return res
+
+
+## k 칸에 지금 와 있는(자리를 비키지 않은) 이웃의 id. 없으면 "". 판 위에 표시는 하지 않음(3차 회의, 규원이 고름)
+func neighbour_at(k: String) -> String:
+	var here: Dictionary = _zone_state().get("here", {})
+	for id in here:
+		var h = here[id]
+		if h is Dictionary and str(h.get("cell", "")) == k and not Num.truthy(h.get("away")):
+			return str(id)
+	return ""
+
+
+func _ask_key(k: String) -> String:
+	return "%s|%s|%s|%s" % [Game.state.get("year", 0), Game.state.get("day", 0), zone_id(), k]
+
+
+## "여기 이웃이 있어요. 바꾸면 놀라요" 묻기. 바꾸기를 고르면 그 칸을 한 붓으로 바꿈
+func _ask_neighbour(k: String) -> void:
+	if not _ready_overlay():
+		return
+	_ask_k = k
+	var t := tool.duplicate()
+	overlay.ask(ASK_TEXT, cell_screen_pos(k), func():
+		_ask_k = ""
+		# 묻는 동안 도구를 바꿨으면 바꾸지 않음
+		if tool != t or not _zone_state().tiles.has(k):
+			return
+		_begin_stroke()
+		_last_key = ""
+		use_cell(k)
+		_end_stroke(), func():
+			_ask_k = ""
+			_refresh_cursor())
 
 
 ## 화면의 a에서 b까지 지나는 칸을 차례로 칠함(빨리 끌어도 칸을 건너뛰지 않게)
