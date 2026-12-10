@@ -453,9 +453,22 @@ func hide_at(x: float, z: float) -> String:
 		if Vector2(x, z).distance_to(c) < r:
 			return "pavilion"
 	for h in terrain.hides:
-		if Vector2(x, z).distance_to(h * Terrain.U) < r * 0.85:
+		var hm: Vector2 = h * Terrain.U
+		if Vector2(x, z).distance_to(hm) < r * 0.85 or _in_hide_floor(Vector2(x, z), hm):
 			return "hide"
 	return ""
+
+
+## 탐조대 벽 안의 바닥(모형 bird_hide: 옆벽 ±1.11m, 창 난 앞벽 +0.945m, 뒤는 트임). 탐조대는 늘 판 가운데를 봄(yaw = atan2(-x, -z)).
+## 가운데 0.69m 원만 보면 창가나 옆벽 가에 선 사람은 이웃이 알아챘음(3차 회의, 탐조대 안인데 놀람). 몸 반지름을 빼고 뒤는 문턱까지
+static func _in_hide_floor(p: Vector2, hm: Vector2) -> bool:
+	if hm.length() < 1e-4:
+		return false
+	var fwd := -hm.normalized()  # 창 쪽(판 가운데)
+	var d := p - hm
+	var along := d.dot(fwd)
+	var side := absf(d.x * fwd.y - d.y * fwd.x)
+	return side < 0.85 and along > -0.95 and along < 0.7
 
 
 ## 탐조대 자리(미터)
