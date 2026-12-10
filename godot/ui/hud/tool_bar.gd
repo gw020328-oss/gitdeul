@@ -72,7 +72,7 @@ func pick(tool: Dictionary) -> void:
 		var dd = Game.content.zone(ui.zone_id()).get("decorBy", {}).get(str(tool.get("id", "")))
 		if dd != null:
 			var z: Dictionary = Game.content.zone(ui.zone_id())
-			Bus.toast.emit(str(dd.name) + " · " + Game.sim.decor_where(z, dd) + "에 놓아요", str(dd.does) + ". " + (str(dd.note) + ". " if dd.has("note") else "") + Sim.DECOR_NOTE, 0)
+			Bus.toast.emit(str(dd.name) + " · " + Game.sim.decor_where(z, dd) + "에 놓아요", Game.sim.decor_desc(dd), 0)
 	if tool.t == "item":
 		ui.state.tab = "care"
 	elif tool.t == "decor":
@@ -353,9 +353,11 @@ func _fill_chips() -> void:
 		"decor":
 			var Zd: Dictionary = Z.get("decor", {})
 			for d in z.get("decor", []):
+				if Num.truthy(d.get("hidden")):
+					continue
 				var cnt := Zd.values().count(d.id)
-				var hab: bool = d.kind == "habitat"
-				var tip: String = str(d.name) + ": " + str(d.does) + ". " + Game.sim.decor_where(z, d) + "에 놓아요. " + ("가까이 머무는 이웃이 조금 더 편안해져요. " if hab else "") + Sim.DECOR_NOTE
+				var hab: bool = Game.sim.decor_on(d)
+				var tip: String = str(d.name) + " · " + Game.sim.decor_where(z, d) + "에 놓아요. " + Game.sim.decor_desc(d)
 				chips.add_child(_chip({"t": "decor", "id": d.id}, C_HABITAT if hab else C_DECOR, str(d.name), Num.js_str(cnt) + "개", tip, false, float(Num.or_(cfg.decorCost, d.id, 3))))
 
 

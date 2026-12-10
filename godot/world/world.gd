@@ -289,6 +289,7 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	scatter.name = "Scatter"
 	add_child(scatter)
 	scatter.setup(terrain, q)
+	scatter.clearings = DecorProps.clearings(content(), zid, DecorProps.forest_sotdae(self))
 	scatter.build_all()
 	far = FarLand.new()
 	far.name = "Far"
@@ -324,6 +325,7 @@ func update_cells(keys: PackedStringArray, changed: Dictionary = {}) -> float:
 		for k in keys:
 			ch[k] = ti[0].get(k, terrain.tiles.get(k, "grass"))
 	terrain.update_cells(ch)
+	scatter.clearings = DecorProps.clearings(content(), zone_id, DecorProps.forest_sotdae(self))
 	scatter.update_board(keys)
 	zone.cells_changed(self, zone_extra, keys)
 	if decor_props != null:
@@ -339,7 +341,12 @@ func _on_land(zid: String, keys: PackedStringArray, all: bool) -> void:
 		update_cells(keys)
 
 
-func _on_zone_done(_zid: String) -> void:
+func _on_zone_done(zid: String) -> void:
+	# 숲은 솟대 둘레의 나무도 비움
+	var at := DecorProps.forest_sotdae(self)
+	if zid == zone_id and at != Vector2.INF:
+		update_cells(PackedStringArray([WorldHex.at_k(at.x / Terrain.U, at.y / Terrain.U)]))
+		return
 	if decor_props != null:
 		decor_props.rebuild()
 
