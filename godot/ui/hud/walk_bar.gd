@@ -13,6 +13,7 @@ const HIDE_STATUS := {
 	"pavilion": "정자 위 · 이웃이 알아채지 않아요",
 	"water_cam": "물속 카메라 앞 · 물속 이웃이 놀라지 않아요",
 	"mud_cam": "갯벌 카메라 앞 · 게가 놀라지 않아요",
+	"tree_hide": "나무 위 관찰대 · 이웃이 알아채지 않아요",
 }
 
 var ui: GameUi

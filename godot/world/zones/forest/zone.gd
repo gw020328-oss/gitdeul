@@ -1,7 +1,8 @@
 class_name ForestZone
 extends WorldZone
 ## 여름 숲(구역 id "forest"). 약속(world/world_zone.gd)을 따름. 셈은 같은 폴더의 순수한 클래스가 하고 이 파일은 그것을 부르는 얇은 겉임.
-## ForestLand(둘레의 땅), ForestLooks(칸 생김새), ForestLight(하루의 빛), ForestTrees(나무 놓기), ForestShafts(빛줄기), ForestProps(대역 물건).
+## ForestLand(둘레의 땅), ForestLooks(칸 생김새), ForestLight(하루의 빛), ForestTrees(나무 놓기), ForestShafts(빛줄기), ForestProps(대역 물건),
+## ForestTraces(이웃의 흔적).
 ## 글은 계획.md 와 README.md.
 
 const U := Terrain.U
@@ -35,9 +36,16 @@ const FIELD_PROPS := {
 }
 ## 먼 숲은 가까이 보일 일이 없어 낮은 판의 대역을 씀(forest_props.gd). 걷는 화면의 들 끝(약 31m) 너머에만 섬
 const FAR_PROPS := ["oak_mid", "fir_mid"]
+## 코드로 지은 물건(glb 가 아직 없음): 나무 위 관찰대
+const CODE_PROPS := {"tree_hide": {"vis": "big", "shadow": true}}
+## 나무 위 관찰대에 서면 world.hide_at 이 이 이름(탐조대와 같은 규칙: 이웃이 알아채지 않고 멀리까지 바라봄). 마루 반폭(1.05m) 안
+const TREE_HIDE := "tree_hide"
+const TREE_HIDE_R := 1.0
 
 var land := ForestLand.new()
 var shafts: ForestShafts = null
+## 와 있는 이웃의 흔적(들름, 머묾, 깃듦)
+var traces: ForestTraces = null
 var _trees: ForestTrees = null
 var _trees_for: Scatter = null
 
@@ -107,6 +115,10 @@ func props() -> Dictionary:
 		var p: Dictionary = FIELD_PROPS[nm].duplicate()
 		p["path"] = FIELD_DIR + nm + ".glb"
 		out[nm] = p
+	for nm in CODE_PROPS:
+		var p: Dictionary = CODE_PROPS[nm].duplicate()
+		p["mesh"] = ForestProps.get_mesh(nm)
+		out[nm] = p
 	for nm in FAR_PROPS:
 		out[nm] = {"vis": "far", "shadow": false, "chunk": 48.0, "mesh": ForestProps.get_mesh(nm)}
 	return out
@@ -143,7 +155,19 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 
 
 func extras(s: Scatter, bag: Dictionary) -> void:
-	s.bag_add(bag, _trees_of(s).extras()["list"])
+	var ex := _trees_of(s).extras()
+	s.bag_add(bag, ex["list"])
+	s.ring_solids.append_array(ex["solids"])
+
+
+## 나무 위 관찰대 자리(미터)
+func tree_hide_m() -> Vector2:
+	return land.tree_hide * U
+
+
+## 나무 위 관찰대 마루에 서 있으면 "tree_hide"(world.hide_at 이 탐조대 다음에 물음)
+func watch_spot_at(_world: Node3D, x: float, z: float) -> String:
+	return TREE_HIDE if Vector2(x, z).distance_to(tree_hide_m()) < TREE_HIDE_R else ""
 
 
 func far(s: Scatter, bag: Dictionary) -> void:
@@ -167,6 +191,9 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 		dens = float(world.q.get("scatter", 1.0))
 	shafts.build(parent, land, dens)
 	_sync_shafts(world)
+	traces = ForestTraces.new()
+	traces.setup(world)
+	parent.add_child(traces)
 
 
 func time_changed(world: Node3D, _parent: Node3D, _t: float) -> void:

@@ -37,6 +37,9 @@ var wl := -0.05
 ## 나무의 개수는 밀도를 그대로 따르지 않고 0.65 에서 1 사이로만 따름(숲이 듬성해 보이지 않게)
 var tree_density := 1.0
 ## 웹 판의 시도 둘 가운데 이만큼만 세움(폰 예산: 둘레 나무 300그루 안팎, 계획.md 4장). 시험이 개수를 지킴
+## 나무 위 관찰대 둘레에 다른 나무를 두지 않는 반지름(땅 단위)과 뒤에 선 참나무까지의 거리
+const TREE_HIDE_CLEAR := 1.25
+const TREE_HIDE_OAK := 0.95
 const RING_THIN := 0.58
 var stats := {"ring_trees": 0, "board_trees": 0, "ferns": 0}
 
@@ -258,14 +261,20 @@ func _near_hide(p: Vector2) -> bool:
 	for hd in land.hides:
 		if hd.distance_to(p) < 0.9:
 			return true
-	return false
+	return land.tree_hide.distance_to(p) < TREE_HIDE_CLEAR
 
 
-## 판을 두른 길가의 탐조대 둘(들녘의 bird_hide)
+## 판을 두른 길가의 탐조대 둘(들녘의 bird_hide)과 나무 위 관찰대(tree_hide). 관찰대 뒤에는 기대어 선 큰 참나무 한 그루.
+## 반환의 solids 는 그 참나무 줄기(둘레의 막힘에 더함)
 func extras() -> Dictionary:
 	var out := _empty()
 	for hd in land.hides:
 		_put(out["list"], "bird_hide", hd, _h(hd) - 0.005, atan2(-hd.x, -hd.y), Vector3.ONE)
+	var th := land.tree_hide
+	var yaw := atan2(-th.x, -th.y)
+	_put(out["list"], "tree_hide", th, _h(th) - 0.01, yaw, Vector3.ONE)
+	var back := th + th.normalized() * TREE_HIDE_OAK  # 판 반대쪽(사다리 너머)
+	_tree(out, OAK, back, yaw + 0.6, 1.15, Color(1, 1, 1))
 	return out
 
 

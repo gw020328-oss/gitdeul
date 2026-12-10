@@ -30,6 +30,7 @@ const SPECS := {
 	"log_pile": {"tris": 200, "height": 0.8},
 	"nest_box": {"tris": 100, "height": 0.35},
 	"path_block": {"tris": 150, "height": 0.9},
+	"tree_hide": {"tris": 400, "height": 3.0},
 }
 
 static var _cache := {}
@@ -131,6 +132,8 @@ static func build(nm: String) -> ArrayMesh:
 			_nest_box(b)
 		"path_block":
 			_path_block(b)
+		"tree_hide":
+			_tree_hide(b)
 		_:
 			b.sphere(Vector3(0, 0.5, 0), Vector3(0.5, 0.5, 0.5), 4, 6, LEAF)
 	var m := b.to_mesh()
@@ -210,6 +213,35 @@ static func _path_block(b: Bag) -> void:
 	b.cyl(Vector3(-0.7, -0.05, 0), Vector3(-0.7, 0.8, 0), 0.06, 0.05, 5, WOOD, true)
 	b.cyl(Vector3(0.7, -0.05, 0), Vector3(0.7, 0.8, 0), 0.06, 0.05, 5, WOOD, true)
 	b.cyl(Vector3(-0.7, 0.72, 0), Vector3(0.7, 0.72, 0), 0.025, 0.025, 4, Color("d9c9a4"), false)
+
+
+## 나무 위 관찰대: 굵은 다리 넷 위의 마루(윗면 DECK_TOP m, 반폭 DECK_HALF m), 앞과 옆의 낮은 난간, 뒤(-z)의 사다리.
+## 앞(+z)이 판 쪽. 걷는 화면은 마루 윗면만큼 눈을 올림(walk_walls.gd 의 FLOORS)
+const DECK_TOP := 1.9
+const DECK_HALF := 1.05
+
+
+static func _tree_hide(b: Bag) -> void:
+	var t := DECK_TOP
+	var h := DECK_HALF
+	for sx in [-0.9, 0.9]:
+		for sz in [-0.9, 0.9]:
+			b.cyl(Vector3(sx, -0.1, sz), Vector3(sx * 0.97, t - 0.12, sz * 0.97), 0.1, 0.085, 6, BARK, false)
+	b.box(Vector3(0, t - 0.08, 0), Vector3(h * 2.0, 0.16, h * 2.0), WOOD)
+	b.box(Vector3(0, t - 0.2, 0), Vector3(h * 2.0 - 0.1, 0.08, 0.16), BARK_DARK)
+	# 난간: 앞과 양옆. 굵은 가로대 하나와 모서리 기둥
+	for c in [Vector3(-h + 0.06, 0, h - 0.06), Vector3(h - 0.06, 0, h - 0.06), Vector3(-h + 0.06, 0, -h + 0.06), Vector3(h - 0.06, 0, -h + 0.06)]:
+		b.cyl(c + Vector3(0, t, 0), c + Vector3(0, t + 0.85, 0), 0.06, 0.055, 5, BARK, true)
+	b.cyl(Vector3(-h + 0.06, t + 0.8, h - 0.06), Vector3(h - 0.06, t + 0.8, h - 0.06), 0.05, 0.05, 5, WOOD, false)
+	b.cyl(Vector3(-h + 0.06, t + 0.8, -h + 0.06), Vector3(-h + 0.06, t + 0.8, h - 0.06), 0.05, 0.05, 5, WOOD, false)
+	b.cyl(Vector3(h - 0.06, t + 0.8, -h + 0.06), Vector3(h - 0.06, t + 0.8, h - 0.06), 0.05, 0.05, 5, WOOD, false)
+	# 사다리(뒤)
+	for sx in [-0.28, 0.28]:
+		b.cyl(Vector3(sx, -0.05, -h - 0.45), Vector3(sx, t + 0.05, -h - 0.02), 0.04, 0.04, 4, WOOD, false)
+	for i in 4:
+		var k := (i + 1) / 5.0
+		var z := lerpf(-h - 0.45, -h - 0.02, k)
+		b.cyl(Vector3(-0.28, t * k, z), Vector3(0.28, t * k, z), 0.03, 0.03, 4, WOOD, false)
 
 
 # ---------------------------------------------------------------- 그물 짓기
