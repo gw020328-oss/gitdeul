@@ -16,6 +16,8 @@ const TAB_TIPS := {
 const CARE_TOLD := "칸에 놓는 물건이에요. 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요. 도구를 고르면 하는 일과 놓을 곳이 떠요."
 ## 이번에 켠 뒤로 돌봄 풀이를 띄웠는가
 static var _care_told := false
+## "글 줄인 화면" 초안 스위치(기본 꺼짐). 켜면 칸 칩 아래에 아이콘 한 줄(UiTileIcons). 실행할 때 -- --compact-ui 로도 켬
+static var compact := false
 const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
 
 var ui: GameUi
@@ -236,8 +238,18 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 	b.text = "      " + b.text if ui.is_phone() else "     " + b.text
 	s.position = Vector2(float(m.gap) * 0.8, (float(m.btn) - s.custom_minimum_size.y) * 0.5)
 	if not tool.is_empty():
-		b.pressed.connect(func(): pick(tool))
+		b.pressed.connect(func():
+			# 길게 눌러 말풍선을 본 뒤 뗀 것은 고르기가 아님
+			if b.get_meta("long", false):
+				b.set_meta("long", false)
+				return
+			pick(tool))
 	return b
+
+
+## 글 줄인 화면이 켜졌는가(스위치 또는 실행 인자)
+static func compact_on() -> bool:
+	return compact or "--compact-ui" in OS.get_cmdline_user_args()
 
 
 ## 칩 끝에 값: 숫자와 동전 기호(Price). 글은 "이름  값" 꼴이고 기호는 단추의 오른쪽 기호 자리에 둠
@@ -281,7 +293,11 @@ func _fill_chips() -> void:
 				if Num.truthy(t.get("money")):
 					continue
 				var tip: String = TendText.tile_desc(zid, t.id)
-				chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip, false, Game.sim.tile_cost(zid, t.id)))
+				var c := _chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip, false, Game.sim.tile_cost(zid, t.id))
+				chips.add_child(c)
+				# 칩이 줄에 든 뒤에 꾸밈(테마의 칩 모양을 읽어야 함)
+				if compact_on():
+					UiTileIcons.decorate(c, zid, t.id, m, self)
 		"care":
 			for it in z.items:
 				var open: bool = Game.sim.item_open(zid, it.id)
@@ -293,7 +309,11 @@ func _fill_chips() -> void:
 			for t in z.tiles:
 				if Num.truthy(t.get("money")):
 					var tip: String = TendText.tile_desc(zid, t.id)
-					chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip, false, Game.sim.tile_cost(zid, t.id)))
+					var c := _chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip, false, Game.sim.tile_cost(zid, t.id))
+					chips.add_child(c)
+					# 칩이 줄에 든 뒤에 꾸밈(테마의 칩 모양을 읽어야 함)
+					if compact_on():
+						UiTileIcons.decorate(c, zid, t.id, m, self)
 			var sm = z.get("earn", {}).get("small")
 			if sm is Dictionary:
 				var left := Rules.g(n, "soldable") - Rules.g(n, "sold")
@@ -317,7 +337,7 @@ func _fit() -> void:
 	var avail := vp.x - _mg.position.x - _mg.size.x
 	var whole := get_combined_minimum_size().x
 	var chips_w := chips.get_combined_minimum_size().x
-	scroll.custom_minimum_size = Vector2(chips_w, float(m.btn))
+	scroll.custom_minimum_size = Vector2(chips_w, maxf(float(m.btn), chips.get_combined_minimum_size().y))
 	whole = get_combined_minimum_size().x
 	if whole > avail:
 		scroll.custom_minimum_size.x = maxf(float(m.btn), chips_w - (whole - avail))
