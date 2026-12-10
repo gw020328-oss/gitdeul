@@ -303,7 +303,7 @@ func _tile_money(md: float) -> Control:
 	var v: VBoxContainer = t[1]
 	var T: Dictionary = Game.state.today
 	var I: Dictionary = Game.cfg.income
-	var got := float(T.get("soldMoney", 0)) + float(T.get("trash", 0)) * float(I.trash)
+	var got := float(T.get("soldMoney", 0)) + float(T.get("trash", 0)) * float(I.trash) + float(T.get("journal", 0))
 	for r in T.get("recs", []):
 		got += float(I.record[int(r.k) - 1])
 	for zid in T.get("guest", {}):

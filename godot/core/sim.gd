@@ -687,6 +687,8 @@ func settlement() -> Dictionary:
 		rows.append([content.zone(zid).name + "의 땅을 넓힘", "가꿀 칸이 늘어남"])
 	if Num.truthy(T.decor):
 		rows.append(["꾸밈 " + Num.js_str(T.decor) + "개", "보호구역의 모습이 달라짐"])
+	if Num.truthy(T.get("journal")):
+		rows.append(["관찰 일지를 씀", "돈 +" + Num.js_str(T.journal)])
 	# 내일의 가능성
 	var tomorrow := []
 	for z in open_zones():

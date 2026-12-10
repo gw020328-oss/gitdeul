@@ -5,7 +5,7 @@ extends Node3D
 ## 걷는 화면에서 집(농막) 문 앞에 서서 집 쪽을 보면 "집에 들어가기" 단추(PC는 R)가 뜨고, 누르면 어두워졌다가 방이 보임.
 ## 들어가면 World 와 Actors 를 숨기고 이 방을 켬. 바깥의 시간과 이웃은 규칙에서 그대로 흐름(이웃은 나를 보지 못함).
 ## 방에서 하는 일 셋(규칙은 RoomRules, 웹 판 그대로):
-##   흔들의자(또는 난로)를 누름 -> 다음 때까지 12배로 쉼. 건너뛰지 않음. 다시 누르거나 일어나기, Esc 로 일어남
+##   흔들의자(또는 난로)를 누름 -> 관찰 일지(room_journal_sheet.gd). 하루 한 번 쓰고 나면 다음 때까지 12배로 쉼. 건너뛰지 않음. 다시 누르거나 일어나기, Esc 로 일어남
 ##   침대를 누름 -> 해 질 녘부터 결산 창이 뜨고, 잠들면 침대 머리와 사진 벽 쪽으로 다가가며 등불이 꺼지는 장면(3.2초), 집 안에서 깸
 ##   사진 벽을 누름 -> 오늘 찍은 사진 가운데 한 장을 무명실에 걺(하루 한 장, 두 줄 열 장)
 ## 나가기: 나가기 단추, R, Esc. M 은 나와서 가꾸는 화면으로. 구역이나 화면이 바뀌면 바로 나옴.
@@ -42,6 +42,7 @@ var chair: Node3D
 var cards: Node3D
 var gestures: Gestures
 var wall_sheet: RoomWallSheet
+var journal_sheet: RoomJournalSheet
 var built := false
 
 var _t := 0.0
@@ -365,7 +366,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if resting != "":
 			stop_rest()
 		else:
-			rest()
+			open_journal()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("toggle_mode", false, true):
 		leave(true)
@@ -430,12 +431,36 @@ func act(id: String) -> void:
 			if resting != "":
 				stop_rest()
 			else:
-				rest()
+				open_journal()
 		"bed":
 			sleep()
 
 
-# ---------------------------------------------------------------- 흔들의자로 쉬기
+# ---------------------------------------------------------------- 관찰 일지와 흔들의자로 쉬기
+
+## 일지 창을 엶. 오늘 것을 쓰거나(쓰면 다음 때까지 쉼) 지난 쪽을 넘겨 봄
+func open_journal() -> void:
+	if not on:
+		return
+	stop_rest()
+	var ui := _ui()
+	if ui == null:
+		return
+	if journal_sheet == null or not is_instance_valid(journal_sheet) or not journal_sheet.is_inside_tree():
+		journal_sheet = RoomJournalSheet.new()
+		journal_sheet.name = "JournalSheet"
+		ui.root.add_child(journal_sheet)
+		journal_sheet.setup(ui, ui.m, UiLayout.margins(get_viewport()))
+		journal_sheet.rest_requested.connect(_rest_after_journal)
+		journal_sheet.closed.connect(func(): hud.refresh_tags())
+	journal_sheet.show_journal()
+
+
+## 밤이 깊으면 넘어갈 때가 없으니 그대로 둠(알림 없이)
+func _rest_after_journal() -> void:
+	if on and not RoomRules.next_phase(Game.sim).is_empty():
+		rest()
+
 
 ## 다음 때까지 시간이 12배로 흐름. 건너뛰지 않으므로 그 사이의 일(때가 바뀜, 이웃이 오고 감)은 평소와 같음
 func rest() -> bool:
@@ -471,14 +496,6 @@ func _on_phase(ph: String) -> void:
 		stop_rest()
 
 
-## 쉬기 단추의 이름(마우스를 올릴 때와 시험이 읽음)
-func rest_label() -> String:
-	if resting != "":
-		return "일어나기"
-	var n := RoomRules.next_phase(Game.sim)
-	return "쉬기 · %s까지" % String(n.name) if not n.is_empty() else "밤이 깊었어요"
-
-
 # ---------------------------------------------------------------- 잠자리
 
 ## 침대를 누름: 해 질 녘부터 결산 창을 엶(잠들기는 결산 창의 단추). 아니면 알림
@@ -486,7 +503,7 @@ func sleep() -> bool:
 	if not on:
 		return false
 	if not Game.sim.can_sleep():
-		Bus.toast.emit("해가 지면 잘 수 있어요", "흔들의자에서 쉬면 시간이 빨리 가요.", 0)
+		Bus.toast.emit("해가 지면 잘 수 있어요", "일지를 쓰고 쉬면 시간이 빨리 가요.", 0)
 		return false
 	stop_rest()
 	var ui := _ui()
@@ -518,6 +535,7 @@ func _on_morning() -> void:
 	_dim = 0.0
 	_dim_at = -1.0
 	stop_rest()
+	hud.refresh_tags()
 	set_view("bed", true)
 	_apply_light()
 	var id := _wall_back_id + 1

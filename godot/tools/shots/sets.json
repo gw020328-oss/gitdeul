@@ -460,6 +460,8 @@
 		"room_phone_wall_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "args": {"view": "wall", "wall": 10, "photos": 3}},
 		"room_phone_rest_dusk": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "dusk", "tier": "phone_mid", "size": "phone", "args": {"view": "rest", "wall": 4, "photos": 0}},
 		"room_phone_bed_night": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "night", "tier": "phone_mid", "size": "phone", "args": {"view": "bed", "wall": 4, "photos": 0, "dim": 0.8}},
+		"journal_phone_page": {"set": "journal", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "dusk", "tier": "phone_mid", "size": "phone", "args": {"view": "rest", "wall": 4, "photos": 0, "layout": "phone", "journal": "page"}},
+		"journal_phone_grant": {"set": "journal", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "dusk", "tier": "phone_mid", "size": "phone", "args": {"view": "rest", "wall": 4, "photos": 0, "layout": "phone", "journal": "grant"}},
 		"room_pc_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "pc_mid", "size": "pc", "args": {"view": "main", "wall": 6, "photos": 3}},
 		"room_narrow_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "narrow", "args": {"view": "main", "wall": 4, "photos": 3}},
 		"room_door_dusk": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "dusk", "tier": "phone_mid", "size": "phone", "args": {"door": true}},

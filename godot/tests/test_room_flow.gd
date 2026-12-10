@@ -80,6 +80,16 @@ func test_흔들의자는_열두_배로_다음_때까지() -> bool:
 	Game.sim.tick(0.0)  # 지금 때를 기억시킴(처음 한 번은 때가 바뀐 것으로 치지 않음)
 	var target := String(RoomRules.next_phase(Game.sim).id)
 	_tap("chair")
+	await frames(2)
+	var sh := room.journal_sheet
+	ok(sh != null and sh.visible, "의자를 누르면 일지 창이 뜸")
+	eq(room.resting, "", "쓰기 전에는 쉬지 않음")
+	ok(sh.find_child("Write", true, false) != null, "쓰기 단추")
+	ok(room.hud.tags.rest.text == "일지 쓰기", "꼬리표")
+	sh.write()
+	await frames(1)
+	ok(not sh.visible, "한 번 누르면 끝남")
+	ok(Journal.written_today(Game.state), "썼음")
 	ok(room.resting == target, "의자를 누르면 다음 때(%s)까지 쉼" % target)
 	eq(Game.sim.speed, 12.0, "열두 배")
 	eq(room.view, "rest", "쉬는 시점")
@@ -94,11 +104,46 @@ func test_흔들의자는_열두_배로_다음_때까지() -> bool:
 	await frames(2)
 	eq(room.resting, "", "때에 닿으면 일어남")
 	eq(Game.sim.speed, 1.0, "빠르기를 되돌림")
-	# 난로를 눌러도 쉬고, 다시 누르면 일어남
+	eq(room.hud.tags.rest.text, "일지", "오늘 쓴 뒤의 꼬리표")
+	# 난로를 눌러도 일지가 뜨고, 이미 썼으면 쉬기만 함. 쉬는 중에 다시 누르면 일어남
 	_tap("stove")
-	ok(room.resting != "", "난로를 눌러도 쉼")
+	await frames(1)
+	ok(sh.visible and sh.find_child("Write", true, false) == null, "하루에 한 번")
+	sh._finish()
+	ok(room.resting != "", "쓴 뒤에도 쉴 수 있음")
+	await frames(2)
 	_tap("chair")
 	eq(room.resting, "", "다시 누르면 일어남")
+	room.exit_now(true)
+	return true
+
+
+func test_일지_지원금과_지난_쪽() -> bool:
+	await _boot()
+	room.enter_now()
+	await frames(2)
+	for i in 6:
+		Game.state.day = i + 1
+		Journal.write(Game.state)
+	Game.state.day = 7
+	Game.state.today.watched = {"kestrel": 1}
+	room.open_journal()
+	await frames(2)
+	var sh := room.journal_sheet
+	eq(sh.at, 6, "안 쓴 오늘의 쪽부터")
+	ok(sh.find_child("N_kestrel", true, false) != null, "오늘 본 이웃")
+	(sh.find_child("Prev", true, false) as Button).pressed.emit()
+	await frames(1)
+	eq(sh.at, 5, "지난 쪽")
+	ok(sh.find_child("Write", true, false) == null, "지난 쪽에는 쓰기가 없음")
+	(sh.find_child("Next", true, false) as Button).pressed.emit()
+	await frames(1)
+	sh.write()
+	await frames(1)
+	ok(sh.visible and sh.find_child("Grant", true, false) != null, "일곱째 쪽에는 지원금을 보임")
+	(sh.find_child("GrantOk", true, false) as Button).pressed.emit()
+	ok(not sh.visible and room.resting != "", "누르면 닫고 쉼")
+	await frames(2)
 	room.exit_now(true)
 	return true
 
