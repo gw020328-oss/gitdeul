@@ -234,16 +234,33 @@ static func build(m: Dictionary) -> Theme:
 	t.set_font_size("bold_font_size", "RichTextLabel", int(m.body))
 
 	# 띠 막대(스크롤)
+	# 굵기는 막대 상자의 여백에서 나옴. 여백이 0이면 막대가 켜져도 폭이 0이라 안 보임(GD-15에서 찾음)
+	# 막대 빛깔: line(바탕과 1.6:1)은 폰에서 안 보여 ink_2를 반쯤 비침
+	var bar_w := maxi(6, int(m.gap * 0.7))
 	var grab := StyleBoxFlat.new()
-	grab.bg_color = C.line
-	grab.set_corner_radius_all(4)
-	var empty := StyleBoxEmpty.new()
+	grab.bg_color = Color(C.ink_2, 0.45)
+	grab.set_corner_radius_all(int(bar_w / 2.0))
+	var grab_on := grab.duplicate() as StyleBoxFlat
+	grab_on.bg_color = Color(C.ink_2, 0.7)
 	for sc in ["VScrollBar", "HScrollBar"]:
-		t.set_stylebox("scroll", sc, empty)
+		var track := StyleBoxEmpty.new()
+		if sc == "VScrollBar":
+			track.content_margin_left = bar_w / 2.0
+			track.content_margin_right = bar_w / 2.0
+		else:
+			track.content_margin_top = bar_w / 2.0
+			track.content_margin_bottom = bar_w / 2.0
+		t.set_stylebox("scroll", sc, track)
 		t.set_stylebox("grabber", sc, grab)
-		t.set_stylebox("grabber_highlight", sc, grab)
-		t.set_stylebox("grabber_pressed", sc, grab)
+		t.set_stylebox("grabber_highlight", sc, grab_on)
+		t.set_stylebox("grabber_pressed", sc, grab_on)
 	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
+	# 넘친 쪽 끝의 그늘(scroll_hint_mode를 켠 창). 고도 기본은 검은 그늘이라 ink_2로 옅게(GD-15)
+	t.set_color("scroll_hint_vertical_color", "ScrollContainer", Color(NotebookTheme.C.ink_2, 0.6))
+	t.set_color("scroll_hint_horizontal_color", "ScrollContainer", Color(NotebookTheme.C.ink_2, 0.6))
+	# 막대와 글 사이(막대가 카드 테두리에 붙지 않게)
+	t.set_constant("scrollbar_h_separation", "ScrollContainer", int(m.gap * 0.5))
+	t.set_constant("scrollbar_v_separation", "ScrollContainer", int(m.gap * 0.5))
 
 	# 마우스를 올리면 뜨는 풀이(PC)
 	t.set_stylebox("panel", "TooltipPanel", card(m, C.paper_hi))
@@ -254,4 +271,6 @@ static func build(m: Dictionary) -> Theme:
 	t.set_stylebox("normal", "LineEdit", _box(m, C.paper_hi, C.line, bw))
 	t.set_stylebox("focus", "LineEdit", _box(m, C.paper_hi, C.ink, bw + 1))
 	t.set_color("font_color", "LineEdit", C.ink)
+	# 빈 칸의 안내 글(설정의 "지킴이"). 고도 기본값은 거의 안 보여서 ink_2를 옅게
+	t.set_color("font_placeholder_color", "LineEdit", Color(C.ink_2, 0.6))
 	return t

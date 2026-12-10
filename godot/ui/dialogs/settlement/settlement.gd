@@ -69,6 +69,8 @@ func _build() -> void:
 	v.add_child(ttl)
 
 	var scroll := ScrollContainer.new()
+	# 넘친 쪽 끝에 그늘(GD-15). 고도 4.7의 ScrollContainer.scroll_hint_mode
+	scroll.scroll_hint_mode = ScrollContainer.SCROLL_HINT_MODE_ALL
 	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -146,7 +146,13 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.intro.open()
 		"dex":
 			_rec_to(game, 2)
-			ui.dex.open_dex("wfgoose")
+			# dex_sp: 그 이웃을 두 단계까지 적고 집어 엶(긴 이름 보기, GD-15). park: 보호구역 이름
+			var dsp := str(a.get("dex_sp", "wfgoose"))
+			if a.has("park"):
+				game.state.park = str(a.park)
+			while float(game.state.rec.get(dsp, 0)) < 2:
+				game.sim.record(dsp)
+			ui.dex.open_dex(dsp)
 		"settings":
 			ui.settings.open()
 			if bool(a.get("team", false)):
