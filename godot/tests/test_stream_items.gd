@@ -74,3 +74,36 @@ func test_가꾸는_화면의_보_커서() -> bool:
 	eq(tend.cursor_style(bank), "block", "보에 쉴 자리는 막힘")
 	tend.set_item("")
 	return true
+
+
+func test_쉴_자리가_보임() -> bool:
+	var c := Content.new()
+	var land := StreamLand.new(WorldHex.SQ3 * WorldHex.R * 3.5, c.vis_wl(), c.vis_h("bank"))
+	var sc := StreamScatter.new(land, func(x: float, z: float) -> float:
+		var b := land.brook.at(x, z)
+		return minf(c.vis_h("bank"), land.brook.carve(b)), 1.0)
+	ok(ResourceLoader.exists(StreamScatter.props().rest_post.path), "쉴 자리 표시 모형이 있음")
+	for tile in ["bank", "pool", "bankwood", "farm"]:
+		var plain := sc.board_cell("1,-1", tile)
+		var with_rest := sc.board_cell("1,-1", tile, {"rest": true})
+		ok(not plain.any(func(it): return it[0] == "rest_post"), "%s: 쉴 자리가 없으면 표시도 없음" % tile)
+		var posts := with_rest.filter(func(it): return it[0] == "rest_post")
+		eq(posts.size(), 1, "%s: 쉴 자리 칸에 푯말 하나" % tile)
+		eq(with_rest.size(), plain.size() + 1, "%s: 다른 물건은 그대로" % tile)
+		if posts.size() == 1:
+			var o: Vector3 = posts[0][1].origin
+			eq(WorldHex.at_k(o.x / StreamScatter.U, o.z / StreamScatter.U), "1,-1", "%s: 푯말이 그 칸 안" % tile)
+	return true
+
+
+func test_칸_풀이에_놓인_것() -> bool:
+	var game: Node = tree.root.get_node("Game")
+	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	var tend: Node = main.get_node("Modes/Tend")
+	await frames(2)
+	game.set_mode("tend")
+	game.new_game()
+	ok(game.sim.apply("field", "-1,-1", {"t": "item", "id": "rest"}).ok, "쉴 자리를 놓음")
+	ok("놓인 것: 쉴 자리" in tend.hint_text("-1,-1"), "칸 풀이에 쉴 자리가 나옴: %s" % tend.hint_text("-1,-1"))
+	ok(not "놓인 것" in tend.hint_text("0,0"), "빈 칸에는 없음")
+	return true

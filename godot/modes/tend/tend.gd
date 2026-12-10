@@ -532,6 +532,13 @@ func hint_text(k: String) -> String:
 		s += "\n" + str(t.goodFor)
 	elif t.fixed:
 		s += "\n바꿀 수 없는 칸이에요"
+	# 놓인 아이템(쉴 자리처럼 모형이 작거나 없는 것도 알 수 있게)
+	var names := []
+	for id in _zone_state().items.get(k, {}):
+		var def = z.item.get(id)
+		names.append(def.name if def != null else id)
+	if not names.is_empty():
+		s += "\n놓인 것: " + ", ".join(names)
 	return s
 
 
