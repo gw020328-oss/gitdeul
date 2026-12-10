@@ -231,9 +231,13 @@ func _cell(sp: Dictionary, i: int, info: Array, scenes: Array) -> Control:
 	more.name = "More" + str(i)
 	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	more.mouse_filter = Control.MOUSE_FILTER_STOP
+	var cell_name := "Stage" + str(i)
 	more.pressed.connect(func():
 		_open[key] = not _open.get(key, false)
-		rebuild())
+		rebuild()
+		# 펼친 칸의 아래 끝까지 보이게(아래쪽 칸을 펼치면 글이 굴림 칸 밖에 생김)
+		if _open.get(key, false):
+			_reveal.call_deferred(cell_name))
 	v.add_child(more)
 	if _open.get(key, false):
 		if i < 3:
@@ -243,6 +247,17 @@ func _cell(sp: Dictionary, i: int, info: Array, scenes: Array) -> Control:
 			v.add_child(UiKit.para("깃들기까지 " + Num.js_str(r.get("days", 0)) + "일", "Small"))
 			v.add_child(UiKit.para("그동안 내가 한 일 " + str(r.get("did", "")), "Small"))
 	return pc
+
+
+## 이름의 칸이 굴림 칸 안에 다 보이게 굴림(다시 지은 굴림 자리가 돌아온 뒤)
+func _reveal(cell_name: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(scroll) or not visible:
+		return
+	var c: Control = body.find_child(cell_name, true, false) if is_instance_valid(body) else null
+	if c != null:
+		scroll.ensure_control_visible(c)
 
 
 ## 실제 이야기(접음). 글은 고치지 않음(민영의 GD-36)

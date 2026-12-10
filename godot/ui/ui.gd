@@ -13,6 +13,7 @@ var state := {
 	"news_open": false,     # 폰: 소식이 펼쳐졌나
 	"news_pc_open": true,
 	"news_idx": 0,
+	"news_seen": "",        # 폰: 소식을 펼쳐 본 날과 구역("해-날-구역"). 그날 그 구역의 숫자는 그 뒤로 감춤
 	"tab": "tile",          # 도구 칸의 갈래: tile, care, earn
 	"basis_open": false,    # AI 패널의 근거 보기
 	"ai_more": false,       # 폰 AI 패널: 펼친 이웃의 "모름" 뒤 둘째 문장부터와 절충 한 줄을 펼쳤나(이웃을 바꾸면 접힘)

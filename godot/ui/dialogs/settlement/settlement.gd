@@ -171,6 +171,8 @@ func _build() -> void:
 	go.custom_minimum_size.x = float(m.btn) * 3.4
 	go.pressed.connect(_sleep)
 	br.add_child(go)
+	# 단추와 카드 위에 손가락을 대고 밀어도 굴림 칸이 밀리게(GD-46)
+	UiKit.let_scroll(body)
 	_place(scroll, body)
 
 

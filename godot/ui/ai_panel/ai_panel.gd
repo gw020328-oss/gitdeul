@@ -285,6 +285,8 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	_sel_row = sel_row
 	if sel_row != null:
 		_show_row.call_deferred(scroll, sel_row)
+	# 줄 안의 단추 위에 손가락을 대고 밀어도 굴림 칸이 밀리게(GD-46)
+	UiKit.let_scroll(rows_box)
 	# 근거 보기(접힘)
 	var bb := UiKit.button("근거 보기" if not ui.state.basis_open else "근거 접기", "", m, "Flat")
 	bb.name = "Basis"
@@ -310,13 +312,12 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	var pc := PanelContainer.new()
 	pc.name = "Row_" + str(r.id)
 	pc.theme_type_variation = "RowOn" if on else "Row"
-	pc.mouse_filter = Control.MOUSE_FILTER_STOP
+	# 누름을 넘겨 굴림 칸이 밀리게 하고(PASS), 고르기는 손을 뗄 때(GD-46, 3차 회의 준형 6번, 민영).
+	# 대는 순간 고르면 목록을 밀려던 손가락이 펼친 줄을 접었음
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS
 	pc.custom_minimum_size.y = float(m.btn) if not on else 0.0
 	var id: String = r.id
-	pc.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_pick(id)
-			pc.accept_event())
+	pc.gui_input.connect(func(e): _row_input(e, id, pc))
 	var v := UiKit.vbox(float(m.gap) * 0.4)
 	pc.add_child(v)
 	var l1 := UiKit.hbox(float(m.gap) * 0.5)
@@ -355,6 +356,39 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 		l2.add_child(UiKit.stamp(k, m))
 	v.add_child(_explain(r, zid, z, n))
 	return pc
+
+
+## 줄을 누른 자리와 그때의 굴림. 손을 뗄 때 거의 안 움직였으면 고름
+var _tap := {"id": "", "at": Vector2.ZERO, "scroll": 0}
+
+
+func _row_input(e: InputEvent, id: String, pc: Control) -> void:
+	if not (e is InputEventMouseButton) or e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if e.pressed:
+		# 줄 안의 단추(자세히, 계획 세우기 등)를 누른 것은 그 단추의 일
+		var h := get_viewport().gui_get_hovered_control()
+		var on_button := false
+		while h != null and h != pc:
+			if h is BaseButton:
+				on_button = true
+				break
+			h = h.get_parent() as Control
+		_tap = {"id": "" if on_button else id, "at": e.global_position, "scroll": scroll.scroll_vertical if is_instance_valid(scroll) else 0}
+		return
+	var was: Dictionary = _tap
+	_tap = {"id": "", "at": Vector2.ZERO, "scroll": 0}
+	if str(was.id) != id:
+		return
+	if (e.global_position as Vector2).distance_to(was.at) > tap_slop() or (is_instance_valid(scroll) and absi(scroll.scroll_vertical - int(was.scroll)) > 2):
+		return
+	pc.accept_event()
+	_pick(id)
+
+
+## 누른 것으로 칠 만큼 덜 움직인 거리(설계 화소)
+func tap_slop() -> float:
+	return float(m.gap) * 1.5
 
 
 func _show_row(sc: ScrollContainer, row: Control) -> void:
