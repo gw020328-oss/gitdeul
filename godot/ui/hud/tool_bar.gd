@@ -48,6 +48,9 @@ func pick(tool: Dictionary) -> void:
 	var same: bool = cur.get("t") == tool.get("t") and cur.get("id") == tool.get("id")
 	# 가꾸는 화면(G3)의 set_tool_dict 하나로 듦. 무리 테두리와 손끝 칸이 따라옴
 	t.set_tool_dict({} if same else tool.duplicate())
+	# 돌봄 도구를 들면 풀이를 알림으로 띄움(폰은 마우스를 올려 보는 풀이가 없음). 네 구역의 돌봄 도구 모두
+	if not same and str(tool.get("t", "")) == "item":
+		Bus.toast.emit(tool_name(tool), TendText.item_desc(ui.zone_id(), str(tool.get("id", ""))), 0)
 	if tool.t == "item":
 		ui.state.tab = "care"
 	elif tool.t == "small" or _is_money(str(tool.get("id", ""))):
@@ -270,7 +273,7 @@ func _fill_chips() -> void:
 			for it in z.items:
 				var open: bool = Game.sim.item_open(zid, it.id)
 				var st := float(Z.stock.get(it.id, 0))
-				var tip: String = str(it.name) + ": " + str(it.get("does", "")) + ". 돈 " + Num.js_str(Game.sim.item_cost(zid, it.id)) + "." + ("" if open else " 어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.")
+				var tip: String = str(it.name) + ": " + TendText.item_desc(zid, it.id).replace("\n", " ")
 				# 가진 것이 있으면 놓을 때 돈이 들지 않으므로 값을 0으로 보임
 				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open, 0.0 if st > 0 else Game.sim.item_cost(zid, it.id)))
 		"earn":

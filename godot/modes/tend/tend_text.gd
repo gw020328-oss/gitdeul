@@ -182,7 +182,7 @@ static func item_desc(zid: String, id: String) -> String:
 	else:
 		lines.append(CARE_LINE + ((" 특히 " + Text.josa(Text.join_names(Array(likers)), "이/가") + " 좋아해요.") if likers.size() > 0 else ""))
 	var cost := Game.sim.item_cost(zid, id)
-	var st := float(Game.state.z[zid].stock.get(id, 0)) if not Game.state.is_empty() else 0.0
+	var st := float(Game.state.z[zid].stock.get(id, 0)) if not Game.state.is_empty() and Game.state.z.has(zid) else 0.0
 	lines.append(("가진 것 " + Num.js_str(st) + "개. 놓을 때 돈이 들지 않아요.") if st > 0 else ("하나에 돈 " + Num.js_str(cost) + ". 거두면 가진 것이 돼요."))
 	if not Game.sim.item_open(zid, id):
 		lines.append("어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.")
