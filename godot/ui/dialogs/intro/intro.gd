@@ -27,6 +27,13 @@ func title() -> String:
 	return "" if step == "title" else "이름을 지어 주세요"
 
 
+## 첫 화면은 단추를 제목 아래 왼쪽에 둠(종이 창의 오른쪽 아래가 아니라)
+func rebuild() -> void:
+	super.rebuild()
+	if btn_row != null:
+		btn_row.alignment = BoxContainer.ALIGNMENT_BEGIN if step == "title" else BoxContainer.ALIGNMENT_END
+
+
 func show_intro() -> void:
 	step = "title"
 	armed = false
@@ -34,24 +41,39 @@ func show_intro() -> void:
 
 
 func _fill(b: VBoxContainer) -> void:
+	_title_look(step == "title")
 	if step == "title":
-		var t := UiKit.label("깃들", "Title")
+		# 게임의 첫 화면(GD-46, 3차 회의 영현 "상자처럼 나오지 말고 진짜 게임처럼"): 종이 상자 없이 들녘 위에 큰 제목과 부제,
+		# 무엇을 하는 게임인지 세 걸음(가꾸기, 찾아옴, 깃듦)을 그림과 짧은 말로
+		var paper: Color = NotebookTheme.C.paper_hi
+		var t := UiKit.label("깃들", "Title", paper)
 		t.name = "GameTitle"
-		t.add_theme_font_size_override("font_size", int(m.title) * 2)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.add_theme_font_size_override("font_size", int(m.title) * 3)
+		_shade(t, 0.55)
 		b.add_child(t)
 		var st := UiKit.para("사라져 가는 생명들이 깃드는 나만의 보호구역", "")
-		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		st.add_theme_color_override("font_color", paper)
 		st.add_theme_font_override("font", NotebookTheme.font("title"))
+		_shade(st, 0.5)
 		b.add_child(st)
-		var line := UiKit.para("땅을 가꾸면 이웃이 찾아와요. 들르고, 머물고, 마침내 깃들어요.", "Small")
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_child(line)
+		var how := UiKit.hbox(float(m.gap) * 1.6)
+		how.name = "How"
+		b.add_child(how)
+		for w in [["sprout", "땅을 가꾸면"], ["bird", "이웃이 찾아와"], ["feather", "깃들어요"]]:
+			var it := UiKit.hbox(float(m.gap) * 0.4)
+			var ic := UiKit.icon(str(w[0]), float(m.icon) * 1.1, paper)
+			ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			it.add_child(ic)
+			var l := UiKit.label(str(w[1]), "", paper)
+			_shade(l, 0.5)
+			it.add_child(l)
+			how.add_child(it)
 		if _has_save():
 			var s: Dictionary = Game.state
 			var sv := UiKit.para("저장된 기록: " + (str(s.park) + ", " if Num.truthy(s.get("park")) else "") + Num.js_str(s.year) + "해째 " + Num.js_str(s.day) + "일째, 돈 " + Num.js_str(s.money) + ".", "Small")
 			sv.name = "SaveInfo"
-			sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			sv.add_theme_color_override("font_color", Color(paper, 0.85))
+			_shade(sv, 0.5)
 			b.add_child(sv)
 		return
 	b.add_child(UiKit.para("비워 두고 넘어가도 돼요. 설정에서 언제든 고칠 수 있어요.", "Small"))
@@ -79,6 +101,42 @@ func _edit(b: VBoxContainer, label: String, ph: String, mx: int, nm: String) -> 
 	return e
 
 
+## 글 뒤의 그늘(밝은 땅 위에서도 읽히게)
+func _shade(l: Label, a: float) -> void:
+	l.add_theme_color_override("font_shadow_color", Color(0.1, 0.08, 0.06, a))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", maxi(1, int(m.border) * 2))
+	l.add_theme_constant_override("shadow_outline_size", maxi(2, int(m.gap) / 2))
+
+
+## 첫 화면이면 종이 상자를 걷고 왼쪽에서 오른쪽으로 옅어지는 그늘을 깜. 이름 짓기는 본디 종이 창
+func _title_look(on: bool) -> void:
+	compact_w = 0.5 if on else 0.4
+	sheet.remove_theme_stylebox_override("panel")
+	if on:
+		sheet.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var shade: TextureRect = get_node_or_null("TitleShade")
+	if shade == null:
+		shade = TextureRect.new()
+		shade.name = "TitleShade"
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shade.stretch_mode = TextureRect.STRETCH_SCALE
+		var g := Gradient.new()
+		g.set_color(0, Color(0.12, 0.1, 0.08, 0.78))
+		g.set_color(1, Color(0.12, 0.1, 0.08, 0.0))
+		g.add_point(0.55, Color(0.12, 0.1, 0.08, 0.45))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.width = 256
+		gt.height = 4
+		shade.texture = gt
+		add_child(shade)
+		move_child(shade, 1)
+	shade.visible = on
+
+
 func buttons() -> Array:
 	if step == "names":
 		return [make_button("시작하기", _go, true)]
@@ -93,9 +151,11 @@ func buttons() -> Array:
 			again.text = "기록을 지우고 시작하려면 한 번 더 누르세요")
 		var cont := make_button("이어서 하기", _continue, true)
 		cont.name = "Continue"
+		cont.custom_minimum_size.x = float(m.btn) * 4.0
 		return [again, cont]
 	var start := make_button("시작하기", _ask_names, true)
 	start.name = "Start"
+	start.custom_minimum_size.x = float(m.btn) * 4.0
 	return [start]
 
 
