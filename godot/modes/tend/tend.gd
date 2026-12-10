@@ -502,7 +502,7 @@ func cursor_style(k: String) -> String:
 			if Num.truthy(Z.items.get(k, {}).get(tool_id)):
 				return "ok"  # 거둘 수 있음
 			var def = z.item.get(tool_id)
-			if def == null or fixed or Num.truthy(curT.get("money")):
+			if def == null or fixed or (Num.truthy(curT.get("money")) and not cur in def.placeOn):
 				return "block"
 			if not "*" in def.placeOn and not cur in def.placeOn:
 				return "block"
