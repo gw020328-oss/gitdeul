@@ -256,6 +256,39 @@ func test_앉기() -> bool:
 	return true
 
 
+## 걷는 법 안내(12월 10일 회의: 막대가 있는 줄 몰랐음): 판마다 처음 한 번 알림, 걸으면 막대 강조가 꺼짐
+func test_처음_들어오면_걷는_법() -> bool:
+	var toasts := []
+	var cb := func(msg, sub, _k): toasts.append([msg, sub])
+	Bus.toast.connect(cb)
+	var w: WalkMode = await _rig()
+	Game.state.flags.erase("walkGuide")
+	w.guide = false
+	toasts.clear()
+	_run(w, 0.5)
+	eq(toasts.filter(func(t): return t[0] == "걷는 법").size(), 1, "처음 한 번 걷는 법 알림")
+	ok(w.guide, "막대 자리 강조가 켜짐")
+	ok(Num.truthy(Game.state.flags.get("walkGuide")), "판에 봤다고 남김")
+	w.touch.mode = Settings.WALK_STICKS
+	ok(w.guide_text().contains("밀면") or Game.input_kind != Game.INPUT_TOUCH, "막대 방식의 글")
+	Input.action_press("move_forward")
+	_run(w, 0.3)
+	Input.action_release("move_forward")
+	ok(not w.guide, "걸으면 강조가 꺼짐")
+	_run(w, 1.0)
+	Game.set_mode(Game.MODE_TEND)
+	await frames(1)
+	Game.set_mode(Game.MODE_WALK)
+	await frames(1)
+	w.set_process(false)
+	w.switch.finish()
+	_run(w, 0.5)
+	eq(toasts.filter(func(t): return t[0] == "걷는 법").size(), 1, "다시 들어와도 또 뜨지 않음")
+	Bus.toast.disconnect(cb)
+	_done(w)
+	return true
+
+
 ## 숨죽이고 기다리기(12월 10일 회의): 앉으면 이웃이 알아채는 거리와 달아나는 거리가 0.7배. 길 위면 0.6 과 곱해 0.42. 탐조대는 아예 알아채지 않음
 func test_숨죽이고_기다리면_덜_알아챔() -> bool:
 	var w: WalkMode = await _rig()

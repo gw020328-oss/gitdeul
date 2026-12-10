@@ -35,6 +35,9 @@ var still_t := 0.0
 var moving := false
 var fast := false
 var sit := false
+## 걷는 법 안내(12월 10일 회의: 막대가 있는 줄 몰랐음). 판마다 처음 걷는 화면에 들어오면 한 번(Game.state.flags.walkGuide). 처음 걸으면 꺼짐
+var guide := false
+var _guide_t := 0.0
 var sit_k := 0.0
 var binoc := false
 var bin_k := 0.0
@@ -519,6 +522,7 @@ func step(dt: float) -> void:
 		fast = false
 	moving = mv
 	still_t = 0.0 if mv else still_t + dt
+	_guide_step(dt, act, mv)
 	bin_k += ((1.0 if binoc and act else 0.0) - bin_k) * minf(1.0, dt * 7.0)
 	cam_k += ((1.0 if cam_on and act else 0.0) - cam_k) * minf(1.0, dt * 7.0)
 	fov = WalkCfg.FOV + (cfg.binoc_fov - WalkCfg.FOV) * bin_k
@@ -583,6 +587,36 @@ func _walk_state(act: bool) -> void:
 			_tip_once(h if HIDE_TIPS.has(h) else "hide", tip[0], tip[1])
 		elif p:
 			_tip_once("path", "길 위를 걷고 있어요", "늘 다니는 길 위에서는 이웃이 덜 놀라요.")
+
+
+## 걷는 법 안내: 처음 한 번 알림을 띄우고, 걷거나 GUIDE_TIME 초가 지나면 막대 자리 강조(WalkHud)를 끔
+const GUIDE_TIME := 15.0
+
+
+func _guide_step(dt: float, act: bool, mv: bool) -> void:
+	if guide:
+		_guide_t += dt
+		if mv or _guide_t > GUIDE_TIME or not act:
+			guide = false
+		return
+	if not act or Game.state.is_empty():
+		return
+	var flags = Game.state.get("flags")
+	if not (flags is Dictionary) or Num.truthy(flags.get("walkGuide")):
+		return
+	flags.walkGuide = true
+	guide = true
+	_guide_t = 0.0
+	Bus.toast.emit("걷는 법", guide_text(), 0)
+
+
+## 지금 조작 방식의 걷는 법 한 줄
+func guide_text() -> String:
+	if Game.input_kind != Game.INPUT_TOUCH:
+		return "W A S D 로 걷고, Shift 를 누르면 뛰어요. 마우스로 둘러봐요."
+	if touch.mode == Settings.WALK_STICKS:
+		return "왼쪽 아래 동그라미를 손가락으로 누른 채 밀면 걸어요. 끝까지 밀면 뛰어요. 오른쪽을 끌면 둘러봐요."
+	return "가고 싶은 땅을 누르면 걸어가요. 두 번 누르면 뛰어요. 끌면 둘러봐요."
 
 
 func _tip_once(id: String, msg: String, sub: String) -> void:

@@ -233,7 +233,22 @@ class _Overlay:
 		elif t.mode == Settings.WALK_STICKS and Game.input_kind == Game.INPUT_TOUCH and w.active():
 			# 막대 자리를 옅게 알려 줌
 			var r2 := WalkTouch.STICK_R * sz.y
-			draw_arc(Vector2(sz.x * 0.16, sz.y * 0.72), r2, 0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
+			var o2 := Vector2(sz.x * 0.16, sz.y * 0.72)
+			if bool(w.guide):
+				# 걷는 법 안내 동안: 막대 자리를 또렷이, 숨 쉬듯 커졌다 작아짐, 아래에 한 마디
+				var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)
+				draw_circle(o2, r2, Color(1, 1, 1, 0.12 + 0.1 * pulse))
+				draw_arc(o2, r2 * (1.0 + 0.08 * pulse), 0, TAU, 48, Color(1, 0.96, 0.85, 0.85), 5.0, true)
+				draw_circle(o2, r2 * 0.38, Color(1, 0.96, 0.88, 0.55))
+				var font := NotebookTheme.font("body")
+				var fs := int(maxf(18.0, sz.y * 0.03))
+				var txt := "누른 채 밀면 걸어요"
+				var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var tp := o2 + Vector2(-tw * 0.5, r2 + fs * 1.4)
+				draw_string_outline(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, fs / 6), Color(0.17, 0.15, 0.13, 0.8))
+				draw_string(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.99, 0.95))
+			else:
+				draw_arc(o2, r2, 0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
 		var k := float(w.obs) if float(w.obs) > 0.0 else float(w.look_k)
 		if k > 0.0:
 			var c2 := sz * 0.5
