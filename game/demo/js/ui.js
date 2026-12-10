@@ -237,7 +237,7 @@
     $('vfl').textContent = L.name + ' · ' + L.zoom + '배';
     const RM = GD.room;
     if (RM.on) { $('tag').innerHTML = RM.resting ? '<span>쉬는 중 · ' + esc((CFG.phases.find(p => p.id === RM.resting) || {}).name || '') + '까지</span><br><span class="st">누르거나 C 로 일어나기</span>' : '<span>사진 벽, 흔들의자, 침대를 눌러요 · R 나가기</span><span class="more"> · C 쉬기 · Z 잠자리 · M 가꾸기 · B 도감 · P 사진첩 · T 지도</span>'; return; }
-    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · V 사진기 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · P 사진첩 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : RM.near ? '<br><span class="st">집 문 앞 · R 들어가기</span>' : '');
+    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · V 사진기 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 기다리기 · M 가꾸기 · B 도감 · P 사진첩 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : RM.near ? '<br><span class="st">집 문 앞 · R 들어가기</span>' : '');
   }
   UI.refresh = function () {
     if (!S() || !S().today) return;
