@@ -51,3 +51,31 @@ func test_숫자는_그날_온_수이고_펼쳐_보면_지움() -> bool:
 		eq(ui.news.head_btn.text, want, str(Game.state.day) + "일째: 새 아침에는 그날 온 수로 다시 보임")
 	await _done()
 	return true
+
+
+## 오늘 온 이웃의 줄: 적은 이웃에 눈 기호, 못 본 이웃은 귀띔, 날이 바뀌면 그날 온 이웃으로 새로(GD-46)
+func test_오늘_온_이웃_줄() -> bool:
+	await _boot()
+	var came: Array = Game.state.today.came.get(ui.zone_id(), [])
+	ok(came.size() > 0, "첫 아침에는 이웃이 옴")
+	ui.state.news_open = true
+	ui.refresh()
+	await frames(2)
+	eq(ui.news.came_box.get_children().filter(func(c): return str(c.name).begins_with("Came_")).size(), came.size(), "온 이웃마다 한 줄")
+	var first := str(came[0])
+	ok(ui.news.came_box.get_node("Came_" + first).find_child("NotYet", true, false) != null, "아직 안 본 이웃")
+	ok(str((ui.news.came_box.get_node("Came_" + first).find_child("Hint", true, false) as Label).text) != "", "못 본 이웃의 귀띔")
+	Game.sim.record(first)
+	ui.refresh()
+	await frames(2)
+	ok(ui.news.came_box.get_node("Came_" + first).find_child("Seen", true, false) != null, "오늘 적은 이웃에 눈 기호")
+	ok(UiNewsBox.seen_today(first), "오늘 적음")
+	Game.sim.next_morning()
+	ui.refresh()
+	await frames(2)
+	ok(not UiNewsBox.seen_today(first), "새 날에는 다시 안 본 것")
+	var came2: Array = Game.state.today.came.get(ui.zone_id(), [])
+	eq(ui.news.came_box.get_children().filter(func(c): return str(c.name).begins_with("Came_")).size(), came2.size(), "새 날의 줄은 그날 온 이웃만")
+	ui.state.news_open = false
+	await _done()
+	return true

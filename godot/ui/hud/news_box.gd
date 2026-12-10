@@ -1,6 +1,6 @@
 class_name UiNewsBox
 extends VBoxContainer
-## 오늘의 소식(웹 판 #news)과 손님(#guest). 왼쪽, 위 띠 아래.
+## 오늘의 소식(웹 판 #news)과 손님(#guest). 왼쪽, 위 띠 아래. 오늘 온 이웃을 줄로 보이고 오늘 적은 이웃에 눈 기호(GD-46).
 ## PC: 펼친 종이 한 장(머리를 누르면 접힘). 폰: 접힌 단추(새 기호와 온 이웃 수)만, 누르면 펼침.
 ## 손님이 기다리면 손님 종이는 접지 않음(정할 일이라서).
 
@@ -9,6 +9,8 @@ var m: Dictionary
 var head_btn: Button
 var card: PanelContainer
 var who: Label
+## 오늘 온 이웃의 줄(GD-46, 3차 회의 준형 "퀘스트 느낌으로. 내가 얘를 봤는지 안 봤는지 모른다")
+var came_box: VBoxContainer
 var line_box: HBoxContainer
 var line: Label
 var pager: HBoxContainer
@@ -45,6 +47,9 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	who = UiKit.para("", "")
 	who.name = "Who"
 	v.add_child(who)
+	came_box = UiKit.vbox(float(m.gap) * 0.3)
+	came_box.name = "Came"
+	v.add_child(came_box)
 	line_box = UiKit.hbox(float(m.gap) * 0.6)
 	v.add_child(line_box)
 	line = UiKit.para("", "Small")
@@ -127,6 +132,7 @@ func refresh() -> void:
 	card.visible = open
 	who.text = (Text.josa(ui.name_list(came, 3), "이/가") + " 왔어요") if came.size() > 0 else "아무도 오지 않았어요"
 	who.tooltip_text = ", ".join(PackedStringArray(came.map(func(id): return Game.content.sp[id].name)))
+	_came_rows(came, zid)
 	# 소식 줄 앞의 단계 기호(머무는 이웃, 깃든 이웃)
 	for c in line_box.get_children():
 		if c is UiKit.Stage:
@@ -151,6 +157,70 @@ func refresh() -> void:
 	else:
 		line_box.visible = false
 	_guest()
+
+
+## 오늘 온 이웃마다 한 줄: 오늘 바라봐 적었으면 눈 기호와 "오늘 적었어요", 아니면 어느 때 어디쯤 나오는지 귀띔.
+## today 는 날마다 새로 차므로 지난 날의 줄은 남지 않음
+func _came_rows(came: Array, zid: String) -> void:
+	for c in came_box.get_children():
+		came_box.remove_child(c)
+		c.queue_free()
+	came_box.visible = came.size() > 0
+	var s: Dictionary = Game.state
+	var seen := 0
+	for id in came:
+		var sp: Dictionary = Game.content.sp[id]
+		var done := seen_today(str(id))
+		if done:
+			seen += 1
+		var r := UiKit.hbox(float(m.gap) * 0.9)
+		r.name = "Came_" + str(id)
+		var ic := UiKit.icon("eye", float(m.icon) * 0.8, NotebookTheme.C.accent if done else Color(NotebookTheme.C.line, 0.9))
+		ic.name = "Seen" if done else "NotYet"
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(ic)
+		var nm := UiKit.label(str(sp.name), "Small", NotebookTheme.C.ink if done else NotebookTheme.C.ink_2)
+		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(nm)
+		var hint := UiKit.label("오늘 적었어요" if done else hint_of(str(id), zid), "Small", NotebookTheme.C.accent if done else NotebookTheme.C.ink_2)
+		hint.name = "Hint"
+		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(hint)
+		came_box.add_child(r)
+	if came.size() > 0:
+		var sum := UiKit.label("오늘 본 이웃 " + str(seen) + " / " + str(came.size()), "Small", NotebookTheme.C.ink_2)
+		sum.name = "SeenCount"
+		came_box.add_child(sum)
+
+
+## 오늘 그 이웃을 바라봐 도감에 적었는가(기록의 해와 날이 오늘)
+static func seen_today(sp_id: String) -> bool:
+	var s: Dictionary = Game.state
+	for info in s.get("recInfo", {}).get(sp_id, []):
+		if info is Dictionary and float(info.get("year", -1)) == float(s.year) and float(info.get("day", -1)) == float(s.day):
+			return true
+	return false
+
+
+## 못 본 이웃의 귀띔 한 줄: 나오는 때와 지금 머무는 칸의 땅(예: "아침, 저녁 · 논 근처")
+static func hint_of(sp_id: String, zid: String) -> String:
+	var sp: Dictionary = Game.content.sp[sp_id]
+	var when := PackedStringArray()
+	for p in sp.get("dayPart", []):
+		var w: String = {"dawn": "아침", "day": "낮", "dusk": "저녁"}.get(str(p), "")
+		if w != "":
+			when.append(w)
+	var out := ", ".join(when) if when.size() < 3 else "하루 내내"
+	var Z: Dictionary = Game.state.z.get(zid, {})
+	var h = Z.get("here", {}).get(sp_id)
+	if h is Dictionary and h.has("cell"):
+		var tid := str(Z.get("tiles", {}).get(str(h.cell), ""))
+		var t: Dictionary = Game.content.zone(zid).get("tile", {}).get(tid, {})
+		if t.has("name"):
+			out += " · " + str(t.name) + " 근처"
+	return out
 
 
 func _guest() -> void:

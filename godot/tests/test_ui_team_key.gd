@@ -144,7 +144,11 @@ func test_아침으로_넘기기() -> bool:
 func test_안_열린_구역으로_감() -> bool:
 	await _boot(true)
 	eq(GameUi.open_zone_ids(), ["field"], "들녘만 열림")
-	ok(not ui.map_available(), "열쇠 없이는 지도 단추가 없음(열린 구역 하나)")
+	ok(ui.map_available(), "열쇠 없이도 지도 단추(안 열린 구역은 잠긴 카드)")
+	ui.open_map()
+	await frames(2)
+	ok(ui.map.find_child("Zone_stream", true, false).find_child("Go", true, false) == null, "열쇠 없이는 잠긴 카드에 가기가 없음")
+	ui.map.close()
 	Game.set_team_key(true)
 	await frames(2)
 	ok(ui.map_available(), "열쇠를 켜면 지도 단추가 늘 보임")
@@ -184,7 +188,7 @@ func test_teamTools가_거짓이면_아무것도_없음() -> bool:
 	await frames(2)
 	eq(Game.team_key(), false, "설정이 켜져 있어도 꺼진 것")
 	eq(Game.set_team_key(true), false, "켤 수 없음")
-	ok(not ui.map_available(), "지도 단추 없음")
+	ok(not ui.map.visible, "지도가 저절로 뜨지 않음")
 	ok(ui.top.team_tag == null or not ui.top.team_tag.is_visible_in_tree(), "꼬리표 없음")
 	ok(not _texts(ui).contains("팀 열쇠"), "화면 어디에도 팀 열쇠 글이 없음")
 	ui.open_screen("settings")
@@ -208,7 +212,9 @@ func test_teamTools가_거짓이면_아무것도_없음() -> bool:
 	ui.open_map()
 	await frames(2)
 	ok(ui.map.visible, "열린 구역이 둘이면 지도가 열림")
-	ok(ui.map.find_child("Zone_forest", true, false) == null and ui.map.find_child("Zone_coast", true, false) == null, "안 열린 구역은 지도에 없음")
+	for zid in ["forest", "coast"]:
+		var lc: Node = ui.map.find_child("Zone_" + zid, true, false)
+		ok(lc != null and lc.find_child("Go", true, false) == null, "안 열린 구역은 잠긴 카드(가기 없음): " + zid)
 	ok(not _texts(ui.map).contains("팀 열쇠"), "지도에 팀 열쇠 글 없음")
 	await _done()
 	return true
