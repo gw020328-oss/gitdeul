@@ -277,7 +277,7 @@
       "dilemma": "손을 댈까 그냥 둘까",
       "aiDetail": "unknown",
       "aiSays": "어려운 발길은 \"아직 모름\"이라고 말한다",
-      "hardReason": "AI가 모르는 이웃이 있다",
+      "hardReason": "예보가 모르는 이웃이 있다",
       "title": "숲지기",
       "expandCost": "아주 많이",
       "tiles": [

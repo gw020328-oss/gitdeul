@@ -603,7 +603,7 @@ func settlement() -> Dictionary:
 		for id in T.traces:
 			if not id in uniq:
 				uniq.append(id)
-		rows.append(["흔적 " + str(T.traces.size()) + "개 찾음", "AI가 " + Text.join_names(uniq.map(func(id): return content.sp[id].name)) + "에 대해 더 자세히 말해 줌"])
+		rows.append(["흔적 " + str(T.traces.size()) + "개 찾음", "예보가 " + Text.join_names(uniq.map(func(id): return content.sp[id].name)) + "에 대해 더 자세히 말해 줌"])
 	if Num.truthy(T.trash):
 		rows.append(["폐비닐 " + Num.js_str(T.trash) + "개 주움", "돈 +" + Num.js_str(float(T.trash) * float(CFG.income.trash)) + ". 와 있는 이웃의 편안함이 오름"])
 	for zid in T.guest:

@@ -191,7 +191,7 @@ func _build() -> void:
 	if _note_once != "":
 		first = _note_once == "first"
 	_note_once = "first" if first else "again"
-	shown_note = ("높아도 매번 오지는 않아요. AI가 정해요. " if first else "") + "오늘 돈 " + ("+" if md >= 0 else "") + Num.js_str(md)
+	shown_note = ("높아도 매번 오지는 않아요. 예보는 가능성이에요. " if first else "") + "오늘 돈 " + ("+" if md >= 0 else "") + Num.js_str(md)
 	if first and s.has("seen"):
 		s.seen["settle_note"] = 1
 		Game.store.save()

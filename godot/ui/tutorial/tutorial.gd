@@ -422,7 +422,7 @@ func frame(dt: float) -> void:
 		elif str(s.tut.get("straw", "")) == "":
 			say("'벌이'에서 볏짚을 팔거나, 먹이로 남겨요.", "남겨 둘게요", _leave_straw, false, true)
 		elif not Num.truthy(s.tut.get("ai")):
-			say("오른쪽 'AI'를 열고 이웃 이름을 눌러 봐요." if ui.is_phone() else "오른쪽 AI의 판단에서 이웃 이름을 눌러 봐요.")
+			say("오른쪽 '예보'를 열고 이웃 이름을 눌러 봐요." if ui.is_phone() else "오른쪽 예보에서 이웃 이름을 눌러 봐요.")
 		else:
 			_set_step(7)
 	elif st == 7:

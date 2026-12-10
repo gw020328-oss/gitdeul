@@ -58,7 +58,7 @@ func _fill(b: VBoxContainer) -> void:
 	mh.add_child(UiKit.label("모은 돈 " + Num.js_str(summary.get("money", 0)) + " · 수확 수입 +" + Num.js_str(summary.get("crop", 0)), ""))
 	mh.add_child(UiKit.stamp("game", m))
 	b.add_child(mh)
-	b.add_child(UiKit.para("깃들었던 이웃은 땅이 머물 만하게 남아 있으면 다음 해 첫 며칠 안에 돌아와요. 돌아오는지도 AI가 정해요. 도감의 기록과 자리의 이름은 그대로 남아요.", "Small"))
+	b.add_child(UiKit.para("깃들었던 이웃은 땅이 머물 만하게 남아 있으면 다음 해 첫 며칠 안에 돌아와요. 돌아올 가능성도 예보가 알려 줘요. 도감의 기록과 자리의 이름은 그대로 남아요.", "Small"))
 
 
 func buttons() -> Array:
