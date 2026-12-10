@@ -93,6 +93,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	game._set_input_kind(str(a.get("input", "pc")))
 	if "tab" in a:
 		ui.state.tab = str(a.tab)
+	# seen: 그 이웃을 오늘 한 번 적음(오늘 온 이웃 줄의 눈 기호를 보일 때)
+	for sid in a.get("seen", []):
+		game.sim.record(str(sid))
 	var opens: Array = a.get("open", [])
 	ui.state.ai_open = "ai" in opens
 	ui.state.news_open = "news" in opens
