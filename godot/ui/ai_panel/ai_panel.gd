@@ -60,9 +60,18 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	_attach_basis.call_deferred()
 
 
+## 패널이 지워질 때, 아직 화면 틀에 붙지 못한 근거 창도 지움(붙기 전에 화면 틀을 다시 지으면 나무 밖에 남아 끝날 때 새어 나왔음)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(basis) and not basis.is_inside_tree():
+		basis.free()
+
+
 ## 근거 창을 화면 틀에 붙임. 다시 짓기 전에 열려 있었으면 그 이웃으로 다시 엶
 func _attach_basis() -> void:
-	if not is_instance_valid(basis) or basis.is_inside_tree() or not is_instance_valid(ui) or not is_inside_tree():
+	if not is_instance_valid(basis) or basis.is_inside_tree() or not is_instance_valid(ui):
+		return
+	if not is_inside_tree() or is_queued_for_deletion():
+		basis.free()
 		return
 	var host: Node = ui.root if ui.root != null else get_parent()
 	host.add_child(basis)
