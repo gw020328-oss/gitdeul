@@ -468,7 +468,7 @@ func _zone_basis(zid: String) -> Array:
 	if zid == "field" and Game.rules.fm != null:
 		return ["model"]
 	if zid == "stream" and Game.rules.sm != null:
-		return ["model", "temp"]  # 물고기 몇 종은 모델, 나머지는 임시 규칙(GD-57)
+		return ["model", "literature", "temp"]  # 물고기 몇 종은 모델과 문헌 규칙, 나머지는 임시 규칙(GD-57)
 	return ["temp"]
 
 
@@ -478,7 +478,7 @@ func _sp_basis(id: String, zid: String) -> Array:
 		var b: Dictionary = Game.rules.fm.basis_of(id)
 		return ["model", "literature"] if str(b.come).contains("문헌") else ["model"]
 	if Game.rules.is_s(id):
-		return ["model"]
+		return ["model", "literature"]  # 땅은 모델, 여울과 깊은 물은 문헌 규칙
 	return ["temp"]
 
 
@@ -1064,7 +1064,7 @@ static func stream_basis_text() -> String:
 		(mo if Game.rules.is_s(sp.id) else ru).append(sp.name)
 	var s := ""
 	if mo.size() > 0:
-		s = Text.josa(", ".join(mo), "은/는") + " 둘레의 물가 숲, 논밭, 마을, 보를 보고 모델이 올 가능성을 판단해요. 여울과 깊은 물은 모델이 보지 않아요."
+		s = Text.josa(", ".join(mo), "은/는") + " 올 가능성을 모델이 둘레의 땅(물가 숲, 논밭, 마을, 보)으로 판단하고, 여울과 깊은 물, 물고기 길은 문헌 규칙으로 더해요."
 	if ru.size() > 0:
 		s += (" " if s != "" else "") + Text.josa(", ".join(ru), "은/는") + " 아직 임시 규칙이에요."
 	return s + " 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요."

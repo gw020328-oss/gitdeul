@@ -4,7 +4,8 @@ extends RefCounted
 ## 판단은 칸 종류별 개수(counts)로 함. 칸의 자리는 쓰지 않음.
 ## - 들녘 7종: 학생 모델(FieldModel). 모델이 없으면 손으로 적은 임시 규칙(FIELD)
 ## - 냇가 물고기: 학생 모델(sm, data/student_stream.json). 어느 종을 모델로 볼지는 config.json 의 modelUse.stream(GD-57).
-##   땅 모델이라 물가 숲, 논밭, 마을, 보만 셈. 그 칸이 하나도 없는 판은 규칙으로 판단
+##   점수 = 모델 점수(둘레의 땅: 물가 숲, 논밭, 마을, 보) x 문헌 규칙 점수(땅 짝이 없는 여울, 깊은 물, 아이템의 likes, dislikes만으로
+##   지금 규칙을 셈한 것). 들녘 두루미의 "모델 x 잠잘 물가"와 같은 곱. 땅으로 셀 칸이 하나도 없는 판은 규칙으로 판단
 ## - 나머지 종: 자료의 likes, dislikes로 만든 규칙
 ##
 ##   var rl := Rules.new(content, store)       store는 지금 판(S)을 읽으려고 둠(흔적을 찾았는가)
@@ -378,7 +379,7 @@ func score(id: String, n: Dictionary) -> float:
 	if is_f(id):
 		return fm.score(id, n)
 	if _s_on(id, n):
-		return sm.model_score(id, n)
+		return sm.model_score(id, n) * stream_lit(id, n)
 	return _base_score(id, n)
 
 
@@ -392,13 +393,39 @@ func _base_why(id: String, n: Dictionary) -> String:
 
 func why(id: String, n: Dictionary) -> String:
 	if _s_on(id, n):
-		return stream_why(id)
+		var wsp := _water_sp(id)
+		return stream_why(id) + (" " + generic_why(wsp, n) if lacking(wsp, n) != null else "")
 	if not is_f(id):
 		return _base_why(id, n)
 	var le := fm.lack_and_excess(id, n)
 	var s := Text.josa(_fname(le.lack.T), "이/가") + " 더 있으면 좋아요." if le.lack != null else "지금 땅에서 더 바랄 것이 뚜렷하지 않아요."
 	if le.excess != null:
 		s += " " + Text.josa(_fname(le.excess.T), "이/가") + " 많아 꺼려요."
+	return s
+
+
+## 냇가 종의 자료에서 모델의 땅(tile2land)에 든 칸을 뺀 것: 여울, 깊은 물, 아이템만 남음
+func _water_sp(id: String) -> Dictionary:
+	var sp: Dictionary = content.sp[id].duplicate()
+	var land: Dictionary = sm.M.tile2land
+	sp.likes = sp.likes.filter(func(l): return not land.has(l.tile))
+	sp.dislikes = sp.dislikes.filter(func(d): return not land.has(d.tile))
+	return sp
+
+
+## 문헌 규칙의 몫(0~1): 지금 규칙(generic_score)을 땅 짝 없는 칸과 아이템만으로 셈. 크기(NEED, WGT, PEN)는 규칙 그대로.
+## 남는 바람이 없으면 1(곱해도 바뀌지 않음)
+func stream_lit(id: String, n: Dictionary) -> float:
+	var sp := _water_sp(id)
+	var s := generic_score(sp, n) if _like_parts(sp, n).size() > 0 else _dislike_only(sp, n)
+	return cl(s)
+
+
+func _dislike_only(sp: Dictionary, n: Dictionary) -> float:
+	var s := 1.0
+	for d in sp.dislikes:
+		var p: Dictionary = PEN.get(d.weight, PEN.some)
+		s *= 1.0 - p.pen * cl((_cnt(n, d.tile) - p.free) / p.span)
 	return s
 
 
