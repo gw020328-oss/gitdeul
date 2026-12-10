@@ -35,6 +35,11 @@ const FIELD_PROPS := {
 }
 ## 먼 숲은 가까이 보일 일이 없어 낮은 판의 대역을 씀(forest_props.gd). 걷는 화면의 들 끝(약 31m) 너머에만 섬
 const FAR_PROPS := ["oak_mid", "fir_mid"]
+## 코드로 지은 물건(glb 가 아직 없음): 나무 위 관찰대
+const CODE_PROPS := {"tree_hide": {"vis": "big", "shadow": true}}
+## 나무 위 관찰대에 서면 world.hide_at 이 이 이름(탐조대와 같은 규칙: 이웃이 알아채지 않고 멀리까지 바라봄). 마루 반폭(1.05m) 안
+const TREE_HIDE := "tree_hide"
+const TREE_HIDE_R := 1.0
 
 var land := ForestLand.new()
 var shafts: ForestShafts = null
@@ -107,6 +112,10 @@ func props() -> Dictionary:
 		var p: Dictionary = FIELD_PROPS[nm].duplicate()
 		p["path"] = FIELD_DIR + nm + ".glb"
 		out[nm] = p
+	for nm in CODE_PROPS:
+		var p: Dictionary = CODE_PROPS[nm].duplicate()
+		p["mesh"] = ForestProps.get_mesh(nm)
+		out[nm] = p
 	for nm in FAR_PROPS:
 		out[nm] = {"vis": "far", "shadow": false, "chunk": 48.0, "mesh": ForestProps.get_mesh(nm)}
 	return out
@@ -143,7 +152,19 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 
 
 func extras(s: Scatter, bag: Dictionary) -> void:
-	s.bag_add(bag, _trees_of(s).extras()["list"])
+	var ex := _trees_of(s).extras()
+	s.bag_add(bag, ex["list"])
+	s.ring_solids.append_array(ex["solids"])
+
+
+## 나무 위 관찰대 자리(미터)
+func tree_hide_m() -> Vector2:
+	return land.tree_hide * U
+
+
+## 나무 위 관찰대 마루에 서 있으면 "tree_hide"(world.hide_at 이 탐조대 다음에 물음)
+func watch_spot_at(_world: Node3D, x: float, z: float) -> String:
+	return TREE_HIDE if Vector2(x, z).distance_to(tree_hide_m()) < TREE_HIDE_R else ""
 
 
 func far(s: Scatter, bag: Dictionary) -> void:
