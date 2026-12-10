@@ -85,6 +85,18 @@ func _place(c: Control, w: float, full_h: bool) -> void:
 	c.position = Vector2(vp.x - _mg.size.x - c.size.x, top)
 
 
+## 펼친 창의 너비. PC는 굴림 막대가 보이면 막대와 사이 띄움(테마 값)만큼 넓혀 줄들의 폭을 막대가 없을 때와 같게 함.
+## 막대 폭만큼 글이 좁아지면 한 줄이 두 줄로 꺾이고 목록 끝이 밀려 잘리던 것(GD-15, PR 30 뒤). 폰은 판을 덜 덮게 그대로
+func _sheet_w() -> float:
+	var w := float(m.ai_w)
+	if w <= 0.0 or ui == null or ui.is_phone() or not is_instance_valid(scroll):
+		return w
+	var bar := scroll.get_v_scroll_bar()
+	if bar == null or not bar.visible:
+		return w
+	return w + bar.get_combined_minimum_size().x + float(scroll.get_theme_constant("scrollbar_v_separation"))
+
+
 func _top_y() -> float:
 	return _mg.position.y + float(m.top_h) + float(m.gap) * 1.5
 
@@ -118,7 +130,7 @@ func refresh() -> void:
 		return
 	_fill_sheet(zid, z, n, rows)
 	# 폰도 PC처럼 줄들의 높이에 맞춤(판을 덜 덮게). 폰의 너비(ai_w)는 판의 오른쪽 끝만 덮을 만큼 좁힘
-	_place(sheet, float(m.ai_w), false)
+	_place(sheet, _sheet_w(), false)
 	# 줄바꿈 글의 높이는 너비가 정해진 뒤에야 맞음. 한 번 더 맞춤(판 아래가 비어 늘어나지 않게)
 	_fit.call_deferred()
 
@@ -128,13 +140,13 @@ func _fit() -> void:
 		return
 	if not is_instance_valid(scroll) or not is_instance_valid(rows_box) or not is_instance_valid(sheet) or not sheet.visible:
 		return
-	var w := float(m.ai_w) if float(m.ai_w) > 0 else sheet.get_combined_minimum_size().x
+	var w := _sheet_w() if float(m.ai_w) > 0 else sheet.get_combined_minimum_size().x
 	var avail := _bottom_y(w) - _top_y()
 	scroll.custom_minimum_size.y = 0.0
 	sheet.reset_size()
 	var other := sheet.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = clampf(rows_box.get_combined_minimum_size().y, 0.0, maxf(0.0, avail - other))
-	_place(sheet, float(m.ai_w), false)
+	_place(sheet, _sheet_w(), false)
 	# 굴림 칸의 높이가 바뀌었으니 펼친 줄의 머리가 보이게 다시 맞춤
 	if is_instance_valid(_sel_row) and _sel_row.is_inside_tree():
 		_show_row(scroll, _sel_row)
