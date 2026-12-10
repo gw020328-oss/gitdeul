@@ -1,0 +1,80 @@
+extends TestCase
+## 냇가 학생 모델(GD-57): 파이썬 값과 같은가, 고르는 자료(config.json modelUse.stream)대로 판단을 맡는가
+
+const CHECK := "model/stream/results/student_check.json"
+
+
+func test_파이썬_로짓과_같음() -> bool:
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	var p := repo.path_join(CHECK)
+	if not FileAccess.file_exists(p):
+		print("  저장소 밖이라 건너뜀")
+		return true
+	var C: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p))
+	var sm := FieldModel.shared_at(FieldModel.STREAM_PATH)
+	eq(sm.species_ids, ["eoreumchi", "gamdol", "ssogari", "ayu", "pirami", "galgyeoni", "beodeulchi"], "일곱 종")
+	# 고도의 JSON 읽기는 소수를 마지막 자리(1ulp)까지 맞추지 못함(0.09484619535887741 과 0.0948461953588774 를 같은 값으로 읽음).
+	# 그래서 입력이 갈림 문턱과 1e-12 안으로 붙은 지점은 갈림이 뒤집힐 수 있음. 그런 지점은 세어 따로 적고, 나머지는 1e-4 안
+	var ties := 0
+	for id in sm.species_ids:
+		var worst := 0.0
+		for i in C.X.size():
+			var x := PackedFloat64Array(C.X[i])
+			var d := absf(sm.logit(id, x) - float(C.logit[id][i]))
+			if d > 1e-4 and _tie(sm._trees[id][0], x):
+				ties += 1
+				continue
+			worst = maxf(worst, d)
+		ok(worst < 1e-4, "%s 50곳의 로짓 차이 %.7f" % [id, worst])
+	ok(ties <= 2, "문턱에 붙은 지점 %d곳(7종 x 50곳 가운데)" % ties)
+	return true
+
+
+## 이 입력이 지나는 길에 문턱과 1e-12 안으로 붙은 갈림이 있는가
+static func _tie(pm: Array, x: PackedFloat64Array) -> bool:
+	for tr in pm[1]:
+		var k := 0
+		while tr[0][k] >= 0:
+			var xv: float = x[tr[0][k]]
+			var th: float = tr[1][k]
+			if absf(xv - th) < 1e-12:
+				return true
+			k = tr[2][k] if xv <= th else tr[3][k]
+	return false
+
+
+func test_판에서_만든_입력() -> bool:
+	var sm := FieldModel.shared_at(FieldModel.STREAM_PATH)
+	var x := sm.features({"bankwood": 2, "farm": 2, "village": 3, "riffle": 2, "pool": 1, "bank": 27})
+	eq(x.size(), 13, "땅 6 x 2창 + 조사 차례")
+	ok(absf(x[0] - 2.0 / 7.0) < 1e-12 and absf(x[6] - 2.0 / 7.0) < 1e-12, "숲 비율은 물가 숲 / 셈한 칸(둔치, 여울, 깊은 물 빼고)")
+	eq(x[12], 1.0, "조사 차례 1(상반기)")
+	ok(sm.no_land({"riffle": 3, "pool": 2, "bank": 30}), "여울과 깊은 물만 있는 판은 땅이 없음")
+	return true
+
+
+func test_고르는_자료대로() -> bool:
+	var c := Content.new()
+	var st := Store.new(c, "user://test_stream_model.json")
+	var rl := Rules.new(c, st, FieldModel.shared())
+	var n := {"bankwood": 2, "farm": 2, "village": 3, "riffle": 2, "pool": 1, "bank": 27, "cells": 37}
+	var before := rl.score("pirami", n)
+	ok(not rl.is_s("pirami"), "모델을 꽂지 않으면 규칙(웹 판, 금본)")
+	rl.sm = FieldModel.shared_at(FieldModel.STREAM_PATH)
+	for id in ["eoreumchi", "ssogari", "ayu", "pirami", "galgyeoni", "beodeulchi"]:
+		ok(rl.is_s(id), id + "는 모델")
+		eq(rl.score(id, n), rl.sm.model_score(id, n), id + " 점수는 모델 점수")
+	ok(not rl.is_s("gamdol"), "감돌고기는 규칙")
+	ok(not rl.is_s("otter") and not rl.is_s("mandarin"), "수달, 원앙은 모델에 없음")
+	ok(not rl.is_s("crane"), "들녘 종은 아님")
+	var keep: Dictionary = rl.CFG.modelUse.stream.duplicate()
+	rl.CFG.modelUse.stream.pirami = "rule"
+	eq(rl.score("pirami", n), before, "자료에서 rule 로 바꾸면 규칙 점수")
+	rl.CFG.modelUse.stream = keep
+	var only := {"riffle": 3, "pool": 2, "bank": 32, "cells": 37}
+	rl.sm = null
+	var rule_only := rl.score("ayu", only)
+	rl.sm = FieldModel.shared_at(FieldModel.STREAM_PATH)
+	eq(rl.score("ayu", only), rule_only, "땅으로 셀 칸이 없는 판은 규칙")
+	ok(rl.why("eoreumchi", n).begins_with("모델은"), "까닭은 모델의 방향 (%s)" % rl.why("eoreumchi", n))
+	return true

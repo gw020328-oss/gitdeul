@@ -636,7 +636,7 @@
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
    "basis": "model",
-   "basisFrom": "기획서 5.1, 11.2 (하천 조사 3%)",
+   "basisFrom": "기획서 5.1, 11.2 (하천 조사 3%). GD-57: 냇가 학생 모델(data/student_stream.json)이 판단",
    "likes": [
     {
      "tile": "riffle",
@@ -738,8 +738,8 @@
    "dayPartFrom": "새벽은 문헌 (알 낳기가 아침 6~7시에 많았음, https://koreascience.kr/article/JAKO201426247306538.page). 낮은 짐작",
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
-   "basis": "model",
-   "basisFrom": "기획서 5.1 (하천 조사 2%)",
+   "basis": "temp",
+   "basisFrom": "GD-57: 냇가 학생 모델에 있으나 가린 지역 점수가 0.548로 약해 지금은 자료의 likes 규칙(config.json modelUse.stream)",
    "likes": [
     {
      "tile": "riffle",
@@ -815,7 +815,7 @@
    "dayPartFrom": "문헌: https://www.asiae.co.kr/en/article/2022122707551526805 , https://busan.grandculture.net/Contents/Contents?contents_id=GC04209358&dataType=01 (낮에 움직이기도 함)",
    "hidden": true,
    "hiddenFrom": "1차 기획서 6.4",
-   "basis": "model",
+   "basis": "literature",
    "basisFrom": "기획서 11.2 (모델이 약해서 발표된 연구로 받침)",
    "likes": [
     {
@@ -904,8 +904,8 @@
    "dayPartFrom": "새벽과 해 질 녘은 문헌: https://tidsskrift.dk/Wildfowl/article/view/154355 (1977년, 반야생). 낮은 짐작",
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
-   "basis": "model",
-   "basisFrom": "기획서 11.2 (구역 자료). 종별 확인은 안 함",
+   "basis": "temp",
+   "basisFrom": "GD-57: 냇가 학생 모델(물고기)에 없어 지금은 자료의 likes 규칙",
    "likes": [
     {
      "tile": "bankwood",
@@ -979,7 +979,7 @@
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
    "basis": "model",
-   "basisFrom": "기획서 5.1 (하천 조사 7%)",
+   "basisFrom": "기획서 5.1 (하천 조사 7%). GD-57: 냇가 학생 모델(data/student_stream.json)이 판단",
    "likes": [
     {
      "tile": "pool",
@@ -1041,7 +1041,7 @@
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
    "basis": "model",
-   "basisFrom": "기획서 5.1 (하천 조사 9%)",
+   "basisFrom": "기획서 5.1 (하천 조사 9%). GD-57: 냇가 학생 모델(data/student_stream.json)이 판단",
    "likes": [
     {
      "tile": "riffle",
@@ -1109,7 +1109,7 @@
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
    "basis": "model",
-   "basisFrom": "기획서 5.1 (하천 조사 86%)",
+   "basisFrom": "기획서 5.1 (하천 조사 86%). GD-57: 냇가 학생 모델(data/student_stream.json)이 판단",
    "likes": [
     {
      "tile": "riffle",
@@ -1169,7 +1169,7 @@
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
    "basis": "model",
-   "basisFrom": "기획서 5.1 (하천 조사 59%)",
+   "basisFrom": "기획서 5.1 (하천 조사 59%). GD-57: 냇가 학생 모델(data/student_stream.json)이 판단",
    "likes": [
     {
      "tile": "pool",
@@ -1235,7 +1235,7 @@
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
    "basis": "model",
-   "basisFrom": "기획서 5.1 (하천 조사 43%)",
+   "basisFrom": "기획서 5.1 (하천 조사 43%). GD-57: 냇가 학생 모델(data/student_stream.json)이 판단",
    "likes": [
     {
      "tile": "bankwood",

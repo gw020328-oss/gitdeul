@@ -198,6 +198,7 @@ func _boot_rules() -> void:
 	content = Content.new()
 	store = Store.new(content)
 	rules = Rules.new(content, store, FieldModel.shared())
+	rules.sm = FieldModel.shared_at(FieldModel.STREAM_PATH)  # 냇가 학생 모델(GD-57). 웹 판과 금본의 규칙 셈(tools/golden/driver.gd)에는 없음
 	sim = Sim.new(content, store, rules)
 	planner = Planner.new(FieldModel.shared())
 	release = Release.load_file()

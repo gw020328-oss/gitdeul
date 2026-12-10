@@ -465,7 +465,11 @@ func _pick(id: String) -> void:
 
 ## 근거의 갈래: 구역(웹 판 zoneBasis)
 func _zone_basis(zid: String) -> Array:
-	return ["model"] if zid == "field" and Game.rules.fm != null else ["temp"]
+	if zid == "field" and Game.rules.fm != null:
+		return ["model"]
+	if zid == "stream" and Game.rules.sm != null:
+		return ["model", "temp"]  # 물고기 몇 종은 모델, 나머지는 임시 규칙(GD-57)
+	return ["temp"]
 
 
 ## 근거의 갈래: 종(웹 판 comeBasis). 두루미는 모델과 문헌 규칙
@@ -473,6 +477,8 @@ func _sp_basis(id: String, zid: String) -> Array:
 	if zid == "field" and Game.rules.fm != null and Game.rules.is_f(id):
 		var b: Dictionary = Game.rules.fm.basis_of(id)
 		return ["model", "literature"] if str(b.come).contains("문헌") else ["model"]
+	if Game.rules.is_s(id):
+		return ["model"]
 	return ["temp"]
 
 
@@ -1036,6 +1042,8 @@ func _basis(zid: String, n: Dictionary) -> Control:
 	v.add_child(UiKit.para("돌봄: " + (", ".join(PackedStringArray(lst)) if lst.size() > 0 else "아직 없음") + ". 돌봄이 있으면 온 이웃이 더 편히 머물러요.", "Small"))
 	if zid == "field" and Game.rules.fm != null:
 		v.add_child(UiKit.para("올 가능성은 모델이 판단해요. 두루미는 잠잘 물가가 있는지를 문헌 규칙으로 더해요. 돌봄과 물꼬는 문헌 규칙, 돈과 불청객은 게임 규칙이에요.", "Small"))
+	elif zid == "stream" and Game.rules.sm != null:
+		v.add_child(UiKit.para(stream_basis_text(), "Small"))
 	else:
 		v.add_child(UiKit.para("오고 머무는 판단은 문헌에서 옮긴 규칙이 해요. 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요.", "Small"))
 	var keys := UiKit.hbox(float(m.gap) * 0.4)
@@ -1044,6 +1052,22 @@ func _basis(zid: String, n: Dictionary) -> Control:
 	keys.add_child(UiKit.label("올 가능성 낮음, 보통, 높음", "Small"))
 	v.add_child(keys)
 	return v
+
+
+## 냇가의 근거 글: 어느 종이 모델이고 어느 종이 임시 규칙인가(config.json modelUse.stream 을 따름)
+static func stream_basis_text() -> String:
+	var mo := PackedStringArray()
+	var ru := PackedStringArray()
+	for sp in Game.content.zone("stream").species:
+		if sp.stub:
+			continue
+		(mo if Game.rules.is_s(sp.id) else ru).append(sp.name)
+	var s := ""
+	if mo.size() > 0:
+		s = Text.josa(", ".join(mo), "은/는") + " 둘레의 물가 숲, 논밭, 마을, 보를 보고 모델이 올 가능성을 판단해요. 여울과 깊은 물은 모델이 보지 않아요."
+	if ru.size() > 0:
+		s += (" " if s != "" else "") + Text.josa(", ".join(ru), "은/는") + " 아직 임시 규칙이에요."
+	return s + " 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요."
 
 
 func _on_busy(zid: String, sp: String) -> void:

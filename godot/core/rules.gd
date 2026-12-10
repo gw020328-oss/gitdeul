@@ -3,6 +3,8 @@ extends RefCounted
 ## AI 판단(웹 판 rules.js와, 그 위에 들녘 7종을 학생 모델로 바꾸는 field_model.js의 install).
 ## 판단은 칸 종류별 개수(counts)로 함. 칸의 자리는 쓰지 않음.
 ## - 들녘 7종: 학생 모델(FieldModel). 모델이 없으면 손으로 적은 임시 규칙(FIELD)
+## - 냇가 물고기: 학생 모델(sm, data/student_stream.json). 어느 종을 모델로 볼지는 config.json 의 modelUse.stream(GD-57).
+##   땅 모델이라 물가 숲, 논밭, 마을, 보만 셈. 그 칸이 하나도 없는 판은 규칙으로 판단
 ## - 나머지 종: 자료의 likes, dislikes로 만든 규칙
 ##
 ##   var rl := Rules.new(content, store)       store는 지금 판(S)을 읽으려고 둠(흔적을 찾았는가)
@@ -23,6 +25,8 @@ var content: Content
 var store: Store
 ## 들녘의 학생 모델. null이면 손으로 적은 임시 규칙
 var fm: FieldModel = null
+## 냇가의 학생 모델. null이면 냇가는 모두 규칙(웹 판과 금본은 이것 없이 셈)
+var sm: FieldModel = null
 var CFG: Dictionary
 
 
@@ -352,6 +356,18 @@ func is_f(id: String) -> bool:
 	return fm != null and fm.has(id) and content.sp.has(id) and content.sp[id].zone == "field"
 
 
+## 냇가 학생 모델이 맡는 종인가(config.json modelUse.stream 이 "model" 인 종)
+func is_s(id: String) -> bool:
+	if sm == null or not sm.has(id) or not content.sp.has(id) or content.sp[id].zone != "stream":
+		return false
+	return str(CFG.get("modelUse", {}).get("stream", {}).get(id, "rule")) == "model"
+
+
+## 이 판을 냇가 모델이 판단하는가(모델의 땅으로 셀 칸이 하나라도 있을 때)
+func _s_on(id: String, n: Dictionary) -> bool:
+	return is_s(id) and not sm.no_land(n)
+
+
 func _base_score(id: String, n: Dictionary) -> float:
 	if id in FIELD_IDS:
 		return cl(field_score(id, n))
@@ -359,7 +375,11 @@ func _base_score(id: String, n: Dictionary) -> float:
 
 
 func score(id: String, n: Dictionary) -> float:
-	return fm.score(id, n) if is_f(id) else _base_score(id, n)
+	if is_f(id):
+		return fm.score(id, n)
+	if _s_on(id, n):
+		return sm.model_score(id, n)
+	return _base_score(id, n)
 
 
 func level(s: float) -> int:
@@ -371,6 +391,8 @@ func _base_why(id: String, n: Dictionary) -> String:
 
 
 func why(id: String, n: Dictionary) -> String:
+	if _s_on(id, n):
+		return stream_why(id)
 	if not is_f(id):
 		return _base_why(id, n)
 	var le := fm.lack_and_excess(id, n)
@@ -378,6 +400,27 @@ func why(id: String, n: Dictionary) -> String:
 	if le.excess != null:
 		s += " " + Text.josa(_fname(le.excess.T), "이/가") + " 많아 꺼려요."
 	return s
+
+
+## 냇가 모델의 까닭: 모델이 배운 땅의 방향(dirs. 문헌으로 정한 방향 묶음)을 말함
+func stream_why(id: String) -> String:
+	var z: Dictionary = content.zone("stream")
+	var up := PackedStringArray()
+	var down := PackedStringArray()
+	for t in sm.M.tile2land:
+		var d = sm.M.species[id].dirs.get(sm.M.tile2land[t])
+		if d == null or not z.tile.has(t):
+			continue
+		if float(d) > 0:
+			up.append(z.tile[t].name)
+		elif float(d) < 0:
+			down.append(z.tile[t].name)
+	var s := ""
+	if up.size() > 0:
+		s = "모델은 둘레에 " + Text.josa(", ".join(up), "이/가") + " 많을수록 오기 쉽다고 봐요."
+	if down.size() > 0:
+		s += (" " if s != "" else "") + "모델은 " + Text.josa(", ".join(down), "이/가") + " 많으면 덜 온다고 봐요."
+	return s if s != "" else "모델이 둘레의 땅으로 판단해요."
 
 
 func _fname(t: String) -> String:

@@ -421,5 +421,17 @@
   }
  },
  "defaultQuality": "mid",
- "autoLowerFps": 26
+ "autoLowerFps": 26,
+ "modelUse": {
+  "_": "종마다 올 가능성을 무엇이 판단하는가. model = 학생 모델(data/student_<구역>.json), rule = 자료의 likes로 만든 규칙. 모델에 없는 종은 늘 rule",
+  "stream": {
+   "eoreumchi": "model",
+   "gamdol": "rule",
+   "ssogari": "model",
+   "ayu": "model",
+   "pirami": "model",
+   "galgyeoni": "model",
+   "beodeulchi": "model"
+  }
+ }
 }
