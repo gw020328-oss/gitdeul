@@ -6,6 +6,7 @@ extends PanelContainer
 ## 칩마다 한 번에 드는 돈을 숫자와 동전 기호로 붙임(폰, PC 모두. 고르기 전에 값이 보이게). 칠하는 동안과 칠한 뒤에는 되돌리기 옆에 이번 붓에 쓴 돈.
 ## 왼쪽 끝의 '접기'를 누르면 띠가 단추 하나(Fold)로 줄고, 든 도구 이름만 작게 남음. 다시 누르면 펴짐(GameUi.set_bars_folded).
 
+const C_POOR := Color("9a3b2c")
 const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
 
 var ui: GameUi
@@ -206,6 +207,13 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 		_price(b, price)
 	b.name = "Chip_" + str(tool.get("id", tool.get("t", "")))
 	b.tooltip_text = tip
+	# 돈이 모자라면 값을 붉게 하고 까닭을 붙임(고르는 것은 막지 않음: 헐어서 돈을 받는 칸도 있음)
+	if price != null and not off and float(price) > float(Game.state.get("money", 0)):
+		b.set_meta("poor", true)
+		b.add_theme_color_override("font_color", C_POOR)
+		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+			b.add_theme_color_override(k, C_POOR)
+		b.tooltip_text += "\n" + TendText.poor_text(float(price), float(Game.state.money))
 	b.disabled = off
 	var s := UiKit.Swatch.new(sw, float(m.icon) * 0.62)
 	b.add_child(s)
@@ -256,18 +264,19 @@ func _fill_chips() -> void:
 			for t in z.paintTiles:
 				if Num.truthy(t.get("money")):
 					continue
-				var tip: String = str(t.name) + ": " + str(t.get("goodFor", "")) + ". 한 칸에 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + "."
+				var tip: String = TendText.tile_desc(zid, t.id)
 				chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip, false, Game.sim.tile_cost(zid, t.id)))
 		"care":
 			for it in z.items:
 				var open: bool = Game.sim.item_open(zid, it.id)
 				var st := float(Z.stock.get(it.id, 0))
 				var tip: String = str(it.name) + ": " + str(it.get("does", "")) + ". 돈 " + Num.js_str(Game.sim.item_cost(zid, it.id)) + "." + ("" if open else " 어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.")
-				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open, Game.sim.item_cost(zid, it.id)))
+				# 가진 것이 있으면 놓을 때 돈이 들지 않으므로 값을 0으로 보임
+				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open, 0.0 if st > 0 else Game.sim.item_cost(zid, it.id)))
 		"earn":
 			for t in z.tiles:
 				if Num.truthy(t.get("money")):
-					var tip: String = "돈 되는 칸은 짓는 데 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + ", 매일 +" + Num.js_str(cfg.income.big) + ". 헐면 절반이 돌아와요."
+					var tip: String = TendText.tile_desc(zid, t.id)
 					chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip, false, Game.sim.tile_cost(zid, t.id)))
 			var sm = z.get("earn", {}).get("small")
 			if sm is Dictionary:
