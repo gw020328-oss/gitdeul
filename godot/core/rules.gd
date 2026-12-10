@@ -295,6 +295,12 @@ func _tile_name(sp: Dictionary, id: String) -> String:
 	return id
 
 
+## 꺼림과 같은 꼴의 몫(0~pen): 칸이 free를 넘으면 span에 걸쳐 pen까지 오름. 불청객이 더 잘 오는 몫에도 씀(웹 판 RL.overPart)
+static func over_part(weight: String, c: float) -> float:
+	var p: Dictionary = PEN.get(weight, PEN.some)
+	return p.pen * cl((c - p.free) / p.span)
+
+
 ## 가장 모자란 것 하나. 강하게 좋아하는 땅이 있는 이웃은 조금만 좋아하는 땅(weight some)을 맨 뒤로 미룸.
 ## 전에는 칠게(펄과 섞인 바닥을 강하게, 모래를 조금 좋아함)에게 "모래가 없어요"라고 했음(3차 회의 8번). 아이템과 나머지 차례는 그대로.
 ## 글과 절충 말에만 쓰고 점수에는 쓰지 않음

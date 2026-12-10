@@ -114,10 +114,12 @@
     // 손님과 불청객: 첫 어려운 발길이 온 뒤에만 나타난다
     const gid = z.earn.guest && z.earn.guest.id, iid = z.intruder && z.intruder.id;
     if (Z.hardCame && came.length && !force) {
-      if (gid && r() < CFG.guestP) Z.guest = { state: 'waiting' };
+      const gNeed = gid && z.earn.guest.needs;
+      if (gid && (!gNeed || (n[gNeed] || 0) > 0) && r() < CFG.guestP) Z.guest = { state: 'waiting' };
       if (iid && iid !== gid && !Z.intruder) {
         const money = z.tiles.filter(t => t.money).reduce((a, t) => a + (n[t.id] || 0), 0);
-        if (r() < CFG.intruderP * (money ? 1 : .4)) { const ids = GD.BASE.intruderTable.filter(x => x[2] === z.id && x[3] !== 'person').map(x => x[0]); Z.intruder = { id: ids.length ? U.pick(ids, r) : iid, days: 0 }; }
+        const more = z.intruder.more ? 1 + GD.rules.overPart(z.intruder.more.weight, n[z.intruder.more.tile] || 0) : 1;
+        if (r() < CFG.intruderP * (money ? 1 : .4) * more) { const ids = GD.BASE.intruderTable.filter(x => x[2] === z.id && x[3] !== 'person').map(x => x[0]); Z.intruder = { id: ids.length ? U.pick(ids, r) : iid, days: 0 }; }
       }
     }
     if (Z.intruder) Z.intruder.days++;
