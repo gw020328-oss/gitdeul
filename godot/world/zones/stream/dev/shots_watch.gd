@@ -14,6 +14,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		Game.state.met[sp] = true
 		Game.state.comfort[sp] = [0.0, 0.0, float(Game.cfg.comfort.stay), float(Game.cfg.comfort.settle)][int(FISH[sp][1])]
 	Game.state.tut.done = true
+	# 물고기는 낮에 나옴(dayPart day). 그림의 빛(time day)과 별개로 게임 시계도 낮으로
+	Game.state.clock = Game.sim.phase_start("day") + 5.0
+	Game.sim.reset_phase()
 	Bus.actors.emit()
 	for i in 6:
 		await tree.process_frame

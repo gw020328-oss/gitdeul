@@ -85,27 +85,44 @@ func _build_post(c: Dictionary) -> void:
 	var post := Node3D.new()
 	post.name = "Cam_" + String(c.cell)
 	add_child(post)
-	# 말뚝은 사람이 서는 자리에서 물 쪽으로 조금 비켜 섬(서는 자리를 막지 않게)
-	var pp := st - n * 0.42 + Vector2(-n.y, n.x) * 0.38
+	# 말뚝: 사람이 서는 자리 옆 둑 위(물 쪽이 아님)에 낮게. 위에 작은 카메라 몸통, 둥근 렌즈가 물을 봄
+	var sd := Vector2(-n.y, n.x)
+	var pp := st + sd * 0.4 + n * 0.08
 	var g := _h(pp)
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.045
-	cyl.bottom_radius = 0.055
-	cyl.height = 0.95
+	cyl.top_radius = 0.03
+	cyl.bottom_radius = 0.038
+	cyl.height = 0.42
 	cyl.radial_segments = 10
-	_mesh(post, cyl, WOOD, Vector3(pp.x, g + 0.47, pp.y))
+	_mesh(post, cyl, WOOD, Vector3(pp.x, g + 0.21, pp.y))
+	var face := Basis(Vector3.UP, atan2(-n.x, -n.y)) * Basis(Vector3.RIGHT, -0.35)  # 물 쪽을 보며 조금 숙임
+	var top := Vector3(pp.x, g + 0.47, pp.y)
 	var box := BoxMesh.new()
-	box.size = Vector3(0.3, 0.2, 0.08)
-	var face := Basis(Vector3.UP, atan2(-n.x, -n.y))
-	_mesh(post, box, BODY, Vector3(pp.x, g + 0.98, pp.y), face)
-	var scr := BoxMesh.new()
-	scr.size = Vector3(0.24, 0.14, 0.01)
-	var sm := _mesh(post, scr, Color(0.35, 0.62, 0.6), Vector3(pp.x, g + 0.98, pp.y) + face * Vector3(0, 0, 0.045), face)
-	(sm.material_override as StandardMaterial3D).emission_enabled = true
-	(sm.material_override as StandardMaterial3D).emission = Color(0.25, 0.5, 0.48)
+	box.size = Vector3(0.13, 0.1, 0.16)
+	_mesh(post, box, BODY, top, face)
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.042
+	ring.bottom_radius = 0.042
+	ring.height = 0.05
+	ring.radial_segments = 16
+	var lens_b := face * Basis(Vector3.RIGHT, PI * 0.5)
+	_mesh(post, ring, Color(0.16, 0.18, 0.19), top + face * Vector3(0, 0, -0.1), lens_b)
+	var glass := CylinderMesh.new()
+	glass.top_radius = 0.03
+	glass.bottom_radius = 0.03
+	glass.height = 0.01
+	var gm := _mesh(post, glass, Color(0.2, 0.42, 0.5), top + face * Vector3(0, 0, -0.126), lens_b)
+	(gm.material_override as StandardMaterial3D).roughness = 0.15
+	(gm.material_override as StandardMaterial3D).metallic = 0.4
+	var dot := SphereMesh.new()
+	dot.radius = 0.012
+	dot.height = 0.024
+	var lm := _mesh(post, dot, Color(0.9, 0.25, 0.2), top + face * Vector3(0.045, 0.035, -0.08))
+	(lm.material_override as StandardMaterial3D).emission_enabled = true
+	(lm.material_override as StandardMaterial3D).emission = Color(0.9, 0.2, 0.15)
 	# 대: 말뚝 아래에서 렌즈까지
 	var wy := land.wl * U - 0.06
-	var a := Vector3(pp.x, g + 0.3, pp.y)
+	var a := Vector3(pp.x, g + 0.05, pp.y)
 	var b := Vector3(wa.x, wy, wa.y)
 	var pole := CylinderMesh.new()
 	pole.top_radius = 0.018
