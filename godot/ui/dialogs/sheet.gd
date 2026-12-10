@@ -14,6 +14,10 @@ var sheet: PanelContainer
 var title_lbl: Label
 var body: VBoxContainer
 var scroll: ScrollContainer
+## 이번 짓기가 새로 연 것인가(굴림을 맨 위부터). 열린 채 다시 지으면 굴림 자리를 지킴
+var _sheet_fresh := true
+## 다시 지은 뒤 굴림 자리를 되돌렸음(도감이 펼친 칸을 보이게 할 때 씀)
+signal scroll_restored
 var btn_row: HBoxContainer
 ## 넓은 창(도감)
 var wide := false
@@ -52,6 +56,10 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 
 ## 몸을 다시 채움(열린 채로 고른 것이 바뀔 때)
 func rebuild() -> void:
+	# 열린 창을 다시 지을 때(자세히, 갈래 고르기 등)는 굴림 자리를 지킴. 새로 열 때는 맨 위부터(GD-46, 3차 회의 영현
+	# "도감 아래 클릭할때 잘리는 부분": 아래쪽의 자세히를 누르면 굴림이 맨 위로 돌아가 누른 칸이 화면 밖으로 나갔음)
+	var keep := scroll.scroll_vertical if not _sheet_fresh and is_instance_valid(scroll) else 0
+	_sheet_fresh = false
 	for c in sheet.get_children():
 		sheet.remove_child(c)
 		c.queue_free()
@@ -93,6 +101,18 @@ func rebuild() -> void:
 		btn_row.add_child(b)
 	btn_row.visible = btn_row.get_child_count() > 0
 	_place()
+	if keep > 0:
+		_restore_sheet_scroll.call_deferred(scroll, keep)
+
+
+## 새로 지은 굴림 칸은 자리가 잡힌 뒤에야 굴릴 수 있음(그 전에는 끝이 0이라 잘림)
+func _restore_sheet_scroll(sc: ScrollContainer, v: int) -> void:
+	if not is_instance_valid(sc) or not sc.is_inside_tree():
+		return
+	await get_tree().process_frame
+	if is_instance_valid(sc) and sc.is_inside_tree():
+		sc.scroll_vertical = v
+		scroll_restored.emit()
 
 
 ## 상속하는 쪽이 채움
@@ -111,6 +131,7 @@ func buttons() -> Array:
 func open() -> void:
 	if ui.modal_open() and not visible:
 		return
+	_sheet_fresh = not visible
 	visible = true
 	rebuild()
 	Game.sim.paused = true
