@@ -363,13 +363,8 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	l1.add_child(mt)
 	if not on:
 		return pc
-	# 고른 줄: 올 가능성과 머묾의 낱말, 근거 도장, 까닭과 귀띔
-	var LV: Array = Game.content.words.LV
-	var l2 := UiKit.hbox(float(m.gap) * 0.6)
-	v.add_child(l2)
-	l2.add_child(UiKit.label("올 가능성 " + ("모름" if r.silent else str(LV[int(r.L)])) + " · 머묾 " + ("모름" if r.silent else str(LV[int(r.SL)])), "Small"))
-	for k in _sp_basis(id, zid):
-		l2.add_child(UiKit.stamp(k, m))
+	# 고른 줄: 할 것 한 문장(귀띔이나 까닭), 계획. 올 가능성과 머묾의 낱말, 근거 도장, 까닭, 기여표, 모름의 까닭, 절충은
+	# 근거 창으로(3차 회의 민영: 한 줄에 같은 뜻이 여러 번). 이름 줄의 기호(단계, 어려운 발길, 막대)가 한 번씩만 말함
 	v.add_child(_explain(r, zid, z, n))
 	return pc
 
@@ -451,7 +446,29 @@ func _sp_basis(id: String, zid: String) -> Array:
 	return ["temp"]
 
 
-## 고른 이웃의 까닭과 귀띔. 무거운 셈은 따로 돌리고 그동안 "살펴보는 중"
+## 까닭 한 줄(웹 판 row p). 상자에서는 할 것이 없을 때만, 근거 창에서는 늘 보임
+func _why_of(r: Dictionary, id: String, n: Dictionary) -> String:
+	if r.unk or r.usp:
+		return "이런 땅은 본 적이 없어요."
+	if r.silent:
+		return "아직 내용 자료가 없어요." if r.stub else "관찰 기록이 없어서 AI가 아직 몰라요."
+	return Game.rules.why(id, n)
+
+
+## 귀띔(무엇을 몇 칸). 고른 이웃에게 칸 수를 말하는 구역에서, 올 가능성이 높음이 아니면
+func _hint_of(r: Dictionary, z: Dictionary, n: Dictionary, zid: String):
+	var R: Rules = Game.rules
+	var id: String = r.id
+	var detail: String = str(z.aiDetail)
+	if Num.truthy(Game.state.traceRec.get(id)):
+		detail = "lack" if detail == "unknown" else "count"
+	if not R.silent(id) and not r.usp and not r.unk and int(r.L) < 2 and detail == "count":
+		return R.hint(id, n, zid)
+	return null
+
+
+## 고른 이웃의 할 것 한 문장(귀띔 칩과 글, 또는 까닭)과 계획. 무거운 셈은 따로 돌리고 그동안 "살펴보는 중".
+## 한 줄에 같은 뜻을 두 번 말하지 않음: 단계, 어려운 발길, 올 가능성은 이름 줄의 기호가 말하고, 나머지 근거는 근거 창에(3차 회의 민영)
 func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Control:
 	var box := UiKit.vbox(float(m.gap) * 0.4)
 	var id: String = r.id
@@ -468,73 +485,8 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	var sp: Dictionary = Game.content.sp[id]
 	var L := int(r.L)
 	var LV: Array = Game.content.words.LV
-	var phone := ui.is_phone()
-	# 점수 기여표(core/contrib.gd): 처음 땅과 견주어 어느 땅이 판단을 올리고 내렸는가. 지난 걸음이라 지금의 판단 글보다 먼저.
-	# 모름이거나 들녘 일곱 종이 아니면 자리째 없음. 폰은 두 줄까지 밖에, 나머지(두루미의 잠자리 줄 등)는 "자세히"로
-	var cb := contrib_of(zid, id, r)
-	var c_lines: Array = cb.get("lines", [])
-	var c_bars: Array = cb.get("bars", [])
-	var c_out := c_lines.size() if not phone else mini(2, c_lines.size())
-	if c_out > 0:
-		var cbx := UiKit.vbox(float(m.gap) * 0.2)
-		cbx.name = "Contrib"
-		for i in c_out:
-			cbx.add_child(UiKit.para(str(c_lines[i]), "Small"))
-		box.add_child(cbx)
-	# 까닭 한 줄(웹 판 row p)
-	var why := ""
-	if r.unk or r.usp:
-		why = "이런 땅은 본 적이 없어요."
-	elif r.silent:
-		why = "아직 내용 자료가 없어요." if r.stub else "관찰 기록이 없어서 AI가 아직 몰라요."
-	else:
-		why = R.why(id, n)
-	var wl := UiKit.para(why, "Small")
-	wl.name = "Why"
-	box.add_child(wl)
-	# "모름" 뒤의 문장 자리(닮은 실제 땅, 낯선 까닭, 판단의 출처)와 절충 한 줄 자리. 내용은 뒤에 채움(_unknown_lines, _tradeoff)
-	# 폰은 한 화면을 넘기 쉬워 첫 문장(닮은 실제 땅)만 두고, 둘째 문장부터와 절충 한 줄은 "자세히"로 접음(PC는 다 펼침)
-	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
-	var trade_text := _tradeoff(zid, id, n)
-	var open_more := bool(ui.state.get("ai_more", false))
-	var fold := phone and (unk_lines.size() > 1 or trade_text != "")
-	var more: bool = not fold or open_more
-	# "자세히"에 들 기여표: 밖에 못 둔 줄과 막대, 끝의 한 줄(PC, 폰 모두 막대는 자세히 안에만)
-	var c_rest := c_lines.slice(c_out)
-	var c_detail := not c_bars.is_empty() or not c_rest.is_empty()
-	var unk_box := UiKit.vbox(float(m.gap) * 0.2)
-	unk_box.name = "Unknown"
-	for i in unk_lines.size():
-		var p := UiKit.para(str(unk_lines[i]), "Small")
-		p.visible = i == 0 or more
-		unk_box.add_child(p)
-	unk_box.visible = unk_lines.size() > 0
-	box.add_child(unk_box)
-	var trade := UiKit.para(trade_text, "Small")
-	trade.name = "Tradeoff"
-	trade.visible = trade_text != "" and more
-	box.add_child(trade)
-	if fold or c_detail:
-		var mb := UiKit.button("자세히 접기" if open_more else "자세히", "", m, "Flat")
-		mb.name = "More"
-		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		mb.add_theme_font_size_override("font_size", int(m.small))
-		mb.tooltip_text = ("AI가 어느 땅에 반응했는지 더 보여요" if c_detail else "AI가 모르는 까닭과 절충을 더 보여요") if not open_more else "접어요"
-		mb.pressed.connect(func():
-			ui.state.ai_more = not bool(ui.state.get("ai_more", false))
-			refresh())
-		box.add_child(mb)
-	if c_detail and open_more:
-		box.add_child(_contrib_detail(c_rest, c_bars, str(cb.get("note", ""))))
-	# 귀띔(웹 판 exp): 칸 기호와 한 문장
-	var traced := Num.truthy(Game.state.traceRec.get(id))
-	var detail: String = str(z.aiDetail)
-	if traced:
-		detail = "lack" if detail == "unknown" else "count"
-	var hh = null
-	if not R.silent(id) and not r.usp and not r.unk and L < 2 and detail == "count":
-		hh = R.hint(id, n, zid)
+	var known: bool = not (r.unk or r.usp or r.silent)
+	var hh = _hint_of(r, z, n, zid)
 	var row: BoxContainer = UiKit.hbox(float(m.gap) * 0.6)
 	var chip: Button = null
 	if hh != null:
@@ -545,26 +497,23 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		row.add_child(chip)
 		row.add_child(_hint_text(Text.josa(str(sp.name), "이/가") + " '" + str(LV[mini(2, int(hh.L) + 1)]) + "'으로 올라요"))
-	elif L == 2 and not R.silent(id) and not r.usp and not r.unk:
+	elif L == 2 and known:
 		row.add_child(_hint_text("머물게 하려면 돌봄을 놓아 보세요."))
-	elif not (r.unk or r.usp or r.silent) and L < 2 and plan_available(zid, id):
+	elif known and L < 2 and plan_available(zid, id):
 		# 한 종류 칸 몇 개로는 안 될 때(규칙의 글은 "칸 몇 개로는 부족해요"). 잘라 말하지 않고 계획으로 이끎
 		var t := _hint_text("한 가지 칸만 바꿔서는 어려워요. 아래 계획으로 여러 칸을 함께 바꾸는 길을 찾아봐요.")
 		t.name = "HintToPlan"
 		row.add_child(t)
-	elif not (r.unk or r.usp or r.silent):
-		# 칸 수를 말하지 않는 구역(aiDetail lack, conflict)의 설명은 "이름: 까닭 한 줄"로 시작함. 바로 위 까닭 한 줄(Why)과 겹치는
-		# 앞부분은 빼고 남은 말(절충 등)만 보임(12월 8일 폰 시험: 바닷가 달랑게, 점박이물범에서 같은 말이 두 번)
-		var et := _without_why(str(_exp.text), str(sp.name), why)
-		if et != "":
-			var t := _hint_text(et)
-			t.name = "Explain"
-			row.add_child(t)
+	else:
+		# 모름이거나, 칸 수를 말하지 않는 구역(냇가, 숲, 바닷가): 까닭 한 줄. 그 뒤의 설명(절충 등)은 근거 창에
+		var t := _hint_text(_why_of(r, id, n))
+		t.name = "Say"
+		row.add_child(t)
 	row.name = "Hint"
 	box.add_child(row)
 	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
 	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
-	if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
+	if plan_available(zid, id) and known:
 		var pb := _plan_box(r, zid, z, n, hh != null)
 		box.add_child(pb)
 		# 귀띔 칩과 "계획 세우기"는 위아래로 놓이니 폭을 긴 쪽에 맞춤(12월 9일 폰: 각자 글 길이만큼이라 어긋나 보였음)
@@ -984,6 +933,50 @@ func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) ->
 	for k in _sp_basis(id, zid):
 		lv.add_child(UiKit.stamp(k, m))
 	v.add_child(lv)
+	if _exp.busy and _exp.sp == id:
+		var b := UiKit.label("살펴보는 중", "Note", NotebookTheme.C.ink_2)
+		b.name = "Busy"
+		v.add_child(b)
+		return v
+	# 점수 기여표(core/contrib.gd): 처음 땅과 견주어 어느 땅이 판단을 올리고 내렸는가. 줄 모두와 막대, 끝의 한 줄.
+	# 지난 걸음이라 지금의 판단 글보다 먼저. 모름이거나 들녘 일곱 종이 아니면 자리째 없음
+	var cb := contrib_of(zid, id, r)
+	var c_lines: Array = cb.get("lines", [])
+	if not c_lines.is_empty():
+		var cbx := UiKit.vbox(float(m.gap) * 0.2)
+		cbx.name = "Contrib"
+		for l in c_lines:
+			cbx.add_child(UiKit.para(str(l), "Small"))
+		v.add_child(cbx)
+	# 까닭 한 줄(상자에는 귀띔이 있으면 빠짐)
+	var why := _why_of(r, id, n)
+	var wl := UiKit.para(why, "Small")
+	wl.name = "Why"
+	v.add_child(wl)
+	# "모름" 뒤의 문장(닮은 실제 땅, 낯선 까닭, 판단의 출처)과 절충 한 줄
+	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
+	if not unk_lines.is_empty():
+		var ub := UiKit.vbox(float(m.gap) * 0.2)
+		ub.name = "Unknown"
+		for l in unk_lines:
+			ub.add_child(UiKit.para(str(l), "Small"))
+		v.add_child(ub)
+	var trade := _tradeoff(zid, id, n)
+	if trade != "":
+		var tl := UiKit.para(trade, "Small")
+		tl.name = "Tradeoff"
+		v.add_child(tl)
+	# 칸 수를 말하지 않는 구역의 설명(까닭 뒤에 붙는 절충 등). 까닭과 겹치는 앞부분은 뺌
+	if not (r.unk or r.usp or r.silent) and _exp.sp == id and _hint_of(r, z, n, zid) == null and not plan_available(zid, id):
+		var et := _without_why(str(_exp.text), str(Game.content.sp[id].name), why)
+		if et != "" and et != why:
+			var el := UiKit.para(et, "Small")
+			el.name = "Explain"
+			v.add_child(el)
+	# 막대(숫자 없이 길이와 방향)
+	var c_bars: Array = cb.get("bars", [])
+	if not c_bars.is_empty() or str(cb.get("note", "")) != "":
+		v.add_child(_contrib_detail([], c_bars, str(cb.get("note", ""))))
 	return v
 
 

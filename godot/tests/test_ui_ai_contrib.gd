@@ -1,7 +1,8 @@
 extends TestCase
 ## AI 판단 창의 점수 기여표(Game.contrib, core/contrib.gd). 사양: model/experiments/score_contrib/앱_사양.md
-## 펼치면 기여표의 줄이 먼저, 그다음 지금의 판단 글. 막대는 "자세히" 안에만(숫자 없이, 색과 함께 글과 방향으로 올림, 내림).
-## 모름이면 자리째 없음. 폰은 줄 두 개까지 밖에, 나머지는 자세히. 펼친 줄의 이름은 늘 보임.
+## 12월 11일(3차 회의 민영)부터 기여표는 상자가 아니라 근거 창에 있음. 근거 창에서 기여표의 줄이 먼저, 그다음 판단 글(Why).
+## 줄은 폰과 PC 모두 다 보이고, 막대(숫자 없이, 색과 함께 글과 방향으로 올림, 내림)와 끝의 한 줄이 그 아래.
+## 모름이면 자리째 없음. 상자에는 기여표가 없고, 펼친 줄의 이름은 늘 보임.
 
 var main: Node
 var ui: GameUi
@@ -74,7 +75,10 @@ func _head_visible(tag: String, id: String) -> void:
 	var l2: Control = v.get_child(1)
 	var sr: Rect2 = ui.ai.scroll.get_global_rect().grow(1.0)
 	ok(sr.encloses(l1.get_global_rect()), tag + ": 이름 줄이 보임 " + str(l1.get_global_rect()) + " / " + str(sr))
-	ok(sr.encloses(l2.get_global_rect()), tag + ": 올 가능성 줄이 보임 " + str(l2.get_global_rect()) + " / " + str(sr))
+	# 둘째 줄(할 것 한 문장의 머리). 12월 11일부터 올 가능성 낱말은 근거 창에 있고, 둘째 칸은 귀띔과 계획을 담아 길 수 있어 머리만 봄
+	var l2r := l2.get_global_rect()
+	l2r.size.y = minf(l2r.size.y, float(ui.ai.m.btn))
+	ok(sr.encloses(l2r), tag + ": 둘째 줄의 머리가 보임 " + str(l2r) + " / " + str(sr))
 	var sheet: Rect2 = ui.ai.sheet.get_global_rect()
 	ok(Rect2(Vector2.ZERO, ui.ai.sheet.get_viewport_rect().size).grow(1.0).encloses(sheet), tag + ": 창이 화면 안")
 	if ui.tools.visible:
@@ -101,42 +105,49 @@ func _open(id: String) -> void:
 	await _wait_busy()
 
 
-func _more(id: String) -> bool:
-	var b: Button = _row(id).find_child("More", true, false) if _row(id) != null else null
-	if b == null:
-		return false
-	b.pressed.emit()
-	await frames(6)
-	return true
+## 근거 창을 열고 그 이웃의 몫을 돌려줌. 닫는 것은 부른 쪽
+func _basis(id: String) -> Control:
+	ui.ai.open_basis(id)
+	await frames(3)
+	return ui.ai.basis.find_child("BasisSp", true, false)
 
 
-## 펼친 줄의 차례: 기여표가 판단 글(Why)보다 먼저, 줄 글은 Game.contrib 그대로
+func _close() -> void:
+	ui.ai.basis.close()
+	await frames(1)
+
+
+## 근거 창의 차례: 기여표가 판단 글(Why)보다 먼저, 줄 글은 Game.contrib 그대로. 상자에는 기여표가 없음
 func _order(tag: String, id: String) -> Dictionary:
 	var c: Dictionary = Game.contrib("field", id)
-	var row := _row(id)
-	var cb: Control = row.find_child("Contrib", true, false)
-	var why: Control = row.find_child("Why", true, false)
+	ok(_row(id).find_child("Contrib", true, false) == null and _row(id).find_child("ContribDetail", true, false) == null, tag + ": 상자에는 기여표가 없음")
+	var bs: Control = await _basis(id)
+	ok(bs != null, tag + ": 근거 창의 이웃 몫")
+	if bs == null:
+		return c
+	var cb: Control = bs.find_child("Contrib", true, false)
+	var why: Control = bs.find_child("Why", true, false)
 	if not bool(c.get("shown", false)):
 		ok(cb == null, tag + ": 모름이면 기여표 자리가 없음")
-		ok(row.find_child("ContribDetail", true, false) == null, tag + ": 자세히 안에도 없음")
+		ok(bs.find_child("ContribDetail", true, false) == null, tag + ": 막대도 없음")
+		await _close()
 		return c
 	ok(cb != null and why != null, tag + ": 기여표와 판단 글")
-	if cb == null or why == null:
-		return c
-	ok(cb.get_index() < why.get_index() and cb.get_parent() == why.get_parent(), tag + ": 기여표가 판단 글보다 먼저")
-	var want: Array = c.lines.slice(0, 2 if ui.is_phone() else c.lines.size())
-	eq(Array(_texts(cb)), want, tag + ": 밖의 줄")
+	if cb != null and why != null:
+		ok(cb.get_index() < why.get_index() and cb.get_parent() == why.get_parent(), tag + ": 기여표가 판단 글보다 먼저")
+		eq(Array(_texts(cb)), Array(c.lines), tag + ": 줄 모두")
+	await _close()
 	return c
 
 
 func _detail(tag: String, id: String, c: Dictionary) -> void:
-	var d: Control = _row(id).find_child("ContribDetail", true, false)
-	ok(d != null, tag + ": 자세히를 열면 기여표")
+	var bs: Control = await _basis(id)
+	var d: Control = bs.find_child("ContribDetail", true, false) if bs != null else null
+	ok(d != null, tag + ": 근거 창에 막대")
 	if d == null:
+		await _close()
 		return
 	var t := "\n".join(_texts(d))
-	for l in c.lines.slice(2 if ui.is_phone() else c.lines.size()):
-		ok(t.contains(str(l)), tag + ": 밖에 못 둔 줄 " + str(l))
 	ok(t.contains(str(c.note)), tag + ": 끝의 한 줄")
 	var rx := RegEx.create_from_string("[0-9]")
 	ok(rx.search(t) == null, tag + ": 숫자가 보이지 않음 " + t)
@@ -147,8 +158,9 @@ func _detail(tag: String, id: String, c: Dictionary) -> void:
 		ok(dl != null and UiKit.plain(dl.text) == ("올림" if b.dir == "up" else "내림"), tag + " " + str(b.name) + ": 색 말고 글로도 방향")
 		var nm: Control = d.find_child("Bar_" + str(b.name), true, false)
 		ok(nm != null and "\n".join(_texts(nm)).contains(str(b.name) + (" 늘어" if b.change == "more" else " 줄어")), tag + " " + str(b.name) + ": 늘어, 줄어")
-	var sr: Rect2 = ui.ai.sheet.get_global_rect()
-	ok(Rect2(Vector2.ZERO, ui.ai.sheet.get_viewport_rect().size).grow(1.0).encloses(sr), tag + ": 창이 화면 안")
+	var sr: Rect2 = ui.ai.basis.sheet.get_global_rect()
+	ok(Rect2(Vector2.ZERO, ui.ai.basis.get_viewport_rect().size).grow(1.0).encloses(sr), tag + ": 근거 창이 화면 안")
+	await _close()
 
 
 func _run(kind: String, size: Vector2i) -> void:
@@ -158,7 +170,7 @@ func _run(kind: String, size: Vector2i) -> void:
 	# 1) 처음 땅 그대로: 바꾼 땅이 없다는 한 줄(두루미는 잠자리 줄을 더함), 막대 없음
 	for id in ids:
 		await _open(id)
-		var c := _order(tag + " 처음 " + id, id)
+		var c: Dictionary = await _order(tag + " 처음 " + id, id)
 		if bool(c.get("shown", false)):
 			eq(c.lines[0], "처음 땅과 견주어 판단을 크게 바꾼 땅은 아직 없어요.", tag + " 처음 " + id + ": 첫 줄")
 			eq(c.bars.size(), 0, tag + " 처음 " + id + ": 막대 없음")
@@ -172,16 +184,13 @@ func _run(kind: String, size: Vector2i) -> void:
 	var crane_seen := false
 	for id in ids:
 		await _open(id)
-		var c := _order(tag + " 보통 " + id, id)
+		var c: Dictionary = await _order(tag + " 보통 " + id, id)
 		if id == "crane" and bool(c.get("shown", false)):
 			crane_seen = true
 			ok(str(c.lines[-1]).begins_with("잠잘 물가"), tag + ": 두루미의 잠자리 줄")
-			var all := "\n".join(_texts(_row(id)))
-			if ui.is_phone() and c.lines.size() > 2:
-				ok(await _more(id), tag + ": 두루미 자세히")
-				all = "\n".join(_texts(_row(id)))
-			ok(all.contains(str(c.lines[-1])), tag + ": 잠자리 줄이 보임")
-			await _open(id)
+			var bs: Control = await _basis(id)
+			ok(bs != null and "\n".join(_texts(bs)).contains(str(c.lines[-1])), tag + ": 잠자리 줄이 근거 창에 보임")
+			await _close()
 		if not bool(c.get("shown", false)) or c.bars.is_empty():
 			continue
 		var dirs := {}
@@ -189,10 +198,8 @@ func _run(kind: String, size: Vector2i) -> void:
 			dirs[b.dir] = true
 		if dirs.size() == 2:
 			both += 1
-		ok(_row(id).find_child("ContribDetail", true, false) == null, tag + " " + id + ": 막대는 자세히를 열기 전에는 없음")
-		ok(await _more(id), tag + " " + id + ": 자세히 단추")
-		_detail(tag + " 보통 " + id, id, c)
-		_head_visible(tag + " 자세히 " + id, id)
+		await _detail(tag + " 보통 " + id, id, c)
+		_head_visible(tag + " 근거 뒤 " + id, id)
 	ok(both >= 1, tag + ": 올린 땅과 내린 땅이 다 있는 종 " + str(both))
 	ok(crane_seen, tag + ": 두루미를 지남")
 	# 3) 모름인 판(새 판에서 습지를 많이)
@@ -206,10 +213,10 @@ func _run(kind: String, size: Vector2i) -> void:
 	var unk := 0
 	for id in ids:
 		await _open(id)
-		var w: Label = _row(id).find_child("Why", true, false)
+		var w: Label = _row(id).find_child("Say", true, false)
 		if w != null and UiKit.plain(w.text).contains("본 적이 없어요"):
 			unk += 1
-			_order(tag + " 모름 " + id, id)
+			await _order(tag + " 모름 " + id, id)
 			_head_visible(tag + " 모름 " + id, id)
 	ok(unk >= 1, tag + ": 모름 종 " + str(unk))
 	await _done()

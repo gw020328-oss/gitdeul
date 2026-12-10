@@ -149,10 +149,16 @@ func test_고른_이웃의_까닭과_귀띔() -> bool:
 		await frames(1)
 		t += 1
 	ok(ui.ai.find_child("Busy", true, false) == null, "셈이 끝나면 글이 옴(%d장면)" % t)
-	var why: Label = ui.ai.find_child("Why", true, false)
-	ok(why != null, "까닭 한 줄")
+	# 까닭 한 줄은 근거 창에(12월 11일, 3차 회의 민영: 상자에는 할 것 한 문장만)
+	ok(ui.ai.find_child("Why", true, false) == null, "상자에는 까닭 줄이 따로 없음")
+	ui.ai.open_basis(pick)
+	await frames(3)
+	var why: Label = ui.ai.basis.find_child("Why", true, false)
+	ok(why != null, "근거 창에 까닭 한 줄")
 	if why != null:
 		eq(UiKit.plain(why.text), game.rules.why(pick, n), "까닭이 규칙(Rules.why)과 같음")
+	ui.ai.basis.close()
+	await frames(1)
 	var h = game.rules.hint(pick, n, "field")
 	var chip: Button = ui.ai.find_child("HintChip", true, false)
 	if h != null:

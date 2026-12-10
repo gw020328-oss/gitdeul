@@ -112,9 +112,15 @@ func test_AI_판단_목록은_밀면_굴리고_떼면_고름() -> bool:
 	await _boot()
 	ui.state.ai_open = true
 	ui.state.sel_sp = ""
-	ui.ai._pick("swan")
+	ui.ai._pick("beangoose")
 	await _wait_busy()
-	ui.state.ai_more = true
+	# 목록이 넘치게 계획의 답을 띄움(12월 11일부터 "자세히"는 근거 창으로 감)
+	Game.state.money = 60
+	ui.ai._ask_plan("field", "beangoose")
+	for i in 600:
+		await frames(1)
+		if ui.ai._plan.res != null:
+			break
 	ui.refresh()
 	await frames(6)
 	var sc: ScrollContainer = ui.ai.scroll
@@ -130,19 +136,23 @@ func test_AI_판단_목록은_밀면_굴리고_떼면_고름() -> bool:
 	# 옛 짜임은 대는 순간 골라 창을 다시 지었음(굴림 칸이 새로 생김)
 	sc = ui.ai.scroll
 	ok(sc.scroll_vertical > 40, "접힌 줄 위에 손가락을 대고 밀면 굴림 칸이 밀림 " + str(sc.scroll_vertical))
-	eq(ui.state.sel_sp, "swan", "민 것은 고른 것이 아님(펼친 큰고니가 그대로)")
+	eq(ui.state.sel_sp, "beangoose", "민 것은 고른 것이 아님(펼친 큰기러기가 그대로)")
 	# 펼친 줄 위에서 밀어도 접히지 않음
 	sc.scroll_vertical = 0
 	await frames(2)
-	if ui.state.sel_sp != "swan":
-		ui.ai._pick("swan")
+	if ui.state.sel_sp != "beangoose":
+		ui.ai._pick("beangoose")
 		await _wait_busy()
 		sc = ui.ai.scroll
-	var open_row: Control = ui.ai.find_child("Row_swan", true, false)
-	await _drag(_at(open_row, Vector2(0.5, 0.35)), 120.0)
+	var open_row: Control = ui.ai.find_child("Row_beangoose", true, false)
+	# 펼친 줄의 머리가 굴림 칸 위에 오게 둔 뒤 그 줄 위에서 밂(줄이 목록 아래쪽이라 그대로는 화면 밖일 수 있음)
+	sc.scroll_vertical = int(maxf(0.0, open_row.position.y - 40.0))
+	await frames(3)
+	var y0 := sc.scroll_vertical
+	await _drag(_at(open_row, Vector2(0.5, 0.2)), 120.0)
 	sc = ui.ai.scroll
-	eq(ui.state.sel_sp, "swan", "펼친 줄 위에서 밀어도 접히지 않음")
-	ok(sc.scroll_vertical > 30, "펼친 줄 위에서도 굴림 칸이 밀림 " + str(sc.scroll_vertical))
+	eq(ui.state.sel_sp, "beangoose", "펼친 줄 위에서 밀어도 접히지 않음")
+	ok(sc.scroll_vertical > y0 + 30 or (y0 > 0 and sc.scroll_vertical >= int(sc.get_v_scroll_bar().max_value - sc.size.y) - 2), "펼친 줄 위에서도 굴림 칸이 밀림 " + str(y0) + " 에서 " + str(sc.scroll_vertical))
 	# 짧게 누르면 고름(뗄 때)
 	sc.scroll_vertical = 0
 	await frames(2)
@@ -151,10 +161,10 @@ func test_AI_판단_목록은_밀면_굴리고_떼면_고름() -> bool:
 	await _wait_busy()
 	eq(ui.state.sel_sp, "crane", "짧게 누르면 그 줄을 고름")
 	# 펼친 줄 안의 단추를 누르면 줄이 접히지 않음
-	var more: Button = ui.ai.find_child("Row_crane", true, false).find_child("More", true, false)
+	var more: Button = ui.ai.find_child("Row_crane", true, false).find_child("PlanGo", true, false)
 	if more != null:
 		await _tap(_at(more))
-		eq(ui.state.sel_sp, "crane", "줄 안의 자세히를 눌러도 줄은 그대로")
+		eq(ui.state.sel_sp, "crane", "줄 안의 계획 세우기를 눌러도 줄은 그대로")
 	await _done()
 	return true
 
