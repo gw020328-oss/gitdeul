@@ -62,6 +62,12 @@ func test_계획_세우기의_설명() -> bool:
 	var note: Control = ui.ai.find_child("PlanNote", true, false)
 	ok(note != null and note.is_visible_in_tree(), "답 전에는 설명이 보임")
 	eq(Array(_texts(note)), UiAiPanel.plan_note_lines(), "설명 세 줄")
+	# 폰 상자에서 굴리지 않고 설명이 다 보임(12월 11일: 셋째 줄 "되돌릴 수 있어요"가 상자 아래로 잘렸음)
+	if note != null:
+		var sr: Rect2 = ui.ai.scroll.get_global_rect().grow(1.0)
+		ok(sr.encloses(note.get_global_rect()), "설명이 굴림 없이 다 보임 " + str(note.get_global_rect()) + " / " + str(sr))
+		for l in note.get_children():
+			eq((l as Label).get_line_count(), 1, "설명 한 줄은 한 줄에: " + UiKit.plain((l as Label).text))
 	var money0: float = Game.state.money
 	var tiles0: Dictionary = Game.state.z.field.tiles.duplicate()
 	ui.ai._ask_plan("field", "crane")
