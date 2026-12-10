@@ -341,7 +341,7 @@
         Z.stock[tool.id] = (Z.stock[tool.id] || 0) + 1; T.item[ik] = (T.item[ik] || 0) - 1;
         res.msg = U.josa(def.name, '을/를') + ' 거뒀어요'; res.sub = '다른 칸에 다시 놓을 때는 돈이 들지 않아요.';
       } else {
-        if (curT.fixed || curT.money) return { ok: false, msg: '여기에는 놓을 수 없어요' };
+        if (curT.fixed || (curT.money && def.placeOn.indexOf(cur) < 0)) return { ok: false, msg: '여기에는 놓을 수 없어요' };   // 돈 되는 칸에는 그 칸을 콕 집어 둔 아이템(보의 물고기 길)만
         if (def.placeOn.indexOf('*') < 0 && def.placeOn.indexOf(cur) < 0) return { ok: false, msg: U.josa(def.name, '은/는') + ' ' + def.placeOn.map(id => z.tile[id] ? z.tile[id].name : id).join(', ') + '에만 놓을 수 있어요' };
         if (!SIM.itemOpen(zoneId, tool.id)) return { ok: false, msg: '아직 살 수 없어요', sub: '어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.' };
         if (Z.stock[tool.id] > 0) Z.stock[tool.id]--; else { const cost = SIM.itemCost(zoneId, tool.id); if (s.money < cost) return poor(); s.money -= cost; }

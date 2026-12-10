@@ -149,7 +149,11 @@ func test_흩뿌림() -> bool:
 	ok(ring > 200, "둘레의 들에도 놓임 (%d)" % ring)
 	ok(sc.extras().any(func(it): return it[0] == "stepping_stone"), "판 밖 징검다리")
 	for nm in StreamScatter.props():
-		ok(String(StreamScatter.props()[nm].path).ends_with(nm + ".glb"), "glb 자리 %s" % nm)
+		var path := String(StreamScatter.props()[nm].path)
+		if StreamScatter.PROPS[nm].has("path"):
+			ok(ResourceLoader.exists(path), "빌려 쓰는 glb 가 있음 %s (%s)" % [nm, path])
+		else:
+			ok(path.ends_with(nm + ".glb"), "glb 자리 %s" % nm)
 	return true
 
 

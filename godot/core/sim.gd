@@ -809,7 +809,8 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 			res.msg = Text.josa(def.name, "을/를") + " 거뒀어요"
 			res.sub = "다른 칸에 다시 놓을 때는 돈이 들지 않아요."
 		else:
-			if curT.fixed or curT.money:
+			# 돈 되는 칸에는 그 칸을 콕 집어 둔 아이템(보의 물고기 길)만 놓음
+			if curT.fixed or (curT.money and not cur in def.placeOn):
 				return {"ok": false, "msg": "여기에는 놓을 수 없어요"}
 			if not "*" in def.placeOn and not cur in def.placeOn:
 				return {"ok": false, "msg": Text.josa(def.name, "은/는") + " " + ", ".join(def.placeOn.map(func(id): return z.tile[id].name if z.tile.has(id) else id)) + "에만 놓을 수 있어요"}

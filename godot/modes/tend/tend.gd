@@ -502,7 +502,7 @@ func cursor_style(k: String) -> String:
 			if Num.truthy(Z.items.get(k, {}).get(tool_id)):
 				return "ok"  # 거둘 수 있음
 			var def = z.item.get(tool_id)
-			if def == null or fixed or Num.truthy(curT.get("money")):
+			if def == null or fixed or (Num.truthy(curT.get("money")) and not cur in def.placeOn):
 				return "block"
 			if not "*" in def.placeOn and not cur in def.placeOn:
 				return "block"
@@ -532,6 +532,13 @@ func hint_text(k: String) -> String:
 		s += "\n" + str(t.goodFor)
 	elif t.fixed:
 		s += "\n바꿀 수 없는 칸이에요"
+	# 놓인 아이템(쉴 자리처럼 모형이 작거나 없는 것도 알 수 있게)
+	var names := []
+	for id in _zone_state().items.get(k, {}):
+		var def = z.item.get(id)
+		names.append(def.name if def != null else id)
+	if not names.is_empty():
+		s += "\n놓인 것: " + ", ".join(names)
 	return s
 
 
