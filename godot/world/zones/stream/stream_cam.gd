@@ -17,6 +17,7 @@ const TIP := ["수중 카메라예요", "물속 이웃을 놀라게 하지 않�
 const WOOD := Color(0.42, 0.29, 0.19)
 const BODY := Color(0.24, 0.3, 0.33)
 const LENS := Color(0.09, 0.12, 0.14)
+const LENS_LAYER := 1 << 19
 
 static var told := false
 
@@ -121,8 +122,9 @@ func _build_post(c: Dictionary) -> void:
 	cap.height = 0.2
 	var fwd := Vector3(lk.x, 0, lk.y).normalized()
 	var r := Vector3.UP.cross(fwd).normalized()
-	_mesh(post, cap, BODY, b, Basis(r, fwd, r.cross(fwd)).orthonormalized().rotated(Vector3.UP, 0.0))
-	_mesh(post, SphereMesh.new(), LENS, b + fwd * 0.1, Basis.from_scale(Vector3.ONE * 0.07))
+	# 렌즈 통과 렌즈는 물속 창(LENS_LAYER 를 빼고 그림)에 비치지 않음
+	_mesh(post, cap, BODY, b, Basis(r, fwd, r.cross(fwd)).orthonormalized()).layers = LENS_LAYER
+	_mesh(post, SphereMesh.new(), LENS, b + fwd * 0.1, Basis.from_scale(Vector3.ONE * 0.07)).layers = LENS_LAYER
 
 
 # ---------------------------------------------------------------- 물속 창
@@ -141,7 +143,8 @@ func _build_view() -> void:
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.msaa_3d = Viewport.MSAA_DISABLED
 	_cam = Camera3D.new()
-	_cam.fov = 68.0
+	_cam.fov = 62.0
+	_cam.cull_mask = 0xFFFFF & ~LENS_LAYER
 	_cam.near = 0.02
 	_cam.far = 16.0
 	_cam.environment = _env()
@@ -158,8 +161,8 @@ func _env() -> Environment:
 	e.ambient_light_color = Color(0.55, 0.78, 0.72)
 	e.ambient_light_energy = 0.9
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.2, 0.42, 0.4)
-	e.fog_density = 0.32
+	e.fog_light_color = Color(0.22, 0.45, 0.42)
+	e.fog_density = 0.9
 	e.fog_sky_affect = 1.0
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.adjustment_enabled = true
@@ -199,6 +202,12 @@ func _relayout() -> void:
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	svc.add_child(_vp)
 	box.add_child(svc)
+	# 물속 빛: 푸른 물빛을 옅게 덮고 가장자리를 어둡게(물낯이 얕아 렌즈가 물 밖 땅까지 보는 것을 누름)
+	var tint := ColorRect.new()
+	tint.color = Color(0.1, 0.36, 0.36, 0.28)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	svc.add_child(tint)
 	_state = UiKit.label("", "Small")
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_state.custom_minimum_size.x = w
@@ -211,11 +220,15 @@ func _relayout() -> void:
 	box.add_child(_bar)
 	var pad := 16.0 if not touch else 12.0
 	var bottom := float(_m.get("btn", 44.0)) * (1.9 if touch else 1.5)
+	# 오른쪽 아래에 제 크기만큼만(미리 정한 너비로 붙박음)
 	_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var ms := _panel.get_combined_minimum_size()
 	_panel.offset_right = -pad
 	_panel.offset_bottom = -bottom
+	_panel.offset_left = -pad - ms.x
+	_panel.offset_top = -bottom - ms.y
 	_vp.size = Vector2i(int(w), int(w * 9.0 / 16.0))
 	_show_state()
 
@@ -293,7 +306,7 @@ func _aim(i: int) -> void:
 	var y := minf(surf - 0.05, lerpf(bed, surf, 0.55))
 	var lk: Vector2 = c.look
 	var sway := 0.04 * sin(_t * 0.7)
-	var dir := Vector3(lk.x, -0.12, lk.y).normalized().rotated(Vector3.UP, sway)
+	var dir := Vector3(lk.x, -0.3, lk.y).normalized().rotated(Vector3.UP, sway)
 	var at := Vector3(wa.x * U, y, wa.y * U)
 	_cam.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), at)
 	if b.is_empty():

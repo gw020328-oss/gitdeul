@@ -141,6 +141,9 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	var cam := StreamCam.new()
 	cam.setup(land, world)
 	parent.add_child(cam)
+	var tr := StreamTraces.new()
+	tr.setup(land, world)
+	parent.add_child(tr)
 	if _ring_water != null:
 		_ring_water.visible = _petals.visible
 	_plug_fish()
