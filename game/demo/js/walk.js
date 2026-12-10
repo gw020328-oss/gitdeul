@@ -108,11 +108,14 @@
     if (WK.stillT > .4) {
       // 쌍안경을 들었거나 탐조대 안이면 더 멀리까지 바라본다. 쌍안경은 시야가 좁아서 이웃을 화면 가운데 가까이 두어야 한다.
       const fx = -Math.sin(WK.yaw), fz = -Math.cos(WK.yaw), bin = WK.binK > .8 || (WK.camK > .8 && zoom() >= 2), far = Math.max(bin ? Wk.binocRange : 1, WK.hide ? Wk.hideRange : 1), cone = bin ? .975 : .86; let bd = 99;
+      // 고르는 규칙(12월 10일 회의, 겹친 이웃): 화면 가운데에 가장 가까운 이웃. 4도(.07) 안으로 겹치면 나와 가까운 쪽. 고도 판 WalkWatch.pick 과 같음
+      const cands = []; let ba = 9;
       for (const a of GD.actors.list) {
         if (a.gone || a.intruder || a.guest || a.state === 'away' || a.state === 'fly') continue;
-        const dx = a.x - pos.x, dz = a.z - pos.z, d = Math.hypot(dx, dz), range = Wk.watchRange * (a.move === 'floater' || a.move === 'hover' ? 1.25 : 1) * far;
-        if (d < range && d < bd && (dx * fx + dz * fz) / (d || 1) > cone) { bd = d; any = a.sp; tgt = SIM.canRecord(zid, a.sp) ? a.sp : null; }
+        const dx = a.x - pos.x, dz = a.z - pos.z, d = Math.hypot(dx, dz), range = Wk.watchRange * (a.move === 'floater' || a.move === 'hover' ? 1.25 : 1) * far, c = (dx * fx + dz * fz) / (d || 1);
+        if (d < range && c > cone) { const ang = Math.acos(Math.min(1, c)); cands.push([ang, d, a]); ba = Math.min(ba, ang); }
       }
+      for (const cd of cands) if (cd[0] <= ba + .07 && cd[1] < bd) { bd = cd[1]; any = cd[2].sp; tgt = SIM.canRecord(zid, cd[2].sp) ? cd[2].sp : null; }
     }
     const before = WK.obs, beforeSp = WK.obsSp;
     if (tgt) { if (WK.obsSp !== tgt) { WK.obsSp = tgt; WK.obs = 0; } WK.obs += dt / Wk.watchTime; if (WK.obs >= 1) { WK.obs = 0; WK.obsSp = null; SIM.record(tgt); } }

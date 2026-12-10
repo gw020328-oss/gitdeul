@@ -3,7 +3,8 @@ extends Node
 ## 걷는 화면의 개발용 화면. G7(화면)의 단추와 안내가 서기 전까지 쓰는 작은 것.
 ##   - 손가락이면 오른쪽 아래에 단추(앉기, 쌍안경, 사진기 자리), PC면 아래에 키 안내 한 줄
 ##   - 막대 방식이면 손가락을 댄 자리에 막대
-##   - 바라보는 동안 화면 가운데에 작은 진행 고리
+##   - 바라보는 동안 화면 가운데에 작은 진행 고리(도감에 적기 obs, 조용히 지켜보기 look_k)
+##   - 바라보는 대상(look_sp) 머리 위에 작은 세모(겹친 이웃 가운데 누구를 보는지. 12월 10일 회의)
 ##   - 누른 곳으로 걸을 때 가려는 땅에 둥근 표시(3D)
 ##   - 개발 판에서만: 걷는 방식 바꾸기, 대역 이웃 부르기
 ## 단추, 키 안내, 개발용 단추는 처음에 꺼져 있음(G7 의 화면 ui/hud/walk_bar.gd 가 같은 일을 함). 켜는 법은 WalkMode.set_dev_ui.
@@ -233,7 +234,28 @@ class _Overlay:
 			# 막대 자리를 옅게 알려 줌
 			var r2 := WalkTouch.STICK_R * sz.y
 			draw_arc(Vector2(sz.x * 0.16, sz.y * 0.72), r2, 0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
-		if w.obs > 0.0:
+		var k := float(w.obs) if float(w.obs) > 0.0 else float(w.look_k)
+		if k > 0.0:
 			var c2 := sz * 0.5
+			draw_arc(c2, 34.0, 0, TAU, 40, Color(0.1, 0.09, 0.08, 0.35), 8.0, true)
 			draw_arc(c2, 34.0, 0, TAU, 40, Color(1, 1, 1, 0.3), 5.0, true)
-			draw_arc(c2, 34.0, -PI / 2, -PI / 2 + TAU * float(w.obs), 40, Color(1, 0.95, 0.8, 0.95), 6.0, true)
+			draw_arc(c2, 34.0, -PI / 2, -PI / 2 + TAU * k, 40, Color(1, 0.95, 0.8, 0.95), 6.0, true)
+		_draw_target(w)
+
+	## 바라보는 이웃의 머리 위(키 h 또는 몸 크기 size 위 0.25m)에 아래를 가리키는 세모
+	func _draw_target(w) -> void:
+		if str(w.look_sp) == "" or not w.active():
+			return
+		var n = w.look_node
+		if n == null or not is_instance_valid(n) or not (n is Node3D):
+			return
+		var top := maxf(float(n.get("h")) if n.get("h") != null else 0.0, float(n.get("size")) if n.get("size") != null else 0.0)
+		var p3: Vector3 = (n as Node3D).global_position + Vector3(0.0, maxf(top, 0.3) + 0.25, 0.0)
+		var cam: Camera3D = w.cam
+		if cam == null or cam.is_position_behind(p3):
+			return
+		var p := cam.unproject_position(p3)
+		var a := 11.0
+		var tri := PackedVector2Array([p + Vector2(-a, -a * 1.2), p + Vector2(a, -a * 1.2), p])
+		draw_colored_polygon(tri, Color(1, 0.97, 0.88, 0.95))
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.17, 0.15, 0.13, 0.8), 2.0, true)
