@@ -4,6 +4,8 @@ extends Control
 ## 손가락: 오른쪽 아래 큰 단추(앉기, 쌍안경, 사진기가 서면 사진기). PC: 아래 가운데 키 안내 한 줄.
 ## 둘 다: 쌍안경을 들었거나 탐조대 안, 길 위이면 그 상태를 한 줄로(웹 판 #tag 의 둘째 줄).
 ## '접기'를 누르면 단추 줄(또는 글쇠 안내)이 단추 하나(Fold)로 줆. 막대와 누른 곳으로 걷기는 걷는 화면(G4)의 것이라 그대로 됨.
+## 바라보는 이웃의 이름 카드(12월 10일 회의: 하얀 고리만 차서 렉인 줄 앎, 이름과 오늘 봤는지 모름): 화면 가운데 고리 바로 아래에
+##   "두루미 · 머묾" / "가만히 바라보는 중" + 차오르는 막대 / 오늘 이미 적었는지. 걷는 화면의 look_sp, look_mode, obs, look_k 를 읽음(Bus.obs).
 
 var ui: GameUi
 var m: Dictionary
@@ -12,6 +14,10 @@ var buttons: VBoxContainer
 var hint: PanelContainer
 var status: Label
 var fold_btn: Button
+var card: PanelContainer
+var card_title: Label
+var card_line: Label
+var card_bar: _Bar
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -36,6 +42,106 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	status.add_theme_color_override("font_outline_color", Color(0.17, 0.15, 0.13, 0.8))
 	status.add_theme_constant_override("outline_size", int(m.small) / 3)
 	add_child(status)
+	card = PanelContainer.new()
+	card.name = "WatchCard"
+	card.theme_type_variation = "Card"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.visible = false
+	add_child(card)
+	var cv := UiKit.vbox(float(m.gap) * 0.4)
+	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(cv)
+	card_title = UiKit.label("", "")
+	card_title.name = "Name"
+	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(card_title)
+	card_line = UiKit.label("", "Small")
+	card_line.name = "Line"
+	card_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(card_line)
+	card_bar = _Bar.new()
+	card_bar.name = "Bar"
+	card_bar.custom_minimum_size = Vector2(float(m.btn) * 3.2, maxf(6.0, float(m.gap) * 0.8))
+	cv.add_child(card_bar)
+	Bus.obs.connect(_on_obs)
+
+
+func _on_obs() -> void:
+	if not visible or not is_inside_tree() or not is_instance_valid(ui) or ui.is_queued_for_deletion():
+		return
+	_card()
+	var w = ui.walk_node()
+	if w != null and status != null:
+		var st := _status_text(w)
+		if st != status.text:
+			refresh()
+
+
+## 바라보는 이웃의 이름 카드를 채우고 화면 가운데 고리 바로 아래에 둠
+func _card() -> void:
+	var w = ui.walk_node()
+	var sp: String = str(w.get("look_sp")) if w != null and w.get("look_sp") != null else ""
+	card.visible = sp != "" and bool(w.active())
+	if not card.visible:
+		return
+	var mode := str(w.look_mode)
+	var st: int = Game.sim.stage(sp) if Game.sim != null else 0
+	var stage_nm: String = ["", "들름", "머묾", "깃듦"][clampi(st, 0, 3)]
+	card_title.text = WalkWatch.display_name(sp) + (" · " + stage_nm if stage_nm != "" else "")
+	var k := 0.0
+	var col: Color = NotebookTheme.C.accent
+	var line := ""
+	if mode == "record":
+		var next := clampi(int(float(Game.state.rec.get(sp, 0))) + 1, 1, 3)
+		col = NotebookTheme.C[UiKit.STAGE_COLOR[next]]
+		k = float(w.obs)
+		var what: String = ["", "들름", "머묾", "깃듦"][next]
+		line = ("가만히 바라보는 중 · 다 차면 도감에 '%s'이 적혀요" % what) if k > 0.0 else ("멈춰 서서 바라보면 도감에 '%s'이 적혀요" % what)
+	elif mode == "watch":
+		k = float(w.look_k)
+		line = "조용히 지켜보는 중" if k > 0.0 else "멈춰 서서 지켜보면 조금 더 편안해해요"
+	else:
+		var rec_today := Num.truthy(Game.state.get("today", {}).get("recToday", {}).get(sp))
+		line = "오늘 도감에 적었어요" if rec_today else "오늘 이미 지켜봤어요"
+	card_line.text = line
+	card_bar.visible = mode != "done"
+	card_bar.k = k
+	card_bar.col = col
+	card_bar.queue_redraw()
+	card_title.add_theme_font_size_override("font_size", int(m.body))
+	card_line.add_theme_font_size_override("font_size", int(m.small))
+	card.reset_size()
+	var vp := get_viewport_rect().size
+	var cs := card.get_combined_minimum_size()
+	card.size = cs
+	card.position = Vector2((vp.x - cs.x) * 0.5, vp.y * 0.5 + 34.0 + 8.0 + float(m.gap))
+
+
+## 상태 한 줄. 쌍안경의 "가만히 바라보면 도감에 적혀요"는 지금 적을 수 있는 이웃이 있을 때만(12월 10일 회의: 이미 본 이웃에게도 떠서 계속 보게 됨)
+func _status_text(w) -> String:
+	if w == null:
+		return ""
+	if bool(w.binoc):
+		return "쌍안경으로 보는 중 · 가만히 바라보면 도감에 적혀요" if _any_recordable(w) else "쌍안경으로 보는 중"
+	if str(w.hide) != "":
+		return "탐조대 안 · 이웃이 알아채지 않아요"
+	if bool(w.on_path):
+		return "길 위 · 이웃이 덜 놀라요"
+	return ""
+
+
+## 이 구역에 지금 도감에 적을 수 있는 이웃이 있는가
+func _any_recordable(w) -> bool:
+	if Game.sim == null or Game.content == null:
+		return false
+	var zid := str(w.zone_id)
+	var Z = Game.state.get("z", {}).get(zid)
+	if Z == null:
+		return false
+	for sp in Z.here:
+		if Game.sim.can_record(zid, str(sp)):
+			return true
+	return false
 
 
 func refresh() -> void:
@@ -116,14 +222,7 @@ func refresh() -> void:
 		hint.size = hs
 		hint.position = Vector2((vp.x - hs.x) * 0.5, vp.y - _mg.size.y - hs.y)
 	# 상태 한 줄
-	var st := ""
-	if w != null:
-		if binoc:
-			st = "쌍안경으로 보는 중 · 가만히 바라보면 도감에 적혀요"
-		elif str(w.hide) != "":
-			st = "탐조대 안 · 이웃이 알아채지 않아요"
-		elif bool(w.on_path):
-			st = "길 위 · 이웃이 덜 놀라요"
+	var st := _status_text(w)
 	status.text = st
 	status.visible = st != ""
 	status.add_theme_font_size_override("font_size", int(m.body))
@@ -132,6 +231,7 @@ func refresh() -> void:
 	var above := (hint.position.y if hint.visible else vp.y - _mg.size.y) - float(m.gap)
 	status.size = ss
 	status.position = Vector2((vp.x - ss.x) * 0.5, above - ss.y)
+	_card()
 
 
 ## 접기 단추(펴진 띠의 끝)와 펴기 단추(접힌 띠의 전부)
@@ -157,3 +257,16 @@ func _kbd(text: String) -> Control:
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(UiKit.label(text, "Key"))
 	return pc
+
+
+## 바라보기의 차오르는 막대
+class _Bar:
+	extends Control
+	var k := 0.0
+	var col := Color(0.23, 0.42, 0.29)
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color(NotebookTheme.C.line, 0.55), true)
+		if k > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * clampf(k, 0.0, 1.0), size.y)), col, true)

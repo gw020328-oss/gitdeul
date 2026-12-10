@@ -7,7 +7,7 @@ extends Node3D
 ##   PC: W A S D 와 화살표로 걷기, Shift 뛰기, Q E 와 왼오른 화살표로 돌기, 누르면 마우스를 붙잡아 둘러보기(Esc 로 풂),
 ##       붙잡지 않았으면 누른 채 끌어 둘러보기. C 앉기, F 쌍안경, V 사진기(G10 이 채울 자리)
 ##   손가락: walk_touch.gd (누른 곳으로 걷기, 또는 왼손 막대와 오른손 끌기. 기기 설정 controls/walk_mode)
-## 밖에서 읽는 것(G6, G7, G10): observer(), pos, yaw, pitch, sit, binoc, cam_on, hide, on_path, obs, obs_sp, moving, fast
+## 밖에서 읽는 것(G6, G7, G10): observer(), pos, yaw, pitch, sit, binoc, cam_on, hide, on_path, obs, obs_sp, look_sp, look_mode, look_k, look_node, moving, fast
 ## 자리는 미터. 숫자는 WalkCfg(웹 판 config.js 의 walk x 2.7)
 
 const MODE_ID := "walk"
@@ -50,6 +50,11 @@ var hide := ""
 var on_path := false
 var obs := 0.0
 var obs_sp := ""
+## 바라보는 대상(WalkWatch.pick): 종 id, record/watch/done, watch 의 진행 0~1, 노드. 걷는 띠의 이름 카드와 머리 위 표시가 읽음
+var look_sp := ""
+var look_mode := ""
+var look_k := 0.0
+var look_node: Node = null
 ## 화면 오가기의 카메라 옮김이 끝났는가(walk_switch.gd 가 정함)
 var settled := true
 ## 개발용 단추가 켜져 있는가(set_dev_ui)
@@ -149,7 +154,7 @@ func _apply(mode_id: String) -> void:
 		set_cam(false)
 		stop_route()
 		touch.reset()
-		if watch and (watch.obs > 0.0 or watch.obs_sp != ""):
+		if watch and (watch.obs > 0.0 or watch.obs_sp != "" or watch.look_sp != ""):
 			watch.reset()
 			_sync_obs()
 	_on = on
@@ -579,7 +584,7 @@ func _interact(dt: float, act: bool) -> void:
 	if watch == null:
 		return
 	if not act:
-		if watch.obs > 0.0 or watch.obs_sp != "":
+		if watch.obs > 0.0 or watch.obs_sp != "" or watch.look_sp != "":
 			watch.reset()
 			_sync_obs()
 		return
@@ -606,6 +611,10 @@ func stand_y() -> float:
 func _sync_obs() -> void:
 	obs = watch.obs
 	obs_sp = watch.obs_sp
+	look_sp = watch.look_sp
+	look_mode = watch.look_mode
+	look_k = watch.look_k
+	look_node = watch.look_node
 	Bus.obs.emit()
 
 
