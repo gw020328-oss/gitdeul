@@ -12,13 +12,19 @@ const TAB_TIPS := {
 	"tile": "칸: 땅의 종류를 바꿔요. 이웃마다 좋아하는 땅이 달라요.",
 	"care": "돌봄: 칸에 놓는 물건(물꼬, 푯말 같은 것). 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요.",
 	"earn": "벌이: 돈 되는 칸을 짓거나 작은 벌이를 해요. 대신 이웃의 먹이터가 줄어요.",
+	"decor": "꾸밈: 보호구역을 내 손으로 꾸며요. " + DECOR_TOLD,
 }
+## 꾸밈 갈래의 풀이(처음 열 때 알림, 갈래 단추 풀이)
+const DECOR_TOLD := "서식지 요소(초록)는 가까이 머무는 이웃을 조금 더 편안하게 해요. 꾸밈(갈색)은 보기만 좋아요. 이웃의 예보와는 상관이 없어요."
+const C_HABITAT := Color("7c9a58")
+const C_DECOR := Color("b08a5e")
+static var _decor_told := false
 const CARE_TOLD := "칸에 놓는 물건이에요. 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요. 도구를 고르면 하는 일과 놓을 곳이 떠요."
 ## 이번에 켠 뒤로 돌봄 풀이를 띄웠는가
 static var _care_told := false
 ## "글 줄인 화면" 초안 스위치(기본 꺼짐). 켜면 칸 칩 아래에 아이콘 한 줄(UiTileIcons). 실행할 때 -- --compact-ui 로도 켬
 static var compact := false
-const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
+const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"], ["decor", "꾸밈", "flower"]]
 
 var ui: GameUi
 var m: Dictionary
@@ -62,8 +68,15 @@ func pick(tool: Dictionary) -> void:
 	# 돌봄 도구를 들면 풀이를 알림으로 띄움(폰은 마우스를 올려 보는 풀이가 없음). 네 구역의 돌봄 도구 모두
 	if not same and str(tool.get("t", "")) == "item":
 		Bus.toast.emit(TendText.item_head(ui.zone_id(), str(tool.get("id", ""))), TendText.item_desc(ui.zone_id(), str(tool.get("id", ""))), 0)
+	if not same and str(tool.get("t", "")) == "decor":
+		var dd = Game.content.zone(ui.zone_id()).get("decorBy", {}).get(str(tool.get("id", "")))
+		if dd != null:
+			var z: Dictionary = Game.content.zone(ui.zone_id())
+			Bus.toast.emit(str(dd.name) + " · " + Game.sim.decor_where(z, dd) + "에 놓아요", str(dd.does) + ". " + (str(dd.note) + ". " if dd.has("note") else "") + Sim.DECOR_NOTE, 0)
 	if tool.t == "item":
 		ui.state.tab = "care"
+	elif tool.t == "decor":
+		ui.state.tab = "decor"
 	elif tool.t == "small" or _is_money(str(tool.get("id", ""))):
 		ui.state.tab = "earn"
 	else:
@@ -99,11 +112,18 @@ func refresh() -> void:
 	var tabs := UiKit.hbox(float(m.gap) * 0.4)
 	row.add_child(tabs)
 	for tb in TABS:
+		# 꾸밈 갈래는 놓을 것이 있는 구역에만
+		if tb[0] == "decor" and Game.content.zone(ui.zone_id()).get("decor", []).is_empty():
+			continue
 		var b := UiKit.button("" if phone else tb[1], tb[2], m, "ChipOn" if ui.state.tab == tb[0] else "Flat")
 		b.name = "Tab_" + tb[0]
 		b.tooltip_text = TAB_TIPS.get(tb[0], tb[1])
 		if phone:
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			# 갈래가 넷이면(꾸밈) 폰 띠가 넘치지 않게 기호 단추를 좁힘
+			if Game.content.zone(ui.zone_id()).get("decor", []).size() > 0:
+				b.custom_minimum_size.x = float(m.btn) * 0.7
+				b.add_theme_constant_override("icon_max_width", int(float(m.icon) * 0.8))
 		var id: String = tb[0]
 		b.pressed.connect(func():
 			ui.state.tab = id
@@ -111,6 +131,9 @@ func refresh() -> void:
 			if id == "care" and not _care_told:
 				_care_told = true
 				Bus.toast.emit("돌봄 도구 · 칸에 놓는 물건", CARE_TOLD, 0)
+			if id == "decor" and not _decor_told:
+				_decor_told = true
+				Bus.toast.emit("꾸밈 · 이웃의 예보와는 상관이 없어요", DECOR_TOLD, 0)
 			Bus.pal_tab.emit(id))
 		tabs.add_child(b)
 	row.add_child(_sep())
@@ -196,6 +219,10 @@ func tool_name(tool: Dictionary) -> String:
 			var sm = z.get("earn", {}).get("small")
 			if sm is Dictionary:
 				return str(sm.name)
+		"decor":
+			var dd = z.get("decorBy", {}).get(id)
+			if dd != null:
+				return str(dd.name)
 	return ""
 
 
@@ -323,6 +350,13 @@ func _fill_chips() -> void:
 			b.name = "Chip_expand"
 			b.pressed.connect(_expand)
 			chips.add_child(b)
+		"decor":
+			var Zd: Dictionary = Z.get("decor", {})
+			for d in z.get("decor", []):
+				var cnt := Zd.values().count(d.id)
+				var hab: bool = d.kind == "habitat"
+				var tip: String = str(d.name) + ": " + str(d.does) + ". " + Game.sim.decor_where(z, d) + "에 놓아요. " + ("가까이 머무는 이웃이 조금 더 편안해져요. " if hab else "") + Sim.DECOR_NOTE
+				chips.add_child(_chip({"t": "decor", "id": d.id}, C_HABITAT if hab else C_DECOR, str(d.name), Num.js_str(cnt) + "개", tip, false, float(Num.or_(cfg.decorCost, d.id, 3))))
 
 
 func _expand() -> void:
