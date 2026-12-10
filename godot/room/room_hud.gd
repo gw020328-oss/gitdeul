@@ -79,7 +79,7 @@ func rebuild() -> void:
 	hint.name = "Hint"
 	hint.theme_type_variation = "Card"
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_lbl = UiKit.label("사진 벽, 흔들의자, 침대를 눌러요", "Small")
+	hint_lbl = UiKit.label("사진 벽, 일지, 침대를 눌러요", "Small")
 	hint.add_child(hint_lbl)
 	root.add_child(hint)
 	tags.clear()
@@ -104,7 +104,7 @@ func _tag_text(id: String) -> String:
 		"wall":
 			return "사진 벽"
 		"rest":
-			return "일어나기" if _resting else "쉬기"
+			return "일어나기" if _resting else ("일지" if Journal.written_today(Game.state) else "일지 쓰기")
 		"bed":
 			return "잠자리"
 	return id
@@ -114,7 +114,7 @@ func _tag_text(id: String) -> String:
 
 func set_inside(on: bool) -> void:
 	_inside = on
-	_apply()
+	refresh_tags()
 
 
 func set_near(on: bool) -> void:
@@ -124,6 +124,11 @@ func set_near(on: bool) -> void:
 
 func set_resting(on: bool) -> void:
 	_resting = on
+	refresh_tags()
+
+
+## 오늘 일지를 썼는지에 따라 꼬리표의 글이 바뀜
+func refresh_tags() -> void:
 	if tags.has("rest"):
 		(tags["rest"] as Button).text = _tag_text("rest")
 	_apply()

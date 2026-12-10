@@ -225,6 +225,7 @@ flags{careOpen, allOpen, opened_<구역>}, comfort{종: 0~100}, met{}, rec{종: 
 settledOn{}, firstDay{}, photo{lens, use, n, alb}, house{wall}, today{...}, annals[], tally{}, watchedYesterday
 z.<구역>: open, done, rings, tiles{"q,r": 칸}, items{"q,r": {아이템: 1}}, stock{}, sold{}, decor{}, here{종: {cell, away}},
           traces[{sp, type, what, cell, x, z, found}], trash[{cell, x, z, got}], guest{state}, intruder{id, days}, hardCame, cleaned
+journal: pages[{y, d, zone, seen[], new[], up[[종, 단계]], m, g}]   (관찰 일지. 고도만의 것, 첫 쪽을 쓸 때 생김)
 first.<구역>: rings, tiles{}, items{}, decor{}   (구역을 처음 연 날의 판. 고도만의 것, Game이 남김. 옛 저장에서 이미 열려 있던 구역은 없음)
 ```
 

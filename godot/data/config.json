@@ -336,6 +336,15 @@
    ]
   }
  },
+ "journal": {
+  "per": 1,
+  "perMax": 4,
+  "first": 2,
+  "up": 2,
+  "max": 6,
+  "every": 7,
+  "grant": 20
+ },
  "house": {
   "zones": [
    "field"
