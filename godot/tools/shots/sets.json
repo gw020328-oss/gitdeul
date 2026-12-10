@@ -432,6 +432,9 @@
 		"room_door_dusk": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "dusk", "tier": "phone_mid", "size": "phone", "args": {"door": true}},
 		"room_phone_sheet_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "args": {"view": "wall", "wall": 0, "photos": 3, "real": true, "sheet": true}},
 		"room_phone_real_wall_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "args": {"view": "wall", "wall": 4, "photos": 4, "real": true}},
-		"room_phone_sheet_swap_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "args": {"view": "wall", "wall": 10, "photos": 3, "real": false, "sheet": true}}
+		"room_phone_sheet_swap_day": {"set": "room", "setup": "res://room/dev/room_shots.gd", "mode": "walk", "time": "day", "tier": "phone_mid", "size": "phone", "args": {"view": "wall", "wall": 10, "photos": 3, "real": false, "sheet": true}},
+		"night_ai_row_phone": {"set": "night_ai", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "open": ["ai"], "pick": "crane", "paints": [["marsh", 3], ["water", 2]]}},
+		"night_ai_basis_phone": {"set": "night_ai", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "open": ["ai"], "pick": "crane", "paints": [["marsh", 3], ["water", 2]], "basis": true}},
+		"night_ai_plan_phone": {"set": "night_ai", "setup": "res://ui/dev/ui_shots.gd", "mode": "tend", "time": "day", "tier": "phone_mid", "size": "phone", "zone": "field", "args": {"layout": "phone", "input": "touch", "notch": true, "open": ["ai"], "pick": "crane", "paints": [["marsh", 3], ["water", 2]], "plan": "after", "money": 40}}
 	}
 }
