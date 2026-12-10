@@ -259,3 +259,9 @@ func _set_on(on: bool) -> void:
 		_layout()
 	_layer.visible = on
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
+
+## 창을 한 번도 열지 않았으면 작은 화면(_vp)이 아직 어디에도 안 붙어 있어 저절로 지워지지 않음. 구역을 떠날 때 함께 지움
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_vp) and _vp.get_parent() == null:
+		_vp.free()
