@@ -501,7 +501,7 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		row.add_child(_hint_text("머물게 하려면 돌봄을 놓아 보세요."))
 	elif known and L < 2 and plan_available(zid, id):
 		# 한 종류 칸 몇 개로는 안 될 때(규칙의 글은 "칸 몇 개로는 부족해요"). 잘라 말하지 않고 계획으로 이끎
-		var t := _hint_text("한 가지 칸만 바꿔서는 어려워요. 아래 계획으로 여러 칸을 함께 바꾸는 길을 찾아봐요.")
+		var t := _hint_text("한 가지 칸만 바꿔서는 어려워요.")
 		t.name = "HintToPlan"
 		row.add_child(t)
 	else:
@@ -647,7 +647,7 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 	box.add_child(bar)
 	var go := UiKit.button("계획 세우기", "", m, "Primary" if _plan.res == null else "")
 	go.name = "PlanGo"
-	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 고침을 찾아요"
+	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 고침을 찾아요. 판은 바뀌지 않아요"
 	go.disabled = _plan.busy
 	go.pressed.connect(func(): _ask_plan(zid, id))
 	bar.add_child(go)
@@ -675,6 +675,12 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 		box.add_child(b)
 		return box
 	if _plan.res == null:
+		# 무엇을 해 주는지, 누르면 무슨 일이 생기는지(3차 회의 민영: "누르면 뭐가 되는지 모르겠다"). 답이 나오면 답이 대신 말함
+		var note := UiKit.vbox(float(m.gap) * 0.15)
+		note.name = "PlanNote"
+		for l in plan_note_lines():
+			note.add_child(UiKit.para(l, "Small"))
+		box.add_child(note)
 		return box
 	var res: Dictionary = _plan.res
 	var out := UiKit.vbox(float(m.gap) * 0.3)
@@ -704,6 +710,17 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 				c.name = "PlanChip_" + to
 				chips.add_child(c)
 	return box
+
+
+## 계획 세우기의 설명 세 줄. 사실만: 셈만 하고 판과 돈을 바꾸지 않음(칸을 칠하는 것은 사람). 칠할 때 돈이 듦.
+## 방금 칠한 붓은 되돌리면 돈까지 돌아옴(modes/tend/tend_undo.gd. 아침이 오거나 구역을 바꾸거나 다른 일로 판이 바뀌면 되돌리기가 비고,
+## 놀라 비킨 이웃은 돌아오지 않음. 그래서 "그날 안에"가 아니라 "방금 칠한 것"이라고 씀)
+static func plan_note_lines() -> Array:
+	return [
+		"정한 칸 수와 가진 돈 안에서 부를 길을 AI가 찾아요.",
+		"누르기만 하면 판과 돈은 그대로예요. 칸은 직접 칠해요.",
+		"칠할 때 돈이 들고, 방금 칠한 것은 되돌릴 수 있어요.",
+	]
 
 
 ## 두 단추의 폭을 긴 쪽에 맞춤. 글의 넓이는 테마를 받은 뒤(창에 붙은 뒤)에야 알 수 있어 미뤄 부름
