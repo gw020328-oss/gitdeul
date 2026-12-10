@@ -445,7 +445,7 @@ func field_kind_at(x: float, z: float) -> String:
 	return terrain.fo_kind
 
 
-## 탐조대 안인가: "pavilion", "hide", "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
+## 탐조대 안인가: "pavilion", "hide", 구역만의 자리(zone.watch_spot_at. 바닷가 "mud_cam"), "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
 func hide_at(x: float, z: float) -> String:
 	var r := 0.3 * Terrain.U
 	if tile_at(x, z) == "pavilion":
@@ -456,6 +456,8 @@ func hide_at(x: float, z: float) -> String:
 		var hm: Vector2 = h * Terrain.U
 		if Vector2(x, z).distance_to(hm) < r * 0.85 or _in_hide_floor(Vector2(x, z), hm):
 			return "hide"
+	if zone != null:
+		return zone.watch_spot_at(self, x, z)  # 구역만의 자리(바닷가 갯벌 카메라 "mud_cam")
 	return ""
 
 
