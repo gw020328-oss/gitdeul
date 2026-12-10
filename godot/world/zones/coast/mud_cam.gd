@@ -26,6 +26,9 @@ var target := ""  # 지금 따라가는 게(종 id). 시험과 그림이 읽음
 var _aim := Vector3.ZERO
 var _fov := FOV
 var _title: Label
+var _root: Control
+var _laid_for := Vector2.ZERO
+var _laid_btn := Rect2()
 
 
 func _init() -> void:
@@ -99,56 +102,76 @@ func _mat(c: Color) -> StandardMaterial3D:
 	return m
 
 
-## 화면 오른쪽 위의 창: 둥근 테 + 펄 높이의 그림 + 이름
+## 창: 냇가 수중 카메라 창과 같은 자리 규칙(오른쪽 아래, Card, 16:9, 폭은 손가락 36%·PC 27%를 320~620으로).
+## 폰에서는 걷는 화면의 오른쪽 단추 줄(앉기, 쌍안경, 사진기) 왼쪽에 붙여 단추를 가리지 않음. 노치(안전 영역)만큼 들임
 func _view() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 4
 	_layer.visible = false
 	add_child(_layer)
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(root)
-	var frame := PanelContainer.new()
-	frame.name = "Frame"
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.15, 0.13, 0.92)
-	sb.set_corner_radius_all(14)
-	sb.set_content_margin_all(6)
-	sb.content_margin_top = 4
-	frame.add_theme_stylebox_override("panel", sb)
-	frame.anchor_left = 0.135
-	frame.anchor_right = 0.545
-	frame.anchor_top = 0.14
-	frame.anchor_bottom = 0.62
-	root.add_child(frame)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 3)
-	frame.add_child(box)
-	var name_l := Label.new()
-	name_l.text = "갯벌 카메라 · 펄 바닥에서"
-	name_l.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
-	name_l.add_theme_font_size_override("font_size", 32)  # 기준 화면 1920x1080
-	name_l.name = "Title"
-	_title = name_l
-	box.add_child(name_l)
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(svc)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_root)
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(480, 300)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.msaa_3d = Viewport.MSAA_2X
-	svc.add_child(_vp)
 	_cam = Camera3D.new()
 	_cam.fov = FOV
 	_cam.near = 0.03
 	_cam.far = 160.0
 	_vp.add_child(_cam)
+
+
+func _layout() -> void:
+	if _vp.get_parent() != null:
+		_vp.get_parent().remove_child(_vp)
+	for c in _root.get_children():
+		_root.remove_child(c)
+		c.queue_free()
+	var m := UiLayout.metrics()
+	_root.theme = NotebookTheme.build(m)
+	var vs := get_viewport().get_visible_rect().size
+	_laid_for = vs
+	var touch := UiLayout.touch()
+	var w := clampf(vs.x * (0.36 if touch else 0.27), 320.0, 620.0)
+	var panel := PanelContainer.new()
+	panel.name = "Panel"
+	panel.theme_type_variation = "Card"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(panel)
+	var box := UiKit.vbox(6.0)
+	panel.add_child(box)
+	var head := UiKit.hbox(8.0)
+	head.add_child(UiKit.icon("cam", float(m.get("icon", 26))))
+	_title = UiKit.label("갯벌 카메라", "")
+	head.add_child(_title)
+	box.add_child(head)
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.custom_minimum_size = Vector2(w, w * 9.0 / 16.0)
+	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	svc.add_child(_vp)
+	box.add_child(svc)
+	var mg := UiLayout.margins(get_viewport())
+	var pad := 16.0 if not touch else 12.0
+	var right := maxf(pad, mg.size.x)
+	var bottom := maxf(float(m.get("btn", 44.0)) * (1.9 if touch else 1.5), mg.size.y + pad)
+	# 폰: 오른쪽 단추 줄의 왼쪽에 붙임(단추 줄이 창 높이에 걸칠 때)
+	_laid_btn = _btn_rect()
+	if _laid_btn.size.x > 0.0:
+		var br := _laid_btn
+		if br.size.x > 0.0 and br.position.x < vs.x - right:
+			right = maxf(right, vs.x - br.position.x + pad)
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var ms := panel.get_combined_minimum_size()
+	panel.offset_right = -right
+	panel.offset_bottom = -bottom
+	panel.offset_left = -right - ms.x
+	panel.offset_top = -bottom - ms.y
+	_vp.size = Vector2i(int(w), int(w * 9.0 / 16.0))
 
 
 ## 걷는 화면에서 그 자리에 서 있나. 서 있으면 창을 켜고 카메라를 사람이 보는 쪽으로 돌림
@@ -162,6 +185,8 @@ func update(world: Node3D) -> void:
 		on = at(p.x, p.y)
 		yaw = float(_walk.yaw)
 	_set_on(on)
+	if on and (get_viewport().get_visible_rect().size != _laid_for or _btn_rect() != _laid_btn):
+		_layout()
 	if on:
 		var g: float = world.height_at(spot.x, spot.y)
 		var eye := Vector3(spot.x, g + H, spot.y)
@@ -205,6 +230,21 @@ func update(world: Node3D) -> void:
 		_aim = Vector3.ZERO
 
 
+## 걷는 화면의 오른쪽 단추 줄 자리(폰의 UiWalkBar 단추, 또는 걷는 화면 HUD 단추). 없거나 숨었으면 빈 칸
+func _btn_rect() -> Rect2:
+	var out := Rect2()
+	if _walk == null:
+		return out
+	var ui: Node = _walk.get_node_or_null("../../UI")
+	var bar: Variant = ui.get("walkbar") if ui != null else null
+	var hud: Variant = _walk.get("hud")
+	for b in [bar.buttons if bar != null else null, hud.buttons if hud != null else null]:
+		if b != null and is_instance_valid(b) and (b as Control).is_visible_in_tree() and (b as Control).size.x > 0.0:
+			var r := (b as Control).get_global_rect()
+			out = r if out.size.x <= 0.0 else out.merge(r)
+	return out
+
+
 func _sp_name(id: String) -> String:
 	if Game.content != null and Game.content.sp.has(id):
 		return String(Game.content.sp[id].name)
@@ -215,5 +255,7 @@ func _set_on(on: bool) -> void:
 	if on == view_on:
 		return
 	view_on = on
+	if on:
+		_layout()
 	_layer.visible = on
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
