@@ -614,7 +614,7 @@ static func _care_of(n: Dictionary) -> Dictionary:
 
 func _judge_text(id: String, n: Dictionary, unk: bool) -> String:
 	if unk or unknown_sp(id, n):
-		return "이런 땅은 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요."
+		return "이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요."
 	return _judge_text0(id, n) + (UNC if uncertain_sp(id, n) else "")
 
 

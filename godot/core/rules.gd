@@ -560,7 +560,7 @@ func explain(zone_id: String, id: String, n: Dictionary) -> String:
 	if not is_f(id) or unknown(zone_id, n):
 		return _base_explain(zone_id, id, n)
 	if fm.unknown_sp(id, n):
-		return content.sp[id].name + "에게는 이런 땅이 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요."
+		return content.sp[id].name + "에게는 이런 땅이 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요."
 	return _base_explain(zone_id, id, n) + (FieldModel.UNC if fm.uncertain_sp(id, n) else "")
 
 
@@ -569,9 +569,9 @@ func _base_explain(zone_id: String, id: String, n: Dictionary) -> String:
 	var sp: Dictionary = content.sp[id]
 	var traced := Num.truthy(store.S.traceRec.get(id))
 	if unknown(zone_id, n):
-		return "이런 땅은 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요."
+		return "이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요."
 	if silent(id):
-		return Text.josa(sp.name, "은/는") + (" 아직 내용 자료가 없어요." if sp.stub else " 관찰 기록이 없어서 AI가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.")
+		return Text.josa(sp.name, "은/는") + (" 아직 내용 자료가 없어요." if sp.stub else " 관찰 기록이 없어서 예보가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.")
 	var L := level(score(id, n))
 	var detail: String = z.aiDetail
 	if traced:

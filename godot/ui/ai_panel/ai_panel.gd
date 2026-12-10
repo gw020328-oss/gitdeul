@@ -43,7 +43,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	tab.theme_type_variation = "Card"
 	tab.mouse_filter = Control.MOUSE_FILTER_STOP
 	tab.gui_input.connect(_tab_input)
-	tab.tooltip_text = "AI 판단 펼치기"
+	tab.tooltip_text = "예보 펼치기"
 	add_child(tab)
 
 	sheet = PanelContainer.new()
@@ -249,7 +249,7 @@ func _fill_tab(rows: Array) -> void:
 	var phone := ui.is_phone()
 	var box: BoxContainer = UiKit.vbox(float(m.gap) * 0.5) if phone else UiKit.hbox(m.gap)
 	tab.add_child(box)
-	box.add_child(UiKit.label("AI", "Title"))
+	box.add_child(UiKit.label("예보", "Title"))
 	for i in [2, 1, 0, 3]:
 		if cnt[i] == 0:
 			continue
@@ -270,7 +270,7 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	# 머리: AI 판단, 근거 도장, 접기
 	var hd := UiKit.hbox(float(m.gap) * 0.6)
 	v.add_child(hd)
-	hd.add_child(UiKit.label("AI 판단", "Title"))
+	hd.add_child(UiKit.label("예보", "Title"))
 	for k in _zone_basis(zid):
 		hd.add_child(UiKit.stamp(k, m))
 	var sp := Control.new()
@@ -319,7 +319,7 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	var bb := UiKit.button("근거 보기", "", m, "Flat")
 	bb.name = "Basis"
 	bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bb.tooltip_text = "AI가 무엇을 보고 판단했는지 따로 띄워 봐요"
+	bb.tooltip_text = "예보가 무엇을 보고 나왔는지 따로 띄워 봐요"
 	bb.pressed.connect(func(): open_basis(str(ui.state.sel_sp)))
 	v.add_child(bb)
 	# 줄들의 높이에 맞추되 화면을 넘지 않게(넘으면 굴림)
@@ -460,7 +460,7 @@ func _why_of(r: Dictionary, id: String, n: Dictionary) -> String:
 	if r.unk or r.usp:
 		return "이런 땅은 본 적이 없어요."
 	if r.silent:
-		return "아직 내용 자료가 없어요." if r.stub else "관찰 기록이 없어서 AI가 아직 몰라요."
+		return "아직 내용 자료가 없어요." if r.stub else "관찰 기록이 없어서 예보가 아직 몰라요."
 	return Game.rules.why(id, n)
 
 
@@ -726,7 +726,7 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 ## 놀라 비킨 이웃은 돌아오지 않음. 그래서 "그날 안에"가 아니라 "방금 칠한 것"이라고 씀)
 static func plan_note_lines() -> Array:
 	return [
-		"가진 돈 안에서 부를 칸을 AI가 찾아요.",
+		"가진 돈 안에서 부를 칸을 예보가 찾아요.",
 		"판과 돈은 그대로, 칸은 직접 칠해요.",
 		"방금 칠한 것은 되돌릴 수 있어요.",
 	]

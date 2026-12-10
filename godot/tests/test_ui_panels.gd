@@ -65,10 +65,10 @@ func test_결산_창의_줄은_규칙의_글과_같음() -> bool:
 	for r in st.rows:
 		ok(str(r[0]) in shown and str(r[1]) in shown, "줄의 글이 그대로 보임: " + str(r[0]) + " / " + str(r[1]))
 	ok((Num.js_str(game.state.day) + "일째의 결산") in shown, "제목")
-	# 웹 판 ui.js 와 같은 글(화면이 덧붙이는 말)
+	# 웹 판 ui.js 와 같은 글(화면이 덧붙이는 말). "AI가 정해요"는 이름표를 예보로 바꾸며 웹 판과 갈라짐
 	var web := _web_ui()
 	ok(web != "", "웹 판 ui.js 를 읽음")
-	for w in ["일째의 결산", "오늘 한 일", "달라진 것", "둘러보기만 했어요", "땅은 그대로예요", "높아도 매번 오지는 않아요. AI가 정해요. ", "오늘 돈 ", "잠자리에 들기", "조금 더 있기"]:
+	for w in ["일째의 결산", "오늘 한 일", "달라진 것", "둘러보기만 했어요", "땅은 그대로예요", "오늘 돈 ", "잠자리에 들기", "조금 더 있기"]:
 		ok(web.contains(w), "웹 판에 있는 글: " + w)
 	ok(ui.settlement.shown_note.ends_with("오늘 돈 " + ("+" if float(st.moneyDelta) >= 0 else "") + Num.js_str(st.moneyDelta)), "오늘 돈")
 	ok(ui.settlement.get_node_or_null("Sheet") != null and ui.settlement.find_child("Stay", true, false) == null, "밤이 깊어 연 결산은 '조금 더 있기'가 없음")

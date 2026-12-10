@@ -657,7 +657,7 @@ func _on_trace(o: Dictionary) -> void:
 	var what: String = str(Game.content.words.TRACE.get(tr.get("what", ""), "흔적"))
 	var head: String = sp.name + "의 " + Text.josa(what, "을/를") + " 찾았어요"
 	if str(tr.get("type", "")) == "passed":
-		Bus.toast.emit(head, "다녀간 흔적이에요. 가까워지고 있어요. AI가 " + sp.name + "에 대해 더 자세히 말해 줘요.", 7000)
+		Bus.toast.emit(head, "다녀간 흔적이에요. 가까워지고 있어요. 예보가 " + sp.name + "에 대해 더 자세히 말해 줘요.", 7000)
 	else:
 		var parts := PackedStringArray()
 		if sp.dayPart.size() < 4:
