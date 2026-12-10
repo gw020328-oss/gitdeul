@@ -1,7 +1,8 @@
 class_name ForestZone
 extends WorldZone
 ## 여름 숲(구역 id "forest"). 약속(world/world_zone.gd)을 따름. 셈은 같은 폴더의 순수한 클래스가 하고 이 파일은 그것을 부르는 얇은 겉임.
-## ForestLand(둘레의 땅), ForestLooks(칸 생김새), ForestLight(하루의 빛), ForestTrees(나무 놓기), ForestShafts(빛줄기), ForestProps(대역 물건).
+## ForestLand(둘레의 땅), ForestLooks(칸 생김새), ForestLight(하루의 빛), ForestTrees(나무 놓기), ForestShafts(빛줄기), ForestProps(대역 물건),
+## ForestTraces(이웃의 흔적).
 ## 글은 계획.md 와 README.md.
 
 const U := Terrain.U
@@ -43,6 +44,8 @@ const TREE_HIDE_R := 1.0
 
 var land := ForestLand.new()
 var shafts: ForestShafts = null
+## 와 있는 이웃의 흔적(들름, 머묾, 깃듦)
+var traces: ForestTraces = null
 var _trees: ForestTrees = null
 var _trees_for: Scatter = null
 
@@ -188,6 +191,9 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 		dens = float(world.q.get("scatter", 1.0))
 	shafts.build(parent, land, dens)
 	_sync_shafts(world)
+	traces = ForestTraces.new()
+	traces.setup(world)
+	parent.add_child(traces)
 
 
 func time_changed(world: Node3D, _parent: Node3D, _t: float) -> void:
