@@ -89,6 +89,83 @@ static func shoot(host: Node, zid: String, done: Callable = Callable()) -> void:
 		done.call(zid)
 
 
+## 처음과 지금을 같은 자리, 같은 낮빛으로 찍음(한 해의 변화). boards의 판마다 그림 하나. 파일로 남기지 않음.
+## 화면의 땅은 건드리지 않음: 제 3D 세상을 가진 작은 SubViewport 안에 땅을 따로 지어 찍고 지움(그래서 걷는 화면과 방 안에서도 찍힘).
+const PAIR := Vector2i(800, 400)
+## 가꾸는 카메라의 거리에 곱함(판이 그림에 꽉 차게)
+const PAIR_NEAR := 0.76
+const PAIR_TIME := 0.36
+## 지난번에 판들을 짓는 데 걸린 ms(재는 데 씀)
+static var pair_ms := 0.0
+
+
+## 그림들(판과 같은 차례)을 돌려줌. 찍을 수 없으면 빈 것
+static func shoot_boards(host: Node, zid: String, boards: Array) -> Array:
+	if busy or host == null or not host.is_inside_tree() or DisplayServer.get_name() == "headless":
+		return []
+	busy = true
+	pair_ms = 0.0
+	var views: Array[SubViewport] = []
+	var far_r := 0.0
+	for b in boards:
+		var vp := SubViewport.new()
+		vp.name = "BoardShotViewport"
+		vp.size = PAIR
+		vp.own_world_3d = true
+		vp.msaa_3d = Viewport.MSAA_2X
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var w := _build_board(host, vp, zid, b)
+		far_r = maxf(far_r, w.zone_radius())
+		views.append(vp)
+	# 넓힌 땅이 커 보이게, 두 그림 모두 넓은 쪽에 맞춘 한 거리에서 찍음
+	for vp in views:
+		var cam := Camera3D.new()
+		cam.fov = TendMode.CAM_FOV
+		cam.keep_aspect = Camera3D.KEEP_HEIGHT
+		cam.far = 600.0
+		vp.add_child(cam)
+		var el := TendMode.CAM_EL
+		var az := TendMode.CAM_AZ
+		var target := Vector3(0, TendMode.CAM_LOOK_Y, 0)
+		cam.position = target + Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el)) * TendMode.CAM_K * far_r * PAIR_NEAR
+		cam.look_at(target)
+		cam.current = true
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	var out := []
+	for vp in views:
+		if is_instance_valid(vp):
+			var img := vp.get_texture().get_image()
+			if img != null and not img.is_empty() and not _blank(img):
+				out.append(ImageTexture.create_from_image(img))
+			vp.queue_free()
+	busy = false
+	return out if out.size() == boards.size() else []
+
+
+## vp 안에 판 b로 땅을 지음. 땅은 Game.state에서 판을 읽으므로 짓는 동안만 바꿔 끼우고 곧바로 되돌림(짓기는 한 번에 끝남)
+static func _build_board(host: Node, vp: SubViewport, zid: String, b: Dictionary) -> WorldRoot:
+	var Z: Dictionary = Game.state.z[zid]
+	var keep_zone = Game.state.zone
+	var w := WorldRoot.new()
+	w.follow_clock = false
+	w.time_of_day = PAIR_TIME
+	w.mode = "tend"
+	vp.add_child(w)
+	# 다 지었다는 알림(Bus.built)은 화면의 땅 몫이라 이 동안 막음
+	Bus.set_block_signals(true)
+	Game.state.zone = zid
+	Game.state.z[zid] = Z.merged(b, true)
+	host.add_child(vp)
+	w.set_mode("tend")
+	w.set_time(PAIR_TIME)
+	Game.state.z[zid] = Z
+	Game.state.zone = keep_zone
+	Bus.set_block_signals(false)
+	pair_ms += w.built_ms
+	return w
+
+
 ## 한 빛깔뿐인 그림(아직 안 그려진 것)인가: 몇 점을 견줌
 static func _blank(img: Image) -> bool:
 	var c0 := img.get_pixel(img.get_width() / 2, img.get_height() / 2)

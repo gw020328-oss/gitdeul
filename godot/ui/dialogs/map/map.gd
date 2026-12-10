@@ -475,6 +475,10 @@ class ZoneArt:
 	var ui: GameUi
 	var zone := ""
 	var locked := false
+	## 한 해의 변화가 씀: 지금 판 대신 그릴 판과, 찍어 둔 전경 대신 쓸 그림. own이면 지도의 전경을 쓰지 않음
+	var own := false
+	var board := {}
+	var pic: Texture2D = null
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -494,7 +498,7 @@ class ZoneArt:
 		var rect := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
 		draw_polygon(rect, cols)
 		# 찍어 둔 전경이 있으면 그것을 꽉 차게(넘치는 쪽을 잘라) 그림. 잠긴 구역과 아직 안 찍힌 구역은 아래의 납작한 판
-		var photo: Texture2D = null if locked else ZoneShot.texture(zone)
+		var photo: Texture2D = pic if own else (null if locked else ZoneShot.texture(zone))
 		if photo != null:
 			var ts := photo.get_size()
 			var k := maxf(size.x / ts.x, size.y / ts.y)
@@ -509,7 +513,7 @@ class ZoneArt:
 		draw_texture_rect(ic, Rect2(Vector2(size.x - isz * 1.05, size.y * 0.04), Vector2(isz, isz)), false, Color(C.paper_hi, 0.35))
 		# 판: 큰 육각형 안에 칸
 		var s: Dictionary = Game.state
-		var Z: Dictionary = s.z.get(zone, {})
+		var Z: Dictionary = board if own else s.z.get(zone, {})
 		var sq3 := sqrt(3.0)
 		var c := size * 0.5 + Vector2(0, size.y * 0.04)
 		var rb := minf(size.x * 0.5, size.y * 0.5 / (sq3 * 0.5)) * 0.84
@@ -530,6 +534,8 @@ class ZoneArt:
 		var ring := pts.duplicate()
 		ring.append(pts[0])
 		draw_polyline(ring, _gray(zc), maxf(2.0, rb * 0.025), true)
+		if own:
+			return
 		if not locked:
 			for id in s.get("names", {}):
 				var nm: Dictionary = s.names[id]

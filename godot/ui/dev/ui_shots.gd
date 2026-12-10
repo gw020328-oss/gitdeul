@@ -187,7 +187,18 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.name_spot.ask({"sp": "crane", "name": {"suggest": "두루미 쉼터"}})
 		"year_end":
 			_rec_to(game, 1)
+			# year: "grown"은 한 해 가꾼 판(한 바퀴 넓히고 꾸밈까지), "nofirst"는 거기서 처음 모습이 없는 옛 저장
+			if "year" in a:
+				_grow_year(game)
+				if str(a.year) == "nofirst":
+					game.state.first.erase(game.state.zone)
 			ui.year_end.show_summary(game.sim.year_summary())
+			if "year" in a:
+				while not ZoneShot.busy and ui.year_end._pics.is_empty():
+					await tree.process_frame
+				while ZoneShot.busy:
+					await tree.process_frame
+				print("YEAR_PAIR build_ms=%.0f pics=%d" % [ZoneShot.pair_ms, ui.year_end._pics.size()])
 	if scr == "" and int(a.get("tut", 0)) == 0:
 		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
 		var came: Array = a.get("came", game.state.today.get("came", {}).get(str(game.state.zone), []))
@@ -212,3 +223,31 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 func _rec_to(game: Node, k: int) -> void:
 	while float(game.state.rec.get("wfgoose", 0)) < k:
 		game.sim.record("wfgoose")
+
+
+## 한 해 가꾼 들녘: 한 바퀴 넓히고, 물과 습지를 한쪽에 모으고, 꾸밈 몇 개
+func _grow_year(game: Node) -> void:
+	var zid := str(game.state.zone)
+	game.state.money = 5000.0
+	game.sim.expand(zid)
+	var Z: Dictionary = game.state.z[zid]
+	var keys: Array = Z.tiles.keys()
+	keys.sort_custom(func(x, y): return Hex.center_k(x).distance_squared_to(Vector2(1.5, 1.5)) < Hex.center_k(y).distance_squared_to(Vector2(1.5, 1.5)))
+	var n := 0
+	for k in keys:
+		if not Z.tiles[k] in ["paddy", "grass"]:
+			continue
+		var id := "water" if n < 5 else ("marsh" if n < 12 else ("reed" if n < 15 else ""))
+		if id == "":
+			break
+		game.state.money = 5000.0
+		if game.sim.apply(zid, k, {"t": "tile", "id": id}).get("ok", false):
+			n += 1
+	var dec := ["ricestack", "fence", "bench", "perch", "ricestack", "fence"]
+	for k in keys:
+		if dec.is_empty():
+			break
+		var def: Dictionary = game.content.zone(zid).get("decorBy", {}).get(dec[0], {})
+		if not Z.decor.has(k) and Z.tiles[k] in ["paddy", "grass"] and (Z.tiles[k] in def.placeOn or "*" in def.placeOn):
+			Z.decor[k] = dec.pop_front()
+	Bus.land.emit(zid, PackedStringArray(), true)

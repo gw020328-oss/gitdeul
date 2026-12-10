@@ -221,6 +221,8 @@ func _boot_rules() -> void:
 	if _is_tool_run():
 		store.disabled = true
 	loaded_save = store.load()
+	# 구역이 이 판의 규칙으로 열리기 전에 남김(아직 안 열린 구역의 판이 곧 처음 모습)
+	_keep_first()
 	_fit_release()
 
 
@@ -237,6 +239,7 @@ func has_save() -> bool:
 ## 새 판(웹 판 onStart(fresh)). 이름은 비워도 됨
 func new_game(keeper: String = "", park: String = "") -> void:
 	store.reset()
+	_keep_first(true)
 	state.started = true
 	state.keeper = keeper
 	state.park = park
@@ -244,6 +247,26 @@ func new_game(keeper: String = "", park: String = "") -> void:
 	Bus.land.emit(state.zone, PackedStringArray(), true)
 	Bus.actors.emit()
 	Bus.ui.emit()
+
+
+## 구역마다 처음 연 날의 판 모습(칸, 놓은 것, 꾸밈, 넓이)을 한 번 남김(GD-46 한 해의 변화). state.first[구역] = {rings, tiles, items, decor}.
+## 안 열린 구역은 손대지 못하니 지금 판이 곧 처음 모습임. 이미 열린 구역은 새 판(fresh_game)일 때만 남기고, 옛 저장이면 비워 둠(다시는 알 수 없음).
+## 규칙과 저장 틀(store.gd, sim.gd)은 이 열쇠를 모름. 웹 판과의 금본은 그대로임
+func _keep_first(fresh_game: bool = false) -> void:
+	if typeof(state.get("first")) != TYPE_DICTIONARY:
+		state.first = {}
+	for zid in state.z:
+		var Z: Dictionary = state.z[zid]
+		if state.first.has(zid) or (Num.truthy(Z.get("open")) and not fresh_game):
+			continue
+		state.first[zid] = {"rings": Z.rings, "tiles": Z.tiles.duplicate(), "items": Z.items.duplicate(true), "decor": Z.decor.duplicate()}
+
+
+## 그 구역을 처음 연 날의 판 모습. 없으면(이 판이 생기기 전의 저장) 빈 것
+func first_board(zone_id: String) -> Dictionary:
+	var f = state.get("first")
+	var b = f.get(zone_id) if f is Dictionary else null
+	return b if b is Dictionary and b.get("tiles") is Dictionary and not b.tiles.is_empty() else {}
 
 
 ## 저장에서 이어 함(웹 판 onStart의 이어 하기)
