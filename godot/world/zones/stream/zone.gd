@@ -136,6 +136,9 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	_petals.setup(land.brook, _t.field_r, float(q.get("scatter", 1.0)))
 	_petals.visible = str(world.get("mode")) == "walk"
 	parent.add_child(_petals)
+	var cam := StreamCam.new()
+	cam.setup(land, world)
+	parent.add_child(cam)
 	if _ring_water != null:
 		_ring_water.visible = _petals.visible
 	_plug_fish()
