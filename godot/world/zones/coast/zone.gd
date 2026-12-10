@@ -71,6 +71,7 @@ var _p := {}                  # 둘레 셈에 넘기는 판(CoastField)
 var _tide: TideWater
 var _far: CoastFar
 var _cam: MudCam
+var _traces: CrabTraces
 var _last_level := 1e9
 var _last_walk := false
 ## 시험과 그림 찍기가 물높이를 붙박는 값(땅 단위). NAN 이면 Tide.level_now()
@@ -210,6 +211,8 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	_cam = MudCam.new()
 	parent.add_child(_cam)
 	_cam.build(world, CoastField.mud_cam(t.zone_r) * U)
+	_traces = CrabTraces.new()
+	parent.add_child(_traces)
 	_apply(world, true)
 
 
@@ -231,6 +234,8 @@ func process(world: Node3D, _parent: Node3D, _dt: float) -> void:
 	_apply(world, false)
 	if _cam != null:
 		_cam.update(world)
+	if _traces != null:
+		_traces.update(world)
 
 
 ## 갯벌 카메라 자리에 서 있으면 "mud_cam"(world.hide_at 이 탐조대 다음에 물음)
