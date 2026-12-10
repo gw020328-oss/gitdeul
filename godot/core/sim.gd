@@ -706,6 +706,30 @@ func _cost_of(t: Dictionary) -> float:
 	return float(Num.or_(CFG.cost, t.costLevel, 3))
 
 
+## 구역의 처음 판에 놓여 있던 돈 되는 칸인가(아직 헐지 않음). 처음 판(z.cfg.start)과 견주고,
+## 헐었던 처음 칸은 Z.torn에 남겨 같은 자리에 다시 지은 칸은 지은 칸으로 셈함. Z.torn은 처음 칸을 처음 헐 때 생김(옛 저장은 그대로 읽힘)
+func is_initial_money(zone_id: String, key: String) -> bool:
+	var z: Dictionary = content.zone(zone_id)
+	var Z: Dictionary = S().z[zone_id]
+	var cur = Z.tiles.get(key)
+	if cur == null or not z.tile.has(cur) or not z.tile[cur].money:
+		return false
+	var start: Dictionary = z.cfg.get("start", {})
+	if start.get(key) != cur:
+		return false
+	return not (Z.has("torn") and Num.truthy(Z.torn.get(key)))
+
+
+## 이 칸을 헐면(다른 칸으로 바꾸면) 돌아오는 돈. 돈 되는 칸이 아니거나 처음부터 놓여 있던 칸이면 0, 지은 돈 되는 칸이면 지은 값의 절반.
+## 헐기(apply)와 화면의 글(TendText.refund_at), 계획(Game.plan_spend)이 모두 이것을 씀
+func refund_of(zone_id: String, key: String) -> float:
+	var z: Dictionary = content.zone(zone_id)
+	var cur = S().z[zone_id].tiles.get(key)
+	if cur == null or not z.tile.has(cur) or not z.tile[cur].money or is_initial_money(zone_id, key):
+		return 0.0
+	return Num.js_round(_cost_of(z.tile[cur]) * float(CFG.bigRefund))
+
+
 func tile_cost(zone_id: String, id: String) -> float:
 	return _cost_of(content.zone(zone_id).tile[id])
 
@@ -760,10 +784,19 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 			return _poor()
 		s.money -= cost
 		if curT.money:
-			var back := Num.js_round(_cost_of(curT) * float(CFG.bigRefund))
+			# 처음부터 놓여 있던 돈 되는 칸은 돌려주지 않음(규원, 12월 11일). 지은 칸만 절반
+			var back := refund_of(zone_id, key)
+			if is_initial_money(zone_id, key):
+				if not Z.has("torn"):
+					Z.torn = {}
+				Z.torn[key] = 1
 			s.money += back
-			res.msg = Text.josa(curT.name, "을/를") + " 헐었어요 · 돈 +" + Num.js_str(back)
-			res.sub = "지은 값의 절반이 돌아와요."
+			if back > 0:
+				res.msg = Text.josa(curT.name, "을/를") + " 헐었어요 · 돈 +" + Num.js_str(back)
+				res.sub = "지은 값의 절반이 돌아와요."
+			else:
+				res.msg = Text.josa(curT.name, "을/를") + " 헐었어요"
+				res.sub = "처음부터 있던 칸이라 돌아오는 돈이 없어요. 날마다 들어오던 수입이 사라져요."
 		# 새 칸에 놓을 수 없는 아이템은 거둬 둠
 		var it = Z.items.get(key)
 		if Num.truthy(it):
