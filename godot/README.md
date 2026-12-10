@@ -287,3 +287,14 @@ func test_칸_바꾸기() -> bool:
 
 - 렌더러 시험: `tools/renderer_check/renderer_check.gd`(`--tier=pc_high`처럼 품질 단계를 줌). 다시 돌리는 법은 파일 머리말. G8의 `bench.gd`가 서면 지워도 됨. 이 스크립트처럼 `--script`로 도는 도구도 자동 로드 Game이 `_ready`에서 품질 단계를 창에 쓰므로, 창의 값은 한 장면 기다린 뒤에 정함
 - 시험용 glb 셋(`tests/fixtures/glb/`)은 저장소의 `game/demo_models/props/field/`(main 136bb3b)에서 복사한 것. 물건 전체를 `assets/props/`로 들이는 것은 G2의 일
+
+## 처음 열어 본 사람의 메모 (GD-6, 영현, 윈도우)
+
+- 고도는 최신판이 아니라 4.7.2를 받아야 함: https://godotengine.org/download/archive/ 에서 4.7.2-stable의 Windows 표준판(이름에 mono, .NET이 없는 것). 압축만 풀면 되고 깔기는 없음
+- 윈도우에는 `godot` 명령이 없음. 이 문서의 `godot`는 받은 exe의 경로로 바꿔 Git Bash에서 침. 가져오기와 시험은 콘솔판(`..._console.exe`), 창은 보통판. 자세한 것은 `tools/README.md`의 "윈도우에서"
+- 처음 가져오기는 30초쯤. 새 작업 사본의 첫 가져오기에서 고도가 한 번 멈춘 적이 있음(종료 코드 139). 다시 돌리니 괜찮았음
+- 윈도우의 `check.sh`는 30분쯤 걸림. 고친 곳만 먼저 보려면 `--only=ui`처럼 줄여 돌림
+- 장면 파일(`.tscn`)에는 빛도 글도 거의 없음. 대부분 코드(`.gd`)가 돌 때 만듦. `main.tscn`의 `UI`처럼 🎬 기호가 붙은 줄은 다른 장면을 넣은 것이라 펼쳐지지 않고, 🎬를 누르면 그 장면이 열림
+- 장면에 글(`Label`)을 넣어 보려면 `ui.tscn`의 `Root` 밑은 안 됨(`ui.gd`가 화면을 지을 때 `Root`의 자식을 다 지움). `Main` 밑에 `CanvasLayer`(`Layer` 100)를 만들고 그 밑에 넣어야 보임. 게임 화면이 10층이라, 층 없이 넣은 것은 그 밑에 가려짐
+- 편집기 글 칸에 한글이 쳐지지 않았음. 영어로 해 봄
+- 편집기를 한 번 열고 닫았더니 `project.godot`가 다시 쓰임: 맨 위 설명 줄이 지워지고, `[input_devices]`(손가락-마우스 흉내)와 웹 렌더러 줄 같은 설정도 빠짐. 장면을 저장하면 `main.tscn`, `ui.tscn`도 바뀜. 커밋 전에 `git status`로 보고 `git restore godot/project.godot godot/main.tscn godot/ui/ui.tscn`으로 되돌림
