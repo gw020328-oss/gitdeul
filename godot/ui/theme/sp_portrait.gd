@@ -47,7 +47,7 @@ func _build() -> void:
 	var size := maxf(h, l * 0.8)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	var dist := size * 2.4
+	var dist := size * 2.0
 	vp.add_child(cam)
 	var at := Vector3(0, h * 0.55 + size * 0.25, dist)
 	cam.transform = Transform3D(Basis.looking_at(Vector3(0, h * 0.45, 0) - at, Vector3.UP), at)   # 아직 나무 밖이라 look_at 대신

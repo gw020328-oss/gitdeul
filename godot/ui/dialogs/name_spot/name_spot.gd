@@ -53,7 +53,8 @@ func _fill(b: VBoxContainer) -> void:
 	var frame := PanelContainer.new()
 	frame.theme_type_variation = "Card"
 	frame.add_theme_stylebox_override("panel", NotebookTheme.card(m, NotebookTheme.C.paper_2, NotebookTheme.C.stg_settle))
-	var side := float(m.btn) * (3.4 if ui.is_phone() else 5.0)
+	# 그림은 창 높이의 절반 남짓(작은 창이면 아래가 비어 보였음)
+	var side := clampf(get_viewport().get_visible_rect().size.y * 0.55, float(m.btn) * 3.0, float(m.btn) * 7.0)
 	frame.add_child(UiPortrait.make(str(info.sp), side))
 	row.add_child(frame)
 	# 오른쪽: 이름, 깃든 날, 까닭, 이름 짓기
