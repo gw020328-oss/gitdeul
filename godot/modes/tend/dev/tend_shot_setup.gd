@@ -26,6 +26,18 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	else:
 		game._set_input_kind("pc")
 	await _wait(2)
+	# 글 줄인 화면 초안(args.compact): 칸 갈래를 펴고, 켰으면 논 칩을 길게 누른 말풍선까지
+	if scene.get("args", {}).has("compact"):
+		var ui: Node = main.get_node("UI")
+		UiToolBar.compact = bool(scene.args.compact)
+		ui.state.tab = "tile"
+		ui.refresh()
+		await _wait(2)
+		var c: Button = ui.tools.find_child("Chip_paddy", true, false)
+		if UiToolBar.compact and c != null:
+			UiTileIcons.show_balloon(c, str(c.get_meta("line")), ui.m, ui.tools)
+		await _wait(2)
+		return
 	if step == 1:
 		return
 	if step >= 5:
