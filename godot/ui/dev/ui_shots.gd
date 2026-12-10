@@ -165,7 +165,14 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		"ending":
 			ui.ending.show_done("field")
 		"map":
+			# recs: 이웃마다 도감 단계를 그만큼 적음(열쇠 줄의 남은 단계를 보일 때). map_page: 그 차례의 카드로 넘김
+			for sid in a.get("recs", {}):
+				while float(game.state.rec.get(sid, 0)) < float(a.recs[sid]):
+					game.sim.record(str(sid))
 			ui.open_map()
+			if "map_page" in a:
+				await tree.process_frame
+				ui.map.pager.go_to(int(a.map_page), false)
 		"zone_open":
 			ui.zone_open.show_open("stream", "crane")
 		"name":

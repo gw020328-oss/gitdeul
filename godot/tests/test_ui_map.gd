@@ -1,7 +1,7 @@
 extends TestCase
 ## 지도와 구역 넘어가기(G7). 이 판의 설정(Game.release)을 시험 안에서만 바꿔 봄(data/release.json은 건드리지 않음).
 ## 1 한 구역 설정: 지도 단추도, T 키도, 지도 창도 없음
-## 2 네 구역 설정: 어려운 발길이 처음 깃들면 다음 구역이 열렸다는 창, 지도 보기, 열린 구역만 그림(안 열린 구역은 이름도 없음),
+## 2 네 구역 설정: 들녘만 열려도 지도(안 열린 구역은 잠긴 카드와 여는 길), 어려운 발길이 처음 깃들면 다음 구역이 열렸다는 창, 지도 보기, 넘기기,
 ##   가기를 누르면 덮고 땅을 다시 지은 뒤 그 구역의 위 띠 기호, 도구 칸의 칸, AI 패널의 이웃, 도감의 구역 갈래가 바뀜
 ## 3 폰 두 크기와 PC 두 크기에서 지도, 열림 창, 갈래 있는 도감이 화면 안이고 잘린 글이 없음
 
@@ -70,6 +70,11 @@ func _text_of(n: Node) -> String:
 		var ctl := c as Control
 		if not ctl.is_visible_in_tree():
 			continue
+		# 지도의 옆 카드는 창 가장자리에 걸쳐 보이는 것이 뜻한 모양(넘기면 가운데로 옴)
+		if sh is UiMap and (sh as UiMap).pager != null and (sh as UiMap).pager.is_ancestor_of(ctl):
+			var cur: Control = (sh as UiMap).pager.current_card()
+			if cur != null and ctl != cur and not cur.is_ancestor_of(ctl):
+				continue
 		if ctl is Label:
 			out.append(UiKit.plain((ctl as Label).text))
 		elif ctl is Button:
@@ -137,9 +142,17 @@ func test_네_구역이면_열리고_넘어감() -> bool:
 	Bus.toast.connect(_on_toast)
 	ok(game.has_map(), "이 판은 지도를 둠")
 	ok(ui.screens.has("map"), "지도 창 이름이 올라옴")
-	ok(not ui.map_available(), "들녘만 열렸을 때는 지도 단추가 안 보임")
-	var mb: Button = ui.top.find_child("Screen_map", true, false)
-	ok(mb != null and not mb.is_visible_in_tree(), "지도 단추가 숨어 있음")
+	ok(ui.map_available(), "들녘만 열려도 지도 단추가 보임(안 열린 구역은 잠긴 카드, GD-46)")
+	ui.open_map()
+	await frames(3)
+	ok(ui.map.visible, "들녘만 열린 판의 지도")
+	var locked: Node = ui.map.find_child("Zone_stream", true, false)
+	ok(locked != null and locked.find_child("Go", true, false) == null, "잠긴 냇가 카드에는 가기 단추가 없음")
+	ok(_text_of(locked).contains("겨울 들녘의 어려운 발길 이웃 하나가 깃들면 열려요."), "잠긴 카드가 여는 길을 말함")
+	ok(locked.find_child("Keys", true, false) != null and locked.find_child("Keys", true, false).get_child_count() >= 1, "잠긴 카드에 열쇠 이웃 줄")
+	ok(_text_of(ui.map.find_child("Zone_field", true, false)).contains("봄 냇가를 여는 열쇠"), "들녘 카드가 다음 구역의 열쇠를 말함")
+	ui.map.close()
+	await frames(1)
 	# 들녘의 어려운 발길이 처음 깃들면 봄 냇가가 열림
 	var spid := await _settle_one("field")
 	await frames(2)
@@ -154,9 +167,14 @@ func test_네_구역이면_열리고_넘어감() -> bool:
 	await frames(3)
 	ok(ui.map.visible, "지도 보기를 누르면 지도")
 	var mt := _text_of(ui.map)
-	for w in NOT_YET:
-		ok(not mt.contains(w), "지도에 안 열린 구역과 준비 중이 없음: " + w)
-	eq(ui.map.find_child("Cards", true, false).get_child_count(), 2, "카드는 열린 구역 둘")
+	ok(not mt.contains("준비 중"), "지도에 준비 중이 없음")
+	eq(ui.map.find_child("Cards", true, false).get_child_count(), 4, "카드는 이 판의 구역 넷(안 열린 둘은 잠김)")
+	for zid in ["forest", "coast"]:
+		ok(ui.map.find_child("Zone_" + zid, true, false).find_child("Go", true, false) == null, "잠긴 카드에는 가기 단추 없음: " + zid)
+	eq(ui.map.current_zone(), "field", "지도를 열면 지금 구역의 카드부터")
+	ui.map.pager.step(1)
+	await frames(20)
+	eq(ui.map.current_zone(), "stream", "앞으로 한 장 넘김")
 	ok(ui.map.find_child("Zone_field", true, false).find_child("Go", true, false) == null, "지금 구역에는 가기 단추 없음")
 	var go: Button = ui.map.find_child("Zone_stream", true, false).find_child("Go", true, false)
 	ok(go != null, "냇가 카드에 가기 단추")
@@ -243,6 +261,11 @@ func _check_sheet(tag: String, sh: UiSheet) -> void:
 		var ctl := c as Control
 		if not ctl.is_visible_in_tree():
 			continue
+		# 지도의 옆 카드는 창 가장자리에 걸쳐 보이는 것이 뜻한 모양(넘기면 가운데로 옴)
+		if sh is UiMap and (sh as UiMap).pager != null and (sh as UiMap).pager.is_ancestor_of(ctl):
+			var cur: Control = (sh as UiMap).pager.current_card()
+			if cur != null and ctl != cur and not cur.is_ancestor_of(ctl):
+				continue
 		if ctl is Label:
 			var l := ctl as Label
 			if l.autowrap_mode == TextServer.AUTOWRAP_OFF and l.text != "" and l.get_minimum_size().x > l.size.x + 1.0:
@@ -288,8 +311,10 @@ func test_네_크기에서_지도와_열림_창() -> bool:
 		await frames(3)
 		ok(ui.map.visible, tag + ": 지도")
 		eq(ui.map.find_child("Cards", true, false).get_child_count(), 4, tag + ": 카드 넷")
-		var art: Control = ui.map.find_child("MapArt", true, false)
-		ok(art.size.x > 100 and art.size.y > 50, tag + ": 지도 그림의 크기 " + str(art.size))
+		var art: Control = ui.map.find_child("Zone_field", true, false).find_child("Art", true, false)
+		ok(art.size.x > 100 and art.size.y > 50, tag + ": 구역 그림의 크기 " + str(art.size))
+		var cur: Control = ui.map.pager.current_card()
+		ok(ui.map.sheet.get_global_rect().grow(0.5).encloses(cur.get_global_rect()), tag + ": 지금 카드가 창 안")
 		_check_sheet(tag + " 지도", ui.map)
 		ui.map.close()
 		ui.zone_open.show_open("stream", str(game.content.zone("field").hard[0].id))

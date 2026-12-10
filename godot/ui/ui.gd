@@ -740,7 +740,7 @@ func _quiet_dev_bars() -> void:
 
 # ---------------------------------------------------------------- 지도와 구역 넘어가기
 
-## 지도 단추와 T 키가 듣는가: 이 판이 지도를 두고(Game.has_map), 열린 구역이 둘 이상이고, 첫 아침이 끝났을 때
+## 지도 단추와 T 키가 듣는가: 이 판이 지도를 두고(Game.has_map), 이 판의 구역이 둘 이상이고, 첫 아침이 끝났을 때
 func map_available() -> bool:
 	if not _started():
 		return false
@@ -751,7 +751,8 @@ func map_available() -> bool:
 		return false
 	if tutorial != null and tutorial.active():
 		return false
-	return open_zone_ids().size() > 1
+	# 안 열린 구역도 잠긴 카드로 보이므로(무엇을 하면 열리는지), 이 판에 구역이 둘 이상이면 들녘만 열렸어도 지도가 열림(GD-46, 3차 회의)
+	return shown_zone_ids().size() > 1
 
 
 func open_map() -> void:
@@ -759,9 +760,9 @@ func open_map() -> void:
 		map.open_map()
 
 
-## 지도에 그릴 구역: 늘 열린 구역. 팀 열쇠를 켜면 이 판의 구역 모두(안 열린 구역은 가면서 엶)
+## 지도에 그릴 구역: 이 판의 구역 모두(안 열린 구역은 잠긴 카드). 팀 열쇠를 켜면 안 열린 구역에도 가기 단추(가면서 엶)
 static func map_zone_ids() -> Array:
-	return shown_zone_ids() if Game.team_key() else open_zone_ids()
+	return shown_zone_ids()
 
 
 ## 팀 열쇠로 구역에 감. 안 열렸으면 규칙의 다음 구역 열기와 같게 엶(구역이 열렸다는 창은 띄우지 않음)
