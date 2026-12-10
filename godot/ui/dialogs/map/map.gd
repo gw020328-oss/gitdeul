@@ -269,7 +269,18 @@ func open_map() -> void:
 		return
 	_idx = maxi(0, GameUi.map_zone_ids().find(ui.zone_id()))
 	Bus.map_open.emit()
+	# 지금 구역의 전경을 새로 찍음(뒤에서 작은 그림 한 장. 다 찍히면 그 카드만 다시 그림)
+	ZoneShot.shoot(ui, ui.zone_id(), _on_shot)
 	open()
+
+
+func _on_shot(zid: String) -> void:
+	if not visible or pager == null or pager.cards == null:
+		return
+	var c := pager.cards.get_node_or_null("Zone_" + zid)
+	var art: Control = c.find_child("Art", true, false) if c != null else null
+	if art != null:
+		art.queue_redraw()
 
 
 ## 키보드로 넘기기(왼쪽 오른쪽 화살표, Q, E), Enter로 가기
@@ -458,7 +469,7 @@ class Dots:
 			accept_event()
 
 
-## 구역 그림: 구역 빛깔의 바탕 위에 내가 칠한 판(큰 육각형 안의 칸)과 이름을 지은 자리. 잠긴 구역은 빛을 빼고 자물쇠를 그림
+## 구역 그림: 찍어 둔 전경(ZoneShot)이 있으면 그것. 없으면 구역 빛깔의 바탕 위에 내가 칠한 판(큰 육각형 안의 칸)과 이름을 지은 자리. 잠긴 구역은 빛을 빼고 자물쇠를 그림
 class ZoneArt:
 	extends Control
 	var ui: GameUi
@@ -482,6 +493,16 @@ class ZoneArt:
 		var cols := PackedColorArray([top, top, bot, bot])
 		var rect := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
 		draw_polygon(rect, cols)
+		# 찍어 둔 전경이 있으면 그것을 꽉 차게(넘치는 쪽을 잘라) 그림. 잠긴 구역과 아직 안 찍힌 구역은 아래의 납작한 판
+		var photo: Texture2D = null if locked else ZoneShot.texture(zone)
+		if photo != null:
+			var ts := photo.get_size()
+			var k := maxf(size.x / ts.x, size.y / ts.y)
+			var src_sz := size / k
+			draw_texture_rect_region(photo, Rect2(Vector2.ZERO, size), Rect2((ts - src_sz) * 0.5, src_sz))
+			var fr := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y), Vector2.ZERO])
+			draw_polyline(fr, Color(zc, 0.8), maxf(2.0, size.x * 0.006))
+			return
 		# 구퉁이의 큰 구역 기호(옅게)
 		var ic := UiKit.tex(UiKit.ZONE_ICON.get(zone, "hex"))
 		var isz := minf(size.x, size.y) * 0.34
