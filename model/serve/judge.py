@@ -130,7 +130,7 @@ def stay(sp, n):
     return max(0.0, min(1.0, score(sp, n) * food * (0.74 + 0.26 * care(n)) * (0.8 if n.get("intruder") else 1) + wg))
 UNC = " 다만 이런 땅은 기록이 드물어 덜 확실해요."
 def text(sp, n, unk):
-    if unk or unknown_sp(sp, n): return "이런 땅은 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요."
+    if unk or unknown_sp(sp, n): return "이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요."
     return text0(sp, n) + (UNC if uncertain_sp(sp, n) else "")
 def text0(sp, n):
     nm = M["species"][sp]["name"]
