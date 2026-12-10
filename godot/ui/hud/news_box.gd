@@ -114,8 +114,13 @@ func refresh() -> void:
 	if int(ui.state.news_idx) >= N:
 		ui.state.news_idx = 0
 	var open := _open()
+	# 소식 단추의 숫자(오늘 이 구역에 온 이웃 수)는 소식을 펼쳐 보면 그날은 지움(GD-46, 3차 회의 민영 "읽었으면 지워져야함").
+	# 숫자는 날마다 그날 온 이웃으로 새로 셈(sim.start_day가 today를 비움)
+	var seen_key := Num.js_str(s.year) + "-" + Num.js_str(s.day) + "-" + zid
+	if open:
+		ui.state.news_seen = seen_key
 	if ui.is_phone():
-		head_btn.text = Num.js_str(came.size()) if came.size() > 0 else ""
+		head_btn.text = Num.js_str(came.size()) if came.size() > 0 and str(ui.state.get("news_seen", "")) != seen_key else ""
 		head_btn.tooltip_text = "오늘의 소식"
 	else:
 		head_btn.text = "오늘의 소식"
