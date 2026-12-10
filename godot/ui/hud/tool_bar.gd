@@ -7,6 +7,15 @@ extends PanelContainer
 ## 왼쪽 끝의 '접기'를 누르면 띠가 단추 하나(Fold)로 줄고, 든 도구 이름만 작게 남음. 다시 누르면 펴짐(GameUi.set_bars_folded).
 
 const C_POOR := Color("9a3b2c")
+## 갈래 단추의 풀이(무엇을 하는 갈래인지)
+const TAB_TIPS := {
+	"tile": "칸: 땅의 종류를 바꿔요. 이웃마다 좋아하는 땅이 달라요.",
+	"care": "돌봄: 칸에 놓는 물건(물꼬, 푯말 같은 것). 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요.",
+	"earn": "벌이: 돈 되는 칸을 짓거나 작은 벌이를 해요. 대신 이웃의 먹이터가 줄어요.",
+}
+const CARE_TOLD := "칸에 놓는 물건이에요. 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요. 도구를 고르면 하는 일과 놓을 곳이 떠요."
+## 이번에 켠 뒤로 돌봄 풀이를 띄웠는가
+static var _care_told := false
 const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
 
 var ui: GameUi
@@ -90,12 +99,16 @@ func refresh() -> void:
 	for tb in TABS:
 		var b := UiKit.button("" if phone else tb[1], tb[2], m, "ChipOn" if ui.state.tab == tb[0] else "Flat")
 		b.name = "Tab_" + tb[0]
-		b.tooltip_text = tb[1]
+		b.tooltip_text = TAB_TIPS.get(tb[0], tb[1])
 		if phone:
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var id: String = tb[0]
 		b.pressed.connect(func():
 			ui.state.tab = id
+			# '돌봄'이 무엇인지 모르겠다는 말(3차 회의). 처음 열 때 한 번 풀어 줌
+			if id == "care" and not _care_told:
+				_care_told = true
+				Bus.toast.emit("돌봄 도구", CARE_TOLD, 0)
 			Bus.pal_tab.emit(id))
 		tabs.add_child(b)
 	row.add_child(_sep())

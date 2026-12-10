@@ -69,3 +69,32 @@ func test_돌봄_도구를_들면_풀이가_알림으로_뜸() -> bool:
 	Bus.toast.disconnect(f)
 	_done()
 	return true
+
+
+## '돌봄'이 무엇인지 풀어 씀(3차 회의, 준형: 돌봄을 놓으면 뭐가 좋은지 설명이 부족하다)
+func test_돌봄_갈래의_뜻을_풀어_씀() -> bool:
+	await _boot()
+	UiToolBar._care_told = false
+	ui.refresh()
+	await frames(1)
+	var tab: Button = ui.tools.find_child("Tab_care", true, false)
+	ok(tab != null and tab.tooltip_text.contains(TendText.CARE_LINE.trim_suffix(".").substr(0, 8)), "갈래 단추 풀이: " + (tab.tooltip_text if tab != null else ""))
+	_toasts.clear()
+	var f := func(msg, sub, _ms): _toasts.append([msg, sub])
+	Bus.toast.connect(f)
+	tab.pressed.emit()
+	ok(_toasts.size() == 1 and str(_toasts[0][1]).contains("칸에 놓는 물건"), "처음 열면 풀이가 뜸")
+	_toasts.clear()
+	tab = ui.tools.find_child("Tab_care", true, false)
+	tab.pressed.emit()
+	eq(_toasts.size(), 0, "두 번째부터는 띄우지 않음")
+	Bus.toast.disconnect(f)
+	var tut := UiTutorial.new()
+	for tip in tut._tip_list():
+		if tip[0] == "care":
+			ok(str(tip[2]).contains("날마다 더 편안해져요"), "첫 아침 안내의 돌봄 줄이 무엇이 좋은지 말함")
+		if tip[0] == "watergate":
+			ok(str(tip[2]).contains("좋아해요"), "물꼬 줄이 누구에게 좋은지 말함")
+	tut.free()
+	_done()
+	return true
