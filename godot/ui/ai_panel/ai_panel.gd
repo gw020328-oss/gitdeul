@@ -18,6 +18,8 @@ var _exp := {"sp": "", "key": "", "text": "", "busy": false}
 ## 예산 계획: 지금 보이는 답의 열쇠(구역|이웃|칸 수|판|돈), 기다리는 중인가, 답
 var _plan := {"key": "", "busy": false, "res": null}
 var _mg: Rect2
+## 근거 창(따로 뜨는 시트. ai_basis.gd)
+var basis: UiAiBasis
 ## 펼친 줄(고른 이웃). 창 높이가 바뀌어도 이 줄의 머리(이름, 올 가능성)가 보이게 다시 맞춤
 var _sel_row: Control
 ## 시험, 찍기용: "모름" 뒤 문장(unknown, 배열)과 절충 한 줄(tradeoff)을 이 글로 바꿈. 비면 규칙의 글. 견본 글 자체는 ui/dev와 시험에만 둠
@@ -49,6 +51,23 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	sheet.theme_type_variation = "Card"
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(sheet)
+
+	# 근거 창(3차 회의 민영): 다른 창들 위에 뜨게 화면 틀(ui.root)의 맨 끝에 붙임. 화면 틀을 다시 지으면 이 패널과 함께 새로 생김
+	basis = UiAiBasis.new()
+	basis.name = "AiBasis"
+	basis.panel = self
+	basis.setup(u, metrics, mg)
+	_attach_basis.call_deferred()
+
+
+## 근거 창을 화면 틀에 붙임. 다시 짓기 전에 열려 있었으면 그 이웃으로 다시 엶
+func _attach_basis() -> void:
+	if not is_instance_valid(basis) or basis.is_inside_tree() or not is_instance_valid(ui) or not is_inside_tree():
+		return
+	var host: Node = ui.root if ui.root != null else get_parent()
+	host.add_child(basis)
+	if bool(ui.state.get("basis_open", false)):
+		basis.show_for(str(ui.state.get("basis_sp", "")))
 
 
 func _is_open() -> bool:
@@ -287,16 +306,13 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 		_show_row.call_deferred(scroll, sel_row)
 	# 줄 안의 단추 위에 손가락을 대고 밀어도 굴림 칸이 밀리게(GD-46)
 	UiKit.let_scroll(rows_box)
-	# 근거 보기(접힘)
-	var bb := UiKit.button("근거 보기" if not ui.state.basis_open else "근거 접기", "", m, "Flat")
+	# 근거 보기: 따로 뜨는 창(3차 회의 민영). 상자 안에서 펼치지 않음(작은 폰에서 상자가 눌리고 닫는 법이 분명하지 않았음)
+	var bb := UiKit.button("근거 보기", "", m, "Flat")
 	bb.name = "Basis"
 	bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bb.pressed.connect(func():
-		ui.state.basis_open = not ui.state.basis_open
-		refresh())
+	bb.tooltip_text = "AI가 무엇을 보고 판단했는지 따로 띄워 봐요"
+	bb.pressed.connect(func(): open_basis(str(ui.state.sel_sp)))
 	v.add_child(bb)
-	if ui.state.basis_open:
-		v.add_child(_basis(zid, n))
 	# 줄들의 높이에 맞추되 화면을 넘지 않게(넘으면 굴림)
 	var want := rows_box.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = 0.0
@@ -929,6 +945,48 @@ func _chip(zid: String, z: Dictionary, h: Dictionary) -> Button:
 	return b
 
 
+## 근거 창을 엶(id 가 비면 구역의 근거만)
+func open_basis(id: String) -> void:
+	if not is_instance_valid(basis):
+		return
+	if not basis.is_inside_tree():
+		_attach_basis()
+	basis.show_for(id)
+
+
+## 근거 창의 몸(UiAiBasis._fill 이 부름): 고른 이웃의 근거, 그 아래 구역의 근거
+func fill_basis(b: VBoxContainer, id: String) -> void:
+	var zid := ui.zone_id()
+	var z: Dictionary = Game.content.zone(zid)
+	var n: Dictionary = Game.rules.counts(zid)
+	if id != "":
+		for r in _rows(zid, z, n):
+			if r.id == id:
+				b.add_child(_basis_species(r, zid, z, n))
+				break
+	var zh := UiKit.label("이 구역의 판단", "Note", NotebookTheme.C.ink_2)
+	zh.name = "ZoneHead"
+	b.add_child(zh)
+	b.add_child(_basis(zid, n))
+
+
+## 근거 창 안, 한 이웃의 몫
+func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Control:
+	var v := UiKit.vbox(float(m.gap) * 0.5)
+	v.name = "BasisSp"
+	var id: String = r.id
+	var LV: Array = Game.content.words.LV
+	# 올 가능성과 머묾의 낱말, 근거 도장(상자에서는 막대만 보임)
+	var lv := UiKit.hbox(float(m.gap) * 0.6)
+	lv.name = "Levels"
+	lv.add_child(UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter)))
+	lv.add_child(UiKit.label("올 가능성 " + ("모름" if r.silent else str(LV[int(r.L)])) + " · 머묾 " + ("모름" if r.silent else str(LV[int(r.SL)])), ""))
+	for k in _sp_basis(id, zid):
+		lv.add_child(UiKit.stamp(k, m))
+	v.add_child(lv)
+	return v
+
+
 ## 근거 보기(웹 판 #ainote)
 func _basis(zid: String, n: Dictionary) -> Control:
 	var v := UiKit.vbox(float(m.gap) * 0.4)
@@ -962,3 +1020,6 @@ func _on_ready(zid: String, sp: String, text: String) -> void:
 	_exp.text = text
 	_exp.busy = false
 	refresh()
+	# 근거 창이 이 이웃을 보이는 중이면 함께 새로 채움(기여표와 설명은 이 답 뒤에야 나옴)
+	if is_instance_valid(basis) and basis.visible and basis.sp_id == sp:
+		basis.rebuild()
