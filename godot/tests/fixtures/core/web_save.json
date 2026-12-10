@@ -39,7 +39,7 @@
   "mandarin": 0,
   "ssogari": 36,
   "ayu": 0,
-  "pirami": 36,
+  "pirami": 81,
   "galgyeoni": 81,
   "beodeulchi": 36,
   "goral": 0,
@@ -71,10 +71,10 @@
   "stork": true,
   "swan": true,
   "ayu": true,
+  "pirami": true,
   "galgyeoni": true,
   "mallard": true,
   "ssogari": true,
-  "pirami": true,
   "beodeulchi": true,
   "mandarin": true
  },
@@ -415,6 +415,17 @@
     "items": 4
    }
   },
+  "pirami": {
+   "y": 1,
+   "d": 10,
+   "t": {
+    "trash": 20,
+    "trace": 4,
+    "watch": 21,
+    "tiles": 6,
+    "items": 4
+   }
+  },
   "galgyeoni": {
    "y": 1,
    "d": 10,
@@ -438,17 +449,6 @@
    }
   },
   "ssogari": {
-   "y": 1,
-   "d": 11,
-   "t": {
-    "trash": 20,
-    "trace": 4,
-    "watch": 23,
-    "tiles": 6,
-    "items": 4
-   }
-  },
-  "pirami": {
    "y": 1,
    "d": 11,
    "t": {
@@ -670,8 +670,11 @@
     "ayu": {
      "cell": "-2,0"
     },
-    "galgyeoni": {
+    "pirami": {
      "cell": "-1,0"
+    },
+    "galgyeoni": {
+     "cell": "0,0"
     },
     "beodeulchi": {
      "cell": "0,0"
@@ -813,7 +816,7 @@
     "mandarin": 0,
     "ssogari": 1,
     "ayu": 1,
-    "pirami": 1,
+    "pirami": 2,
     "galgyeoni": 1,
     "beodeulchi": 1
    }
@@ -858,6 +861,7 @@
    "stream": [
     "ssogari",
     "ayu",
+    "pirami",
     "galgyeoni",
     "beodeulchi"
    ]
@@ -938,7 +942,7 @@
     {
      "zone": "stream",
      "sp": "pirami",
-     "stage": 1,
+     "stage": 2,
      "rec": 0
     },
     {
