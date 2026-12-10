@@ -126,6 +126,39 @@ func _list_row(sp: Dictionary, Z: Dictionary) -> Control:
 	return b
 
 
+## 그 이웃의 그림 칸. k 는 도감에 적은 단계(0~3)
+func _picture(sp: Dictionary, k: int) -> Control:
+	var met: bool = k > 0 or Num.truthy(Game.state.met.get(sp.id))
+	var edge: Color = NotebookTheme.C.stg_settle if k >= 3 else NotebookTheme.C.line
+	var frame := PanelContainer.new()
+	frame.name = "Picture"
+	frame.add_theme_stylebox_override("panel", NotebookTheme.card(m, NotebookTheme.C.paper_2, edge))
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var side := float(m.btn) * (2.4 if ui.is_phone() else 3.2)
+	var cov := PhotoAlbum.cover(str(sp.id))
+	if met and not cov.is_empty() and PhotoAlbum.has_image(str(cov.id)):
+		var tr := TextureRect.new()
+		tr.name = "MyPhoto"
+		tr.texture = PhotoAlbum.texture(str(cov.id))
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.custom_minimum_size = Vector2(side * 1.5, side)
+		frame.add_child(tr)
+		frame.set_meta("look", "photo")
+		return frame
+	var pic := UiPortrait.make(str(sp.id), side)
+	var look := "color"
+	if not met:
+		pic.modulate = Color(0.13, 0.12, 0.11)   # 실루엣
+		look = "silhouette"
+	elif k <= 1:
+		pic.modulate = Color(0.62, 0.58, 0.52, 0.75)   # 흐린 윤곽
+		look = "faint"
+	frame.add_child(pic)
+	frame.set_meta("look", look)
+	return frame
+
+
 ## 기호 풀이(웹 판 stgLegend, 접지 않고 고르기 전에만 보임)
 func _legend() -> Control:
 	var v := UiKit.vbox(float(m.gap) * 0.5)
@@ -145,6 +178,9 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 	var W: Dictionary = Game.content.words
 	var k := int(float(s.rec.get(sp.id, 0)))
 	var info: Array = s.recInfo.get(sp.id, [])
+	# 그림(3차 회의 나영 "실루엣이 채워지는 도감"): 못 본 이웃은 검은 실루엣, 들르면 흐린 윤곽, 머물면 빛깔, 깃들면 테두리.
+	# 내가 찍은 사진이 있으면 그 사진(사진첩의 표지)
+	det.add_child(_picture(sp, k))
 	# 표지
 	var hd := UiKit.hbox(m.gap)
 	det.add_child(hd)
