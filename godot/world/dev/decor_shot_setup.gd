@@ -7,6 +7,14 @@ const IDS := ["perch", "restisle", "fence", "ricestack", "bench"]
 const WALK_IDS := ["bench", "ricestack", "perch", "restisle", "fence"]
 
 
+## 다른 세 구역(args.zone): 놓는 것 -> [칸, 바꿀 땅("" 이면 그대로)]. 앞쪽의 잘 보이는 칸
+const SPOTS := {
+	"stream": {"gravel": ["-1,0", ""], "bigrock": ["0,0", ""], "duckbox": ["-2,2", "bankwood"], "platform": ["1,1", ""], "stonemark": ["1,0", ""]},
+	"forest": {"snag": ["0,2", ""], "goralshelter": ["2,1", ""], "shrubs": ["0,3", ""], "logbench": ["1,2", ""], "woodmark": ["2,0", ""]},
+	"coast": {"sealrock": ["0,0", ""], "tideroost": ["0,2", ""], "spoonbillisle": ["-1,1", "mud"], "boat": ["2,0", "sand"], "netrack": ["1,1", ""]},
+}
+
+
 func shot_setup(main: Node, scene: Dictionary) -> void:
 	var tree := main.get_tree()
 	var game: Node = tree.root.get_node("Game")
@@ -20,6 +28,10 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	var Z: Dictionary = game.state.z.field
 	game.state.money = 999.0
 	var cells: Array = []
+	var zid: String = str(scene.get("args", {}).get("zone", "field"))
+	if zid != "field":
+		await _other_zone(main, game, zid)
+		return
 	if view == "walk":
 		var c: Dictionary = scene.get("camera", {})
 		var a := Vector3(c.from[0], c.from[1], c.from[2])
@@ -56,3 +68,23 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		ui.refresh()
 	for i in 4:
 		await tree.process_frame
+
+
+func _other_zone(main: Node, game: Node, zid: String) -> void:
+	game.state.z[zid].open = true
+	game.sim.set_zone(zid)
+	await main.get_tree().process_frame
+	for id in SPOTS[zid]:
+		var sp: Array = SPOTS[zid][id]
+		if sp[1] != "":
+			game.sim.apply(zid, sp[0], {"t": "tile", "id": sp[1]})
+		var r: Dictionary = game.sim.apply(zid, sp[0], {"t": "decor", "id": id})
+		if not r.ok:
+			push_error("못 놓음 %s: %s" % [id, r.get("msg", "")])
+	game.state.z[zid].done = true
+	main.get_node("World")._on_zone_done(zid)
+	var ui: Node = main.get_node("UI")
+	ui.state.tab = "decor"
+	ui.refresh()
+	for i in 4:
+		await main.get_tree().process_frame

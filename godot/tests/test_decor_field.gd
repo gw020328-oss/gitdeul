@@ -43,13 +43,11 @@ func _water(far_from_house := -1) -> String:
 	return g
 
 
-func test_들녘에_다섯이_있고_다른_구역은_없음() -> bool:
+func test_들녘의_다섯() -> bool:
 	await _boot()
 	var z: Dictionary = game.content.zone("field")
 	eq(z.decor.map(func(d): return d.id), ["perch", "restisle", "fence", "ricestack", "bench"], "들녘의 다섯")
 	eq(z.decor.filter(func(d): return d.kind == "habitat").size(), 2, "서식지 요소 둘")
-	for zid in ["stream", "forest", "coast"]:
-		eq(game.content.zone(zid).decor.size(), 0, zid + ": 아직 없음")
 	return true
 
 

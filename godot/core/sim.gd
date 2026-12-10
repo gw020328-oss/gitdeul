@@ -480,9 +480,20 @@ const DECOR_NOTE := "이웃의 예보와는 상관이 없어요."
 ## 그 구역의 놓는 것이 이 땅에 놓일 수 있는가
 func decor_fits(z: Dictionary, def: Dictionary, tile_id: String) -> bool:
 	var t: Dictionary = z.tile.get(tile_id, {})
-	if Num.truthy(t.get("fixed")) or Num.truthy(t.get("money")):
+	if Num.truthy(t.get("fixed")):
 		return false
-	return "*" in def.placeOn or tile_id in def.placeOn
+	# 돈 되는 칸은 이름을 적은 것만("*"에는 들지 않음)
+	return tile_id in def.placeOn or ("*" in def.placeOn and not Num.truthy(t.get("money")))
+
+
+## 서식지 요소의 효과가 켜져 있는가(config.json decorEffect)
+func decor_on(def: Dictionary) -> bool:
+	return def.kind == "habitat" and Num.truthy(CFG.get("decorEffect", {}).get(def.get("effectOf", def.id), true))
+
+
+## 놓는 것 하나의 풀이. 효과를 꺼 둔 것은 편안해진다고 적지 않음
+func decor_desc(def: Dictionary) -> String:
+	return str(def.does) + ". " + (("가까이 머무는 이웃이 조금 더 편안해져요. " + (str(def.note) + ". " if def.has("note") else "")) if decor_on(def) else (str(def.note) + ". " if def.kind == "decor" and def.has("note") else "")) + DECOR_NOTE
 
 
 func decor_where(z: Dictionary, def: Dictionary) -> String:
@@ -502,12 +513,14 @@ func decor_comfort(z: Dictionary, Z: Dictionary, sp_id: String) -> float:
 	var DC: Dictionary = CFG.get("decorComfort", {"each": 2, "max": 3, "near": 2})
 	var a := Hex.parse(at)
 	var houses: Array = Z.tiles.keys().filter(func(k): return Z.tiles[k] == "house")
-	var n := 0
+	var sum := 0.0
 	for k in Z.decor:
 		var def = z.get("decorBy", {}).get(Z.decor[k])
-		if def == null or def.kind != "habitat" or not sp_id in def.get("helps", []):
+		if def == null or not sp_id in def.get("helps", []) or not decor_on(def):
 			continue
-		if not Num.truthy(CFG.get("decorEffect", {}).get(def.id, true)):
+		if def.has("notWithItem") and Num.truthy(Z.items.get(k, {}).get(def.notWithItem)):
+			continue
+		if def.has("notNear") and Hex.neighbors(k).any(func(nb): return Z.tiles.get(nb) == def.notNear):
 			continue
 		var b := Hex.parse(k)
 		if Hex.dist(a.x - b.x, a.y - b.y) > float(DC.near):
@@ -516,8 +529,8 @@ func decor_comfort(z: Dictionary, Z: Dictionary, sp_id: String) -> float:
 				var c := Hex.parse(h)
 				return Hex.dist(c.x - b.x, c.y - b.y) <= float(def.farFromHouse)):
 			continue
-		n += 1
-	return minf(float(DC.each) * n, float(DC.max))
+		sum += float(def.get("each", DC.each))
+	return minf(sum, float(DC.max))
 
 
 func account() -> Dictionary:
@@ -743,6 +756,12 @@ func new_year() -> float:
 		s.comfort[sp.id] = C.nextYear.settle if c >= float(C.settle) else (C.nextYear.stay if c >= float(C.stay) else 0)
 	for z in open_zones():
 		s.z[z.id].sold = {}
+		# 해가 바뀌면 달라지는 놓는 것(산란 자갈은 절반이 쓸려 감)
+		var dec: Dictionary = s.z[z.id].get("decor", {})
+		for k in dec:
+			var to = z.get("decorBy", {}).get(dec[k], {}).get("yearTo")
+			if to != null:
+				dec[k] = to
 	land.emit(s.zone, PackedStringArray(), true)
 	start_day({"crop": sum.crop})
 	return sum.crop
@@ -944,7 +963,7 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 			Z.decor[key] = tool.id
 			T.decor += 1
 			res.msg = Text.josa(zdef.name, "을/를") + " 놓았어요"
-			res.sub = DECOR_NOTE if zdef.kind == "decor" else "가까이 머무는 이웃이 조금 더 편안해져요. " + DECOR_NOTE
+			res.sub = DECOR_NOTE if not decor_on(zdef) else "가까이 머무는 이웃이 조금 더 편안해져요. " + DECOR_NOTE
 		else:
 			var cost := float(Num.or_(CFG.decorCost, tool.id, 3))
 			if s.money < cost:
