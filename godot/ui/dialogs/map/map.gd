@@ -11,6 +11,8 @@ extends UiSheet
 var _idx := 0
 var pager: Pager
 var dots: Dots
+## 앞서 맞춘 넘기는 칸의 높이(다시 지어도 처음부터 그 높이로)
+var _fit_h := 0.0
 
 
 func _init() -> void:
@@ -28,7 +30,7 @@ func _fill(b: VBoxContainer) -> void:
 	pager = Pager.new()
 	pager.name = "Pager"
 	pager.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pager.custom_minimum_size = Vector2(0, _pager_h())
+	pager.custom_minimum_size = Vector2(0, _fit_h if _fit_h > 0.0 else _pager_h())
 	pager.gap = float(m.gap) * 1.5
 	b.add_child(pager)
 	var cards := Control.new()
@@ -76,7 +78,21 @@ func _fit_pager(nav: Control) -> void:
 	if not is_instance_valid(pager) or not is_instance_valid(scroll) or not is_instance_valid(nav):
 		return
 	var h := scroll.size.y - nav.get_combined_minimum_size().y - float(m.gap) - 2.0
-	pager.custom_minimum_size.y = maxf(float(m.btn) * 3.0, h)
+	_fit_h = maxf(float(m.btn) * 3.0, h)
+	pager.custom_minimum_size.y = _fit_h
+	pager._layout()
+	# 낮은 화면에서 카드의 글이 칸보다 길면 칸을 늘림(굴림 칸이 받음). 글 줄바꿈이 자리 잡은 뒤에 잼
+	await get_tree().process_frame
+	if not is_instance_valid(pager):
+		return
+	var tall := 0.0
+	# 숨긴 먼 카드는 글 줄바꿈의 너비가 없어 키가 터무니없이 나오므로 보이는 카드만 잼
+	for c in pager.cards.get_children():
+		if (c as Control).visible:
+			tall = maxf(tall, (c as Control).get_combined_minimum_size().y)
+	if tall > pager.custom_minimum_size.y + 0.5:
+		pager.custom_minimum_size.y = tall
+		pager._layout()
 
 
 ## 넘기는 칸의 높이: 창 안에서 제목 줄과 아래 줄을 뺀 만큼(폰은 한 장이 굴림 없이 다 보이게)
@@ -337,13 +353,6 @@ class Pager:
 			return
 		var cw := card_w()
 		var n := count()
-		var tall := size.y
-		for i in n:
-			var c := cards.get_child(i) as Control
-			tall = maxf(tall, c.get_combined_minimum_size().y)
-		# 카드가 칸보다 길면 칸을 늘림(굴림 칸이 받음)
-		if tall > size.y + 0.5:
-			custom_minimum_size.y = tall
 		for i in n:
 			var c := cards.get_child(i) as Control
 			var d := float(i) - pos

@@ -70,11 +70,6 @@ func _text_of(n: Node) -> String:
 		var ctl := c as Control
 		if not ctl.is_visible_in_tree():
 			continue
-		# 지도의 옆 카드는 창 가장자리에 걸쳐 보이는 것이 뜻한 모양(넘기면 가운데로 옴)
-		if sh is UiMap and (sh as UiMap).pager != null and (sh as UiMap).pager.is_ancestor_of(ctl):
-			var cur: Control = (sh as UiMap).pager.current_card()
-			if cur != null and ctl != cur and not cur.is_ancestor_of(ctl):
-				continue
 		if ctl is Label:
 			out.append(UiKit.plain((ctl as Label).text))
 		elif ctl is Button:
