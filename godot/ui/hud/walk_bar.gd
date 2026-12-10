@@ -7,6 +7,14 @@ extends Control
 ## 바라보는 이웃의 이름 카드(12월 10일 회의: 하얀 고리만 차서 렉인 줄 앎, 이름과 오늘 봤는지 모름): 화면 가운데 고리 바로 아래에
 ##   "두루미 · 머묾" / "가만히 바라보는 중" + 차오르는 막대 / 오늘 이미 적었는지. 걷는 화면의 look_sp, look_mode, obs, look_k 를 읽음(Bus.obs).
 
+## 숨는 자리(world.hide_at 의 이름)마다 상태 한 줄. 없는 이름은 hide 의 글
+const HIDE_STATUS := {
+	"hide": "탐조대 안 · 이웃이 알아채지 않아요",
+	"pavilion": "정자 위 · 이웃이 알아채지 않아요",
+	"water_cam": "물속 카메라 앞 · 물속 이웃이 놀라지 않아요",
+	"mud_cam": "갯벌 카메라 앞 · 게가 놀라지 않아요",
+}
+
 var ui: GameUi
 var m: Dictionary
 var _mg: Rect2
@@ -124,7 +132,7 @@ func _status_text(w) -> String:
 	if bool(w.binoc):
 		return "쌍안경으로 보는 중 · 가만히 바라보면 도감에 적혀요" if _any_recordable(w) else "쌍안경으로 보는 중"
 	if str(w.hide) != "":
-		return "탐조대 안 · 이웃이 알아채지 않아요"
+		return str(HIDE_STATUS.get(str(w.hide), HIDE_STATUS.hide))
 	if bool(w.sit):
 		return "숨죽이고 기다리는 중 · 시간이 빨리 가요"
 	if bool(w.on_path):

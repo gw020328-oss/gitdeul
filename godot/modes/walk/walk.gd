@@ -561,6 +561,15 @@ func _route_after(before: Vector2, dt: float, _dir: Vector2) -> void:
 		_route_stuck = 0.0
 
 
+## 숨는 자리(world.hide_at 이 돌려주는 이름)마다 처음 들어올 때의 안내. 없는 이름은 hide 의 글
+const HIDE_TIPS := {
+	"hide": ["탐조대에 들어왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요."],
+	"pavilion": ["정자에 올라왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요."],
+	"water_cam": ["물속 카메라 앞이에요", "여기서는 물속 이웃을 놀라게 하지 않고 볼 수 있어요."],
+	"mud_cam": ["갯벌 카메라 앞이에요", "여기서는 펄 위의 게를 놀라게 하지 않고 가까이서 볼 수 있어요."],
+}
+
+
 ## 길 위인가, 탐조대 안인가. 바뀌면 Bus.walk_state 와 처음 한 번 안내
 func _walk_state(act: bool) -> void:
 	var h: String = world.hide_at(pos.x, pos.y) if act else ""
@@ -570,7 +579,8 @@ func _walk_state(act: bool) -> void:
 		on_path = p
 		Bus.walk_state.emit()
 		if h != "":
-			_tip_once("hide", "탐조대에 들어왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요.")
+			var tip: Array = HIDE_TIPS.get(h, HIDE_TIPS.hide)
+			_tip_once(h if HIDE_TIPS.has(h) else "hide", tip[0], tip[1])
 		elif p:
 			_tip_once("path", "길 위를 걷고 있어요", "늘 다니는 길 위에서는 이웃이 덜 놀라요.")
 

@@ -288,6 +288,9 @@ func test_숨죽이고_기다리면_덜_알아챔() -> bool:
 	w.set_sit(false)
 	w.set_sit(true)
 	eq(toasts.count("숨죽이고 기다려요"), 1, "안내는 한 번만")
+	# 새 숨는 자리(냇가 water_cam, 바닷가 mud_cam)는 들어올 때 제 안내가 뜸
+	for h in ["water_cam", "mud_cam"]:
+		ok(WalkMode.HIDE_TIPS.has(h) and UiWalkBar.HIDE_STATUS.has(h), h + " 의 안내와 상태 글")
 	Bus.toast.disconnect(cb)
 	_done(w)
 	return true
