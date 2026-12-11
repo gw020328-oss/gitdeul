@@ -1,0 +1,6 @@
+outs:
+- md5: f0a5a94991c72ceec20ef70cafe15420.dir
+  size: 5713059
+  nfiles: 1
+  hash: md5
+  path: wetland_inland

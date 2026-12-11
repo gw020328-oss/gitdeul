@@ -1,0 +1,6 @@
+outs:
+- md5: ee87efa643023d3034c5d0e6b6d81701.dir
+  size: 398133031
+  nfiles: 157
+  hash: md5
+  path: ebird

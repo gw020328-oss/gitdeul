@@ -4,14 +4,15 @@
 - r <= 1 범위 안, 1 < r <= H 덜 확실(단계는 보여 줌), r > H 아직 모름
 - 근거: 가린 지역의 방문을 r 구간으로 나눠 땅만으로 잰 점수(AUC)를 다시 잼
 - 판 모음: 플레이어가 흔히 만들 판에서 모름 비율을 전(판 전체 하나의 거리)과 후로 셈
-나오는 것: results/aoa_species.json, export/student_field.json 의 aoaSp"""
+읽는 것: cache/student_06b.json (06b 가 쓴 것. aoa, aoa5 가 들어 있음)
+나오는 것: results/aoa_species.json, cache/aoaSp.json (13b 가 학생 JSON 에 넣음)"""
 import json, pickle, itertools, numpy as np, pandas as pd
 from scipy.spatial import cKDTree
 from sklearn.metrics import roc_auc_score
 from feat import *
 P = pickle.load(open(C / "students.pkl", "rb")); ST = P["students"]
 v, Y, SP, L = load(); fold = blocks(v.lat.values, v.lon.values); n = len(v)
-EXP = ROOT / "model/export"; M = json.load(open(EXP / "student_field.json")); se = np.array(M["stdEffort"])
+M = json.load(open(C / "student_06b.json")); se = np.array(M["stdEffort"])
 LC = cols(["1", "5"]); Ls = L[L[LC].notna().all(1)].reset_index(drop=True); XS = np.c_[Ls[LC].values, np.tile(se, (len(Ls), 1))]
 lf = pd.Series(fold, index=v["loc"].values); lf = lf[~lf.index.duplicated()]; sfold = lf.reindex(Ls["loc"].values).fillna(-1).astype(int).values
 SV = np.load(C / "student_oof.npz", allow_pickle=True)

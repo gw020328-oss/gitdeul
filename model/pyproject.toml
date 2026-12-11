@@ -1,0 +1,29 @@
+[project]
+name = "gitdeul-model"
+version = "0.1.0"
+description = "깃들 겨울 들녘 모델의 자료 흐름: 자료 검사, 좌표 검증 (GD-48)"
+requires-python = "==3.13.*"
+# 12월 6일 규원이 허락한 여덟 개 가운데 파이썬 패키지 일곱 개. uv 자신은 아래 required-version 으로 잠금.
+dependencies = [
+    "pandera[pandas]==0.36.0",
+    "pyproj==3.8.0",
+    "dvc==3.67.1",
+    "duckdb==2.0.1",
+    "pyogrio==0.13.0",
+    "shapely==2.2.0",
+    "geopandas==1.2.1",
+    # 기존 단계 스크립트가 쓰는 것. anaconda 의 판과 맞춤 (12월 7일 규원 허락)
+    "scipy==1.16.3",
+    "scikit-learn==1.8.0",
+    "torch==2.11.0",
+    "matplotlib==3.10.8",
+    "tifffile==2025.10.4",
+    "pyarrow==21.0.0",
+]
+
+[tool.uv]
+required-version = "==0.13.13"
+# 이 폴더는 설치할 패키지가 아니라 스크립트 모음임
+package = false
+# 지금 단계 스크립트가 쓰는 anaconda 의 판과 맞춤 (딸려 오는 패키지라 새로 허락받을 것은 아님)
+constraint-dependencies = ["pandas==2.3.3", "numpy==2.3.5"]
