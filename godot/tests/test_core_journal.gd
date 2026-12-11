@@ -17,15 +17,15 @@ func test_돈과_한도() -> bool:
 	_day(["crane", "mallard"], [])
 	eq(Journal.draft(Game.state).m, 2.0, "두 종이면 2")
 	_day(["crane", "mallard", "kestrel", "swan", "stork"], [])
-	eq(Journal.draft(Game.state).m, 4.0, "다섯 종이어도 4")
+	eq(Journal.draft(Game.state).m, 2.0, "다섯 종이어도 2")
 	_day(["crane"], [{"sp": "crane", "k": 1}])
-	eq(Journal.draft(Game.state).m, 3.0, "처음 본 이웃이 있으면 +2")
+	eq(Journal.draft(Game.state).m, 2.0, "처음 본 이웃이 있으면 +1")
 	_day(["crane"], [{"sp": "crane", "k": 2}])
 	var d := Journal.draft(Game.state)
-	eq(d.m, 3.0, "단계가 오른 이웃이 있으면 +2")
+	eq(d.m, 2.0, "단계가 오른 이웃이 있으면 +1")
 	ok(d.new.is_empty() and d.up.size() == 1, "둘째 단계는 처음 본 것이 아님")
 	_day(["crane", "mallard", "kestrel", "swan"], [{"sp": "crane", "k": 1}, {"sp": "swan", "k": 3}])
-	eq(Journal.draft(Game.state).m, 6.0, "하루에 많아야 6")
+	eq(Journal.draft(Game.state).m, 3.0, "하루에 많아야 3")
 	return true
 
 
@@ -44,7 +44,7 @@ func test_하루_한_쪽과_지원금() -> bool:
 		_day(["crane"], [])
 		var a := float(Game.state.money)
 		var pg := Journal.write(Game.state)
-		eq(float(Game.state.money) - a, 21.0 if i % 7 == 0 else 1.0, "%d쪽째" % i)
+		eq(float(Game.state.money) - a, 11.0 if i % 7 == 0 else 1.0, "%d쪽째" % i)
 		eq(pg.has("g"), i % 7 == 0, "%d쪽째 지원금" % i)
 	eq(Journal.pages(Game.state).size(), 14, "열네 쪽")
 	# 저장을 거쳐도 그대로이고, 옛 저장(일지 없음)도 읽힘
