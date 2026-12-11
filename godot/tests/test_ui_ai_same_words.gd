@@ -87,7 +87,8 @@ func test_까닭_한_줄이_두_번_나오지_않음() -> bool:
 			eq(n, 1, zid + " " + str(sp.name) + ": 까닭 한 줄은 근거 창에 한 번만 (" + why + ")\n" + "\n".join(lines))
 			checked += 1
 			var ex: Label = bs.find_child("Explain", true, false)
-			if ex != null and UiKit.plain(ex.text).contains("다 들어줄 수는 없어요"):
+			if ex != null and UiKit.plain(ex.text).contains("늘리"):
+				ok(not UiKit.plain(ex.text).contains("다 들어줄 수는 없어요"), zid + " " + str(sp.name) + ": 절충 말은 고민 줄에만")
 				trade += 1
 				ok(not UiKit.plain(ex.text).replace(UiKit.WJ, "").begins_with(str(sp.name) + ":"), zid + " " + str(sp.name) + ": 남은 말은 이름 머리 없이")
 			ui.ai.basis.close()
@@ -99,7 +100,7 @@ func test_까닭_한_줄이_두_번_나오지_않음() -> bool:
 
 
 func test_겹치는_앞부분만_뺌() -> bool:
-	eq(UiAiPanel._without_why("달랑게: 모래가 모자라요. 펄이 많아 꺼려요. 모래를 늘리면 농게가 꺼려요. 다 들어줄 수는 없어요.", "달랑게", "모래가 모자라요. 펄이 많아 꺼려요."), "모래를 늘리면 농게가 꺼려요. 다 들어줄 수는 없어요.", "절충만 남음")
+	eq(UiAiPanel._without_why("달랑게: 모래가 모자라요. 펄이 많아 꺼려요. 모래를 늘리면 농게가 꺼려요.", "달랑게", "모래가 모자라요. 펄이 많아 꺼려요."), "모래를 늘리면 농게가 꺼려요.", "절충만 남음")
 	eq(UiAiPanel._without_why("달랑게: 모래가 모자라요.", "달랑게", "모래가 모자라요."), "", "다 겹치면 빈 말")
 	eq(UiAiPanel._without_why("습지를 2칸 더 두면 '보통'", "황새", "습지가 더 있으면 좋아요."), "습지를 2칸 더 두면 '보통'", "겹치지 않으면 그대로")
 	return true

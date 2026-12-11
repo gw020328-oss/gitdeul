@@ -611,9 +611,9 @@ func conflict(zone_id: String, id: String, n: Dictionary) -> String:
 				want = l
 				break
 		if hates:
-			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리면 " + Text.josa(o.name, "이/가") + " 꺼려요. 다 들어줄 수는 없어요."
+			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리면 " + Text.josa(o.name, "이/가") + " 꺼려요."
 		if want != null and Num.truthy(n.get("cells")) and g(n, z.base) < 3:
-			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리려면 " + Text.josa(o.name, "이/가") + " 바라는 " + Text.josa(_tile_name(sp, want.tile), "을/를") + " 줄여야 해요. 다 들어줄 수는 없어요."
+			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리려면 " + Text.josa(o.name, "이/가") + " 바라는 " + Text.josa(_tile_name(sp, want.tile), "을/를") + " 줄여야 해요."
 	return ""
 
 
