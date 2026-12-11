@@ -346,20 +346,20 @@ stages:
       size: 805834
     - path: scripts/13b_export_aoa.py
       hash: md5
-      md5: de0f1b0020992b2080e67d8147d6c600
-      size: 929
+      md5: 3b0dce467177403355d545fe1c87429e
+      size: 1037
     outs:
     - path: export/student_field.json
       hash: md5
-      md5: 93e9ace3b1c3091b369b645421f24cae
-      size: 806807
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
   field_js:
     cmd: python scripts/09_export_js.py
     deps:
     - path: export/student_field.json
       hash: md5
-      md5: 93e9ace3b1c3091b369b645421f24cae
-      size: 806807
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
     - path: scripts/09_export_js.py
       hash: md5
       md5: 027049ad21449a35d84a55acc9e5e60c
@@ -367,8 +367,8 @@ stages:
     outs:
     - path: export/student_field.js
       hash: md5
-      md5: 63882a37fdf0d54f10e0b446535ede93
-      size: 807089
+      md5: 926dbad38d62a542c4f5a75508d26f42
+      size: 807113
   field_stay:
     cmd: python scripts/07_stay.py
     deps:
@@ -451,8 +451,8 @@ stages:
       size: 2027
     - path: connect/field_model.js
       hash: md5
-      md5: 0a0f32c56326371e83fd98c041b50091
-      size: 17333
+      md5: ff74924ebf599c77c273a8e42e8345ed
+      size: 19032
     - path: connect/judge_check.js
       hash: md5
       md5: 5222eae50a7b3ea864873564a2423574
@@ -463,40 +463,40 @@ stages:
       size: 12378
     - path: export/student_field.json
       hash: md5
-      md5: 93e9ace3b1c3091b369b645421f24cae
-      size: 806807
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
     - path: results/site_boards.json
       hash: md5
       md5: 400dc7b817439e4acd810e83052dfc4e
       size: 56808
     - path: serve/judge.py
       hash: md5
-      md5: 14de7296d5be2724d1d7a1090aa33af8
-      size: 10346
+      md5: 2a8186be430474d6512fa97ae381d13d
+      size: 10943
     outs:
     - path: results/boards.json
       hash: md5
-      md5: 6ab20503fa0ebaf35a5ec9f0b840a196
-      size: 9696
+      md5: fd143f44c6909c3260d0ef28f25b2837
+      size: 9594
     - path: results/explain.json
       hash: md5
-      md5: 583c8d8ac0cfac7fc5f4a793313cc4bf
-      size: 1477
+      md5: 64380c8ea2cc66ea17e6f95b8dc7882f
+      size: 1476
   field_start_search:
     cmd: node connect/start_search.js
     deps:
     - path: connect/field_model.js
       hash: md5
-      md5: 0a0f32c56326371e83fd98c041b50091
-      size: 17333
+      md5: ff74924ebf599c77c273a8e42e8345ed
+      size: 19032
     - path: connect/start_search.js
       hash: md5
       md5: 4d54b88dfcfd41434a254211b015949b
       size: 3900
     - path: export/student_field.json
       hash: md5
-      md5: 93e9ace3b1c3091b369b645421f24cae
-      size: 806807
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
     outs:
     - path: results/start_search.json
       hash: md5
