@@ -77,6 +77,13 @@ func test_위_띠의_물때() -> bool:
 	top.tide.pressed.emit()
 	Bus.toast.disconnect(f)
 	ok(got.size() == 1 and got[0].contains("썰물에 갯벌이 드러나야 게가 나와요"), "누르면 까닭 한 줄 " + str(got))
+	# 가꾸는 화면의 아침(하루의 처음)
+	game.set_mode(game.MODE_TEND)
+	game.state.day = 1
+	game.state.clock = 0.0
+	top.refresh()
+	ok(top.tide.visible, "가꾸는 화면의 아침에도 보임")
+	eq(top.tide.text, "밀물", "1일째 처음 때는 밀물(Tide: 첫날 한낮이 썰물)")
 	game.state.z["coast"].open = false
 	game.state.zone = "field"
 	top.tick()

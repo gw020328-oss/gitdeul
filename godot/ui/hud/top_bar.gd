@@ -178,6 +178,7 @@ func refresh() -> void:
 			tip += " · 수확 " + Num.js_str(L.crop)
 	coin_box.tooltip_text = tip
 	money.tooltip_text = tip
+	_tide()
 	# 구역 기호와 빛(구역을 넘어가면 바뀜)
 	zmark.texture = UiKit.tex(UiKit.ZONE_ICON.get(zid, "hex"))
 	zmark.self_modulate = NotebookTheme.zone_color(zid)
@@ -203,10 +204,13 @@ func tick() -> void:
 func _tide() -> void:
 	if tide == null:
 		return
-	var on: bool = ui.zone_id() == "coast" and Game.state.get("clock") != null
+	var on: bool = ui.zone_id() == "coast" and Game.state.get("day") != null
 	tide.visible = on
 	if on:
-		var low := Tide.is_low(float(Game.state.day), float(Game.state.clock), float(Game.cfg.dayLen))
+		# 하루의 처음(가꾸는 화면의 아침)에는 시계가 없을 수 있음. 그때는 그날의 처음 때로 셈
+		var c: Variant = Game.state.get("clock")
+		var clk := float(c) if c != null else 0.0
+		var low := Tide.is_low(float(Game.state.day), clk, float(Game.cfg.dayLen))
 		var t := "썰물" if low else "밀물"
 		if tide.text != t:
 			tide.text = t
