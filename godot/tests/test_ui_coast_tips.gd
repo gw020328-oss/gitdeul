@@ -53,3 +53,32 @@ func test_바닷가_처음_안내() -> bool:
 	game.state.z["coast"].open = false
 	game.state.zone = "field"
 	return true
+
+
+func test_위_띠의_물때() -> bool:
+	await _boot()
+	var top: UiTopBar = ui.top
+	ui.top.tick()
+	ok(not top.tide.visible, "들녘에서는 물때가 없음")
+	game.state.z["coast"].open = true
+	game.state.zone = "coast"
+	var dl := float(game.cfg.dayLen)
+	game.state.day = 1
+	game.state.clock = 0.4 * dl  # 홀수 날 한낮은 썰물
+	top.tick()
+	ok(top.tide.visible, "바닷가에서는 보임")
+	eq(top.tide.text, "썰물", "홀수 날 한낮")
+	game.state.day = 2
+	top.tick()
+	eq(top.tide.text, "밀물", "짝수 날 한낮")
+	var got := []
+	var f := func(msg: String, sub: String, _ms: int): got.append(msg + " / " + sub)
+	Bus.toast.connect(f)
+	top.tide.pressed.emit()
+	Bus.toast.disconnect(f)
+	ok(got.size() == 1 and got[0].contains("썰물에 갯벌이 드러나야 게가 나와요"), "누르면 까닭 한 줄 " + str(got))
+	game.state.z["coast"].open = false
+	game.state.zone = "field"
+	top.tick()
+	ok(not top.tide.visible, "들녘으로 오면 숨음")
+	return true
