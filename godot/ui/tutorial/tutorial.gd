@@ -477,7 +477,7 @@ func _which_way(target: Vector2) -> String:
 func _tip_list() -> Array:
 	return [
 		# 바닷가에 처음 들어왔을 때 하는 법(3차 회의 준형 1번). 관찰 자리 안내(걷는 화면의 알림)와 겹치지 않게 그 자리 밖에서만
-		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and not _at_watch_spot(), COAST_INTRO],
+		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and _zone_intro("coast") != "" and not _at_watch_spot(), _zone_intro("coast")],
 		["news", func(s, _Z): return (s.today.get("news", []) as Array).size() > 0 and (s.day > 1 or s.year > 1), "왼쪽 위 소식은 할 거리예요. 안 해도 돼요."],
 		["trash", func(_s, Z): return _near(Z.get("trash", []), "got", 2.6), "검은 것은 폐비닐이에요. 가까이 가면 주워요."],
 		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 것은 흔적이에요. 가까이 가면 찾아요."],
@@ -492,8 +492,12 @@ func _tip_list() -> Array:
 	]
 
 
-## 바닷가 하는 법 네 줄(들녘과 다른 것). 달랑게는 밤에만, 펄은 농게·칠게, 모래는 엽낭게·달랑게가 좋아함(species.json)
-const COAST_INTRO := "바닷가는 들녘과 달라요.\n물이 빠져야 게가 나와요.\n게는 작아요. 앉아서 쌍안경으로 찾아요.\n밤에만 나오는 이웃이 있어요.\n펄과 모래는 좋아하는 이웃이 달라요."
+## 구역의 처음 안내(zones.json 의 intro 줄들. 바닷가는 들녘과 다른 하는 법). 없으면 빈 글
+## 글은 내용 자료에 둠: 들녘만 여는 판의 스크립트에 다른 구역 이름이 들지 않게(test_ui_release_text)
+static func _zone_intro(zid: String) -> String:
+	var z: Dictionary = Game.content.zone(zid) if Game.content != null else {}
+	var lines: Variant = z.get("intro")
+	return "\n".join(PackedStringArray(lines)) if lines is Array else ""
 
 
 ## 걷는 화면에서 탐조대나 관찰 자리(갯벌 카메라 등)에 서 있나. 그 자리의 안내 알림이 뜨는 동안 다른 안내를 겹쳐 띄우지 않으려고
