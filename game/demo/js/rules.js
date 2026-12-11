@@ -226,8 +226,8 @@
       if (o.id === spId || o.stub) continue;
       const hates = o.dislikes.some(d => d.tile === A);
       const oWant = o.likes.filter(l => l.weight === 'strong' && l.tile !== A && !sp.likes.some(x => x.tile === l.tile))[0];
-      if (hates) return U.josa(tileName(sp, A), '을/를') + ' 늘리면 ' + U.josa(o.name, '이/가') + ' 꺼려요. 다 들어줄 수는 없어요.';
-      if (oWant && n.cells && (n[z.base] || 0) < 3) return U.josa(tileName(sp, A), '을/를') + ' 늘리려면 ' + U.josa(o.name, '이/가') + ' 바라는 ' + U.josa(tileName(sp, oWant.tile), '을/를') + ' 줄여야 해요. 다 들어줄 수는 없어요.';
+      if (hates) return U.josa(tileName(sp, A), '을/를') + ' 늘리면 ' + U.josa(o.name, '이/가') + ' 꺼려요.';
+      if (oWant && n.cells && (n[z.base] || 0) < 3) return U.josa(tileName(sp, A), '을/를') + ' 늘리려면 ' + U.josa(o.name, '이/가') + ' 바라는 ' + U.josa(tileName(sp, oWant.tile), '을/를') + ' 줄여야 해요.';
     }
     return '';
   };

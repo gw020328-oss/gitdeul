@@ -285,7 +285,12 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	if z.get("dilemma"):
 		var d := UiKit.hbox(float(m.gap) * 0.5)
 		d.add_child(UiKit.label("고민", "Note", NotebookTheme.C.stamp))
-		d.add_child(UiKit.label(str(z.dilemma), "Small"))
+		var dl := UiKit.vbox(0.0)
+		dl.add_child(UiKit.label(str(z.dilemma), "Small"))
+		if str(z.get("aiDetail", "")) == "conflict":
+			# 절충 귀띔(Rules.conflict)이 있는 구역(바닷가): 이웃 줄마다 말하지 않고 여기서 한 번만(3차 회의 9번)
+			dl.add_child(UiKit.label("다 들어줄 수는 없어요.", "Small"))
+		d.add_child(dl)
 		v.add_child(d)
 
 	scroll = ScrollContainer.new()

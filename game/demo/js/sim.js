@@ -115,7 +115,7 @@
     const gid = z.earn.guest && z.earn.guest.id, iid = z.intruder && z.intruder.id;
     if (Z.hardCame && came.length && !force) {
       const gNeed = gid && z.earn.guest.needs;
-      if (gid && (!gNeed || (n[gNeed] || 0) > 0) && r() < CFG.guestP) Z.guest = { state: 'waiting' };
+      if (gid && (!gNeed || (n[gNeed] || 0) > 0) && r() < (z.earn.guest.p != null ? z.earn.guest.p : CFG.guestP)) Z.guest = { state: 'waiting' };
       if (iid && iid !== gid && !Z.intruder) {
         const money = z.tiles.filter(t => t.money).reduce((a, t) => a + (n[t.id] || 0), 0);
         const more = z.intruder.more ? 1 + GD.rules.overPart(z.intruder.more.weight, n[z.intruder.more.tile] || 0) : 1;

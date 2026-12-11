@@ -322,7 +322,7 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 	var iid = z.intruder.get("id") if Num.truthy(z.get("intruder")) else null
 	if Num.truthy(Z.hardCame) and came.size() > 0 and not force:
 		var g_need = z.earn.guest.get("needs") if Num.truthy(gid) else null
-		if Num.truthy(gid) and (not Num.truthy(g_need) or g(n, g_need) > 0) and r.next() < float(CFG.guestP):
+		if Num.truthy(gid) and (not Num.truthy(g_need) or g(n, g_need) > 0) and r.next() < float(z.earn.guest.get("p", CFG.guestP)):
 			Z.guest = {"state": "waiting"}
 		if Num.truthy(iid) and iid != gid and not Num.truthy(Z.intruder):
 			var money := 0.0
