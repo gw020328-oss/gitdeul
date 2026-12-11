@@ -476,16 +476,30 @@ func _which_way(target: Vector2) -> String:
 ## [열쇠, 조건, 글]. 첫 판에 없는 것(다른 구역, 사진)은 뺌. 자리 말은 고도 판의 배치에 맞춤(소식은 왼쪽 위)
 func _tip_list() -> Array:
 	return [
+		# 바닷가에 처음 들어왔을 때 하는 법(3차 회의 준형 1번). 관찰 자리 안내(걷는 화면의 알림)와 겹치지 않게 그 자리 밖에서만
+		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and not _at_watch_spot(), COAST_INTRO],
 		["news", func(s, _Z): return (s.today.get("news", []) as Array).size() > 0 and (s.day > 1 or s.year > 1), "왼쪽 위 소식은 할 거리예요. 안 해도 돼요."],
 		["trash", func(_s, Z): return _near(Z.get("trash", []), "got", 2.6), "검은 것은 폐비닐이에요. 가까이 가면 주워요."],
 		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 것은 흔적이에요. 가까이 가면 찾아요."],
 		["guest", func(_s, Z): return Z.get("guest") is Dictionary and Z.guest.get("state") == "waiting", "손님이 왔어요. 왼쪽 위에서 받을지 골라요."],
-		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary, "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
+		# 영국갯끈풀은 무엇인지 한 줄 더(3차 회의 준형 3번). 규칙에서는 번지지 않고, 두는 동안 날마다 편안함이 깎임(Sim 의 intruderLeft)
+		["intruder_spartina", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) == "spartina", "불청객 영국갯끈풀이 왔어요. 밖에서 들어온 풀이에요. 두면 날마다 이웃의 편안함이 깎여요. 왼쪽 위에서 걷어 내요."],
+		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) != "spartina", "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
 		["care", func(s, _Z): return Num.truthy(s.flags.get("careOpen")), "이제 아래 '돌봄'에서 푯말과 가림막을 살 수 있어요. 하나만 놓아도 들녘 이웃 모두가 날마다 더 편안해져요."],
 		["watergate", func(s, _Z): return care_tab and s.zone == "field", "물꼬를 논에 놓으면 얕은 물이 고여요. 두루미와 황새가 좋아해요."],
 		["stay", func(s, Z): return _stage_due(s, Z, 2), "머무는 이웃이 있어요. 바라보면 '머묾'이 적혀요."],
 		["settled", func(s, Z): return _stage_due(s, Z, 3), "깃든 이웃이 있어요. 바라보면 자리에 이름을 지어요."],
 	]
+
+
+## 바닷가 하는 법 네 줄(들녘과 다른 것). 달랑게는 밤에만, 펄은 농게·칠게, 모래는 엽낭게·달랑게가 좋아함(species.json)
+const COAST_INTRO := "바닷가는 들녘과 달라요.\n물이 빠져야 게가 나와요.\n게는 작아요. 앉아서 쌍안경으로 찾아요.\n밤에만 나오는 이웃이 있어요.\n펄과 모래는 좋아하는 이웃이 달라요."
+
+
+## 걷는 화면에서 탐조대나 관찰 자리(갯벌 카메라 등)에 서 있나. 그 자리의 안내 알림이 뜨는 동안 다른 안내를 겹쳐 띄우지 않으려고
+func _at_watch_spot() -> bool:
+	var w = ui.walk_node()
+	return Game.mode == Game.MODE_WALK and w != null and str(w.get("hide")) != ""
 
 
 func _near(list: Array, flag: String, r: float) -> bool:
@@ -530,5 +544,5 @@ func _tips(dt: float) -> void:
 			s.seen[tp[0]] = 1
 			Game.store.save()
 			say(tp[2], "", Callable(), true, tp[0] in BAR_TIPS and Game.mode == Game.MODE_TEND)
-			_tip_until = 10.0
+			_tip_until = 16.0 if tp[0] == "coast_intro" else 10.0  # 네 줄은 읽는 데 더 걸림
 			return
