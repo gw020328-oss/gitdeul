@@ -338,12 +338,12 @@
  },
  "journal": {
   "per": 1,
-  "perMax": 4,
-  "first": 2,
-  "up": 2,
-  "max": 6,
+  "perMax": 2,
+  "first": 1,
+  "up": 1,
+  "max": 3,
   "every": 7,
-  "grant": 20
+  "grant": 10
  },
  "house": {
   "zones": [
