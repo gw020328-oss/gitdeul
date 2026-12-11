@@ -161,7 +161,7 @@ func test_먼_숲과_탐조대() -> bool:
 	for it in f["list"]:
 		var o: Vector3 = (it[1] as Transform3D).origin
 		ok(Vector2(o.x, o.z).length() / 2.7 > t.land.r_in + 1.0, "먼 숲은 들 밖")
-	eq(t.extras()["list"].size(), 2, "탐조대 둘")
+	eq(t.extras()["list"].size(), 4, "탐조대 둘, 관찰대, 기댄 참나무")
 	return true
 
 

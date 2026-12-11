@@ -105,13 +105,18 @@
     return s;
   }
   const tileName = (sp, id) => { const z = GD.zone(sp.zone); return (z.tile[id] || z.item[id] || { name: id }).name; };
-  // 가장 모자란 것 하나
-  function lacking(sp, n) { const ps = likeParts(sp, n).filter(p => p.part < 1); ps.sort((a, b) => (a.part - b.part) || (b.w - a.w)); return ps[0] || null; }
+  // 가장 모자란 것 하나. 강하게 좋아하는 땅이 있는 이웃은 조금만 좋아하는 땅을 맨 뒤로 미룸(3차 회의 8번: 칠게에게 "모래가 없어요"). 글에만 씀
+  function lacking(sp, n) {
+    const ps = likeParts(sp, n).filter(p => p.part < 1), strong = sp.likes.some(l => l.weight === 'strong');
+    const late = p => (strong && p.l.weight === 'some') ? 1 : 0;
+    ps.sort((a, b) => (late(a) - late(b)) || (a.part - b.part) || (b.w - a.w)); return ps[0] || null;
+  }
   function tooMuch(sp, n) { return sp.dislikes.filter(d => { const p = PEN[d.weight] || PEN.some; return cnt(n, d.tile) > p.free; })[0] || null; }
   function genericWhy(sp, n) {
     if (sp.stub) return '아직 내용 자료가 없는 이웃이에요.';
     const lk = lacking(sp, n), dk = tooMuch(sp, n);
-    let s = lk ? U.josa(tileName(sp, lk.l.tile), '이/가') + (lk.part === 0 ? ' 없어요.' : ' 모자라요.') + (lk.l.why ? ' (' + lk.l.why + ')' : '')
+    const soft = lk && lk.l.weight === 'some' && sp.likes.some(l => l.weight === 'strong');  // 강하게 좋아하는 땅은 넉넉하고 조금만 좋아하는 땅이 남음
+    let s = lk ? (soft ? tileName(sp, lk.l.tile) + '도 있으면 조금 더 좋아해요.' : U.josa(tileName(sp, lk.l.tile), '이/가') + (lk.part === 0 ? ' 없어요.' : ' 모자라요.')) + (lk.l.why ? ' (' + lk.l.why + ')' : '')
       : (sp.likes.length ? '바라는 땅이 갖춰졌어요.' : '바라는 땅을 아직 몰라요.');
     if (dk) s += ' ' + U.josa(tileName(sp, dk.tile), '이/가') + ' 많아 꺼려요.';
     return s;
@@ -135,6 +140,8 @@
     return { ratio: cl(c / 3), list, foodLeft: left };
   };
   // 머무는가: 오는 조건이 넉넉하고, 돌봄이 돼 있고, 불청객이 없을수록 머문다.
+  // 꺼림과 같은 꼴의 몫(0~pen): 칸이 free를 넘으면 span에 걸쳐 pen까지 오름. 불청객이 더 잘 오는 몫에도 씀
+  RL.overPart = function (weight, c) { const p = PEN[weight] || PEN.some; return p.pen * cl((c - p.free) / p.span); };
   RL.stayScore = function (spId, n, zoneId) {
     const care = RL.care(zoneId || GD.SP[spId].zone, n);
     return cl(RL.score(spId, n) * (.74 + .26 * care.ratio) * (n.intruder ? .8 : 1));
@@ -200,8 +207,8 @@
      흔적을 찾은 종은 한 단계 더 자세히 말해 준다. */
   RL.explain = function (zoneId, spId, n) {
     const z = GD.zone(zoneId), sp = GD.SP[spId], traced = !!GD.S.traceRec[spId];
-    if (RL.unknown(zoneId, n)) return '이런 땅은 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요.';
-    if (RL.silent(spId)) return sp.stub ? U.josa(sp.name, '은/는') + ' 아직 내용 자료가 없어요.' : U.josa(sp.name, '은/는') + ' 관찰 기록이 없어서 AI가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.';
+    if (RL.unknown(zoneId, n)) return '이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요.';
+    if (RL.silent(spId)) return sp.stub ? U.josa(sp.name, '은/는') + ' 아직 내용 자료가 없어요.' : U.josa(sp.name, '은/는') + ' 관찰 기록이 없어서 예보가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.';
     const L = RL.level(RL.score(spId, n));
     let detail = z.aiDetail; if (traced) detail = detail === 'unknown' ? 'lack' : 'count';
     if (L === 2) return U.josa(sp.name, '이/가') + ' 올 가능성이 높아요. 그래도 매번 오는 건 아니에요. 머물게 하려면 조용히 지켜보고 돌봄 아이템을 놓아 보세요.';
@@ -219,8 +226,8 @@
       if (o.id === spId || o.stub) continue;
       const hates = o.dislikes.some(d => d.tile === A);
       const oWant = o.likes.filter(l => l.weight === 'strong' && l.tile !== A && !sp.likes.some(x => x.tile === l.tile))[0];
-      if (hates) return U.josa(tileName(sp, A), '을/를') + ' 늘리면 ' + U.josa(o.name, '이/가') + ' 꺼려요. 다 들어줄 수는 없어요.';
-      if (oWant && n.cells && (n[z.base] || 0) < 3) return U.josa(tileName(sp, A), '을/를') + ' 늘리려면 ' + U.josa(o.name, '이/가') + ' 바라는 ' + U.josa(tileName(sp, oWant.tile), '을/를') + ' 줄여야 해요. 다 들어줄 수는 없어요.';
+      if (hates) return U.josa(tileName(sp, A), '을/를') + ' 늘리면 ' + U.josa(o.name, '이/가') + ' 꺼려요.';
+      if (oWant && n.cells && (n[z.base] || 0) < 3) return U.josa(tileName(sp, A), '을/를') + ' 늘리려면 ' + U.josa(o.name, '이/가') + ' 바라는 ' + U.josa(tileName(sp, oWant.tile), '을/를') + ' 줄여야 해요.';
     }
     return '';
   };

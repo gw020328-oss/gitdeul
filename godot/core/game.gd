@@ -221,6 +221,8 @@ func _boot_rules() -> void:
 	if _is_tool_run():
 		store.disabled = true
 	loaded_save = store.load()
+	# 구역이 이 판의 규칙으로 열리기 전에 남김(아직 안 열린 구역의 판이 곧 처음 모습)
+	_keep_first()
 	_fit_release()
 
 
@@ -237,6 +239,7 @@ func has_save() -> bool:
 ## 새 판(웹 판 onStart(fresh)). 이름은 비워도 됨
 func new_game(keeper: String = "", park: String = "") -> void:
 	store.reset()
+	_keep_first(true)
 	state.started = true
 	state.keeper = keeper
 	state.park = park
@@ -244,6 +247,26 @@ func new_game(keeper: String = "", park: String = "") -> void:
 	Bus.land.emit(state.zone, PackedStringArray(), true)
 	Bus.actors.emit()
 	Bus.ui.emit()
+
+
+## 구역마다 처음 연 날의 판 모습(칸, 놓은 것, 꾸밈, 넓이)을 한 번 남김(GD-46 한 해의 변화). state.first[구역] = {rings, tiles, items, decor}.
+## 안 열린 구역은 손대지 못하니 지금 판이 곧 처음 모습임. 이미 열린 구역은 새 판(fresh_game)일 때만 남기고, 옛 저장이면 비워 둠(다시는 알 수 없음).
+## 규칙과 저장 틀(store.gd, sim.gd)은 이 열쇠를 모름. 웹 판과의 금본은 그대로임
+func _keep_first(fresh_game: bool = false) -> void:
+	if typeof(state.get("first")) != TYPE_DICTIONARY:
+		state.first = {}
+	for zid in state.z:
+		var Z: Dictionary = state.z[zid]
+		if state.first.has(zid) or (Num.truthy(Z.get("open")) and not fresh_game):
+			continue
+		state.first[zid] = {"rings": Z.rings, "tiles": Z.tiles.duplicate(), "items": Z.items.duplicate(true), "decor": Z.decor.duplicate()}
+
+
+## 그 구역을 처음 연 날의 판 모습. 없으면(이 판이 생기기 전의 저장) 빈 것
+func first_board(zone_id: String) -> Dictionary:
+	var f = state.get("first")
+	var b = f.get(zone_id) if f is Dictionary else null
+	return b if b is Dictionary and b.get("tiles") is Dictionary and not b.tiles.is_empty() else {}
 
 
 ## 저장에서 이어 함(웹 판 onStart의 이어 하기)
@@ -299,6 +322,13 @@ func _poll_explain() -> void:
 		_explain_jobs.erase(key)
 		var p: PackedStringArray = key.split("|")
 		request_explain(p[0], p[1])
+
+
+## 점수 기여표: 처음 땅과 견주어 어느 땅이 그 종의 판단을 올리고 내렸는가(core/contrib.gd, 꼴은 core/README.md).
+## 지금 판으로 셈함. request_explain의 explain_ready가 온 뒤에 부르면 기억한 답이라 곧바로 옴(따로 도는 일에서 함께 셈함).
+## 기억이 없을 때 바로 부르면 이 자리에서 셈함(이 맥에서 한 종 2ms 안팎). 모름이거나 들녘 7종이 아니면 shown이 거짓인 빈 답
+func contrib(zone_id: String, species_id: String) -> Dictionary:
+	return rules.contrib(zone_id, species_id, rules.counts(zone_id))
 
 
 ## 따로 도는 설명 셈이 남아 있는가
@@ -424,8 +454,14 @@ func plan_spend(zone_id: String) -> Dictionary:
 	var cost := {}
 	for land in ["paddy", "grass", "wood", "water", "marsh"]:
 		cost[land] = sim.tile_cost(zone_id, land)
-	var refund := Num.js_round(sim.tile_cost(zone_id, "greenhouse") * float(cfg.bigRefund)) if content.zone(zone_id).tile.has("greenhouse") else 0.0
-	return {"money": float(state.money), "cost": cost, "refund": refund}
+	# 비닐하우스 칸마다 헐면 돌아오는 돈(Sim.refund_of. 처음 놓인 칸은 0). 계획기는 작은 것부터 셈함(어느 칸을 헐지는 화면이 정하므로)
+	var refunds := []
+	var Z: Dictionary = state.z[zone_id]
+	for k in Z.tiles:
+		if Z.tiles[k] == "greenhouse":
+			refunds.append(sim.refund_of(zone_id, k))
+	refunds.sort()
+	return {"money": float(state.money), "cost": cost, "refund": refunds}
 
 
 func _poll_plan() -> void:

@@ -18,6 +18,8 @@ var _exp := {"sp": "", "key": "", "text": "", "busy": false}
 ## 예산 계획: 지금 보이는 답의 열쇠(구역|이웃|칸 수|판|돈), 기다리는 중인가, 답
 var _plan := {"key": "", "busy": false, "res": null}
 var _mg: Rect2
+## 근거 창(따로 뜨는 시트. ai_basis.gd)
+var basis: UiAiBasis
 ## 펼친 줄(고른 이웃). 창 높이가 바뀌어도 이 줄의 머리(이름, 올 가능성)가 보이게 다시 맞춤
 var _sel_row: Control
 ## 시험, 찍기용: "모름" 뒤 문장(unknown, 배열)과 절충 한 줄(tradeoff)을 이 글로 바꿈. 비면 규칙의 글. 견본 글 자체는 ui/dev와 시험에만 둠
@@ -41,7 +43,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	tab.theme_type_variation = "Card"
 	tab.mouse_filter = Control.MOUSE_FILTER_STOP
 	tab.gui_input.connect(_tab_input)
-	tab.tooltip_text = "AI 판단 펼치기"
+	tab.tooltip_text = "예보 펼치기"
 	add_child(tab)
 
 	sheet = PanelContainer.new()
@@ -49,6 +51,32 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	sheet.theme_type_variation = "Card"
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(sheet)
+
+	# 근거 창(3차 회의 민영): 다른 창들 위에 뜨게 화면 틀(ui.root)의 맨 끝에 붙임. 화면 틀을 다시 지으면 이 패널과 함께 새로 생김
+	basis = UiAiBasis.new()
+	basis.name = "AiBasis"
+	basis.panel = self
+	basis.setup(u, metrics, mg)
+	_attach_basis.call_deferred()
+
+
+## 패널이 지워질 때, 아직 화면 틀에 붙지 못한 근거 창도 지움(붙기 전에 화면 틀을 다시 지으면 나무 밖에 남아 끝날 때 새어 나왔음)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(basis) and not basis.is_inside_tree():
+		basis.free()
+
+
+## 근거 창을 화면 틀에 붙임. 다시 짓기 전에 열려 있었으면 그 이웃으로 다시 엶
+func _attach_basis() -> void:
+	if not is_instance_valid(basis) or basis.is_inside_tree() or not is_instance_valid(ui):
+		return
+	if not is_inside_tree() or is_queued_for_deletion():
+		basis.free()
+		return
+	var host: Node = ui.root if ui.root != null else get_parent()
+	host.add_child(basis)
+	if bool(ui.state.get("basis_open", false)):
+		basis.show_for(str(ui.state.get("basis_sp", "")))
 
 
 func _is_open() -> bool:
@@ -85,6 +113,22 @@ func _place(c: Control, w: float, full_h: bool) -> void:
 	c.position = Vector2(vp.x - _mg.size.x - c.size.x, top)
 
 
+## 펼친 창의 너비. PC는 굴림 막대가 보이면 막대와 사이 띄움(테마 값)만큼 넓혀 줄들의 폭을 막대가 없을 때와 같게 함.
+## 막대 폭만큼 글이 좁아지면 한 줄이 두 줄로 꺾이고 목록 끝이 밀려 잘리던 것(GD-15, PR 30 뒤). 폰은 판을 덜 덮게 그대로
+## 한 번 넓히면 창을 다시 그릴 때(refresh)까지 그대로 둠. 넓혀서 막대가 사라졌다고 좁히면 다시 막대가 생겨 끝없이 오감
+var _bar_room := 0.0
+
+
+func _sheet_w() -> float:
+	var w := float(m.ai_w)
+	if w <= 0.0 or ui == null or ui.is_phone() or not is_instance_valid(scroll):
+		return w
+	var bar := scroll.get_v_scroll_bar()
+	if _bar_room <= 0.0 and bar != null and bar.visible:
+		_bar_room = bar.get_combined_minimum_size().x + float(scroll.get_theme_constant("scrollbar_v_separation"))
+	return w + _bar_room
+
+
 func _top_y() -> float:
 	return _mg.position.y + float(m.top_h) + float(m.gap) * 1.5
 
@@ -116,9 +160,10 @@ func refresh() -> void:
 		_fill_tab(rows)
 		_place(tab, 0, false)
 		return
+	_bar_room = 0.0
 	_fill_sheet(zid, z, n, rows)
 	# 폰도 PC처럼 줄들의 높이에 맞춤(판을 덜 덮게). 폰의 너비(ai_w)는 판의 오른쪽 끝만 덮을 만큼 좁힘
-	_place(sheet, float(m.ai_w), false)
+	_place(sheet, _sheet_w(), false)
 	# 줄바꿈 글의 높이는 너비가 정해진 뒤에야 맞음. 한 번 더 맞춤(판 아래가 비어 늘어나지 않게)
 	_fit.call_deferred()
 
@@ -128,13 +173,13 @@ func _fit() -> void:
 		return
 	if not is_instance_valid(scroll) or not is_instance_valid(rows_box) or not is_instance_valid(sheet) or not sheet.visible:
 		return
-	var w := float(m.ai_w) if float(m.ai_w) > 0 else sheet.get_combined_minimum_size().x
+	var w := _sheet_w() if float(m.ai_w) > 0 else sheet.get_combined_minimum_size().x
 	var avail := _bottom_y(w) - _top_y()
 	scroll.custom_minimum_size.y = 0.0
 	sheet.reset_size()
 	var other := sheet.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = clampf(rows_box.get_combined_minimum_size().y, 0.0, maxf(0.0, avail - other))
-	_place(sheet, float(m.ai_w), false)
+	_place(sheet, _sheet_w(), false)
 	# 굴림 칸의 높이가 바뀌었으니 펼친 줄의 머리가 보이게 다시 맞춤
 	if is_instance_valid(_sel_row) and _sel_row.is_inside_tree():
 		_show_row(scroll, _sel_row)
@@ -204,7 +249,7 @@ func _fill_tab(rows: Array) -> void:
 	var phone := ui.is_phone()
 	var box: BoxContainer = UiKit.vbox(float(m.gap) * 0.5) if phone else UiKit.hbox(m.gap)
 	tab.add_child(box)
-	box.add_child(UiKit.label("AI", "Title"))
+	box.add_child(UiKit.label("예보", "Title"))
 	for i in [2, 1, 0, 3]:
 		if cnt[i] == 0:
 			continue
@@ -225,7 +270,7 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	# 머리: AI 판단, 근거 도장, 접기
 	var hd := UiKit.hbox(float(m.gap) * 0.6)
 	v.add_child(hd)
-	hd.add_child(UiKit.label("AI 판단", "Title"))
+	hd.add_child(UiKit.label("예보", "Title"))
 	for k in _zone_basis(zid):
 		hd.add_child(UiKit.stamp(k, m))
 	var sp := Control.new()
@@ -240,7 +285,12 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	if z.get("dilemma"):
 		var d := UiKit.hbox(float(m.gap) * 0.5)
 		d.add_child(UiKit.label("고민", "Note", NotebookTheme.C.stamp))
-		d.add_child(UiKit.label(str(z.dilemma), "Small"))
+		var dl := UiKit.vbox(0.0)
+		dl.add_child(UiKit.label(str(z.dilemma), "Small"))
+		if str(z.get("aiDetail", "")) == "conflict":
+			# 절충 귀띔(Rules.conflict)이 있는 구역(바닷가): 이웃 줄마다 말하지 않고 여기서 한 번만(3차 회의 9번)
+			dl.add_child(UiKit.label("다 들어줄 수는 없어요.", "Small"))
+		d.add_child(dl)
 		v.add_child(d)
 
 	scroll = ScrollContainer.new()
@@ -268,16 +318,15 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	_sel_row = sel_row
 	if sel_row != null:
 		_show_row.call_deferred(scroll, sel_row)
-	# 근거 보기(접힘)
-	var bb := UiKit.button("근거 보기" if not ui.state.basis_open else "근거 접기", "", m, "Flat")
+	# 줄 안의 단추 위에 손가락을 대고 밀어도 굴림 칸이 밀리게(GD-46)
+	UiKit.let_scroll(rows_box)
+	# 근거 보기: 따로 뜨는 창(3차 회의 민영). 상자 안에서 펼치지 않음(작은 폰에서 상자가 눌리고 닫는 법이 분명하지 않았음)
+	var bb := UiKit.button("근거 보기", "", m, "Flat")
 	bb.name = "Basis"
 	bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bb.pressed.connect(func():
-		ui.state.basis_open = not ui.state.basis_open
-		refresh())
+	bb.tooltip_text = "예보가 무엇을 보고 나왔는지 따로 띄워 봐요"
+	bb.pressed.connect(func(): open_basis(str(ui.state.sel_sp)))
 	v.add_child(bb)
-	if ui.state.basis_open:
-		v.add_child(_basis(zid, n))
 	# 줄들의 높이에 맞추되 화면을 넘지 않게(넘으면 굴림)
 	var want := rows_box.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = 0.0
@@ -293,13 +342,12 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	var pc := PanelContainer.new()
 	pc.name = "Row_" + str(r.id)
 	pc.theme_type_variation = "RowOn" if on else "Row"
-	pc.mouse_filter = Control.MOUSE_FILTER_STOP
+	# 누름을 넘겨 굴림 칸이 밀리게 하고(PASS), 고르기는 손을 뗄 때(GD-46, 3차 회의 준형 6번, 민영).
+	# 대는 순간 고르면 목록을 밀려던 손가락이 펼친 줄을 접었음
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS
 	pc.custom_minimum_size.y = float(m.btn) if not on else 0.0
 	var id: String = r.id
-	pc.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_pick(id)
-			pc.accept_event())
+	pc.gui_input.connect(func(e): _row_input(e, id, pc))
 	var v := UiKit.vbox(float(m.gap) * 0.4)
 	pc.add_child(v)
 	var l1 := UiKit.hbox(float(m.gap) * 0.5)
@@ -329,15 +377,43 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	l1.add_child(mt)
 	if not on:
 		return pc
-	# 고른 줄: 올 가능성과 머묾의 낱말, 근거 도장, 까닭과 귀띔
-	var LV: Array = Game.content.words.LV
-	var l2 := UiKit.hbox(float(m.gap) * 0.6)
-	v.add_child(l2)
-	l2.add_child(UiKit.label("올 가능성 " + ("모름" if r.silent else str(LV[int(r.L)])) + " · 머묾 " + ("모름" if r.silent else str(LV[int(r.SL)])), "Small"))
-	for k in _sp_basis(id, zid):
-		l2.add_child(UiKit.stamp(k, m))
+	# 고른 줄: 할 것 한 문장(귀띔이나 까닭), 계획. 올 가능성과 머묾의 낱말, 근거 도장, 까닭, 기여표, 모름의 까닭, 절충은
+	# 근거 창으로(3차 회의 민영: 한 줄에 같은 뜻이 여러 번). 이름 줄의 기호(단계, 어려운 발길, 막대)가 한 번씩만 말함
 	v.add_child(_explain(r, zid, z, n))
 	return pc
+
+
+## 줄을 누른 자리와 그때의 굴림. 손을 뗄 때 거의 안 움직였으면 고름
+var _tap := {"id": "", "at": Vector2.ZERO, "scroll": 0}
+
+
+func _row_input(e: InputEvent, id: String, pc: Control) -> void:
+	if not (e is InputEventMouseButton) or e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if e.pressed:
+		# 줄 안의 단추(자세히, 계획 세우기 등)를 누른 것은 그 단추의 일
+		var h := get_viewport().gui_get_hovered_control()
+		var on_button := false
+		while h != null and h != pc:
+			if h is BaseButton:
+				on_button = true
+				break
+			h = h.get_parent() as Control
+		_tap = {"id": "" if on_button else id, "at": e.global_position, "scroll": scroll.scroll_vertical if is_instance_valid(scroll) else 0}
+		return
+	var was: Dictionary = _tap
+	_tap = {"id": "", "at": Vector2.ZERO, "scroll": 0}
+	if str(was.id) != id:
+		return
+	if (e.global_position as Vector2).distance_to(was.at) > tap_slop() or (is_instance_valid(scroll) and absi(scroll.scroll_vertical - int(was.scroll)) > 2):
+		return
+	pc.accept_event()
+	_pick(id)
+
+
+## 누른 것으로 칠 만큼 덜 움직인 거리(설계 화소)
+func tap_slop() -> float:
+	return float(m.gap) * 1.5
 
 
 func _show_row(sc: ScrollContainer, row: Control) -> void:
@@ -384,7 +460,29 @@ func _sp_basis(id: String, zid: String) -> Array:
 	return ["temp"]
 
 
-## 고른 이웃의 까닭과 귀띔. 무거운 셈은 따로 돌리고 그동안 "살펴보는 중"
+## 까닭 한 줄(웹 판 row p). 상자에서는 할 것이 없을 때만, 근거 창에서는 늘 보임
+func _why_of(r: Dictionary, id: String, n: Dictionary) -> String:
+	if r.unk or r.usp:
+		return "이런 땅은 본 적이 없어요."
+	if r.silent:
+		return "아직 내용 자료가 없어요." if r.stub else "관찰 기록이 없어서 예보가 아직 몰라요."
+	return Game.rules.why(id, n)
+
+
+## 귀띔(무엇을 몇 칸). 고른 이웃에게 칸 수를 말하는 구역에서, 올 가능성이 높음이 아니면
+func _hint_of(r: Dictionary, z: Dictionary, n: Dictionary, zid: String):
+	var R: Rules = Game.rules
+	var id: String = r.id
+	var detail: String = str(z.aiDetail)
+	if Num.truthy(Game.state.traceRec.get(id)):
+		detail = "lack" if detail == "unknown" else "count"
+	if not R.silent(id) and not r.usp and not r.unk and int(r.L) < 2 and detail == "count":
+		return R.hint(id, n, zid)
+	return null
+
+
+## 고른 이웃의 할 것 한 문장(귀띔 칩과 글, 또는 까닭)과 계획. 무거운 셈은 따로 돌리고 그동안 "살펴보는 중".
+## 한 줄에 같은 뜻을 두 번 말하지 않음: 단계, 어려운 발길, 올 가능성은 이름 줄의 기호가 말하고, 나머지 근거는 근거 창에(3차 회의 민영)
 func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Control:
 	var box := UiKit.vbox(float(m.gap) * 0.4)
 	var id: String = r.id
@@ -401,54 +499,8 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	var sp: Dictionary = Game.content.sp[id]
 	var L := int(r.L)
 	var LV: Array = Game.content.words.LV
-	# 까닭 한 줄(웹 판 row p)
-	var why := ""
-	if r.unk or r.usp:
-		why = "이런 땅은 본 적이 없어요."
-	elif r.silent:
-		why = "아직 내용 자료가 없어요." if r.stub else "관찰 기록이 없어서 AI가 아직 몰라요."
-	else:
-		why = R.why(id, n)
-	var wl := UiKit.para(why, "Small")
-	wl.name = "Why"
-	box.add_child(wl)
-	# "모름" 뒤의 문장 자리(닮은 실제 땅, 낯선 까닭, 판단의 출처)와 절충 한 줄 자리. 내용은 뒤에 채움(_unknown_lines, _tradeoff)
-	# 폰은 한 화면을 넘기 쉬워 첫 문장(닮은 실제 땅)만 두고, 둘째 문장부터와 절충 한 줄은 "자세히"로 접음(PC는 다 펼침)
-	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
-	var trade_text := _tradeoff(zid, id, n)
-	var fold := ui.is_phone() and (unk_lines.size() > 1 or trade_text != "")
-	var more: bool = not fold or bool(ui.state.get("ai_more", false))
-	var unk_box := UiKit.vbox(float(m.gap) * 0.2)
-	unk_box.name = "Unknown"
-	for i in unk_lines.size():
-		var p := UiKit.para(str(unk_lines[i]), "Small")
-		p.visible = i == 0 or more
-		unk_box.add_child(p)
-	unk_box.visible = unk_lines.size() > 0
-	box.add_child(unk_box)
-	var trade := UiKit.para(trade_text, "Small")
-	trade.name = "Tradeoff"
-	trade.visible = trade_text != "" and more
-	box.add_child(trade)
-	if fold:
-		var mb := UiKit.button("자세히 접기" if more else "자세히", "", m, "Flat")
-		mb.name = "More"
-		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		mb.add_theme_font_size_override("font_size", int(m.small))
-		mb.tooltip_text = "AI가 모르는 까닭과 절충을 더 보여요" if not more else "접어요"
-		mb.pressed.connect(func():
-			ui.state.ai_more = not bool(ui.state.get("ai_more", false))
-			refresh())
-		box.add_child(mb)
-	# 귀띔(웹 판 exp): 칸 기호와 한 문장
-	var traced := Num.truthy(Game.state.traceRec.get(id))
-	var detail: String = str(z.aiDetail)
-	if traced:
-		detail = "lack" if detail == "unknown" else "count"
-	var hh = null
-	if not R.silent(id) and not r.usp and not r.unk and L < 2 and detail == "count":
-		hh = R.hint(id, n, zid)
+	var known: bool = not (r.unk or r.usp or r.silent)
+	var hh = _hint_of(r, z, n, zid)
 	var row: BoxContainer = UiKit.hbox(float(m.gap) * 0.6)
 	var chip: Button = null
 	if hh != null:
@@ -459,26 +511,23 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		row.add_child(chip)
 		row.add_child(_hint_text(Text.josa(str(sp.name), "이/가") + " '" + str(LV[mini(2, int(hh.L) + 1)]) + "'으로 올라요"))
-	elif L == 2 and not R.silent(id) and not r.usp and not r.unk:
+	elif L == 2 and known:
 		row.add_child(_hint_text("머물게 하려면 돌봄을 놓아 보세요."))
-	elif not (r.unk or r.usp or r.silent) and L < 2 and plan_available(zid, id):
+	elif known and L < 2 and plan_available(zid, id):
 		# 한 종류 칸 몇 개로는 안 될 때(규칙의 글은 "칸 몇 개로는 부족해요"). 잘라 말하지 않고 계획으로 이끎
-		var t := _hint_text("한 가지 칸만 바꿔서는 어려워요. 아래 계획으로 여러 칸을 함께 바꾸는 길을 찾아봐요.")
+		var t := _hint_text("한 가지 칸만 바꿔서는 어려워요.")
 		t.name = "HintToPlan"
 		row.add_child(t)
-	elif not (r.unk or r.usp or r.silent):
-		# 칸 수를 말하지 않는 구역(aiDetail lack, conflict)의 설명은 "이름: 까닭 한 줄"로 시작함. 바로 위 까닭 한 줄(Why)과 겹치는
-		# 앞부분은 빼고 남은 말(절충 등)만 보임(12월 8일 폰 시험: 바닷가 달랑게, 점박이물범에서 같은 말이 두 번)
-		var et := _without_why(str(_exp.text), str(sp.name), why)
-		if et != "":
-			var t := _hint_text(et)
-			t.name = "Explain"
-			row.add_child(t)
+	else:
+		# 모름이거나, 칸 수를 말하지 않는 구역(냇가, 숲, 바닷가): 까닭 한 줄. 그 뒤의 설명(절충 등)은 근거 창에
+		var t := _hint_text(_why_of(r, id, n))
+		t.name = "Say"
+		row.add_child(t)
 	row.name = "Hint"
 	box.add_child(row)
 	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
 	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
-	if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
+	if plan_available(zid, id) and known:
 		var pb := _plan_box(r, zid, z, n, hh != null)
 		box.add_child(pb)
 		# 귀띔 칩과 "계획 세우기"는 위아래로 놓이니 폭을 긴 쪽에 맞춤(12월 9일 폰: 각자 글 길이만큼이라 어긋나 보였음)
@@ -489,6 +538,94 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		if _plan.res != null and Num.truthy(_plan.res.get("ok")):
 			row.visible = false
 	return box
+
+
+# ---------------------------------------------------------------- 점수 기여표
+
+## 펼친 이웃의 기여표(Game.contrib). explain_ready 뒤라 기억한 답이 옴. 모름이거나 들녘 일곱 종이 아니면 {}
+static func contrib_of(zid: String, id: String, r: Dictionary) -> Dictionary:
+	if zid != "field" or bool(r.get("unk", false)) or bool(r.get("usp", false)) or bool(r.get("silent", false)):
+		return {}
+	if not Game.has_method("contrib") or Game.rules == null or Game.rules.fm == null or not Game.rules.is_f(id):
+		return {}
+	var c: Dictionary = Game.contrib(zid, id)
+	return c if bool(c.get("shown", false)) else {}
+
+
+## "자세히" 안의 기여표: 밖에 못 둔 줄, 땅마다 막대(숫자 없이 길이와 방향), 끝의 한 줄
+func _contrib_detail(rest: Array, bars: Array, note: String) -> Control:
+	var v := UiKit.vbox(float(m.gap) * 0.3)
+	v.name = "ContribDetail"
+	for l in rest:
+		v.add_child(UiKit.para(str(l), "Small"))
+	if not bars.is_empty():
+		var grid := GridContainer.new()
+		grid.name = "ContribBars"
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", int(float(m.gap) * 0.6))
+		grid.add_theme_constant_override("v_separation", int(float(m.gap) * 0.3))
+		for b in bars:
+			var up := str(b.dir) == "up"
+			var col: Color = NotebookTheme.C.link if up else NotebookTheme.C.stamp
+			var nm := UiKit.hbox(float(m.gap) * 0.6)
+			nm.name = "Bar_" + str(b.name)
+			nm.add_child(UiKit.label(str(b.name) + (" 늘어" if str(b.change) == "more" else " 줄어"), "Small"))
+			# 문헌 방향이 있는 땅: 작은 글로(근거 도장은 폭이 커서 폰에서 막대를 밀어냄)
+			if bool(b.get("lit", false)):
+				var lt := UiKit.label("문헌", "Small", NotebookTheme.C.b_lit)
+				lt.name = "Lit"
+				lt.tooltip_text = "이 땅의 방향은 문헌(겨울 철새 서식지 조사)과 같게 묶여 있어요"
+				nm.add_child(lt)
+			grid.add_child(nm)
+			var bar := ContribBar.new(up, float(b.len), col, float(m.small))
+			bar.name = "Len_" + str(b.name)
+			bar.tooltip_text = str(b.name) + (" 늘어 " if str(b.change) == "more" else " 줄어 ") + ("올렸어요" if up else "내렸어요")
+			grid.add_child(bar)
+			# 색만으로 가르지 않게 글로도
+			var dl := UiKit.label("올림" if up else "내림", "Small", col)
+			dl.name = "Dir_" + str(b.name)
+			grid.add_child(dl)
+		v.add_child(grid)
+	if note != "":
+		var nl := UiKit.para(note, "Small")
+		nl.name = "ContribNote"
+		v.add_child(nl)
+	return v
+
+
+## 가운데에서 갈라지는 막대: 올림은 오른쪽으로, 내림은 왼쪽으로(끝에 화살촉). 길이 len(0~1)만 보이고 숫자는 없음
+class ContribBar:
+	extends Control
+	var up := true
+	var amount := 0.0
+	var col := Color.BLACK
+
+	func _init(is_up: bool, length: float, c: Color, s: float) -> void:
+		up = is_up
+		amount = clampf(length, 0.0, 1.0)
+		col = c
+		custom_minimum_size = Vector2(s * 6.0, s * 0.9)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	func _draw() -> void:
+		var C := NotebookTheme.C
+		var w := size.x
+		var h := size.y
+		var mid := w * 0.5
+		var th := maxf(1.0, h * 0.08)
+		draw_line(Vector2(0, h * 0.5), Vector2(w, h * 0.5), C.line, th)
+		draw_line(Vector2(mid, h * 0.1), Vector2(mid, h * 0.9), C.ink_2, th)
+		var lw := maxf(h * 0.3, amount * (mid - h * 0.4))
+		var bh := h * 0.56
+		var y := (h - bh) * 0.5
+		var r := Rect2(mid, y, lw, bh) if up else Rect2(mid - lw, y, lw, bh)
+		draw_rect(r, col)
+		# 끝에 화살촉(모양으로도 방향을 보임)
+		var tip := r.end.x if up else r.position.x
+		var d := h * 0.4 if up else -h * 0.4
+		draw_colored_polygon(PackedVector2Array([Vector2(tip, h * 0.1), Vector2(tip + d, h * 0.5), Vector2(tip, h * 0.9)]), col)
 
 
 # ---------------------------------------------------------------- 예산 계획
@@ -524,7 +661,7 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 	box.add_child(bar)
 	var go := UiKit.button("계획 세우기", "", m, "Primary" if _plan.res == null else "")
 	go.name = "PlanGo"
-	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 고침을 찾아요"
+	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 고침을 찾아요. 판은 바뀌지 않아요"
 	go.disabled = _plan.busy
 	go.pressed.connect(func(): _ask_plan(zid, id))
 	bar.add_child(go)
@@ -552,6 +689,12 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 		box.add_child(b)
 		return box
 	if _plan.res == null:
+		# 무엇을 해 주는지, 누르면 무슨 일이 생기는지(3차 회의 민영: "누르면 뭐가 되는지 모르겠다"). 답이 나오면 답이 대신 말함
+		var note := UiKit.vbox(float(m.gap) * 0.15)
+		note.name = "PlanNote"
+		for l in plan_note_lines():
+			note.add_child(UiKit.para(l, "Small"))
+		box.add_child(note)
 		return box
 	var res: Dictionary = _plan.res
 	var out := UiKit.vbox(float(m.gap) * 0.3)
@@ -581,6 +724,17 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 				c.name = "PlanChip_" + to
 				chips.add_child(c)
 	return box
+
+
+## 계획 세우기의 설명 세 줄. 폰 상자에서 굴리지 않고 다 보이게 줄마다 한 줄 길이로 짧게(12월 11일). 사실만: 셈만 하고 판과 돈을 바꾸지 않음(칸을 칠하는 것은 사람). 칠할 때 돈이 듦.
+## 방금 칠한 붓은 되돌리면 돈까지 돌아옴(modes/tend/tend_undo.gd. 아침이 오거나 구역을 바꾸거나 다른 일로 판이 바뀌면 되돌리기가 비고,
+## 놀라 비킨 이웃은 돌아오지 않음. 그래서 "그날 안에"가 아니라 "방금 칠한 것"이라고 씀)
+static func plan_note_lines() -> Array:
+	return [
+		"가진 돈 안에서 부를 칸을 예보가 찾아요.",
+		"판과 돈은 그대로, 칸은 직접 칠해요.",
+		"방금 칠한 것은 되돌릴 수 있어요.",
+	]
 
 
 ## 두 단추의 폭을 긴 쪽에 맞춤. 글의 넓이는 테마를 받은 뒤(창에 붙은 뒤)에야 알 수 있어 미뤄 부름
@@ -771,6 +925,92 @@ func _chip(zid: String, z: Dictionary, h: Dictionary) -> Button:
 	return b
 
 
+## 근거 창을 엶(id 가 비면 구역의 근거만)
+func open_basis(id: String) -> void:
+	if not is_instance_valid(basis):
+		return
+	if not basis.is_inside_tree():
+		_attach_basis()
+	basis.show_for(id)
+
+
+## 근거 창의 몸(UiAiBasis._fill 이 부름): 고른 이웃의 근거, 그 아래 구역의 근거
+func fill_basis(b: VBoxContainer, id: String) -> void:
+	var zid := ui.zone_id()
+	var z: Dictionary = Game.content.zone(zid)
+	var n: Dictionary = Game.rules.counts(zid)
+	if id != "":
+		for r in _rows(zid, z, n):
+			if r.id == id:
+				b.add_child(_basis_species(r, zid, z, n))
+				break
+	var zh := UiKit.label("이 구역의 판단", "Note", NotebookTheme.C.ink_2)
+	zh.name = "ZoneHead"
+	b.add_child(zh)
+	b.add_child(_basis(zid, n))
+
+
+## 근거 창 안, 한 이웃의 몫
+func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Control:
+	var v := UiKit.vbox(float(m.gap) * 0.5)
+	v.name = "BasisSp"
+	var id: String = r.id
+	var LV: Array = Game.content.words.LV
+	# 올 가능성과 머묾의 낱말, 근거 도장(상자에서는 막대만 보임)
+	var lv := UiKit.hbox(float(m.gap) * 0.6)
+	lv.name = "Levels"
+	lv.add_child(UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter)))
+	lv.add_child(UiKit.label("올 가능성 " + ("모름" if r.silent else str(LV[int(r.L)])) + " · 머묾 " + ("모름" if r.silent else str(LV[int(r.SL)])), ""))
+	for k in _sp_basis(id, zid):
+		lv.add_child(UiKit.stamp(k, m))
+	v.add_child(lv)
+	if _exp.busy and _exp.sp == id:
+		var b := UiKit.label("살펴보는 중", "Note", NotebookTheme.C.ink_2)
+		b.name = "Busy"
+		v.add_child(b)
+		return v
+	# 점수 기여표(core/contrib.gd): 처음 땅과 견주어 어느 땅이 판단을 올리고 내렸는가. 줄 모두와 막대, 끝의 한 줄.
+	# 지난 걸음이라 지금의 판단 글보다 먼저. 모름이거나 들녘 일곱 종이 아니면 자리째 없음
+	var cb := contrib_of(zid, id, r)
+	var c_lines: Array = cb.get("lines", [])
+	if not c_lines.is_empty():
+		var cbx := UiKit.vbox(float(m.gap) * 0.2)
+		cbx.name = "Contrib"
+		for l in c_lines:
+			cbx.add_child(UiKit.para(str(l), "Small"))
+		v.add_child(cbx)
+	# 까닭 한 줄(상자에는 귀띔이 있으면 빠짐)
+	var why := _why_of(r, id, n)
+	var wl := UiKit.para(why, "Small")
+	wl.name = "Why"
+	v.add_child(wl)
+	# "모름" 뒤의 문장(닮은 실제 땅, 낯선 까닭, 판단의 출처)과 절충 한 줄
+	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
+	if not unk_lines.is_empty():
+		var ub := UiKit.vbox(float(m.gap) * 0.2)
+		ub.name = "Unknown"
+		for l in unk_lines:
+			ub.add_child(UiKit.para(str(l), "Small"))
+		v.add_child(ub)
+	var trade := _tradeoff(zid, id, n)
+	if trade != "":
+		var tl := UiKit.para(trade, "Small")
+		tl.name = "Tradeoff"
+		v.add_child(tl)
+	# 칸 수를 말하지 않는 구역의 설명(까닭 뒤에 붙는 절충 등). 까닭과 겹치는 앞부분은 뺌
+	if not (r.unk or r.usp or r.silent) and _exp.sp == id and _hint_of(r, z, n, zid) == null and not plan_available(zid, id):
+		var et := _without_why(str(_exp.text), str(Game.content.sp[id].name), why)
+		if et != "" and et != why:
+			var el := UiKit.para(et, "Small")
+			el.name = "Explain"
+			v.add_child(el)
+	# 막대(숫자 없이 길이와 방향)
+	var c_bars: Array = cb.get("bars", [])
+	if not c_bars.is_empty() or str(cb.get("note", "")) != "":
+		v.add_child(_contrib_detail([], c_bars, str(cb.get("note", ""))))
+	return v
+
+
 ## 근거 보기(웹 판 #ainote)
 func _basis(zid: String, n: Dictionary) -> Control:
 	var v := UiKit.vbox(float(m.gap) * 0.4)
@@ -804,3 +1044,6 @@ func _on_ready(zid: String, sp: String, text: String) -> void:
 	_exp.text = text
 	_exp.busy = false
 	refresh()
+	# 근거 창이 이 이웃을 보이는 중이면 함께 새로 채움(기여표와 설명은 이 답 뒤에야 나옴)
+	if is_instance_valid(basis) and basis.visible and basis.sp_id == sp:
+		basis.rebuild()

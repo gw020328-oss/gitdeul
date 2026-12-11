@@ -55,9 +55,17 @@ func test_둘레의_들() -> bool:
 
 func test_배치() -> bool:
 	var l := _land()
-	eq(l.hides.size(), 2, "탐조대 둘")
-	for h in l.hides:
-		ok(h.length() > l.zone_r and h.length() < l.field_r, "탐조대는 판 밖, 들 안 %s" % h)
+	eq(l.hides.size(), 2, "수중 카메라 자리 둘(탐조대 규칙을 씀)")
+	eq(l.cams.size(), 2, "카메라 둘")
+	for c: Dictionary in l.cams:
+		var st: Vector2 = c.stand
+		var wa: Vector2 = c.water
+		ok(st.distance_to(WorldHex.center_k(c.cell)) < 1.0, "카메라 자리는 그 칸 곁 %s" % st)
+		var bs := l.brook.at(st.x, st.y)
+		var bw := l.brook.at(wa.x, wa.y)
+		ok(bs.ad > bs.hw + 0.15, "사람은 물 밖 둑에 섬")
+		ok(bw.ad < bw.hw, "렌즈는 물줄기 안")
+		ok(st.distance_to(wa) < 0.8, "렌즈는 사람 가까이")
 	var b := l.brook.at(l.stones.x, l.stones.y)
 	ok(b.rif > 0.5, "판 밖 징검다리는 여울에")
 	return true
@@ -149,7 +157,11 @@ func test_흩뿌림() -> bool:
 	ok(ring > 200, "둘레의 들에도 놓임 (%d)" % ring)
 	ok(sc.extras().any(func(it): return it[0] == "stepping_stone"), "판 밖 징검다리")
 	for nm in StreamScatter.props():
-		ok(String(StreamScatter.props()[nm].path).ends_with(nm + ".glb"), "glb 자리 %s" % nm)
+		var path := String(StreamScatter.props()[nm].path)
+		if StreamScatter.PROPS[nm].has("path"):
+			ok(ResourceLoader.exists(path), "빌려 쓰는 glb 가 있음 %s (%s)" % [nm, path])
+		else:
+			ok(path.ends_with(nm + ".glb"), "glb 자리 %s" % nm)
 	return true
 
 

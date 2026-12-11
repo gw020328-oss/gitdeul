@@ -7,7 +7,7 @@ extends Node3D
 ##   PC: W A S D 와 화살표로 걷기, Shift 뛰기, Q E 와 왼오른 화살표로 돌기, 누르면 마우스를 붙잡아 둘러보기(Esc 로 풂),
 ##       붙잡지 않았으면 누른 채 끌어 둘러보기. C 앉기, F 쌍안경, V 사진기(G10 이 채울 자리)
 ##   손가락: walk_touch.gd (누른 곳으로 걷기, 또는 왼손 막대와 오른손 끌기. 기기 설정 controls/walk_mode)
-## 밖에서 읽는 것(G6, G7, G10): observer(), pos, yaw, pitch, sit, binoc, cam_on, hide, on_path, obs, obs_sp, moving, fast
+## 밖에서 읽는 것(G6, G7, G10): observer(), pos, yaw, pitch, sit, binoc, cam_on, hide, on_path, obs, obs_sp, look_sp, look_mode, look_k, look_node, moving, fast
 ## 자리는 미터. 숫자는 WalkCfg(웹 판 config.js 의 walk x 2.7)
 
 const MODE_ID := "walk"
@@ -35,6 +35,9 @@ var still_t := 0.0
 var moving := false
 var fast := false
 var sit := false
+## 걷는 법 안내(12월 10일 회의: 막대가 있는 줄 몰랐음). 판마다 처음 걷는 화면에 들어오면 한 번(Game.state.flags.walkGuide). 처음 걸으면 꺼짐
+var guide := false
+var _guide_t := 0.0
 var sit_k := 0.0
 var binoc := false
 var bin_k := 0.0
@@ -50,6 +53,11 @@ var hide := ""
 var on_path := false
 var obs := 0.0
 var obs_sp := ""
+## 바라보는 대상(WalkWatch.pick): 종 id, record/watch/done, watch 의 진행 0~1, 노드. 걷는 띠의 이름 카드와 머리 위 표시가 읽음
+var look_sp := ""
+var look_mode := ""
+var look_k := 0.0
+var look_node: Node = null
 ## 화면 오가기의 카메라 옮김이 끝났는가(walk_switch.gd 가 정함)
 var settled := true
 ## 개발용 단추가 켜져 있는가(set_dev_ui)
@@ -149,7 +157,7 @@ func _apply(mode_id: String) -> void:
 		set_cam(false)
 		stop_route()
 		touch.reset()
-		if watch and (watch.obs > 0.0 or watch.obs_sp != ""):
+		if watch and (watch.obs > 0.0 or watch.obs_sp != "" or watch.look_sp != ""):
 			watch.reset()
 			_sync_obs()
 	_on = on
@@ -345,6 +353,8 @@ func set_sit(on: bool) -> void:
 	if Game.sim != null:
 		Game.sim.speed = cfg.sit_speed if on else 1.0
 	Bus.sit.emit(on)
+	if on:
+		_tip_once("sit", "숨죽이고 기다려요", "시간이 빨리 가고, 이웃이 더 가까이 와야 알아채요. 탐조대만큼 숨지는 못해요.")
 
 
 func set_binoc(on: bool) -> void:
@@ -512,6 +522,7 @@ func step(dt: float) -> void:
 		fast = false
 	moving = mv
 	still_t = 0.0 if mv else still_t + dt
+	_guide_step(dt, act, mv)
 	bin_k += ((1.0 if binoc and act else 0.0) - bin_k) * minf(1.0, dt * 7.0)
 	cam_k += ((1.0 if cam_on and act else 0.0) - cam_k) * minf(1.0, dt * 7.0)
 	fov = WalkCfg.FOV + (cfg.binoc_fov - WalkCfg.FOV) * bin_k
@@ -554,6 +565,16 @@ func _route_after(before: Vector2, dt: float, _dir: Vector2) -> void:
 		_route_stuck = 0.0
 
 
+## 숨는 자리(world.hide_at 이 돌려주는 이름)마다 처음 들어올 때의 안내. 없는 이름은 hide 의 글
+const HIDE_TIPS := {
+	"hide": ["탐조대에 들어왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요."],
+	"pavilion": ["정자에 올라왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요."],
+	"water_cam": ["물속 카메라 앞이에요", "여기서는 물속 이웃을 놀라게 하지 않고 볼 수 있어요."],
+	"mud_cam": ["갯벌 카메라 앞이에요", "여기서는 펄 위의 게를 놀라게 하지 않고 가까이서 볼 수 있어요."],
+	"tree_hide": ["나무 위 관찰대에 올라왔어요", "여기 서 있으면 숲의 이웃이 알아채지 않아요. 높은 데서 멀리까지 바라볼 수 있어요."],
+}
+
+
 ## 길 위인가, 탐조대 안인가. 바뀌면 Bus.walk_state 와 처음 한 번 안내
 func _walk_state(act: bool) -> void:
 	var h: String = world.hide_at(pos.x, pos.y) if act else ""
@@ -563,9 +584,40 @@ func _walk_state(act: bool) -> void:
 		on_path = p
 		Bus.walk_state.emit()
 		if h != "":
-			_tip_once("hide", "탐조대에 들어왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요.")
+			var tip: Array = HIDE_TIPS.get(h, HIDE_TIPS.hide)
+			_tip_once(h if HIDE_TIPS.has(h) else "hide", tip[0], tip[1])
 		elif p:
 			_tip_once("path", "길 위를 걷고 있어요", "늘 다니는 길 위에서는 이웃이 덜 놀라요.")
+
+
+## 걷는 법 안내: 처음 한 번 알림을 띄우고, 걷거나 GUIDE_TIME 초가 지나면 막대 자리 강조(WalkHud)를 끔
+const GUIDE_TIME := 15.0
+
+
+func _guide_step(dt: float, act: bool, mv: bool) -> void:
+	if guide:
+		_guide_t += dt
+		if mv or _guide_t > GUIDE_TIME or not act:
+			guide = false
+		return
+	if not act or Game.state.is_empty():
+		return
+	var flags = Game.state.get("flags")
+	if not (flags is Dictionary) or Num.truthy(flags.get("walkGuide")):
+		return
+	flags.walkGuide = true
+	guide = true
+	_guide_t = 0.0
+	Bus.toast.emit("걷는 법", guide_text(), 0)
+
+
+## 지금 조작 방식의 걷는 법 한 줄
+func guide_text() -> String:
+	if Game.input_kind != Game.INPUT_TOUCH:
+		return "W A S D 로 걷고, Shift 를 누르면 뛰어요. 마우스로 둘러봐요."
+	if touch.mode == Settings.WALK_STICKS:
+		return "왼쪽 아래 동그라미를 손가락으로 누른 채 밀면 걸어요. 끝까지 밀면 뛰어요. 오른쪽을 끌면 둘러봐요."
+	return "가고 싶은 땅을 누르면 걸어가요. 두 번 누르면 뛰어요. 끌면 둘러봐요."
 
 
 func _tip_once(id: String, msg: String, sub: String) -> void:
@@ -579,7 +631,7 @@ func _interact(dt: float, act: bool) -> void:
 	if watch == null:
 		return
 	if not act:
-		if watch.obs > 0.0 or watch.obs_sp != "":
+		if watch.obs > 0.0 or watch.obs_sp != "" or watch.look_sp != "":
 			watch.reset()
 			_sync_obs()
 		return
@@ -606,6 +658,10 @@ func stand_y() -> float:
 func _sync_obs() -> void:
 	obs = watch.obs
 	obs_sp = watch.obs_sp
+	look_sp = watch.look_sp
+	look_mode = watch.look_mode
+	look_k = watch.look_k
+	look_node = watch.look_node
 	Bus.obs.emit()
 
 
@@ -632,4 +688,9 @@ func _blockers() -> Array[Vector2]:
 ##   on 걷는 화면인가, still 가만히 선 시간, fast 뛰는 중, hide 탐조대 안(알아채지 않음), k 알아채는 거리의 배율(길 위 0.6)
 func observer() -> Dictionary:
 	var act := active()
-	return {"x": pos.x, "z": pos.y, "on": act, "still": still_t, "fast": fast and moving, "hide": hide != "", "k": cfg.path_wary if on_path else 1.0}
+	return {"x": pos.x, "z": pos.y, "on": act, "still": still_t, "fast": fast and moving, "hide": hide != "", "k": wary_k()}
+
+
+## 알아채는 거리와 달아나는 거리에 곱하는 값: 길 위(path_wary 0.6) x 숨죽이고 기다리기(앉기, sit_wary 0.7). 탐조대는 hide 로 따로(아예 알아채지 않음)
+func wary_k() -> float:
+	return (cfg.path_wary if on_path else 1.0) * (cfg.sit_wary if sit else 1.0)

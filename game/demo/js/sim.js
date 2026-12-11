@@ -114,10 +114,12 @@
     // 손님과 불청객: 첫 어려운 발길이 온 뒤에만 나타난다
     const gid = z.earn.guest && z.earn.guest.id, iid = z.intruder && z.intruder.id;
     if (Z.hardCame && came.length && !force) {
-      if (gid && r() < CFG.guestP) Z.guest = { state: 'waiting' };
+      const gNeed = gid && z.earn.guest.needs;
+      if (gid && (!gNeed || (n[gNeed] || 0) > 0) && r() < (z.earn.guest.p != null ? z.earn.guest.p : CFG.guestP)) Z.guest = { state: 'waiting' };
       if (iid && iid !== gid && !Z.intruder) {
         const money = z.tiles.filter(t => t.money).reduce((a, t) => a + (n[t.id] || 0), 0);
-        if (r() < CFG.intruderP * (money ? 1 : .4)) { const ids = GD.BASE.intruderTable.filter(x => x[2] === z.id && x[3] !== 'person').map(x => x[0]); Z.intruder = { id: ids.length ? U.pick(ids, r) : iid, days: 0 }; }
+        const more = z.intruder.more ? 1 + GD.rules.overPart(z.intruder.more.weight, n[z.intruder.more.tile] || 0) : 1;
+        if (r() < CFG.intruderP * (money ? 1 : .4) * more) { const ids = GD.BASE.intruderTable.filter(x => x[2] === z.id && x[3] !== 'person').map(x => x[0]); Z.intruder = { id: ids.length ? U.pick(ids, r) : iid, days: 0 }; }
       }
     }
     if (Z.intruder) Z.intruder.days++;
@@ -251,7 +253,7 @@
     const watched = Object.keys(T.watched).filter(id => GD.SP[id]).map(id => GD.SP[id].name);
     if (watched.length) rows.push([U.joinNames(watched) + ' 관찰', '편안함이 오름']);
     T.recs.forEach(r => rows.push([GD.SP[r.sp].name + '의 ' + GD.STG[r.k] + '을 도감에 적음', '돈 +' + CFG.income.record[r.k - 1]]));
-    if (T.traces.length) rows.push(['흔적 ' + T.traces.length + '개 찾음', 'AI가 ' + U.joinNames(T.traces.filter((v, i, a) => a.indexOf(v) === i).map(id => GD.SP[id].name)) + '에 대해 더 자세히 말해 줌']);
+    if (T.traces.length) rows.push(['흔적 ' + T.traces.length + '개 찾음', '예보가 ' + U.joinNames(T.traces.filter((v, i, a) => a.indexOf(v) === i).map(id => GD.SP[id].name)) + '에 대해 더 자세히 말해 줌']);
     if (T.trash) rows.push(['폐비닐 ' + T.trash + '개 주움', '돈 +' + T.trash * CFG.income.trash + '. 와 있는 이웃의 편안함이 오름']);
     for (const zid in T.guest) rows.push([T.guest[zid] === 'taken' ? '손님을 받음' : '손님을 돌려보냄', T.guest[zid] === 'taken' ? '돈 +' + CFG.income.guest + '. 편안함이 깎임' : '이웃이 조용히 지냄']);
     openZones().forEach(z => { const Z = s.z[z.id]; if (Z.guest && Z.guest.state === 'waiting') rows.push(['구경꾼을 내버려 둠', '이웃의 편안함이 깎임']); if (Z.intruder) rows.push([U.josa(GD.INTRUDER[Z.intruder.id].name, '을/를') + ' 내버려 둠', '이웃의 편안함이 깎임']); });
@@ -303,6 +305,19 @@
   /* ---------- 가꾸기 ---------- */
   function costOf(z, t) { return t.decor ? (CFG.decorCost[t.id] || 3) : (CFG.cost[t.costLevel] || 3); }
   SIM.tileCost = (zoneId, id) => { const z = GD.zone(zoneId); return costOf(z, z.tile[id]); };
+  // 구역의 처음 판에 놓여 있던 돈 되는 칸인가(아직 헐지 않음). 헐었던 처음 칸은 Z.torn 에 남겨, 같은 자리에 다시 지은 칸은 지은 칸으로 센다
+  SIM.isInitialMoney = function (zoneId, key) {
+    const z = GD.zone(zoneId), Z = S().z[zoneId], cur = Z.tiles[key], t = cur !== undefined ? z.tile[cur] : null;
+    if (!t || !t.money) return false;
+    if (((z.cfg && z.cfg.start) || {})[key] !== cur) return false;
+    return !(Z.torn && Z.torn[key]);
+  };
+  // 이 칸을 헐면 돌아오는 돈. 돈 되는 칸이 아니거나 처음부터 놓여 있던 칸이면 0, 지은 돈 되는 칸이면 지은 값의 절반
+  SIM.refundOf = function (zoneId, key) {
+    const z = GD.zone(zoneId), cur = S().z[zoneId].tiles[key], t = cur !== undefined ? z.tile[cur] : null;
+    if (!t || !t.money || SIM.isInitialMoney(zoneId, key)) return 0;
+    return Math.round(costOf(z, t) * CFG.bigRefund);
+  };
   SIM.itemCost = (zoneId, id) => CFG.cost['보통'];
   SIM.itemOpen = function (zoneId, id) { return !(zoneId === 'field' && (id === 'sign' || id === 'blind')) || S().flags.careOpen; };
   const poor = () => ({ ok: false, msg: '돈이 모자라요', sub: '아침마다 수입이 들어와요. 작은 벌이를 하거나 폐비닐을 주울 수도 있어요.' });
@@ -323,7 +338,13 @@
       if (cur === tool.id) return { ok: false };
       const cost = costOf(z, t); if (s.money < cost) return poor();
       s.money -= cost;
-      if (curT.money) { const back = Math.round(costOf(z, curT) * CFG.bigRefund); s.money += back; res.msg = U.josa(curT.name, '을/를') + ' 헐었어요 · 돈 +' + back; res.sub = '지은 값의 절반이 돌아와요.'; }
+      if (curT.money) {   // 처음부터 놓여 있던 돈 되는 칸은 돌려주지 않는다(12월 11일). 지은 칸만 절반
+        const back = SIM.refundOf(zoneId, key);
+        if (SIM.isInitialMoney(zoneId, key)) { Z.torn = Z.torn || {}; Z.torn[key] = 1; }
+        s.money += back;
+        if (back > 0) { res.msg = U.josa(curT.name, '을/를') + ' 헐었어요 · 돈 +' + back; res.sub = '지은 값의 절반이 돌아와요.'; }
+        else { res.msg = U.josa(curT.name, '을/를') + ' 헐었어요'; res.sub = '처음부터 있던 칸이라 돌아오는 돈이 없어요. 날마다 들어오던 수입이 사라져요.'; }
+      }
       // 새 칸에 놓을 수 없는 아이템은 거둬 둔다
       const it = Z.items[key];
       if (it) { for (const id in it) { const def = z.item[id]; if (!def || (def.placeOn.indexOf('*') < 0 && def.placeOn.indexOf(tool.id) < 0)) { delete it[id]; Z.stock[id] = (Z.stock[id] || 0) + 1; res.msg = res.msg || U.josa(def ? def.name : id, '은/는') + ' 거둬 뒀어요'; res.sub = res.sub || '다른 칸에 다시 놓을 때는 돈이 들지 않아요.'; } } if (!Object.keys(it).length) delete Z.items[key]; }
@@ -341,7 +362,7 @@
         Z.stock[tool.id] = (Z.stock[tool.id] || 0) + 1; T.item[ik] = (T.item[ik] || 0) - 1;
         res.msg = U.josa(def.name, '을/를') + ' 거뒀어요'; res.sub = '다른 칸에 다시 놓을 때는 돈이 들지 않아요.';
       } else {
-        if (curT.fixed || curT.money) return { ok: false, msg: '여기에는 놓을 수 없어요' };
+        if (curT.fixed || (curT.money && def.placeOn.indexOf(cur) < 0)) return { ok: false, msg: '여기에는 놓을 수 없어요' };   // 돈 되는 칸에는 그 칸을 콕 집어 둔 아이템(보의 물고기 길)만
         if (def.placeOn.indexOf('*') < 0 && def.placeOn.indexOf(cur) < 0) return { ok: false, msg: U.josa(def.name, '은/는') + ' ' + def.placeOn.map(id => z.tile[id] ? z.tile[id].name : id).join(', ') + '에만 놓을 수 있어요' };
         if (!SIM.itemOpen(zoneId, tool.id)) return { ok: false, msg: '아직 살 수 없어요', sub: '어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.' };
         if (Z.stock[tool.id] > 0) Z.stock[tool.id]--; else { const cost = SIM.itemCost(zoneId, tool.id); if (s.money < cost) return poor(); s.money -= cost; }

@@ -26,6 +26,9 @@ const PROPS := {
 	"bank_sedge": {"vis": "mid", "shadow": false, "h": 0.9},
 	"weir": {"vis": "big", "shadow": true, "h": 0.57},
 	"fishway": {"vis": "big", "shadow": true, "h": 0.44},
+	# 쉴 자리(어느 구역에나 있는 아이템)의 표시: 여름 숲의 샛길 막이 모형을 빌려 씀(사람이 들어가지 않는 자리. 들녘 푯말은 눈이 얹혀 있어 안 씀).
+	# 3차 회의, 나영: 놓아도 보이는 게 없음
+	"rest_post": {"vis": "mid", "shadow": true, "h": 0.75, "path": "res://assets/props/forest/path_block.glb"},
 	"village_house": {"vis": "big", "shadow": true, "h": 2.94},
 	"village_house_b": {"vis": "big", "shadow": true, "h": 3.4},
 	"village_house_c": {"vis": "big", "shadow": true, "h": 2.52},
@@ -49,7 +52,7 @@ func _init(l: StreamLand, hf: Callable, dens := 1.0) -> void:
 static func props() -> Dictionary:
 	var out := {}
 	for nm in PROPS:
-		out[nm] = {"path": DIR + nm + ".glb", "vis": PROPS[nm].vis, "shadow": PROPS[nm].shadow}
+		out[nm] = {"path": PROPS[nm].get("path", DIR + nm + ".glb"), "vis": PROPS[nm].vis, "shadow": PROPS[nm].shadow}
 	return out
 
 
@@ -229,7 +232,20 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 				var side := Vector2(-b.fz, b.fx) * 0.36
 				_put(list, "fishway", c + side, maxf(_h(c + side), land.wl - 0.05) - 0.01, yaw, Vector3.ONE)
 	list.append_array(_brook_cell(key, tile, r, c))
+	if items.get("rest", false):
+		_rest_post(list, key, c)
 	return list
+
+
+## 쉴 자리 칸: 칸 가장자리 쪽에 낮은 막이 하나. 물 칸이면 물속에 박혀 섬. 다른 것의 난수를 바꾸지 않게 따로 뽑음
+func _rest_post(list: Array, key: String, c: Vector2) -> void:
+	var r := _rng(key, 9)
+	var ang := r.next() * TAU
+	var p := c + Vector2(cos(ang), sin(ang)) * 0.3
+	if WorldHex.at_k(p.x, p.y) != key:
+		p = c
+	var h := maxf(_h(p), land.wl - 0.04)
+	_put(list, "rest_post", p, h - 0.01, ang + PI / 2.0, Vector3(0.7, 0.7, 0.7))
 
 
 ## 판의 칸 안을 지나는 물줄기: 바닥의 자갈, 그리고 깊은 물과 여울이 아니면 네 칸에 한 번 건너는 징검다리 (웹 판 brookCell)

@@ -295,10 +295,23 @@ func _tile_name(sp: Dictionary, id: String) -> String:
 	return id
 
 
-## 가장 모자란 것 하나
+## 꺼림과 같은 꼴의 몫(0~pen): 칸이 free를 넘으면 span에 걸쳐 pen까지 오름. 불청객이 더 잘 오는 몫에도 씀(웹 판 RL.overPart)
+static func over_part(weight: String, c: float) -> float:
+	var p: Dictionary = PEN.get(weight, PEN.some)
+	return p.pen * cl((c - p.free) / p.span)
+
+
+## 가장 모자란 것 하나. 강하게 좋아하는 땅이 있는 이웃은 조금만 좋아하는 땅(weight some)을 맨 뒤로 미룸.
+## 전에는 칠게(펄과 섞인 바닥을 강하게, 모래를 조금 좋아함)에게 "모래가 없어요"라고 했음(3차 회의 8번). 아이템과 나머지 차례는 그대로.
+## 글과 절충 말에만 쓰고 점수에는 쓰지 않음
 func lacking(sp: Dictionary, n: Dictionary) -> Variant:
 	var ps := _like_parts(sp, n).filter(func(p): return p.part < 1)
+	var has_strong: bool = sp.likes.any(func(l): return l.weight == "strong")
+	var late := func(p: Dictionary) -> float: return 1.0 if has_strong and p.l.weight == "some" else 0.0
 	Num.stable_sort(ps, func(a, b):
+		var dl: float = late.call(a) - late.call(b)
+		if dl != 0.0:
+			return dl
 		var d: float = a.part - b.part
 		return d if d != 0.0 else b.w - a.w)
 	return ps[0] if ps.size() > 0 else null
@@ -319,7 +332,12 @@ func generic_why(sp: Dictionary, n: Dictionary) -> String:
 	var dk = _too_much(sp, n)
 	var s := ""
 	if lk != null:
-		s = Text.josa(_tile_name(sp, lk.l.tile), "이/가") + (" 없어요." if lk.part == 0 else " 모자라요.") + (" (" + lk.l.why + ")" if Num.truthy(lk.l.get("why")) else "")
+		var soft: bool = lk.l.weight == "some" and sp.likes.any(func(l): return l.weight == "strong")
+		if soft:  # 강하게 좋아하는 땅은 넉넉하고, 조금만 좋아하는 땅이 남음
+			s = _tile_name(sp, lk.l.tile) + "도 있으면 조금 더 좋아해요."
+		else:
+			s = Text.josa(_tile_name(sp, lk.l.tile), "이/가") + (" 없어요." if lk.part == 0 else " 모자라요.")
+		s += (" (" + lk.l.why + ")" if Num.truthy(lk.l.get("why")) else "")
 	else:
 		s = "바라는 땅이 갖춰졌어요." if sp.likes.size() > 0 else "바라는 땅을 아직 몰라요."
 	if dk != null:
@@ -542,7 +560,7 @@ func explain(zone_id: String, id: String, n: Dictionary) -> String:
 	if not is_f(id) or unknown(zone_id, n):
 		return _base_explain(zone_id, id, n)
 	if fm.unknown_sp(id, n):
-		return content.sp[id].name + "에게는 이런 땅이 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요."
+		return content.sp[id].name + "에게는 이런 땅이 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요."
 	return _base_explain(zone_id, id, n) + (FieldModel.UNC if fm.uncertain_sp(id, n) else "")
 
 
@@ -551,9 +569,9 @@ func _base_explain(zone_id: String, id: String, n: Dictionary) -> String:
 	var sp: Dictionary = content.sp[id]
 	var traced := Num.truthy(store.S.traceRec.get(id))
 	if unknown(zone_id, n):
-		return "이런 땅은 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요."
+		return "이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요."
 	if silent(id):
-		return Text.josa(sp.name, "은/는") + (" 아직 내용 자료가 없어요." if sp.stub else " 관찰 기록이 없어서 AI가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.")
+		return Text.josa(sp.name, "은/는") + (" 아직 내용 자료가 없어요." if sp.stub else " 관찰 기록이 없어서 예보가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.")
 	var L := level(score(id, n))
 	var detail: String = z.aiDetail
 	if traced:
@@ -593,9 +611,9 @@ func conflict(zone_id: String, id: String, n: Dictionary) -> String:
 				want = l
 				break
 		if hates:
-			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리면 " + Text.josa(o.name, "이/가") + " 꺼려요. 다 들어줄 수는 없어요."
+			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리면 " + Text.josa(o.name, "이/가") + " 꺼려요."
 		if want != null and Num.truthy(n.get("cells")) and g(n, z.base) < 3:
-			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리려면 " + Text.josa(o.name, "이/가") + " 바라는 " + Text.josa(_tile_name(sp, want.tile), "을/를") + " 줄여야 해요. 다 들어줄 수는 없어요."
+			return Text.josa(_tile_name(sp, A), "을/를") + " 늘리려면 " + Text.josa(o.name, "이/가") + " 바라는 " + Text.josa(_tile_name(sp, want.tile), "을/를") + " 줄여야 해요."
 	return ""
 
 
@@ -610,3 +628,8 @@ func explain_ready(_zone_id: String, id: String, n: Dictionary) -> bool:
 func warm(_zone_id: String, id: String, n: Dictionary) -> void:
 	if is_f(id):
 		fm.warm(id, n)
+
+
+## 점수 기여표(core/contrib.gd): 처음 땅과 견준 땅마다의 기여와 말, 막대. 들녘 7종만. 그 밖과 모름은 Contrib.empty()
+func contrib(_zone_id: String, id: String, n: Dictionary) -> Dictionary:
+	return fm.contrib(id, n) if is_f(id) else Contrib.empty()

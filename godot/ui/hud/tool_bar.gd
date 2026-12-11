@@ -6,7 +6,25 @@ extends PanelContainer
 ## 칩마다 한 번에 드는 돈을 숫자와 동전 기호로 붙임(폰, PC 모두. 고르기 전에 값이 보이게). 칠하는 동안과 칠한 뒤에는 되돌리기 옆에 이번 붓에 쓴 돈.
 ## 왼쪽 끝의 '접기'를 누르면 띠가 단추 하나(Fold)로 줄고, 든 도구 이름만 작게 남음. 다시 누르면 펴짐(GameUi.set_bars_folded).
 
-const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"]]
+const C_POOR := Color("9a3b2c")
+## 갈래 단추의 풀이(무엇을 하는 갈래인지)
+const TAB_TIPS := {
+	"tile": "칸: 땅의 종류를 바꿔요. 이웃마다 좋아하는 땅이 달라요.",
+	"care": "돌봄: 칸에 놓는 물건(물꼬, 푯말 같은 것). 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요.",
+	"earn": "벌이: 돈 되는 칸을 짓거나 작은 벌이를 해요. 대신 이웃의 먹이터가 줄어요.",
+	"decor": "꾸밈: 보호구역을 내 손으로 꾸며요. " + DECOR_TOLD,
+}
+## 꾸밈 갈래의 풀이(처음 열 때 알림, 갈래 단추 풀이)
+const DECOR_TOLD := "서식지 요소(초록)는 가까이 머무는 이웃을 조금 더 편안하게 해요. 꾸밈(갈색)은 보기만 좋아요. 이웃의 예보와는 상관이 없어요."
+const C_HABITAT := Color("7c9a58")
+const C_DECOR := Color("b08a5e")
+static var _decor_told := false
+const CARE_TOLD := "칸에 놓는 물건이에요. 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요. 도구를 고르면 하는 일과 놓을 곳이 떠요."
+## 이번에 켠 뒤로 돌봄 풀이를 띄웠는가
+static var _care_told := false
+## "글 줄인 화면" 초안 스위치(기본 꺼짐). 켜면 칸 칩 아래에 아이콘 한 줄(UiTileIcons). 실행할 때 -- --compact-ui 로도 켬
+static var compact := false
+const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"], ["decor", "꾸밈", "flower"]]
 
 var ui: GameUi
 var m: Dictionary
@@ -47,8 +65,18 @@ func pick(tool: Dictionary) -> void:
 	var same: bool = cur.get("t") == tool.get("t") and cur.get("id") == tool.get("id")
 	# 가꾸는 화면(G3)의 set_tool_dict 하나로 듦. 무리 테두리와 손끝 칸이 따라옴
 	t.set_tool_dict({} if same else tool.duplicate())
+	# 돌봄 도구를 들면 풀이를 알림으로 띄움(폰은 마우스를 올려 보는 풀이가 없음). 네 구역의 돌봄 도구 모두
+	if not same and str(tool.get("t", "")) == "item":
+		Bus.toast.emit(TendText.item_head(ui.zone_id(), str(tool.get("id", ""))), TendText.item_desc(ui.zone_id(), str(tool.get("id", ""))), 0)
+	if not same and str(tool.get("t", "")) == "decor":
+		var dd = Game.content.zone(ui.zone_id()).get("decorBy", {}).get(str(tool.get("id", "")))
+		if dd != null:
+			var z: Dictionary = Game.content.zone(ui.zone_id())
+			Bus.toast.emit(str(dd.name) + " · " + Game.sim.decor_where(z, dd) + "에 놓아요", Game.sim.decor_desc(dd), 0)
 	if tool.t == "item":
 		ui.state.tab = "care"
+	elif tool.t == "decor":
+		ui.state.tab = "decor"
 	elif tool.t == "small" or _is_money(str(tool.get("id", ""))):
 		ui.state.tab = "earn"
 	else:
@@ -84,14 +112,28 @@ func refresh() -> void:
 	var tabs := UiKit.hbox(float(m.gap) * 0.4)
 	row.add_child(tabs)
 	for tb in TABS:
+		# 꾸밈 갈래는 놓을 것이 있는 구역에만
+		if tb[0] == "decor" and Game.content.zone(ui.zone_id()).get("decor", []).is_empty():
+			continue
 		var b := UiKit.button("" if phone else tb[1], tb[2], m, "ChipOn" if ui.state.tab == tb[0] else "Flat")
 		b.name = "Tab_" + tb[0]
-		b.tooltip_text = tb[1]
+		b.tooltip_text = TAB_TIPS.get(tb[0], tb[1])
 		if phone:
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			# 갈래가 넷이면(꾸밈) 폰 띠가 넘치지 않게 기호 단추를 좁힘
+			if Game.content.zone(ui.zone_id()).get("decor", []).size() > 0:
+				b.custom_minimum_size.x = float(m.btn) * 0.7
+				b.add_theme_constant_override("icon_max_width", int(float(m.icon) * 0.8))
 		var id: String = tb[0]
 		b.pressed.connect(func():
 			ui.state.tab = id
+			# '돌봄'이 무엇인지 모르겠다는 말(3차 회의). 처음 열 때 한 번 풀어 줌
+			if id == "care" and not _care_told:
+				_care_told = true
+				Bus.toast.emit("돌봄 도구 · 칸에 놓는 물건", CARE_TOLD, 0)
+			if id == "decor" and not _decor_told:
+				_decor_told = true
+				Bus.toast.emit("꾸밈 · 이웃의 예보와는 상관이 없어요", DECOR_TOLD, 0)
 			Bus.pal_tab.emit(id))
 		tabs.add_child(b)
 	row.add_child(_sep())
@@ -177,6 +219,10 @@ func tool_name(tool: Dictionary) -> String:
 			var sm = z.get("earn", {}).get("small")
 			if sm is Dictionary:
 				return str(sm.name)
+		"decor":
+			var dd = z.get("decorBy", {}).get(id)
+			if dd != null:
+				return str(dd.name)
 	return ""
 
 
@@ -206,14 +252,31 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 		_price(b, price)
 	b.name = "Chip_" + str(tool.get("id", tool.get("t", "")))
 	b.tooltip_text = tip
+	# 돈이 모자라면 값을 붉게 하고 까닭을 붙임(고르는 것은 막지 않음: 헐어서 돈을 받는 칸도 있음)
+	if price != null and not off and float(price) > float(Game.state.get("money", 0)):
+		b.set_meta("poor", true)
+		b.add_theme_color_override("font_color", C_POOR)
+		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+			b.add_theme_color_override(k, C_POOR)
+		b.tooltip_text += "\n" + TendText.poor_text(float(price), float(Game.state.money))
 	b.disabled = off
 	var s := UiKit.Swatch.new(sw, float(m.icon) * 0.62)
 	b.add_child(s)
 	b.text = "      " + b.text if ui.is_phone() else "     " + b.text
 	s.position = Vector2(float(m.gap) * 0.8, (float(m.btn) - s.custom_minimum_size.y) * 0.5)
 	if not tool.is_empty():
-		b.pressed.connect(func(): pick(tool))
+		b.pressed.connect(func():
+			# 길게 눌러 말풍선을 본 뒤 뗀 것은 고르기가 아님
+			if b.get_meta("long", false):
+				b.set_meta("long", false)
+				return
+			pick(tool))
 	return b
+
+
+## 글 줄인 화면이 켜졌는가(스위치 또는 실행 인자)
+static func compact_on() -> bool:
+	return compact or "--compact-ui" in OS.get_cmdline_user_args()
 
 
 ## 칩 끝에 값: 숫자와 동전 기호(Price). 글은 "이름  값" 꼴이고 기호는 단추의 오른쪽 기호 자리에 둠
@@ -256,19 +319,28 @@ func _fill_chips() -> void:
 			for t in z.paintTiles:
 				if Num.truthy(t.get("money")):
 					continue
-				var tip: String = str(t.name) + ": " + str(t.get("goodFor", "")) + ". 한 칸에 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + "."
-				chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip, false, Game.sim.tile_cost(zid, t.id)))
+				var tip: String = TendText.tile_desc(zid, t.id)
+				var c := _chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), Num.js_str(Rules.g(n, t.id)) + "칸", tip, false, Game.sim.tile_cost(zid, t.id))
+				chips.add_child(c)
+				# 칩이 줄에 든 뒤에 꾸밈(테마의 칩 모양을 읽어야 함)
+				if compact_on():
+					UiTileIcons.decorate(c, zid, t.id, m, self)
 		"care":
 			for it in z.items:
 				var open: bool = Game.sim.item_open(zid, it.id)
 				var st := float(Z.stock.get(it.id, 0))
-				var tip: String = str(it.name) + ": " + str(it.get("does", "")) + ". 돈 " + Num.js_str(Game.sim.item_cost(zid, it.id)) + "." + ("" if open else " 어려운 발길의 이웃을 처음 도감에 적으면 살 수 있어요.")
-				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open, Game.sim.item_cost(zid, it.id)))
+				var tip: String = str(it.name) + ": " + TendText.item_desc(zid, it.id).replace("\n", " ")
+				# 가진 것이 있으면 놓을 때 돈이 들지 않으므로 값을 0으로 보임
+				chips.add_child(_chip({"t": "item", "id": it.id}, NotebookTheme.C.coin.lightened(0.35), str(it.name), Num.js_str(Rules.g(n, "@" + it.id)) + "개" + (" · 가진 것 " + Num.js_str(st) if st > 0 else ""), tip, not open, 0.0 if st > 0 else Game.sim.item_cost(zid, it.id)))
 		"earn":
 			for t in z.tiles:
 				if Num.truthy(t.get("money")):
-					var tip: String = "돈 되는 칸은 짓는 데 돈 " + Num.js_str(Game.sim.tile_cost(zid, t.id)) + ", 매일 +" + Num.js_str(cfg.income.big) + ". 헐면 절반이 돌아와요."
-					chips.add_child(_chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip, false, Game.sim.tile_cost(zid, t.id)))
+					var tip: String = TendText.tile_desc(zid, t.id)
+					var c := _chip({"t": "tile", "id": t.id}, ui.swatch(t.id), str(t.name), "매일 +" + Num.js_str(cfg.income.big), tip, false, Game.sim.tile_cost(zid, t.id))
+					chips.add_child(c)
+					# 칩이 줄에 든 뒤에 꾸밈(테마의 칩 모양을 읽어야 함)
+					if compact_on():
+						UiTileIcons.decorate(c, zid, t.id, m, self)
 			var sm = z.get("earn", {}).get("small")
 			if sm is Dictionary:
 				var left := Rules.g(n, "soldable") - Rules.g(n, "sold")
@@ -278,6 +350,15 @@ func _fill_chips() -> void:
 			b.name = "Chip_expand"
 			b.pressed.connect(_expand)
 			chips.add_child(b)
+		"decor":
+			var Zd: Dictionary = Z.get("decor", {})
+			for d in z.get("decor", []):
+				if Num.truthy(d.get("hidden")):
+					continue
+				var cnt := Zd.values().count(d.id)
+				var hab: bool = Game.sim.decor_on(d)
+				var tip: String = str(d.name) + " · " + Game.sim.decor_where(z, d) + "에 놓아요. " + Game.sim.decor_desc(d)
+				chips.add_child(_chip({"t": "decor", "id": d.id}, C_HABITAT if hab else C_DECOR, str(d.name), Num.js_str(cnt) + "개", tip, false, float(Num.or_(cfg.decorCost, d.id, 3))))
 
 
 func _expand() -> void:
@@ -292,7 +373,7 @@ func _fit() -> void:
 	var avail := vp.x - _mg.position.x - _mg.size.x
 	var whole := get_combined_minimum_size().x
 	var chips_w := chips.get_combined_minimum_size().x
-	scroll.custom_minimum_size = Vector2(chips_w, float(m.btn))
+	scroll.custom_minimum_size = Vector2(chips_w, maxf(float(m.btn), chips.get_combined_minimum_size().y))
 	whole = get_combined_minimum_size().x
 	if whole > avail:
 		scroll.custom_minimum_size.x = maxf(float(m.btn), chips_w - (whole - avail))

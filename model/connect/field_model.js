@@ -173,7 +173,7 @@
   function careOf(n) { let c = n['@sign'] > 0 ? 1 : 0; const left = n.soldable ? 1 - n.sold / n.soldable : 0; if (n.soldable >= 2 && left >= .7) c += 1; return { ratio: Math.min(1, c / 3) }; }
   function judgeText(id, n, unk) {
     const nm = M.species[id].name;
-    if (unk || FM.unknownSp(id, n)) return '이런 땅은 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요.';
+    if (unk || FM.unknownSp(id, n)) return '이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요.';
     return judgeText0(id, n) + (FM.uncertainSp(id, n) ? UNC : '');
   }
   const UNC = ' 다만 이런 땅은 기록이 드물어 덜 확실해요.';
@@ -215,7 +215,7 @@
     const oldExplain = RL.explain;
     RL.explain = function (z, id, n) {
       if (!isF(id) || RL.unknown(z, n)) return oldExplain(z, id, n);
-      if (FM.unknownSp(id, n)) return GD.SP[id].name + '에게는 이런 땅이 관찰 기록에 거의 없어요. 그래서 AI는 짐작하지 않고 모른다고 말해요.';
+      if (FM.unknownSp(id, n)) return GD.SP[id].name + '에게는 이런 땅이 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요.';
       return oldExplain(z, id, n) + (FM.uncertainSp(id, n) ? UNC : '');
     };
     RL.why = function (id, n) {

@@ -87,27 +87,76 @@ func _list_row(sp: Dictionary, Z: Dictionary) -> Control:
 	var b := UiKit.button("", "", m, "ChipOn" if sel == sp.id else "Flat")
 	b.name = "Sp_" + sp.id
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var h := UiKit.hbox(float(m.gap) * 0.5)
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = float(m.gap)
-	b.add_child(h)
+	var phone := ui.is_phone()
+	var sep := float(m.gap) * 0.5
+	# 단계 기호: 폰은 조금 크게(GD-15). PC는 그대로
+	var stg := float(m.stg) * (1.0 if phone else 0.8)
+	var stages := UiKit.hbox(sep)
+	stages.name = "Stages"
 	for i in [1, 2, 3]:
-		h.add_child(UiKit.Stage.new(i, UiKit.stage_state(sp.id, i), float(m.stg) * 0.8))
+		stages.add_child(UiKit.Stage.new(i, UiKit.stage_state(sp.id, i), stg))
+	var line := UiKit.hbox(sep)
 	var met: bool = Num.truthy(s.rec.get(sp.id)) or Num.truthy(s.met.get(sp.id))
 	var nm := UiKit.label(str(sp.name), "", NotebookTheme.C.ink if met else NotebookTheme.C.ink_2)
 	nm.add_theme_font_override("font", NotebookTheme.font("title"))
-	h.add_child(nm)
+	line.add_child(nm)
+	# 폭은 글꼴로 잼. 창에 들기 전이라 get_combined_minimum_size는 테마 글 크기를 모르고 작게 잼(폰에서 ⛰가 칸 밖으로 나가던 까닭)
+	var line_w := NotebookTheme.font("title").get_string_size(str(sp.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(m.body)).x
 	if sp.tier == "hard":
-		h.add_child(UiKit.icon("peak", float(m.icon) * 0.6, NotebookTheme.C.ink_2))
+		line.add_child(UiKit.icon("peak", float(m.icon) * 0.6, NotebookTheme.C.ink_2))
+		line_w += sep + float(m.icon) * 0.6
 	if Z.here.has(sp.id):
 		var here := ui.ai._here_word(Z, sp) == "지금 와 있어요" if ui.ai != null else true
-		h.add_child(UiKit.icon("eye", float(m.icon) * 0.7, NotebookTheme.C.ink if here else NotebookTheme.C.stg_off))
-	b.custom_minimum_size = Vector2(h.get_combined_minimum_size().x + float(m.gap) * 2.0, float(m.btn))
+		line.add_child(UiKit.icon("eye", float(m.icon) * 0.7, NotebookTheme.C.ink if here else NotebookTheme.C.stg_off))
+		line_w += sep + float(m.icon) * 0.7
+	var stg_w := stg * (0.75 + 0.86 + 1.0) + sep * 2.0
+	# 한 줄 그대로 두고 목록 칸이 가장 긴 이름에 맞춰 넓어짐(GD-15. 단계 기호를 아래 줄로 내린 꼴과 그림으로 견줘 고름)
+	var box := UiKit.hbox(sep)
+	box.add_child(stages)
+	box.add_child(line)
+	var w := stg_w + sep + line_w
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = float(m.gap)
+	b.add_child(box)
+	b.custom_minimum_size = Vector2(w + float(m.gap) * 2.5, float(m.btn))
 	var id: String = sp.id
 	b.pressed.connect(func():
 		sel = id
 		rebuild())
 	return b
+
+
+## 그 이웃의 그림 칸. k 는 도감에 적은 단계(0~3)
+func _picture(sp: Dictionary, k: int) -> Control:
+	var met: bool = k > 0 or Num.truthy(Game.state.met.get(sp.id))
+	var edge: Color = NotebookTheme.C.stg_settle if k >= 3 else NotebookTheme.C.line
+	var frame := PanelContainer.new()
+	frame.name = "Picture"
+	frame.add_theme_stylebox_override("panel", NotebookTheme.card(m, NotebookTheme.C.paper_2, edge))
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var side := float(m.btn) * (2.4 if ui.is_phone() else 3.2)
+	var cov := PhotoAlbum.cover(str(sp.id))
+	if met and not cov.is_empty() and PhotoAlbum.has_image(str(cov.id)):
+		var tr := TextureRect.new()
+		tr.name = "MyPhoto"
+		tr.texture = PhotoAlbum.texture(str(cov.id))
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.custom_minimum_size = Vector2(side * 1.5, side)
+		frame.add_child(tr)
+		frame.set_meta("look", "photo")
+		return frame
+	var pic := UiPortrait.make(str(sp.id), side)
+	var look := "color"
+	if not met:
+		pic.modulate = Color(0.13, 0.12, 0.11)   # 실루엣
+		look = "silhouette"
+	elif k <= 1:
+		pic.modulate = Color(0.62, 0.58, 0.52, 0.75)   # 흐린 윤곽
+		look = "faint"
+	frame.add_child(pic)
+	frame.set_meta("look", look)
+	return frame
 
 
 ## 기호 풀이(웹 판 stgLegend, 접지 않고 고르기 전에만 보임)
@@ -129,6 +178,9 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 	var W: Dictionary = Game.content.words
 	var k := int(float(s.rec.get(sp.id, 0)))
 	var info: Array = s.recInfo.get(sp.id, [])
+	# 그림(3차 회의 나영 "실루엣이 채워지는 도감"): 못 본 이웃은 검은 실루엣, 들르면 흐린 윤곽, 머물면 빛깔, 깃들면 테두리.
+	# 내가 찍은 사진이 있으면 그 사진(사진첩의 표지)
+	det.add_child(_picture(sp, k))
 	# 표지
 	var hd := UiKit.hbox(m.gap)
 	det.add_child(hd)
@@ -147,17 +199,23 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 			var l := UiKit.label(str(bd), "Small", NotebookTheme.C.stamp)
 			bh.add_child(l)
 		det.add_child(bh)
+	# 근거 도장: 폰은 본문 크기로(GD-15). PC는 그대로
+	var bv := "" if ui.is_phone() else "Small"
 	var bl := UiKit.hbox(float(m.gap) * 0.5)
-	bl.add_child(UiKit.label("올", "Small"))
+	bl.name = "Basis"
+	bl.add_child(UiKit.label("올", bv))
 	for kk in ui.ai._sp_basis(sp.id, _zid()):
-		bl.add_child(UiKit.stamp(kk, m))
-	bl.add_child(UiKit.label("머묾", "Small"))
-	bl.add_child(UiKit.stamp("model", m))
-	bl.add_child(UiKit.stamp("literature", m))
+		bl.add_child(UiKit.stamp(kk, m, bv))
+	bl.add_child(UiKit.label("머묾", bv))
+	bl.add_child(UiKit.stamp("model", m, bv))
+	bl.add_child(UiKit.stamp("literature", m, bv))
 	det.add_child(bl)
 	var nmd = s.names.get(sp.id)
 	if nmd is Dictionary:
-		det.add_child(UiKit.para("깃든 자리의 이름 " + str(nmd.name) + " (" + Num.js_str(nmd.y) + "해째 " + Num.js_str(nmd.d) + "일째)", ""))
+		var what := "깃든 이웃의 이름 " if str(nmd.get("kind", "spot")) == "neighbor" else "깃든 자리의 이름 "
+		var nml := UiKit.para(what + str(nmd.name) + " (" + Num.js_str(nmd.y) + "해째 " + Num.js_str(nmd.d) + "일째)", "")
+		nml.name = "GivenName"
+		det.add_child(nml)
 	if Num.truthy(s.traceRec.get(sp.id)):
 		det.add_child(UiKit.label("찾은 흔적: " + Num.js_str(s.traceRec[sp.id]) + "번", "Small"))
 	# 단계마다의 기록
@@ -206,14 +264,19 @@ func _cell(sp: Dictionary, i: int, info: Array, scenes: Array) -> Control:
 	if scenes[i - 1]:
 		v.add_child(UiKit.para(str(scenes[i - 1]), ""))
 	var key: String = str(sp.id) + str(i)
-	var more := UiKit.button("자세히" if not _open.get(key, false) else "접기", "", m, "Flat")
+	# 누를 수 있게 보이도록 테두리 있는 기본 단추(GD-15). 다른 Flat 단추는 그대로
+	var more := UiKit.button("자세히" if not _open.get(key, false) else "접기", "", m)
+	more.custom_minimum_size = Vector2(float(m.btn) * 1.6, float(m.btn) * 0.75)
 	more.name = "More" + str(i)
-	more.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	more.mouse_filter = Control.MOUSE_FILTER_STOP
+	var cell_name := "Stage" + str(i)
 	more.pressed.connect(func():
 		_open[key] = not _open.get(key, false)
-		rebuild())
+		rebuild()
+		# 펼친 칸의 아래 끝까지 보이게(아래쪽 칸을 펼치면 글이 굴림 칸 밖에 생김)
+		if _open.get(key, false):
+			_reveal.call_deferred(cell_name))
 	v.add_child(more)
 	if _open.get(key, false):
 		if i < 3:
@@ -223,6 +286,17 @@ func _cell(sp: Dictionary, i: int, info: Array, scenes: Array) -> Control:
 			v.add_child(UiKit.para("깃들기까지 " + Num.js_str(r.get("days", 0)) + "일", "Small"))
 			v.add_child(UiKit.para("그동안 내가 한 일 " + str(r.get("did", "")), "Small"))
 	return pc
+
+
+## 이름의 칸이 굴림 칸 안에 다 보이게 굴림(다시 지은 굴림 자리가 돌아온 뒤)
+func _reveal(cell_name: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(scroll) or not visible:
+		return
+	var c: Control = body.find_child(cell_name, true, false) if is_instance_valid(body) else null
+	if c != null:
+		scroll.ensure_control_visible(c)
 
 
 ## 실제 이야기(접음). 글은 고치지 않음(민영의 GD-36)

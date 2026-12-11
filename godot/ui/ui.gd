@@ -13,6 +13,7 @@ var state := {
 	"news_open": false,     # 폰: 소식이 펼쳐졌나
 	"news_pc_open": true,
 	"news_idx": 0,
+	"news_seen": "",        # 폰: 소식을 펼쳐 본 날과 구역("해-날-구역"). 그날 그 구역의 숫자는 그 뒤로 감춤
 	"tab": "tile",          # 도구 칸의 갈래: tile, care, earn
 	"basis_open": false,    # AI 패널의 근거 보기
 	"ai_more": false,       # 폰 AI 패널: 펼친 이웃의 "모름" 뒤 둘째 문장부터와 절충 한 줄을 펼쳤나(이웃을 바꾸면 접힘)
@@ -333,8 +334,10 @@ func relayout() -> void:
 	if keep.map:
 		open_map()
 	if keep.album and album_available():
-		album.album_zone = keep.album_zone
 		open_album()
+		if keep.album_zone != "":
+			album.album_zone = keep.album_zone
+			album.rebuild()
 	if keep.year_end:
 		year_end.show_summary(keep.summary)
 	if keep.intro:
@@ -434,6 +437,8 @@ func open_album() -> void:
 	if album == null or not album_available():
 		return
 	album.big = {}
+	# 열 때는 지금 구역(도감의 open_dex 와 같음). 앞서 고른 구역 갈래에 머물면 방금 찍은 사진이 안 보였음(3차 회의 나영)
+	album.album_zone = ""
 	album.open()
 
 
@@ -652,7 +657,7 @@ func _on_trace(o: Dictionary) -> void:
 	var what: String = str(Game.content.words.TRACE.get(tr.get("what", ""), "흔적"))
 	var head: String = sp.name + "의 " + Text.josa(what, "을/를") + " 찾았어요"
 	if str(tr.get("type", "")) == "passed":
-		Bus.toast.emit(head, "다녀간 흔적이에요. 가까워지고 있어요. AI가 " + sp.name + "에 대해 더 자세히 말해 줘요.", 7000)
+		Bus.toast.emit(head, "다녀간 흔적이에요. 가까워지고 있어요. 예보가 " + sp.name + "에 대해 더 자세히 말해 줘요.", 7000)
 	else:
 		var parts := PackedStringArray()
 		if sp.dayPart.size() < 4:
@@ -739,7 +744,7 @@ func _quiet_dev_bars() -> void:
 
 # ---------------------------------------------------------------- 지도와 구역 넘어가기
 
-## 지도 단추와 T 키가 듣는가: 이 판이 지도를 두고(Game.has_map), 열린 구역이 둘 이상이고, 첫 아침이 끝났을 때
+## 지도 단추와 T 키가 듣는가: 이 판이 지도를 두고(Game.has_map), 이 판의 구역이 둘 이상이고, 첫 아침이 끝났을 때
 func map_available() -> bool:
 	if not _started():
 		return false
@@ -750,7 +755,8 @@ func map_available() -> bool:
 		return false
 	if tutorial != null and tutorial.active():
 		return false
-	return open_zone_ids().size() > 1
+	# 안 열린 구역도 잠긴 카드로 보이므로(무엇을 하면 열리는지), 이 판에 구역이 둘 이상이면 들녘만 열렸어도 지도가 열림(GD-46, 3차 회의)
+	return shown_zone_ids().size() > 1
 
 
 func open_map() -> void:
@@ -758,9 +764,9 @@ func open_map() -> void:
 		map.open_map()
 
 
-## 지도에 그릴 구역: 늘 열린 구역. 팀 열쇠를 켜면 이 판의 구역 모두(안 열린 구역은 가면서 엶)
+## 지도에 그릴 구역: 이 판의 구역 모두(안 열린 구역은 잠긴 카드). 팀 열쇠를 켜면 안 열린 구역에도 가기 단추(가면서 엶)
 static func map_zone_ids() -> Array:
-	return shown_zone_ids() if Game.team_key() else open_zone_ids()
+	return shown_zone_ids()
 
 
 ## 팀 열쇠로 구역에 감. 안 열렸으면 규칙의 다음 구역 열기와 같게 엶(구역이 열렸다는 창은 띄우지 않음)

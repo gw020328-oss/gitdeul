@@ -59,7 +59,45 @@
  "decorCost": {
   "wall": 3,
   "path": 3,
-  "pavilion": 12
+  "pavilion": 12,
+  "perch": 6,
+  "restisle": 8,
+  "fence": 3,
+  "ricestack": 4,
+  "bench": 5,
+  "gravel": 5,
+  "bigrock": 6,
+  "duckbox": 5,
+  "platform": 5,
+  "stonemark": 3,
+  "snag": 6,
+  "goralshelter": 8,
+  "shrubs": 4,
+  "logbench": 5,
+  "woodmark": 3,
+  "sealrock": 8,
+  "tideroost": 6,
+  "spoonbillisle": 8,
+  "boat": 5,
+  "netrack": 4
+ },
+ "decorEffect": {
+  "perch": true,
+  "restisle": true,
+  "gravel": true,
+  "bigrock": true,
+  "duckbox": true,
+  "snag": true,
+  "goralshelter": false,
+  "shrubs": true,
+  "sealrock": true,
+  "tideroost": true,
+  "spoonbillisle": false
+ },
+ "decorComfort": {
+  "each": 2,
+  "max": 3,
+  "near": 2
  },
  "levelCut": [
   0.4,
@@ -297,6 +335,15 @@
     }
    ]
   }
+ },
+ "journal": {
+  "per": 1,
+  "perMax": 2,
+  "first": 1,
+  "up": 1,
+  "max": 3,
+  "every": 7,
+  "grant": 10
  },
  "house": {
   "zones": [

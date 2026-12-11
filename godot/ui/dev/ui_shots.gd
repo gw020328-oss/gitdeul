@@ -3,7 +3,7 @@ extends RefCounted
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
 ## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
-## long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
+## paints(여러 칸을 칠함), more(AI 창의 자세히를 엶), long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
 ## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
@@ -59,6 +59,17 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			if game.state.z.field.tiles[k] == "paddy":
 				if game.sim.apply("field", k, {"t": "tile", "id": "marsh"}).get("ok", false):
 					n += 1
+	# paints: [[칸 id, 몇 칸], ...] 논을 차례로 그 칸으로 바꿈(기여표의 보통 판: 습지와 물)
+	for pk in a.get("paints", []):
+		game.state.money = maxf(float(game.state.money), 200.0)
+		var pn := 0
+		var pkeys: Array = game.state.z.field.tiles.keys()
+		pkeys.sort()
+		for k in pkeys:
+			if pn >= int(pk[1]):
+				break
+			if game.state.z.field.tiles[k] == "paddy" and game.sim.apply("field", k, {"t": "tile", "id": str(pk[0])}).get("ok", false):
+				pn += 1
 	GameUi.test_bars_folded = 1 if bool(a.get("fold", false)) else 0
 	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
 	if bool(a.get("team", false)):
@@ -82,6 +93,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	game._set_input_kind(str(a.get("input", "pc")))
 	if "tab" in a:
 		ui.state.tab = str(a.tab)
+	# seen: 그 이웃을 오늘 한 번 적음(오늘 온 이웃 줄의 눈 기호를 보일 때)
+	for sid in a.get("seen", []):
+		game.sim.record(str(sid))
 	var opens: Array = a.get("open", [])
 	ui.state.ai_open = "ai" in opens
 	ui.state.news_open = "news" in opens
@@ -117,6 +131,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		await tree.process_frame
 	if "settlement" in opens:
 		ui.open_settlement(true)
+	# basis: AI 판단의 근거 창을 엶(고른 이웃 pick 의 근거. 3차 회의 민영)
+	if bool(a.get("basis", false)):
+		ui.ai.open_basis(str(a.get("pick", "")))
+		for i in 4:
+			await tree.process_frame
 	# 남은 창(G11): screen 은 intro, names, dex, settings, year_end. tut 는 첫 아침의 차례
 	var scr := str(a.get("screen", ""))
 	UiTutorial.test_walk_mode = str(a.get("walk_mode", ""))
@@ -135,7 +154,13 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			ui.intro.open()
 		"dex":
 			_rec_to(game, 2)
-			ui.dex.open_dex("wfgoose")
+			# dex_sp: 그 이웃을 두 단계까지 적고 집어 엶(긴 이름 보기, GD-15). park: 보호구역 이름
+			var dsp := str(a.get("dex_sp", "wfgoose"))
+			if a.has("park"):
+				game.state.park = str(a.park)
+			while float(game.state.rec.get(dsp, 0)) < 2:
+				game.sim.record(dsp)
+			ui.dex.open_dex(dsp)
 		"settings":
 			ui.settings.open()
 			if bool(a.get("team", false)):
@@ -148,14 +173,32 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		"ending":
 			ui.ending.show_done("field")
 		"map":
+			# recs: 이웃마다 도감 단계를 그만큼 적음(열쇠 줄의 남은 단계를 보일 때). map_page: 그 차례의 카드로 넘김
+			for sid in a.get("recs", {}):
+				while float(game.state.rec.get(sid, 0)) < float(a.recs[sid]):
+					game.sim.record(str(sid))
 			ui.open_map()
+			if "map_page" in a:
+				await tree.process_frame
+				ui.map.pager.go_to(int(a.map_page), false)
 		"zone_open":
 			ui.zone_open.show_open("stream", "crane")
 		"name":
 			ui.name_spot.ask({"sp": "crane", "name": {"suggest": "두루미 쉼터"}})
 		"year_end":
 			_rec_to(game, 1)
+			# year: "grown"은 한 해 가꾼 판(한 바퀴 넓히고 꾸밈까지), "nofirst"는 거기서 처음 모습이 없는 옛 저장
+			if "year" in a:
+				_grow_year(game)
+				if str(a.year) == "nofirst":
+					game.state.first.erase(game.state.zone)
 			ui.year_end.show_summary(game.sim.year_summary())
+			if "year" in a:
+				while not ZoneShot.busy and ui.year_end._pics.is_empty():
+					await tree.process_frame
+				while ZoneShot.busy:
+					await tree.process_frame
+				print("YEAR_PAIR build_ms=%.0f pics=%d" % [ZoneShot.pair_ms, ui.year_end._pics.size()])
 	if scr == "" and int(a.get("tut", 0)) == 0:
 		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
 		var came: Array = a.get("came", game.state.today.get("came", {}).get(str(game.state.zone), []))
@@ -163,9 +206,48 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	await tree.process_frame
 	if ui.tutorial.visible:
 		ui.tutorial._place()
+	# ai_scroll: AI 창의 굴림을 그만큼 내림(폰에서 펼친 줄 아래의 막대를 보일 때. 손으로 굴린 것과 같음)
+	if "ai_scroll" in a:
+		for i in 4:
+			await tree.process_frame
+		var y := int(a.ai_scroll)
+		# "detail"이면 기여표 자세히의 위가 창 위에 오게
+		var d: Control = ui.ai.find_child("ContribDetail", true, false)
+		if str(a.ai_scroll) == "detail" and d != null:
+			y = int(d.get_global_rect().position.y - ui.ai.rows_box.get_global_rect().position.y) - int(ui.ai.m.gap) * 4
+		ui.ai.scroll.scroll_vertical = y
+		await tree.process_frame
 
 
 ## 쇠기러기를 도감에 k단계까지 적음(장면마다 같은 그림이 나오게, 이미 적었으면 더 적지 않음)
 func _rec_to(game: Node, k: int) -> void:
 	while float(game.state.rec.get("wfgoose", 0)) < k:
 		game.sim.record("wfgoose")
+
+
+## 한 해 가꾼 들녘: 한 바퀴 넓히고, 물과 습지를 한쪽에 모으고, 꾸밈 몇 개
+func _grow_year(game: Node) -> void:
+	var zid := str(game.state.zone)
+	game.state.money = 5000.0
+	game.sim.expand(zid)
+	var Z: Dictionary = game.state.z[zid]
+	var keys: Array = Z.tiles.keys()
+	keys.sort_custom(func(x, y): return Hex.center_k(x).distance_squared_to(Vector2(1.5, 1.5)) < Hex.center_k(y).distance_squared_to(Vector2(1.5, 1.5)))
+	var n := 0
+	for k in keys:
+		if not Z.tiles[k] in ["paddy", "grass"]:
+			continue
+		var id := "water" if n < 5 else ("marsh" if n < 12 else ("reed" if n < 15 else ""))
+		if id == "":
+			break
+		game.state.money = 5000.0
+		if game.sim.apply(zid, k, {"t": "tile", "id": id}).get("ok", false):
+			n += 1
+	var dec := ["ricestack", "fence", "bench", "perch", "ricestack", "fence"]
+	for k in keys:
+		if dec.is_empty():
+			break
+		var def: Dictionary = game.content.zone(zid).get("decorBy", {}).get(dec[0], {})
+		if not Z.decor.has(k) and Z.tiles[k] in ["paddy", "grass"] and (Z.tiles[k] in def.placeOn or "*" in def.placeOn):
+			Z.decor[k] = dec.pop_front()
+	Bus.land.emit(zid, PackedStringArray(), true)

@@ -15,6 +15,7 @@ var phase: Label
 var sun: TextureRect
 var money: Label
 var coin_box: Control
+var tide: Button  # 바닷가의 물때(썰물, 밀물). 다른 구역에서는 숨김
 var team_tag: Label
 var right: HBoxContainer
 var sleep_btn: Button
@@ -88,6 +89,13 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	phase.name = "Phase"
 	phase.custom_minimum_size.x = float(m.note) * 2.6
 	tb.add_child(phase)
+	# 바닷가의 물때(3차 회의 준형 2번). 누르면 왜 중요한지 한 줄
+	tide = UiKit.button("", "", m, "Flat")
+	tide.name = "Tide"
+	tide.focus_mode = Control.FOCUS_NONE
+	tide.visible = false
+	tide.pressed.connect(func(): Bus.toast.emit(tide.text + "이에요", "썰물에 갯벌이 드러나야 게가 나와요.", 0))
+	tb.add_child(tide)
 
 	coin_box = UiKit.hbox(float(m.gap) * 0.5)
 	coin_box.name = "Money"
@@ -170,6 +178,7 @@ func refresh() -> void:
 			tip += " · 수확 " + Num.js_str(L.crop)
 	coin_box.tooltip_text = tip
 	money.tooltip_text = tip
+	_tide()
 	# 구역 기호와 빛(구역을 넘어가면 바뀜)
 	zmark.texture = UiKit.tex(UiKit.ZONE_ICON.get(zid, "hex"))
 	zmark.self_modulate = NotebookTheme.zone_color(zid)
@@ -185,9 +194,27 @@ func refresh() -> void:
 
 ## 장면마다: 시계 막대의 바늘
 func tick() -> void:
+	_tide()
 	if clock != null and Game.sim != null and Game.state.get("clock") != null:
 		clock.at = float(Game.state.clock) / float(Game.cfg.dayLen)
 		clock.queue_redraw()
+
+
+## 바닷가에서만 물때를 보임(Tide.is_low: 물이 가운데보다 낮으면 썰물. 그때 펄의 게 구멍이 드러남)
+func _tide() -> void:
+	if tide == null:
+		return
+	var on: bool = ui.zone_id() == "coast" and Game.state.get("day") != null
+	tide.visible = on
+	if on:
+		# 하루의 처음(가꾸는 화면의 아침)에는 시계가 없을 수 있음. 그때는 그날의 처음 때로 셈
+		var c: Variant = Game.state.get("clock")
+		var clk := float(c) if c != null else 0.0
+		var low := Tide.is_low(float(Game.state.day), clk, float(Game.cfg.dayLen))
+		var t := "썰물" if low else "밀물"
+		if tide.text != t:
+			tide.text = t
+			tide.tooltip_text = t + " · 썰물에 갯벌이 드러나야 게가 나와요."
 
 
 ## 하루의 때 막대(웹 판 #clk): 새벽, 낮, 해 질 녘, 밤의 띠와 지금 바늘

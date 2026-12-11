@@ -43,6 +43,10 @@ const SWATCH := {
 var gestures: Gestures
 var marks: TendMarks
 var bar: TendDevBar
+## 판 위의 칸 꼬리표(드는 돈)와 한 번 묻기(이웃이 있는 칸). 3차 회의 피드백
+var overlay: TendOverlay
+## 칸 꼬리표를 띄우는가(찍기와 시험이 끌 수 있음)
+var show_cost_tag := true
 var undo := TendUndo.new()
 var world: Node = null
 
@@ -69,6 +73,13 @@ var _touch_t := 0.0
 var _long := false
 var _on := false
 var _touch_zoom_set := false
+## 묻는 중인 칸(이웃이 있는 칸). 비면 묻는 중이 아님
+var _ask_k := ""
+## 이웃이 있는 칸을 바꾸기 전에 묻는가(시험이 끌 수 있음)
+var ask_here := true
+## 오늘 물은 칸("해|날|구역|칸")
+var _asked := {}
+const ASK_TEXT := "여기 이웃이 있어요. 바꾸면 놀라요."
 ## 찍기 도구가 쓰는 개발용: 0보다 크면 이 device의 마우스 사건만 받음(창 위의 진짜 마우스가 끼어들지 않게)
 var only_mouse_device := 0
 ## 개발용 띠(땅 고르기 단추와 되돌리기)를 보이는가. 진짜 도구 칸은 ui/(G7)의 것이라 처음에는 끔.
@@ -90,8 +101,13 @@ func _ready() -> void:
 	add_child(gestures)
 	_wire_gestures()
 	_make_bar()
+	overlay = TendOverlay.new()
+	add_child(overlay)
 	Bus.mode.connect(_apply)
-	Bus.land.connect(func(_z, _k, _a): _refresh_marks())
+	Bus.land.connect(_on_land)
+	Bus.objects.connect(_check_undo)
+	Bus.actors.connect(_check_undo)
+	Bus.ui.connect(_check_undo)
 	Bus.morning.connect(func(): undo.clear(); _refresh_bar())
 	Bus.zone.connect(func(_z): undo.clear(); set_tool(""))
 	Bus.built.connect(func(_z): _refresh_marks())
@@ -113,6 +129,10 @@ func _apply(mode_id: String) -> void:
 	cam.current = _on
 	bar.visible = _on
 	bar.show_strip(dev_bar_on)
+	if overlay != null:
+		overlay.visible = _on
+		overlay.hide_tag()
+		overlay.close_ask()
 	gestures.reset()
 	_end_stroke()
 	if _on:
@@ -193,6 +213,9 @@ func _place_cam() -> void:
 	var target := Vector3(pan.x, CAM_LOOK_Y, pan.y)
 	cam.position = target + Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el)) * d
 	cam.look_at(target, Vector3.UP)
+	# 칸 꼬리표가 판을 따라가게
+	if overlay != null and overlay.tag != null and overlay.tag.visible and marks != null:
+		_refresh_cursor()
 
 
 func set_zoom(z: float) -> void:
@@ -313,6 +336,9 @@ func set_tool_dict(t: Dictionary) -> void:
 		push_warning("모르는 도구: %s" % t)
 		t = {}
 		kind = ""
+	if overlay != null and overlay.asking():
+		overlay.close_ask()
+		_ask_k = ""
 	tool = t.duplicate()
 	tool_id = "small" if kind == "small" else str(t.get("id", ""))
 	if bar != null:
@@ -332,11 +358,31 @@ func _drag_paints() -> bool:
 
 
 func stroke_info() -> Dictionary:
+	_check_undo()
 	return {"changed": undo.stroke_count, "can_undo": undo.can_undo()}
 
 
 func can_undo() -> bool:
+	_check_undo()
 	return undo.can_undo()
+
+
+## 붓 밖에서 판이나 돈이 바뀌었으면 되돌리기 기록을 비움(땅 넓히기, 벌이, 손님, 불청객, 흔적, 다른 데서 칸 바꾸기, 해 넘김 들).
+## 길마다 알림을 따로 받지 않고, 마지막 붓 뒤의 판 도장과 지금 판을 견줌. 그래서 나중에 생기는 길도 걸림
+func _check_undo() -> void:
+	if Game.state.is_empty() or undo.in_stroke():
+		return
+	if undo.stale(Game.state):
+		undo.clear()
+		_refresh_bar()
+
+
+func _on_land(_z: String, _k: PackedStringArray, all: bool) -> void:
+	# 판 전체가 바뀜(땅 넓히기, 새로 하기, 해 넘김)은 붓 안의 일이 아님
+	if all and not undo.in_stroke():
+		undo.clear()
+	_check_undo()
+	_refresh_marks()
 
 
 func _begin_stroke() -> void:
@@ -349,7 +395,7 @@ func _begin_stroke() -> void:
 
 func _end_stroke() -> void:
 	if undo.in_stroke():
-		undo.end()
+		undo.end(Game.state)
 	_painting = false
 	_last_key = ""
 	_refresh_bar()
@@ -360,9 +406,21 @@ func use_cell(k: String) -> Dictionary:
 	if k == "" or tool.is_empty() or k == _last_key:
 		return {}
 	_last_key = k
+	# 이웃이 와 있는 칸을 바꾸려 하면 한 번 물음(같은 날 같은 칸은 다시 묻지 않음). 묻는 동안 그 칸은 그대로 둠
+	if overlay != null and overlay.asking():
+		return {}
+	if ask_here and tool_kind() == "tile" and cursor_style(k) == "ok" and neighbour_at(k) != "" and not _asked.has(_ask_key(k)):
+		_asked[_ask_key(k)] = true
+		_ask_neighbour(k)
+		return {"ok": false, "ask": true}
+	var pv := TendText.preview(zone_id(), k, tool)
 	var res: Dictionary = Game.sim.apply(zone_id(), k, tool)
 	if res.get("ok", false):
 		undo.changed_one()
+	elif pv.state == "poor":
+		# 왜 안 되는지: 드는 돈과 지금 돈
+		res.msg = "돈이 모자라요"
+		res.sub = Num.js_str(pv.cost) + " 들어요. 지금 " + Num.js_str(float(Game.state.money)) + "이에요. 아침마다 수입이 들어와요."
 	var msg: String = str(res.get("msg", ""))
 	if msg != "":
 		Bus.toast.emit(msg, str(res.get("sub", "")), 0)
@@ -370,7 +428,41 @@ func use_cell(k: String) -> Dictionary:
 	elif res.get("ok", false):
 		bar.say("")
 	_refresh_bar()
+	_refresh_cursor()
 	return res
+
+
+## k 칸에 지금 와 있는(자리를 비키지 않은) 이웃의 id. 없으면 "". 판 위에 표시는 하지 않음(3차 회의, 규원이 고름)
+func neighbour_at(k: String) -> String:
+	var here: Dictionary = _zone_state().get("here", {})
+	for id in here:
+		var h = here[id]
+		if h is Dictionary and str(h.get("cell", "")) == k and not Num.truthy(h.get("away")):
+			return str(id)
+	return ""
+
+
+func _ask_key(k: String) -> String:
+	return "%s|%s|%s|%s" % [Game.state.get("year", 0), Game.state.get("day", 0), zone_id(), k]
+
+
+## "여기 이웃이 있어요. 바꾸면 놀라요" 묻기. 바꾸기를 고르면 그 칸을 한 붓으로 바꿈
+func _ask_neighbour(k: String) -> void:
+	if not _ready_overlay():
+		return
+	_ask_k = k
+	var t := tool.duplicate()
+	overlay.ask(ASK_TEXT, cell_screen_pos(k), func():
+		_ask_k = ""
+		# 묻는 동안 도구를 바꿨으면 바꾸지 않음
+		if tool != t or not _zone_state().tiles.has(k):
+			return
+		_begin_stroke()
+		_last_key = ""
+		use_cell(k)
+		_end_stroke(), func():
+			_ask_k = ""
+			_refresh_cursor())
 
 
 ## 화면의 a에서 b까지 지나는 칸을 차례로 칠함(빨리 끌어도 칸을 건너뛰지 않게)
@@ -383,6 +475,7 @@ func _paint_line(a: Vector2, b: Vector2) -> void:
 ## 마지막 붓을 되돌림(되돌리기 단추, Ctrl+Z)
 func undo_last() -> bool:
 	_end_stroke()
+	_check_undo()
 	var r := undo.undo(Game.state)
 	if r.is_empty():
 		return false
@@ -440,8 +533,41 @@ func _refresh_cursor() -> void:
 	var k := _touch_key if _touch_key != "" else _hover_key
 	if k == "" or not _zone_state().tiles.has(k):
 		marks.set_cursor("", "")
+		_show_cost_tag("")
 		return
 	marks.set_cursor(k, cursor_style(k), _tool_color())
+	_show_cost_tag(k)
+
+
+## 화면 틀(GameUi). 테마와 크기를 빌림
+func _game_ui() -> Node:
+	return get_node_or_null("../../UI")
+
+
+## 판 위 층이 화면 틀의 지금 테마로 지어져 있게 함(화면 틀은 배치가 바뀌면 테마를 새로 지음)
+func _ready_overlay() -> bool:
+	if overlay == null:
+		return false
+	var u := _game_ui()
+	var th = u.root.theme if u != null and u.get("root") is Control else null
+	if overlay.tag == null or overlay.tag.theme != th:
+		var was_asking := overlay.asking()
+		overlay.setup(u)
+		overlay.visible = _on
+		if was_asking:
+			_ask_k = ""
+	return true
+
+
+## 든 도구로 k 칸을 쓰면 드는 돈(또는 안 되는 까닭)을 칸 위에 띄움. 도구가 없거나 k가 비면 숨김
+func _show_cost_tag(k: String) -> void:
+	if not _ready_overlay():
+		return
+	if k == "" or tool.is_empty() or not show_cost_tag or not _on or overlay.asking():
+		overlay.hide_tag()
+		return
+	var pv := TendText.preview(zone_id(), k, tool)
+	overlay.show_tag(str(pv.text), cell_screen_pos(k), pv.state in ["poor", "block"])
 
 
 const C_ITEM := Color("e2c77e")
@@ -478,7 +604,7 @@ func cursor_style(k: String) -> String:
 			if Num.truthy(Z.items.get(k, {}).get(tool_id)):
 				return "ok"  # 거둘 수 있음
 			var def = z.item.get(tool_id)
-			if def == null or fixed or Num.truthy(curT.get("money")):
+			if def == null or fixed or (Num.truthy(curT.get("money")) and not cur in def.placeOn):
 				return "block"
 			if not "*" in def.placeOn and not cur in def.placeOn:
 				return "block"
@@ -490,7 +616,14 @@ func cursor_style(k: String) -> String:
 				return "block"
 			return "ok"
 		"decor":
-			return "block" if fixed else "ok"
+			if fixed:
+				return "block"
+			if Z.decor.get(k) == tool_id:
+				return "ok"  # 거둘 수 있음
+			var zdef = z.get("decorBy", {}).get(tool_id)
+			if zdef != null and not Game.sim.decor_fits(z, zdef, cur):
+				return "block"
+			return "ok"
 	return "same"
 
 
@@ -508,6 +641,13 @@ func hint_text(k: String) -> String:
 		s += "\n" + str(t.goodFor)
 	elif t.fixed:
 		s += "\n바꿀 수 없는 칸이에요"
+	# 놓인 아이템(쉴 자리처럼 모형이 작거나 없는 것도 알 수 있게)
+	var names := []
+	for id in _zone_state().items.get(k, {}):
+		var def = z.item.get(id)
+		names.append(def.name if def != null else id)
+	if not names.is_empty():
+		s += "\n놓인 것: " + ", ".join(names)
 	return s
 
 

@@ -19,6 +19,7 @@ func _boot() -> void:
 func _fresh() -> void:
 	game.new_game()
 	tend.undo.clear()
+	tend.ask_here = false  # 이웃이 있는 칸 묻기는 test_tend_ask.gd에서 봄
 	tend.set_tool("")
 	tend.az = tend.CAM_AZ
 	tend.el = tend.CAM_EL

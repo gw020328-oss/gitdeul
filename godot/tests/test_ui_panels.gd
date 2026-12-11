@@ -68,7 +68,7 @@ func test_결산_창의_줄은_규칙의_글과_같음() -> bool:
 	# 웹 판 ui.js 와 같은 글(화면이 덧붙이는 말)
 	var web := _web_ui()
 	ok(web != "", "웹 판 ui.js 를 읽음")
-	for w in ["일째의 결산", "오늘 한 일", "달라진 것", "둘러보기만 했어요", "땅은 그대로예요", "높아도 매번 오지는 않아요. AI가 정해요. ", "오늘 돈 ", "잠자리에 들기", "조금 더 있기"]:
+	for w in ["일째의 결산", "오늘 한 일", "달라진 것", "둘러보기만 했어요", "땅은 그대로예요", "높아도 매번 오지는 않아요. 예보는 가능성이에요. ", "오늘 돈 ", "잠자리에 들기", "조금 더 있기"]:
 		ok(web.contains(w), "웹 판에 있는 글: " + w)
 	ok(ui.settlement.shown_note.ends_with("오늘 돈 " + ("+" if float(st.moneyDelta) >= 0 else "") + Num.js_str(st.moneyDelta)), "오늘 돈")
 	ok(ui.settlement.get_node_or_null("Sheet") != null and ui.settlement.find_child("Stay", true, false) == null, "밤이 깊어 연 결산은 '조금 더 있기'가 없음")
@@ -149,10 +149,16 @@ func test_고른_이웃의_까닭과_귀띔() -> bool:
 		await frames(1)
 		t += 1
 	ok(ui.ai.find_child("Busy", true, false) == null, "셈이 끝나면 글이 옴(%d장면)" % t)
-	var why: Label = ui.ai.find_child("Why", true, false)
-	ok(why != null, "까닭 한 줄")
+	# 까닭 한 줄은 근거 창에(12월 11일, 3차 회의 민영: 상자에는 할 것 한 문장만)
+	ok(ui.ai.find_child("Why", true, false) == null, "상자에는 까닭 줄이 따로 없음")
+	ui.ai.open_basis(pick)
+	await frames(3)
+	var why: Label = ui.ai.basis.find_child("Why", true, false)
+	ok(why != null, "근거 창에 까닭 한 줄")
 	if why != null:
 		eq(UiKit.plain(why.text), game.rules.why(pick, n), "까닭이 규칙(Rules.why)과 같음")
+	ui.ai.basis.close()
+	await frames(1)
 	var h = game.rules.hint(pick, n, "field")
 	var chip: Button = ui.ai.find_child("HintChip", true, false)
 	if h != null:
@@ -279,7 +285,11 @@ func test_폰_서랍에서_고른_줄은_다_보임() -> bool:
 	if row != null and sc != null:
 		var rr := row.get_global_rect()
 		var sr := sc.get_global_rect()
-		ok(sr.grow(1.0).encloses(rr), "고른 줄이 굴림 칸 안에 다 보임 " + str(rr) + " / " + str(sr))
+		# 줄이 굴림 칸보다 길면(기여표가 붙은 뒤) 줄의 위(이름과 올 가능성)가 보이면 됨(UiAiPanel.row_scroll)
+		if rr.size.y <= sr.size.y + 1.0:
+			ok(sr.grow(1.0).encloses(rr), "고른 줄이 굴림 칸 안에 다 보임 " + str(rr) + " / " + str(sr))
+		else:
+			ok(absf(rr.position.y - sr.position.y) <= 1.0, "긴 줄은 위가 굴림 칸 위에 맞음 " + str(rr) + " / " + str(sr))
 	_done()
 	return true
 

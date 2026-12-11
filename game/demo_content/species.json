@@ -1116,6 +1116,12 @@
      "weight": "some",
      "why": "여울에서 먹는다",
      "from": "기획서 5.5"
+    },
+    {
+     "tile": "village",
+     "weight": "some",
+     "why": "오염에 강한 내성종이라 마을 둘레의 물에서도 늘어난다",
+     "from": "나현희, 이상재, 안광국(2019) 만경강 본류의 어류 트로픽 길드, 오염 내성도 및 다변수 생태건강도에 대한 화학적 수질영향. 환경생물 37(1):8-18. 초록: 내성종으로 잘 알려진 피라미가 22.9%로 우점, 내성종 비율은 BOD, 전기전도도와 양의 상관"
     }
    ],
    "dislikes": [],
@@ -1166,10 +1172,16 @@
    "basisFrom": "기획서 5.1 (하천 조사 59%)",
    "likes": [
     {
+     "tile": "pool",
+     "weight": "some",
+     "why": "맑고 고인 곳에 주로 산다",
+     "from": "문헌: https://species.nibr.go.kr/species-detail/120000057644 (맑고 고인 곳에 주로 산다)"
+    },
+    {
      "tile": "riffle",
      "weight": "some",
-     "why": "여울에서 먹는다",
-     "from": "문헌: https://muju.grandculture.net/muju/toc/GC06500269 (흐르는 물)"
+     "why": "얕은 여울로 나와 알을 낳는다",
+     "from": "문헌: https://species.nibr.go.kr/species-detail/120000057644 (여울로 나오기도 한다), https://muju.grandculture.net/muju/toc/GC06500269 (얕고 물살 있는 모랫바닥에서 알을 낳는다)"
     },
     {
      "tile": "bankwood",
@@ -1180,20 +1192,21 @@
    ],
    "dislikes": [],
    "stages": {
-    "visit": "깊은 곳이나 돌 틈에 머문다",
-    "stay": "흐르는 물에서 벌레를 잡아먹는다",
+    "visit": "맑고 고인 깊은 곳에 머문다",
+    "stay": "물속 벌레와 물에 떨어진 곤충을 잡아먹는다",
     "settle": "해 질 녘 물 위로 뛰어올라 벌레를 잡는다"
    },
    "stagesFrom": {
-    "visit": "짐작 (게임 연출. 이 단계의 몸짓을 받치는 기록은 못 찾음)",
-    "stay": "문헌: https://muju.grandculture.net/muju/toc/GC06500269",
+    "visit": "문헌: https://species.nibr.go.kr/species-detail/120000057644 (맑고 고인 곳에 주로 산다)",
+    "stay": "문헌: https://species.nibr.go.kr/species-detail/120000057644, https://muju.grandculture.net/muju/toc/GC06500269",
     "settle": "문헌: https://muju.grandculture.net/muju/toc/GC06500269"
    },
    "traces": [],
    "tracesFrom": "짐작 (물고기의 흔적은 문서에 없다)",
    "story": {
-    "text": "맑은 강 중·상류의 물이 흐르는 곳에 산다. 물속 벌레를 주로 먹고, 해 질 무렵에는 물 위로 뛰어올라 벌레를 잡는다. 5~7월이면 얕고 물살 있는 모랫바닥에 모여 알을 낳는다.",
+    "text": "맑은 냇물 중·상류의 고인 곳에 주로 살고, 여울로 나오기도 한다. 물속 벌레를 주로 먹고, 해 질 무렵에는 물 위로 뛰어올라 벌레를 잡는다. 늦봄부터 여름 사이에 얕고 물살 있는 모랫바닥에 모여 알을 낳는다.",
     "sources": [
+     "https://species.nibr.go.kr/species-detail/120000057644",
      "https://muju.grandculture.net/muju/toc/GC06500269"
     ],
     "checked": true
@@ -1202,7 +1215,7 @@
    "badgesSources": [
     "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
    ],
-   "storyCheckedOn": "2026-11-30"
+   "storyCheckedOn": "2026-12-10"
   },
   {
    "id": "beodeulchi",
@@ -2555,8 +2568,8 @@
     {
      "tile": "mud",
      "weight": "strong",
-     "why": "펄에서 자란다",
-     "from": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10534"
+     "why": "바닷물에 잠기는 낮은 펄에서 자란다",
+     "from": "문헌: https://species.nibr.go.kr/species-detail/120000060691 (조간대의 낮은 염습지)"
     }
    ],
    "dislikes": [
@@ -2575,13 +2588,14 @@
    "stagesFrom": {
     "visit": "짐작 (게임 단계. 기획서 11.4)",
     "stay": "짐작 (게임 단계. 기획서 11.4)",
-    "settle": "문헌: https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10534"
+    "settle": "문헌: https://species.nibr.go.kr/species-detail/120000060691 (녹색에서 홍자색으로 변하고 무리를 이룬다)"
    },
    "traces": [],
    "tracesFrom": "짐작 (풀은 번진다. 흔적 없음)",
    "story": {
     "text": "바닷물이 드나드는 펄 갯벌에서 자라는 짠물 풀이다. 자라면서 붉어지고, 가을에는 붉게 물든다. 순천만에서는 새로 쌓인 갯벌에 먼저 자리를 잡은 풀 가운데 하나였다.",
     "sources": [
+     "https://species.nibr.go.kr/species-detail/120000060691",
      "https://benthos.snu.ac.kr/our-data/our-benthos?md=v&bbsidx=10534",
      "https://encykorea.aks.ac.kr/Article/E0031976"
     ],
@@ -2591,7 +2605,7 @@
    "badgesSources": [
     "https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200121"
    ],
-   "storyCheckedOn": "2026-11-30",
+   "storyCheckedOn": "2026-12-10",
    "sciFrom": "https://koreascience.kr/article/JAKO201912964892908.page"
   },
   {

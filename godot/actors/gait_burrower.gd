@@ -4,6 +4,8 @@ extends RefCounted
 ## 구멍(Actor.spot)에서 나와 가까이에서 먹이를 훑고(feed) 옆으로 걸어(scuttle) 자리를 옮기다가, 사람이 다가오면 구멍으로 달려가
 ## 숨음(hide, 안 보임). 사람이 조용하면 구멍에서 다시 나옴(Actor.returns). 농게 수컷은 가끔 집게를 흔듦(claw: alert 몸짓).
 ## 게는 옆으로 걸음: 몸이 가는 쪽의 직각을 봄.
+## 단계(Actor.stage)마다 몸짓이 다름(species.json stages): 들름은 구멍 곁에서 자주 멈춰 살피고(peek) 멀리 안 감,
+## 머묾은 구멍에서 나와 둘레를 훑고 옮겨 다님, 깃듦은 더 넓게 퍼져 다님. 농게의 집게 흔들기는 머묾부터(짝 부르기, 도감 실제 이야기).
 
 const U := ActorCfg.U
 const RUN_SPEED := 1.3
@@ -21,7 +23,8 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	var flooded := a.land.covered(a.spot)
 	if d < r_b or a.state == "hide" or flooded:
 		if a.state != "hide":
-			ActorMove.spook(a)
+			if d < r_b:  # 사람이 가까이 왔을 때만 놀람. 물이 차서 스스로 숨는 것은 세지 않음
+				ActorMove.spook(a)
 			a.state = "hide"
 		var e := a.spot - a.p
 		if e.length() < 0.12:
@@ -43,14 +46,18 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			a.t = 1.5
 		if a.t <= 0.0:
 			var r := a.rand()
-			if a.sp == "fiddler" and r < 0.2:
+			var reach: Vector2 = [Vector2(0.03, 0.07), Vector2(0.08, 0.25), Vector2(0.1, 0.4)][clampi(a.stage, 1, 3) - 1]
+			if a.stage == 1 and r < 0.45:
+				a.state = "peek"  # 구멍 곁에서 멈춰 둘레를 살핌
+				a.t = 2.0 + a.rand() * 2.0
+			elif a.sp == "fiddler" and a.stage >= 2 and r < 0.2:
 				a.state = "claw"
 				a.t = 1.5
-			elif r < 0.55:
+			elif r < 0.55 or (a.stage >= 3 and r < 0.7):
 				a.state = "scuttle"
 				a.t = 3.0
 				var ang := a.rand() * TAU
-				a.tgt = a.spot + Vector2.from_angle(ang) * (0.08 + a.rand() * 0.25) * U
+				a.tgt = a.spot + Vector2.from_angle(ang) * (reach.x + a.rand() * (reach.y - reach.x)) * U
 			else:
 				a.state = "feed"
 				a.t = 3.0 + a.rand() * 3.0
@@ -72,7 +79,7 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			a.t = 2.0
 	if moving:
 		a.mode = "move"
-	elif a.state == "alert" or a.state == "claw":
+	elif a.state == "alert" or a.state == "claw" or a.state == "peek":
 		a.mode = "alert"
 	elif a.state == "feed":
 		a.mode = "feed"
