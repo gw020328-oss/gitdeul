@@ -1,0 +1,6 @@
+outs:
+- md5: 1994de8d9337b02c4577e6a00cda505a.dir
+  size: 52559113
+  nfiles: 1
+  hash: md5
+  path: nes5

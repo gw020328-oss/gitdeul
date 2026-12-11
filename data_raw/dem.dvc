@@ -1,0 +1,6 @@
+outs:
+- md5: 404291605b87a6ba3338b492c49d9f34.dir
+  size: 768368141
+  nfiles: 35
+  hash: md5
+  path: dem

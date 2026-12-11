@@ -1,0 +1,6 @@
+outs:
+- md5: 7fc89f75b702cefce934799c07816400.dir
+  size: 100776538
+  nfiles: 10
+  hash: md5
+  path: sea_data
