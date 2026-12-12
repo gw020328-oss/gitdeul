@@ -1021,7 +1021,7 @@ func _basis(zid: String, n: Dictionary) -> Control:
 	if zid == "field" and Game.rules.fm != null:
 		v.add_child(UiKit.para("올 가능성은 모델이 판단해요. 두루미는 잠잘 물가가 있는지를 문헌 규칙으로 더해요. 돌봄과 물꼬는 문헌 규칙, 돈과 불청객은 게임 규칙이에요.", "Small"))
 	else:
-		v.add_child(UiKit.para("오고 머무는 판단은 진짜 모델 대신 임시 규칙이 하고 있어요. 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요.", "Small"))
+		v.add_child(UiKit.para("오고 머무는 판단은 문헌에서 옮긴 규칙이 해요. 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요.", "Small"))
 	var keys := UiKit.hbox(float(m.gap) * 0.4)
 	for i in 3:
 		keys.add_child(UiKit.Meter.new(i, false, float(m.meter)))

@@ -37,7 +37,7 @@
  "BASIS": {
   "model": "모델",
   "literature": "문헌 규칙",
-  "temp": "임시 규칙",
+  "temp": "문헌 규칙",
   "game": "게임 규칙"
  },
  "KEEPER": {

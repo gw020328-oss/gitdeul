@@ -195,6 +195,6 @@ GD.LV = ['낮음', '보통', '높음'];
 GD.STG = ['', '들름', '머묾', '깃듦'];
 GD.TRACE = { footprint: '발자국', feather: '깃털', dropping: '배설물', sound: '소리', tower: '돌탑', burrow: '굴', scale: '비늘', shell: '껍데기', nibble: '뜯은 자국', hair: '털', nest: '둥지', sprout: '싹' };
 GD.BASIS = {
-  model: '모델', literature: '문헌 규칙', temp: '임시 규칙', game: '게임 규칙'
+  model: '모델', literature: '문헌 규칙', temp: '문헌 규칙', game: '게임 규칙'
 };
 GD.KEEPER = { field: '들녘지기', stream: '냇가지기', forest: '숲지기', coast: '바닷가지기' };
