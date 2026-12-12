@@ -59,24 +59,30 @@ func test_고르는_자료대로() -> bool:
 	var rl := Rules.new(c, st, FieldModel.shared())
 	var n := {"bankwood": 2, "farm": 2, "village": 3, "riffle": 2, "pool": 1, "bank": 27, "cells": 37}
 	var before := rl.score("pirami", n)
-	ok(not rl.is_s("pirami"), "모델을 꽂지 않으면 규칙(웹 판, 금본)")
-	rl.sm = FieldModel.shared_at(FieldModel.STREAM_PATH)
-	for id in ["eoreumchi", "ssogari", "ayu", "pirami", "galgyeoni", "beodeulchi"]:
-		ok(rl.is_s(id), id + "는 모델")
-		eq(rl.score(id, n), rl.sm.model_score(id, n) * rl.stream_lit(id, n), id + " 점수는 모델 점수 x 문헌 규칙")
-	ok(not rl.is_s("gamdol"), "감돌고기는 규칙")
-	ok(not rl.is_s("otter") and not rl.is_s("mandarin"), "수달, 원앙은 모델에 없음")
-	ok(not rl.is_s("crane"), "들녘 종은 아님")
+	ok(not rl.is_m("pirami"), "모델을 꽂지 않으면 규칙(웹 판, 금본)")
+	rl.set_model("stream", FieldModel.shared_at(FieldModel.STREAM_PATH))
+	for id in ["ssogari", "ayu", "pirami", "galgyeoni", "beodeulchi"]:
+		ok(rl.is_m(id), id + "는 모델")
+		eq(rl.basis_kind(id), "model", id + " 근거는 모델")
+		eq(rl.score(id, n), rl.model("stream").model_score(id, n) * rl.lit_part(id, n), id + " 점수는 모델 점수 x 문헌 규칙")
+	ok(not rl.is_m("gamdol"), "감돌고기는 규칙")
+	ok(not rl.is_m("eoreumchi"), "어름치는 규칙(검증표: 규칙 0.819, 모델 0.780)")
+	for id in ["eoreumchi", "gamdol", "otter", "mandarin"]:
+		eq(rl.basis_kind(id), "literature", id + " 근거는 문헌 규칙")
+		eq(rl.score(id, n), rl._base_score(id, n), id + " 점수는 규칙 그대로")
+	eq(rl.basis_kind("ghostcrab"), "temp", "모델이 없는 구역은 임시 규칙")
+	ok(rl.uses_model("crane") and rl.is_f("crane") and not rl.is_m("crane"), "들녘 종은 들녘 길")
+	ok(not rl.is_m("otter") and not rl.is_m("mandarin"), "수달, 원앙은 모델에 없음")
 	var keep: Dictionary = rl.CFG.modelUse.stream.duplicate()
 	rl.CFG.modelUse.stream.pirami = "rule"
 	eq(rl.score("pirami", n), before, "자료에서 rule 로 바꾸면 규칙 점수")
 	rl.CFG.modelUse.stream = keep
 	var only := {"riffle": 3, "pool": 2, "bank": 32, "cells": 37}
-	rl.sm = null
+	rl.set_model("stream", null)
 	var rule_only := rl.score("ayu", only)
-	rl.sm = FieldModel.shared_at(FieldModel.STREAM_PATH)
+	rl.set_model("stream", FieldModel.shared_at(FieldModel.STREAM_PATH))
 	eq(rl.score("ayu", only), rule_only, "땅으로 셀 칸이 없는 판은 규칙")
-	ok(rl.why("eoreumchi", n).begins_with("모델은"), "까닭은 모델의 방향 (%s)" % rl.why("eoreumchi", n))
+	ok(rl.why("ayu", n).begins_with("모델은"), "까닭은 모델의 방향 (%s)" % rl.why("ayu", n))
 	return true
 
 
@@ -84,7 +90,7 @@ func test_여울과_깊은_물이_듣는다() -> bool:
 	var c := Content.new()
 	var st := Store.new(c, "user://test_stream_model.json")
 	var rl := Rules.new(c, st, FieldModel.shared())
-	rl.sm = FieldModel.shared_at(FieldModel.STREAM_PATH)
+	rl.set_model("stream", FieldModel.shared_at(FieldModel.STREAM_PATH))
 	var n := {"bankwood": 2, "farm": 2, "village": 3, "riffle": 2, "pool": 1, "bank": 27, "cells": 37}
 	var more := n.duplicate()
 	more.riffle = 5
@@ -98,21 +104,20 @@ func test_여울과_깊은_물이_듣는다() -> bool:
 	wood2.riffle = 5
 	wood2.pool = 5
 	wood2.bank = 19
-	ok(rl.sm.model_score("eoreumchi", wood) > 0.0, "어름치: 물가 숲 판에서 모델 점수가 있음")
-	ok(rl.score("eoreumchi", wood2) > rl.score("eoreumchi", wood), "어름치: 여울과 깊은 물을 늘리면 오름")
+	ok(rl.score("beodeulchi", wood2) > rl.score("beodeulchi", wood), "버들치: 깊은 물을 늘리면 오름")
 	var none := n.duplicate()
 	none.riffle = 0
 	none.pool = 0
 	none.bank = 30
 	eq(rl.score("pirami", none), 0.0, "피라미: 여울이 없으면 0(규칙의 여울 몫이 0)")
 	# 크기는 규칙 그대로: 땅 칸을 빼고 셈한 규칙과 같음
-	eq(rl.stream_lit("ayu", n), rl.generic_score(rl._water_sp("ayu"), n), "은어의 문헌 몫은 여울 likes 만의 규칙")
-	ok(absf(rl.stream_lit("pirami", n) - 2.0 / 3.0) < 1e-9, "피라미: 여울 2 / 필요 3")
+	eq(rl.lit_part("ayu", n), rl.generic_score(rl._lit_sp("ayu"), n), "은어의 문헌 몫은 여울 likes 만의 규칙")
+	ok(absf(rl.lit_part("pirami", n) - 2.0 / 3.0) < 1e-9, "피라미: 여울 2 / 필요 3")
 	# 물고기 길은 보가 있을 때만 셈(규칙 그대로)
 	var w := n.duplicate()
 	w.weir = 1
 	w.bank = 26
 	var wf := w.duplicate()
 	wf["@fishway"] = 1
-	ok(rl.stream_lit("ayu", wf) > rl.stream_lit("ayu", w), "은어: 보에 물고기 길을 놓으면 문헌 몫이 오름")
+	ok(rl.lit_part("ayu", wf) > rl.lit_part("ayu", w), "은어: 보에 물고기 길을 놓으면 문헌 몫이 오름")
 	return true

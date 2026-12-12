@@ -635,8 +635,8 @@
    "dayPartFrom": "짐작",
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
-   "basis": "model",
-   "basisFrom": "기획서 5.1, 11.2 (하천 조사 3%). GD-57: 냇가 학생 모델(data/student_stream.json)이 판단",
+   "basis": "literature",
+   "basisFrom": "기획서 5.1, 11.2 (하천 조사 3%). GD-57: 냇가 학생 모델이 있으나 검증표에서 규칙 0.819가 모델 0.780보다 나아 자료의 likes 문헌 규칙이 판단(config.json modelUse.stream)",
    "likes": [
     {
      "tile": "riffle",
@@ -738,8 +738,8 @@
    "dayPartFrom": "새벽은 문헌 (알 낳기가 아침 6~7시에 많았음, https://koreascience.kr/article/JAKO201426247306538.page). 낮은 짐작",
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
-   "basis": "temp",
-   "basisFrom": "GD-57: 냇가 학생 모델에 있으나 가린 지역 점수가 0.548로 약해 지금은 자료의 likes 규칙(config.json modelUse.stream)",
+   "basis": "literature",
+   "basisFrom": "GD-57: 냇가 학생 모델에 있으나 검증표에서 규칙 0.660이 모델 0.512보다 나아 자료의 likes 문헌 규칙이 판단(config.json modelUse.stream)",
    "likes": [
     {
      "tile": "riffle",
@@ -904,8 +904,8 @@
    "dayPartFrom": "새벽과 해 질 녘은 문헌: https://tidsskrift.dk/Wildfowl/article/view/154355 (1977년, 반야생). 낮은 짐작",
    "hidden": false,
    "hiddenFrom": "1차 기획서 6.4",
-   "basis": "temp",
-   "basisFrom": "GD-57: 냇가 학생 모델(물고기)에 없어 지금은 자료의 likes 규칙",
+   "basis": "literature",
+   "basisFrom": "GD-57: 냇가 학생 모델(물고기)에 없어 자료의 likes 문헌 규칙이 판단",
    "likes": [
     {
      "tile": "bankwood",
