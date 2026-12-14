@@ -51,6 +51,7 @@ var meshy := false  # 그림에서 만든 무거운 모형인가
 var swapped := false  # 날아오르며 간단한 모형으로 바꿨는가
 var h := 0.0  # 그림에서 만든 모형의 키(m). 간단한 모형이면 0
 var size := 0.0  # 몸의 크기(m)
+const PERSON_WIDE := 1.25
 var model_scale := 1.0
 var model: Node3D = null
 var anim: ActorAnim = null
@@ -142,7 +143,9 @@ func set_model(info: Dictionary, scale: float, with_anim: bool, anim_offset: flo
 		model = _blob()
 	else:
 		model = (info.scene as PackedScene).instantiate()
-	model.scale = Vector3.ONE * scale
+	# 사람 모형은 멀리서 막대처럼 가늘어 보여 옆과 앞뒤만 키움(키 1.7m 는 그대로. 12월 14일 민영)
+	var wide := PERSON_WIDE if kind == "person" else 1.0
+	model.scale = Vector3(scale * wide, scale, scale * wide)
 	add_child(model)
 	if not info.is_empty() and with_anim:
 		anim = ActorAnim.attach(model, anim_offset)
