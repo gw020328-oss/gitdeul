@@ -143,7 +143,7 @@ func _fill(b: VBoxContainer) -> void:
 	b.add_child(vb)
 
 
-## 바깥 주소를 여는 단추. 주소가 비면 줄을 두지 않음. 못 열면 바로 아래에 주소를 보여 줌(단추가 죽은 것처럼 보이지 않게)
+## 바깥 주소를 여는 단추. 주소가 비면 줄을 두지 않음. 누르면 바로 아래에 주소도 보여 줌(단추가 죽은 것처럼 보이지 않게)
 ## iOS는 내보내기 설정의 LSApplicationQueriesSchemes에 https가 있어야 열림(export_presets.cfg)
 func _link(b: VBoxContainer, nm: String, text: String, url: String) -> void:
 	if url == "":
@@ -164,10 +164,9 @@ func _link(b: VBoxContainer, nm: String, text: String, url: String) -> void:
 func _open_link(url: String, note: Label) -> void:
 	var err: int = opener.call(url)
 	print("설정: 주소 열기 %s, 반환값 %d(%s)" % [url, err, error_string(err)])
-	note.visible = err != OK
-	if err == OK:
-		return
-	note.text = "열지 못했어요. 주소:\n" + url
+	# 고도는 여는 일의 끝을 보지 않아 OK여도 안 열릴 수 있음. 그래서 주소는 늘 보여 줌
+	note.text = ("주소:\n" if err == OK else "열지 못했어요. 주소:\n") + url
+	note.visible = true
 	# 화면 아래쪽에서 눌러도 안내가 보이게 굴림
 	await get_tree().process_frame
 	if is_instance_valid(note) and scroll != null and is_instance_valid(scroll):
