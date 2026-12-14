@@ -8,7 +8,7 @@ extends RefCounted
 ## 고르는 규칙(12월 10일 회의, 겹친 이웃): 거리와 바라보는 폭 안의 이웃 가운데 화면 가운데에 가장 가까운(바라보는 쪽과 각이 가장 작은) 이웃.
 ##   둘이 TIE(4도) 안으로 겹쳐 보이면 나와 가까운 쪽. 예전에는 폭 안에서 가장 가까운 이웃이라 가운데의 이웃 대신 옆의 가까운 이웃이 잡혔음.
 ## 바라보는 대상(look_sp)은 적을 수 있든 없든 늘 정함. 걷는 띠(ui/hud/walk_bar.gd)가 이름 카드를, WalkHud 가 머리 위 표시를 그림.
-##   look_mode: record(도감에 적을 수 있음, 진행 obs), watch(오늘 아직 안 지켜봄, 진행 look_k), done(오늘 적었거나 지켜봄)
+##   look_mode: record(도감에 적을 수 있음, 진행 obs), watch(오늘 아직 안 지켜봄, 진행 look_k), done(오늘 적었거나 지켜봄), calm(적을 것이 없고 편안함도 가득 참. 고리 없음)
 ## 줍기: 흔적과 폐비닐에 0.45 땅 단위(1.2m)까지 다가가면 주움. 손가락이면 눌러서도 주움(pick_at).
 ##
 ## 이웃은 그룹 "actors" 의 노드. 바라는 꼴(G6): sp, move, state, gone, intruder, guest 와 global_position. modes/walk/README.md
@@ -23,7 +23,7 @@ var obs_sp := ""
 var look_t := {}  # 적을 수 없는 이웃을 바라본 시간
 var look_sp := ""  # 바라보는 대상(가운데에 가장 가까운 이웃). 없으면 ""
 var look_node: Node = null  # 그 이웃의 노드(머리 위 표시)
-var look_mode := ""  # record, watch, done
+var look_mode := ""  # record, watch, done, calm
 var look_k := 0.0  # watch 의 진행 0~1
 
 
@@ -98,6 +98,9 @@ func step(dt: float, list: Array, pos: Vector2, yaw: float, still: float, binoc:
 	var can := look_sp != "" and sim != null and sim.can_record(zone_id, look_sp)
 	var seen_today := look_sp != "" and Num.truthy(Game.state.get("today", {}).get("watched", {}).get(look_sp))
 	look_mode = "" if look_sp == "" else ("record" if can else ("done" if seen_today or sim == null else "watch"))
+	# 편안함이 가득(100) 찬 이웃은 지켜봐도 더 오르지 않으므로 고리를 채우지 않음
+	if look_mode == "watch" and float(Game.state.get("comfort", {}).get(look_sp, 0)) >= 100.0:
+		look_mode = "calm"
 	if still > WalkCfg.STILL_WATCH and look_sp != "":
 		any = look_sp
 		tgt = look_sp if can else ""

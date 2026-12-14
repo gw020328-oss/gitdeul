@@ -166,10 +166,28 @@ func test_적을_것이_없으면_조용히_지켜보기() -> bool:
 	_run(w, 2.5)
 	Bus.toast.disconnect(cb)
 	ok(toasts.has("조용히 지켜봤어요"), "3초 지켜보면 조용히 지켜봤어요")
-	eq(bar.card_line.text, "오늘 이미 지켜봤어요", "오늘 지켜봤는지가 카드에 나옴")
+	eq(bar.card_line.text, "지켜봤어요. 밤사이 조금 더 편안해져요", "지켜본 뒤 무엇이 달라지는지 카드에 나옴")
 	# 쌍안경 글: 적을 것이 없으면 "가만히 바라보면 도감에 적혀요"를 붙이지 않음
 	w.set_binoc(true)
 	bar.refresh()
 	eq(bar.status.text, "쌍안경으로 보는 중", "적을 것이 없으면 쌍안경 글이 짧음")
+	_done(w)
+	return true
+
+
+func test_편안함이_가득한_이웃은_고리를_채우지_않음() -> bool:
+	var w: WalkMode = await _rig()
+	var bar := _bar(w)
+	_daytime("crane")
+	var sp: Array = _open_spot(w, 4.0, 10.0)
+	_stand_in(w, "crane", sp[1])
+	Game.state.rec.crane = 3
+	Game.state.comfort.crane = 100
+	_look_at(w, sp[0], sp[1])
+	_run(w, 1.5)
+	eq(w.look_mode, "calm", "calm")
+	eq(w.look_k, 0.0, "고리가 차지 않음")
+	ok(not bar.card_bar.visible, "막대도 없음")
+	eq(bar.card_line.text, "이미 적은 이웃이에요. 아주 편안히 지내고 있어요", "까닭 한 줄")
 	_done(w)
 	return true

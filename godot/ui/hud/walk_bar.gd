@@ -108,12 +108,14 @@ func _card() -> void:
 		line = ("가만히 바라보는 중 · 다 차면 도감에 '%s'이 적혀요" % what) if k > 0.0 else ("멈춰 서서 바라보면 도감에 '%s'이 적혀요" % what)
 	elif mode == "watch":
 		k = float(w.look_k)
-		line = "조용히 지켜보는 중" if k > 0.0 else "멈춰 서서 지켜보면 조금 더 편안해해요"
+		line = "조용히 지켜보는 중" if k > 0.0 else "이미 적은 이웃이에요. 지켜보면 조금 더 편안해해요"
+	elif mode == "calm":
+		line = "이미 적은 이웃이에요. 아주 편안히 지내고 있어요"
 	else:
 		var rec_today := Num.truthy(Game.state.get("today", {}).get("recToday", {}).get(sp))
-		line = "오늘 도감에 적었어요" if rec_today else "오늘 이미 지켜봤어요"
+		line = "오늘 도감에 적었어요" if rec_today else "지켜봤어요. 밤사이 조금 더 편안해져요"
 	card_line.text = line
-	card_bar.visible = mode != "done"
+	card_bar.visible = mode == "record" or mode == "watch"
 	card_bar.k = k
 	card_bar.col = col
 	card_bar.queue_redraw()

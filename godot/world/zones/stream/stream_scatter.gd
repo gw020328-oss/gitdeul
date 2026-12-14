@@ -215,15 +215,17 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 					if WorldHex.at_k(p.x, p.y) == key:
 						_grass(list, p, r, 0.8, Color(0.8, 1.0, 0.75))
 		"hut":
+			# 사람(1.7m)보다 뚜렷이 높은 집 한 채(키 약 2.9m). 칸 폭이 2.9m라 두 채는 못 들어감. 처마가 낮은 village_house_c 는 키우면 칸을 넘어 뺌.
+			# 난수는 전처럼 여섯 번 뽑아 같은 칸의 다른 것이 안 바뀌게 함
 			var ax := r.next() * PI
-			# 한 칸의 두 집은 서로 다른 꼴(12월 7일 모형 다시 만들기)
-			var hi := int(r.next() * HOUSES.size())
-			for sg: float in [-1.0, 1.0]:
-				var p := c + Vector2(cos(ax), sin(ax)) * sg * 0.27
-				var sc := 0.5 + r.next() * 0.08
-				hi = (hi + 1) % HOUSES.size()
-				_put(list, HOUSES[hi], p, _h(p) - 0.01, ax + (r.next() - 0.5) * 0.5 + PI / 2.0, Vector3(sc, sc, sc))
-				_solid(key, p, 1.1 * sc)
+			var hi := int(r.next() * HOUSES.size()) % 2
+			var sc := 0.84 + r.next() * 0.03
+			var face := 0.675 + (r.next() - 0.5) * 0.3  # 가꾸는 화면의 카메라 쪽
+			r.next()
+			r.next()
+			var p := c - Vector2(sin(face), cos(face)) * 0.15 + Vector2(cos(ax), sin(ax)) * 0.02
+			_put(list, HOUSES[hi], p, _h(p) - 0.01, face, Vector3(sc, sc, sc))
+			_solid(key, p, 1.4 * sc)
 		"weir":
 			var b := land.brook.at(c.x, c.y)
 			var yaw := atan2(b.fx, b.fz)  # 보는 흐름을 가로지름
