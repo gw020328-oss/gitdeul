@@ -4,6 +4,16 @@ extends RefCounted
 ## 자리와 거리는 미터. 웹 판의 땅 단위 숫자는 U(2.7)를 곱해 씀.
 
 const U := ActorCfg.U
+## 같은 종에게 "더 다가가면 놀라요"를 다시 띄우기까지 두는 틈(초). 경계를 풀었다가 다시 알아채도 이 틈 안에는 안 뜸
+const WARN_GAP := 30.0
+
+## 종이 달라도 알림과 알림 사이에 두는 틈(초). 여러 종이 모여 있을 때 같은 알림이 줄줄이 뜨지 않게 함
+const WARN_GAP_ANY := 5.0
+
+## 종 id -> 마지막으로 알렸거나 놀란 때(초). 시험이 틈을 건너뛰려고 고쳐 씀
+static var warned := {}
+## 어느 종에게든 마지막으로 알린 때(초)
+static var warned_at := -1e9
 
 
 ## 사람이 이웃의 눈에 드는가. 걷는 화면이 아니거나(on 거짓) 탐조대 안(hide)이면 알아채지 않음
@@ -60,8 +70,34 @@ static func step(a: Actor, mx: float, mz: float, speed: float, dt: float, look: 
 
 ## 놀람. 오늘 처음이면 규칙(Sim.spooked)이 편안함을 깎고 알림(Bus.spooked)이 감
 static func spook(a: Actor) -> void:
+	warned[a.sp] = _now()  # 방금 놀란 종에게는 한동안 "더 다가가면 놀라요"를 띄우지 않음
 	if Game.sim != null and Game.sim.spooked(a.sp):
 		Bus.spooked.emit(a.sp)
+
+
+## 놀라기 직전 알림(GD-63). 이웃이 사람을 알아채 경계로 들어서는 순간, 상태를 alert 로 바꾸기 바로 앞에서 부름.
+## 걷는 화면에서만 뜨고, 같은 종에는 WARN_GAP 초에 한 번, 다른 종이어도 WARN_GAP_ANY 초에 한 번만 뜸.
+## 탐조대 안이면 sight 가 99 라 여기까지 오지 않음
+static func warn(a: Actor, P: Dictionary) -> void:
+	if a.state == "alert" or a.gone or a.intruder or a.guest:
+		return
+	if not near(P) or Game.mode != Game.MODE_WALK:
+		return
+	if Game.content == null or not Game.content.sp.has(a.sp):
+		return
+	var now := _now()
+	if warned.has(a.sp) and now - float(warned[a.sp]) < WARN_GAP:
+		return
+	if now - warned_at < WARN_GAP_ANY:
+		return
+	warned[a.sp] = now
+	warned_at = now
+	var nm: String = str(Game.content.sp[a.sp].name)
+	Bus.toast.emit("더 다가가면 놀라요", Text.josa(nm, "이/가") + " 나를 알아챘어요. 멈추거나 천천히 움직여요.", 0)
+
+
+static func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 # ---------------------------------------------------------------- 날기와 내려앉기
