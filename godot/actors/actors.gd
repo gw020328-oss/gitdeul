@@ -209,6 +209,14 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 			x = wp.x
 			z = wp.y
 			c = wp
+	# 수달(amphibian)도 집 칸이 물가 숲이면 나무 그늘 밑 뭍에 서서 가꾸는 화면에서는 우듬지에 가려 안 보였음(1.0.6 피드백).
+	# 2칸 안의 가까운 물을 집으로 삼아 물과 그 물가를 오가게 함. 물이 없으면 그대로
+	if mv == "amphibian":
+		var wp2 := land.nearest_water(c, 2.0 * U, 0.035 * U + 0.03, 0.1 * U)
+		if wp2 != Vector2.INF:
+			x = wp2.x
+			z = wp2.y
+			c = wp2
 	a.p = Vector2(x, z)
 	a.home = c
 	a.tgt = a.p
