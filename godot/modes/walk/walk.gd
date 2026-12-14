@@ -23,6 +23,8 @@ var nav: WalkNav
 var watch: WalkWatch
 var touch: WalkTouch
 var hud: WalkHud
+## 도감에 적은 이웃이 화면 밖에 있는 쪽 표시(GD-64)
+var compass: WalkCompass
 var switch: WalkSwitch
 var world  # WorldRoot
 var zone_id := "field"
@@ -90,6 +92,10 @@ func _ready() -> void:
 	hud.name = "Hud"
 	hud.walk = self
 	add_child(hud)
+	compass = WalkCompass.new()
+	compass.name = "Compass"
+	compass.walk = self
+	add_child(compass)
 	switch = WalkSwitch.new()
 	switch.name = "Switch"
 	switch.walk = self
@@ -162,6 +168,7 @@ func _apply(mode_id: String) -> void:
 			_sync_obs()
 	_on = on
 	hud.set_on(on)
+	compass.set_on(on)
 
 
 func _on_settings(key: String, _v: Variant) -> void:

@@ -106,9 +106,9 @@ func _ready() -> void:
 	Bus.mode.connect(_apply)
 	Bus.land.connect(_on_land)
 	Bus.objects.connect(_check_undo)
-	Bus.actors.connect(_check_undo)
+	Bus.actors.connect(func(): _check_undo(); _refresh_here())
 	Bus.ui.connect(_check_undo)
-	Bus.morning.connect(func(): undo.clear(); _refresh_bar())
+	Bus.morning.connect(func(): undo.clear(); _refresh_bar(); _refresh_here())
 	Bus.zone.connect(func(_z): undo.clear(); set_tool(""))
 	Bus.built.connect(func(_z): _refresh_marks())
 	Bus.input_kind.connect(_on_input_kind)
@@ -137,6 +137,8 @@ func _apply(mode_id: String) -> void:
 	_end_stroke()
 	if _on:
 		_place_cam()
+		# 걷는 화면에서 새로 적은 이웃이 있을 수 있음
+		_refresh_here()
 
 
 ## 개발 중에 판이 시작되지 않았으면 엶(이어 할 저장이 있으면 이어 함). G7의 첫 화면이 서면 지움
@@ -493,8 +495,35 @@ func _refresh_marks() -> void:
 	if marks == null or not marks.is_inside_tree() or Game.content == null:
 		return
 	marks.set_group(group_keys())
+	_refresh_here()
 	_refresh_cursor()
 	_refresh_bar()
+
+
+## 이웃 자리 표시를 다시 깖. 칸을 바꿔 이웃이 비키면 Bus.land, 날이 바뀌어 오고 가면 Bus.actors와 Bus.morning으로 옴
+func _refresh_here() -> void:
+	if marks == null or not marks.is_inside_tree() or Game.content == null or not Game.state.has("z"):
+		return
+	marks.set_here(here_keys())
+
+
+## 도감에 적은(rec 1 이상) 이웃이 앉은 칸들. 비킨(away) 이웃은 뺌.
+## 와 있기만 한 이웃은 sim.stage()가 1이어도(met) 표시하지 않음. 찾는 재미를 남김(GD-64)
+func here_keys() -> Array:
+	var keys := []
+	var Z := _zone_state()
+	var here: Dictionary = Z.get("here", {})
+	var rec: Dictionary = Game.state.get("rec", {})
+	for id in here:
+		var h = here[id]
+		if not (h is Dictionary) or Num.truthy(h.get("away")):
+			continue
+		if float(rec.get(id, 0)) < 1.0:
+			continue
+		var k := str(h.get("cell", ""))
+		if k != "" and Z.get("tiles", {}).has(k) and not k in keys:
+			keys.append(k)
+	return keys
 
 
 ## 든 도구와 같은 것이 있는 칸들(무리 테두리): 땅이면 그 땅인 칸, 아이템이면 그것이 놓인 칸,
