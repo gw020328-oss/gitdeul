@@ -79,3 +79,31 @@ func test_오늘_온_이웃_줄() -> bool:
 	ui.state.news_open = false
 	await _done()
 	return true
+
+
+## 어제 적은 이웃을 오늘 지켜봐도 오늘 본 이웃으로 셈. 지켜본 그때 상자가 스스로 다시 그림(12월 14일 준형)
+func test_지켜본_이웃도_오늘_본_이웃() -> bool:
+	await _boot()
+	var zid := ui.zone_id()
+	var first := str((Game.state.today.came.get(zid, []) as Array)[0])
+	Game.sim.record(first)
+	Game.sim.next_morning()
+	Game.state.today.came[zid] = [first]
+	ui.state.news_open = true
+	ui.refresh()
+	await frames(2)
+	ok(not UiNewsBox.seen_today(first), "어제 적은 것은 오늘 본 것이 아님")
+	eq((ui.news.came_box.get_node("SeenCount") as Label).text, "오늘 본 이웃 0 / 1", "지켜보기 전")
+	ok(Game.sim.watched(first), "오늘 지켜봄")
+	await frames(2)
+	ok(UiNewsBox.seen_today(first), "지켜본 이웃은 오늘 본 것")
+	eq((ui.news.came_box.get_node("SeenCount") as Label).text, "오늘 본 이웃 1 / 1", "지켜본 그때 숫자가 오름")
+	var row: Node = ui.news.came_box.get_node("Came_" + first)
+	ok(row.find_child("Seen", true, false) != null, "눈 표시가 켜짐")
+	eq((row.find_child("Hint", true, false) as Label).text, "오늘 지켜봤어요", "적지 않고 지켜본 것의 말")
+	Game.sim.next_morning()
+	await frames(2)
+	ok(not UiNewsBox.seen_today(first), "날이 바뀌면 다시 안 본 것")
+	ui.state.news_open = false
+	await _done()
+	return true
