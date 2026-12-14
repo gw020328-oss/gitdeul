@@ -142,8 +142,8 @@ func _play(sound_name: String, vol: float = 1.0, pitch: float = 1.0) -> void:
 	p.play()
 
 
-func footstep(wet: bool, snow: float) -> void:
-	_play(SoundBank.foot_name(wet, snow, _rng.randi() % SoundBank.FOOT_VARIANTS), 1.0, _rng.randf_range(0.95, 1.05))
+func footstep(wet: bool, snow: float, splash: bool = false) -> void:
+	_play(SoundBank.foot_name(wet, snow, _rng.randi() % SoundBank.FOOT_VARIANTS, splash), 1.0, _rng.randf_range(0.95, 1.05))
 
 
 ## 칸을 바꿀 때 톡
@@ -233,7 +233,7 @@ func update(dt: float, ctx: Dictionary) -> void:
 		_step = st
 		var wet: bool = ctx.get("wet", _ground_wet(pos))
 		var snow: float = ctx.get("snow", _ground_snow(pos))
-		footstep(wet, snow)
+		footstep(wet, snow, wet and bool(ctx.get("stream", _in_stream())))
 	_next_hoot -= dt
 	if _next_hoot <= 0.0:
 		_next_hoot = 6.0 + _rng.randf() * 7.0
@@ -294,7 +294,17 @@ func _world_node() -> Node:
 ## 서 있는 자리가 물인가(얕은 물을 걸을 때). 웹 판 sample < WL
 func _ground_wet(pos: Vector2) -> bool:
 	var w := _world_node()
-	return w != null and Game.content != null and w.height_at(pos.x, pos.y) < Game.content.vis_wl() * U
+	if w == null or Game.content == null:
+		return false
+	# 냇가는 물가의 젖은 돌과 여울 가장자리까지 물로 셈(3cm)
+	var edge := 0.03 if _in_stream() else 0.0
+	return w.height_at(pos.x, pos.y) < Game.content.vis_wl() * U + edge
+
+
+## 봄 냇가인가(냇가의 물은 물을 가르는 발소리)
+func _in_stream() -> bool:
+	var w := _world_node()
+	return w != null and str(w.get("zone_id")) == "stream"
 
 
 func _ground_snow(pos: Vector2) -> float:

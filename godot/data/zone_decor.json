@@ -1,0 +1,32 @@
+{
+ "_": "구역마다 놓는 것(작업_설명서/구역_꾸미기와_돈_설계.md 2장). habitat은 서식지 요소(가까운 이웃의 편안함만 조금, 예보에는 넣지 않음, config.json decorEffect로 끔), decor는 순수 꾸밈. each는 하나의 크기(없으면 config decorComfort.each), yearTo는 해가 바뀌면 되는 것, hidden은 고르는 곳에 안 보이는 것, notNear는 바로 옆 칸에 있으면 효과가 없는 땅, notWithItem은 같은 칸에 있으면 더해지지 않는 돌봄 도구",
+ "field": [
+  {"id": "perch", "name": "맹금 횃대", "kind": "habitat", "placeOn": ["grass", "paddy"], "does": "맹금이 앉아 들쥐를 살피는 나무 기둥", "helps": ["kestrel"], "note": "쥐를 줄여 주지는 않아요", "from": "설계 2장(맹금 일반의 근거, 황조롱이 연구는 없음)"},
+  {"id": "restisle", "name": "쉼섬", "kind": "habitat", "placeOn": ["water"], "does": "물 위에 띄운 작은 풀섬. 사람 길에서 멀수록 잘 써요", "helps": ["mallard"], "farFromHouse": 3, "note": "집에서 세 칸 넘게 떨어져야 효과가 있어요", "from": "설계 2장"},
+  {"id": "fence", "name": "싸리 울타리", "kind": "decor", "placeOn": ["*"], "does": "칸 가에 두르는 낮은 울타리"},
+  {"id": "ricestack", "name": "볏가리", "kind": "decor", "placeOn": ["paddy", "grass"], "does": "볏단을 둥글게 쌓은 더미. 볏짚 남기기(먹이)와는 달라요"},
+  {"id": "bench", "name": "나무 벤치", "kind": "decor", "placeOn": ["grass"], "does": "논둑에 놓는 긴 의자"}
+ ],
+ "stream": [
+  {"id": "gravel", "name": "산란 자갈", "placeOn": ["riffle"], "does": "여울 바닥에 둥근 자갈을 깔아 알 낳을 자리를 만들어요", "helps": ["eoreumchi", "gamdol"], "yearTo": "gravel_old", "note": "물살에 쓸려 해가 바뀌면 효과가 절반이 돼요. 그 위에 다시 깔 수 있어요", "from": "설계 2장", "kind": "habitat"},
+  {"id": "gravel_old", "name": "쓸린 자갈", "placeOn": ["riffle"], "does": "물살에 절반이 쓸려 간 산란 자갈", "helps": ["eoreumchi", "gamdol"], "each": 1, "effectOf": "gravel", "hidden": true, "from": "설계 2장", "kind": "habitat"},
+  {"id": "bigrock", "name": "물속 큰 돌", "placeOn": ["riffle", "pool"], "does": "물살을 가운데로 모으는 큰 돌", "helps": ["gamdol"], "from": "설계 2장(근거가 약함: 물고기 수가 아니라 수리 모의의 값)", "kind": "habitat"},
+  {"id": "duckbox", "name": "원앙 둥지 상자", "placeOn": ["bankwood"], "does": "물가 나무에 다는 나무 상자", "helps": ["mandarin"], "each": 1, "clear": 0.25, "from": "설계 2장(근거가 약함: 원앙이 상자를 쓴다는 것만 확인. 가장 작게)", "kind": "habitat"},
+  {"id": "platform", "name": "평상", "placeOn": ["bank", "village"], "does": "물가에 놓는 나무 평상", "kind": "decor"},
+  {"id": "stonemark", "name": "돌 이정표", "placeOn": ["bank", "village", "farm"], "does": "냇가 이름을 새긴 작은 돌", "kind": "decor"}
+ ],
+ "forest": [
+  {"id": "snag", "name": "구멍 난 고사목", "placeOn": ["broadleaf", "conifer"], "does": "베지 않고 남겨 둔 죽은 나무. 딱따구리 구멍이 있어요", "helps": ["scopsowl", "hawkowl"], "notWithItem": "nestbox", "note": "같은 칸의 둥지 상자와는 더해지지 않아요", "clear": 0.3, "from": "설계 2장", "kind": "habitat"},
+  {"id": "goralshelter", "name": "산양 쉼터", "placeOn": ["rock", "broadleaf"], "does": "지붕을 얹은 쉼터와 무기물 덩이", "helps": ["goral"], "clear": 0.42, "from": "설계 2장(겨울 폭설 때의 근거라 철이 다름. 효과는 꺼 둠)", "kind": "habitat"},
+  {"id": "shrubs", "name": "덤불 띠", "placeOn": ["clearing", "broadleaf"], "does": "숲 가장자리에 남긴 키 낮은 덤불", "helps": ["hare"], "clear": 0.42, "from": "설계 2장", "kind": "habitat"},
+  {"id": "logbench", "name": "나무 벤치", "placeOn": ["clearing", "valley"], "does": "샛길 가의 통나무 의자", "clear": 0.3, "kind": "decor"},
+  {"id": "woodmark", "name": "나무 이정표", "placeOn": ["*", "clearing"], "does": "샛길 이름을 적은 나무 판", "clear": 0.25, "kind": "decor"}
+ ],
+ "coast": [
+  {"id": "sealrock", "name": "물범 쉼바위", "placeOn": ["channel"], "does": "물때마다 드러나는 넓적한 바위", "helps": ["seal"], "from": "설계 2장", "kind": "habitat"},
+  {"id": "tideroost", "name": "만조 쉼터", "placeOn": ["sand", "mixed", "farmflat"], "does": "물이 찼을 때 도요새가 쉬는 마른 둔덕", "helps": ["spoonbillsandpiper"], "notNear": "farmflat", "note": "바로 옆 칸이 양식장·염전이면 사람이 가까워 효과가 없어요", "from": "설계 2장(도요물떼새 일반의 근거)", "kind": "habitat"},
+  {"id": "spoonbillisle", "name": "저어새 섬", "placeOn": ["mud", "channel"], "does": "둘레에 낮은 울타리를 두른 작은 섬", "helps": ["spoonbill"], "from": "설계 2장(번식기의 근거라 철이 다름. 효과는 꺼 둠)", "kind": "habitat"},
+  {"id": "boat", "name": "빈 나룻배", "placeOn": ["sand", "dune"], "does": "갯가에 올려 둔 작은 배", "kind": "decor"},
+  {"id": "netrack", "name": "그물 말리는 대", "placeOn": ["sand", "dune", "mixed"], "does": "그물을 걸어 말리는 나무 틀", "kind": "decor"}
+ ]
+}

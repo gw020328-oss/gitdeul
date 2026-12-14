@@ -1,6 +1,7 @@
 extends TestCase
-## 폰 AI 판단 창: "모름" 뒤 첫 문장(닮은 실제 땅)만 보이고, 둘째 문장부터와 절충 한 줄은 "자세히"로 접힘(12월 9일, GD-50).
-## 누르면 다 보이고 이름 줄은 그대로 보임. 다른 이웃을 고르면 다시 접힘. PC는 접지 않음.
+## "모름" 뒤의 문장(닮은 실제 땅, 낯선 까닭, 판단의 출처)과 절충 한 줄(12월 9일, GD-50).
+## 12월 11일(3차 회의 민영): 상자 안에서 "자세히"로 접던 것을 근거 창으로 옮김. 상자의 줄에는 없고, 근거 창에는 다 보임.
+## 상자의 고른 줄은 짧아져 이름 줄이 늘 보임. 폰과 PC가 같음.
 
 const LONG := {
 	"unknown": [
@@ -82,22 +83,33 @@ func _head_visible(tag: String, id: String) -> void:
 	var l2: Control = v.get_child(1)
 	var sr: Rect2 = ui.ai.scroll.get_global_rect().grow(1.0)
 	ok(sr.encloses(l1.get_global_rect()), tag + ": 이름 줄이 보임 " + str(l1.get_global_rect()) + " / " + str(sr))
-	ok(sr.encloses(l2.get_global_rect()), tag + ": 올 가능성 줄이 보임 " + str(l2.get_global_rect()) + " / " + str(sr))
+	# 둘째 줄(할 것 한 문장의 머리). 12월 11일부터 올 가능성 낱말은 근거 창에 있고, 둘째 칸은 귀띔과 계획을 담아 길 수 있어 머리만 봄
+	var l2r := l2.get_global_rect()
+	l2r.size.y = minf(l2r.size.y, float(ui.ai.m.btn))
+	ok(sr.encloses(l2r), tag + ": 둘째 줄의 머리가 보임 " + str(l2r) + " / " + str(sr))
 	var sheet: Rect2 = ui.ai.sheet.get_global_rect()
 	ok(Rect2(Vector2.ZERO, ui.ai.sheet.get_viewport_rect().size).grow(1.0).encloses(sheet), tag + ": 창이 화면 안")
 	if ui.tools.visible:
 		ok(not sheet.intersects(ui.tools.get_global_rect()), tag + ": 창이 도구 칸과 겹치지 않음")
 
 
-func _vis(id: String) -> Dictionary:
+## 상자의 줄과 근거 창에서 "모름" 뒤 문장과 절충이 보이는가
+func _where(id: String) -> Dictionary:
 	var row: Control = ui.ai.find_child("Row_" + id, true, false)
-	var u: Control = row.find_child("Unknown", true, false) if row != null else null
-	var t: Control = row.find_child("Tradeoff", true, false) if row != null else null
-	var shown := []
+	var in_row := row != null and (row.find_child("Unknown", true, false) != null or row.find_child("Tradeoff", true, false) != null or row.find_child("More", true, false) != null)
+	ui.ai.open_basis(id)
+	await frames(3)
+	var u: Control = ui.ai.basis.find_child("Unknown", true, false)
+	var t: Control = ui.ai.basis.find_child("Tradeoff", true, false)
+	var lines := 0
 	if u != null:
 		for c in u.get_children():
-			shown.append((c as Control).is_visible_in_tree())
-	return {"row": row, "lines": shown, "trade": t != null and t.is_visible_in_tree(), "more": row.find_child("More", true, false) if row != null else null}
+			if (c as Control).is_visible_in_tree():
+				lines += 1
+	var trade := t != null and t.is_visible_in_tree()
+	ui.ai.basis.close()
+	await frames(1)
+	return {"in_row": in_row, "lines": lines, "trade": trade}
 
 
 func _unknown_id() -> String:
@@ -105,67 +117,48 @@ func _unknown_id() -> String:
 		ui.state.sel_sp = ""
 		ui.ai._pick(id)
 		await _wait_busy()
-		var u: Control = ui.ai.find_child("Unknown", true, false)
-		if u != null and u.is_visible_in_tree():
+		var r: Dictionary = {}
+		for x in ui.ai._rows("field", Game.content.zone("field"), Game.rules.counts("field")):
+			if x.id == id:
+				r = x
+		if bool(r.get("unk", false)) or bool(r.get("usp", false)) or bool(r.get("silent", false)):
 			return id
 	return ""
 
 
-func test_폰은_첫_문장만_두고_접음() -> bool:
-	await _boot(UiLayout.PHONE, Vector2i(1200, 540))
+func _run(kind: String, size: Vector2i, tag: String) -> void:
+	await _boot(kind, size)
 	_paint("marsh", 12)
 	ui.refresh()
 	await frames(2)
 	var id: String = await _unknown_id()
-	ok(id != "", "모름 종이 있음")
-	if id == "":
-		await _done()
-		return true
-	var v := _vis(id)
-	eq(v.lines, [true, false, false], "첫 문장만 보임")
-	ok(not v.trade, "절충 한 줄은 접힘")
-	ok(v.more != null and (v.more as Control).is_visible_in_tree(), "자세히 단추")
-	if v.more != null:
-		ok((v.more as Control).size.y >= float(UiLayout.MIN_BTN[UiLayout.PHONE]) - 0.5, "자세히는 누르는 크기")
-		(v.more as Button).pressed.emit()
-		await frames(6)
-	v = _vis(id)
-	eq(v.lines, [true, true, true], "누르면 다 보임")
-	ok(v.trade, "절충 한 줄도 보임")
-	ok(v.more != null and str((v.more as Button).text) == "자세히 접기", "접기 단추로 바뀜")
-	_head_visible("펼친 뒤", id)
-	# 다른 이웃을 골랐다가 돌아오면 다시 접힘
-	ui.ai._pick(id)
-	await frames(2)
-	ui.ai._pick(id)
-	await _wait_busy()
-	eq(_vis(id).lines, [true, false, false], "다시 고르면 접힘")
-	await _done()
-	return true
-
-
-func test_아는_종의_절충_한_줄도_접음() -> bool:
-	await _boot(UiLayout.PHONE, Vector2i(1200, 540))
-	ui.ai._pick("crane")
-	await _wait_busy()
-	var v := _vis("crane")
-	eq(v.lines, [], "모름 문장 없음")
-	ok(not v.trade and v.more != null, "절충은 자세히 뒤")
-	_head_visible("두루미", "crane")
-	await _done()
-	return true
-
-
-func test_PC는_접지_않음() -> bool:
-	await _boot(UiLayout.PC, Vector2i(1920, 1080))
-	_paint("marsh", 12)
-	ui.refresh()
-	await frames(2)
-	var id: String = await _unknown_id()
+	ok(id != "", tag + ": 모름 종")
 	if id != "":
-		var v := _vis(id)
-		eq(v.lines, [true, true, true], "PC는 다 보임")
-		ok(v.trade and v.more == null, "PC: 절충 보이고 자세히 단추 없음")
-	ok(id != "", "PC 모름 종")
+		var w: Dictionary = await _where(id)
+		ok(not w.in_row, tag + ": 상자의 줄에는 모름 뒤 문장, 절충, 자세히가 없음")
+		eq(w.lines, 3, tag + ": 근거 창에 모름 뒤 문장 셋")
+		ok(w.trade, tag + ": 근거 창에 절충 한 줄")
+		_head_visible(tag + " " + id, id)
+	# 아는 종(처음 땅)도 절충은 근거 창에만
+	Game.new_game("", "")
+	Game.state.tut = {"done": true, "step": 0}
+	ui.relayout()
+	await frames(2)
+	ui.state.sel_sp = ""
+	ui.ai._pick("wfgoose")
+	await _wait_busy()
+	var w2: Dictionary = await _where("wfgoose")
+	ok(not w2.in_row, tag + ": 아는 종도 상자에 절충이 없음")
+	ok(w2.trade, tag + ": 아는 종의 절충은 근거 창에")
+	_head_visible(tag + " wfgoose", "wfgoose")
 	await _done()
+
+
+func test_폰_모름_뒷말은_근거_창에() -> bool:
+	await _run(UiLayout.PHONE, Vector2i(1200, 540), "폰")
+	return true
+
+
+func test_PC_모름_뒷말은_근거_창에() -> bool:
+	await _run(UiLayout.PC, Vector2i(1920, 1080), "PC")
 	return true

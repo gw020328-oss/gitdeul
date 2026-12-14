@@ -36,6 +36,10 @@ var base_h := 0.12
 var base_c := C_MEADOW
 var wl := -0.05
 var hides: Array[Vector2] = []
+## 나무 위 관찰대 자리(땅 단위). 고리 길 바깥 숲 가장자리, 두 탐조대와 떨어진 쪽. 판 가운데를 봄
+var tree_hide := Vector2.ZERO
+const TREE_HIDE_A := 3.4  # view_a 에서 더하는 각
+const TREE_HIDE_OUT := 1.0  # 고리 길 가운데에서 바깥으로(땅 단위, 2.7m)
 
 # sample 의 결과
 var fo_h := 0.0
@@ -60,6 +64,7 @@ func layout(zr: float, bh: float, bc: Color, water_level: float) -> void:
 	rt = zr + 1.3
 	a2 = view_a + 2.5
 	hides = [_ring_spot(view_a - 1.25), _ring_spot(view_a + 1.9)]
+	tree_hide = _ring_spot(view_a + TREE_HIDE_A, TREE_HIDE_OUT)
 
 
 ## 고리 길의 반지름은 각도에 따라 조금 굽음
@@ -67,8 +72,8 @@ func ring_r(ang: float) -> float:
 	return rt + 0.5 * sin(ang * 2.0 + 1.0) + 0.3 * sin(ang * 5.0 + 2.0)
 
 
-func _ring_spot(a: float) -> Vector2:
-	var rr := ring_r(a) + 0.45
+func _ring_spot(a: float, out := 0.45) -> Vector2:
+	var rr := ring_r(a) + out
 	return Vector2(cos(a) * rr, sin(a) * rr)
 
 

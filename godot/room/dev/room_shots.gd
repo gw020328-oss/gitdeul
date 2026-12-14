@@ -9,6 +9,14 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	var room := main.get_node("Room") as RoomRoot
 	var tree := main.get_tree()
 	room.fade_sec = 0.0
+	# layout: "phone"이면 폰 배치(노치까지)와 손가락 입력. 없으면 기기 값 그대로
+	UiLayout.override_kind = String(a.get("layout", ""))
+	UiLayout.use_override_insets = a.has("layout")
+	if a.has("layout"):
+		UiLayout.override_insets = preload("res://ui/dev/ui_shots.gd").PHONE_INSETS
+		Game._set_input_kind("touch")
+		room.hud.rebuild()
+		(tree.get_first_node_in_group("game_ui") as GameUi).relayout()
 	if bool(a.get("real", false)):
 		# 진짜 사진 길(G10 PhotoAlbum)로: 색을 칠한 432x288 그림 몇 장을 사진첩에 넣어 오늘의 후보로 읽음
 		RoomPhotos.set_source(null)
@@ -51,7 +59,30 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	room.set_view(String(a.get("view", "main")), true)
 	if bool(a.get("sheet", false)):
 		room.open_wall()
+	if a.has("journal"):
+		await _journal(st, String(a.journal), room)
 	if a.has("dim"):
 		room._dim = float(a.dim)
 	await tree.process_frame
 	room.set_view(String(a.get("view", "main")), true)
+
+
+## 일지 창: "page"는 아직 안 쓴 다섯째 날, "grant"는 일곱째 쪽을 막 쓴 때
+func _journal(st: Dictionary, what: String, room: RoomRoot) -> void:
+	st.erase("journal")
+	var last := 5 if what == "page" else 7
+	for d in range(1, last):
+		st.day = d
+		st.today.watched = {"mallard": 1}
+		st.today.recs = []
+		Journal.write(st)
+	st.day = last
+	st.today.watched = {"crane": 1, "kestrel": 1, "mallard": 1, "swan": 1}
+	st.today.recs = [{"sp": "crane", "k": 1}, {"sp": "kestrel", "k": 2}]
+	st["tut"] = {"done": true, "step": 0}
+	st.clock = Game.sim.phase_start("dusk") + 5.0
+	room.open_journal()
+	if what == "grant":
+		for i in 4:
+			await room.get_tree().process_frame
+		room.journal_sheet.write()

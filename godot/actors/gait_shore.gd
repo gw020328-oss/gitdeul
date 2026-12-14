@@ -31,6 +31,8 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 		return
 	elif d < r_a or a.calm > 0.0:
 		a.calm = maxf(a.calm, 2.0) if d < r_a else a.calm - dt
+		if d < r_a:  # 가라앉는 동안(calm)의 경계는 알리지 않음
+			ActorMove.warn(a, P)
 		a.state = "alert"
 		var to := ActorMove.person(P) - a.p
 		ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y) + 1.2, dt, 2.0)

@@ -30,6 +30,7 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			_start_hop(a, far)
 			return
 	if d < r_a:
+		ActorMove.warn(a, P)
 		a.state = "alert"
 		var to := ActorMove.person(P) - a.p
 		ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y), dt, 3.0)

@@ -59,9 +59,16 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			else:
 				a.state = "swim"
 				a.t = 2.0 + a.rand() * 4.0
-				var ang := a.rand() * TAU
-				var rr := (0.1 + a.rand() * 0.4) * U
-				a.tgt = a.home + Vector2(cos(ang), sin(ang)) * rr
+				# 집 둘레에서 고르되, 뭍이면 몇 번 더 고름(물가에 머리를 대고 밀지 않게). 끝내 없으면 그 자리
+				var pick := a.p
+				for tries in 6:
+					var ang := a.rand() * TAU
+					var rr := (0.1 + a.rand() * 0.4) * U
+					var q := a.home + Vector2(cos(ang), sin(ang)) * rr
+					if a.ok(q.x, q.y):
+						pick = q
+						break
+				a.tgt = pick
 		if a.state == "swim":
 			var e := a.tgt - a.p
 			var l := e.length()
@@ -76,10 +83,31 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	a.mode_speed = clampf(speed / SWIM_SPEED, 0.6, 4.0) if a.mode == "move" else 1.0
 
 
-## 사람(또는 우두머리)에게서 멀어지는 쪽으로 0.6~1.2 땅 단위 튀어 나감. spread 라디안만큼 어긋나게
+## 사람(또는 우두머리)에게서 멀어지는 쪽으로 0.6~1.2 땅 단위 튀어 나감. spread 라디안만큼 어긋나게.
+## 그쪽이 뭍이면 물가에 머리를 박지 않도록 물 안으로 이어지는 쪽을 고름: 멀어지는 쪽에서 가까운 각부터 양옆으로 돌려 보고,
+## 길이도 줄여 봄. 사람 쪽(뒤로 90도 넘게)으로는 가지 않음. 물 안의 쪽이 없으면 짧게 제자리에서 튐
+const DART_TURNS: Array[float] = [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]
+
+
 static func _dart(a: Actor, away_v: Vector2, spread: float) -> void:
 	var dir := away_v.normalized() if away_v.length() > 1e-6 else Vector2.from_angle(a.rand() * TAU)
 	dir = dir.rotated((a.rand() - 0.5) * 2.0 * spread)
+	var dist := (0.6 + a.rand() * 0.6) * U
 	a.state = "dart"
-	a.tgt = a.p + dir * (0.6 + a.rand() * 0.6) * U
 	a.t = 2.0
+	for k: float in [1.0, 0.6, 0.35]:
+		for ang: float in DART_TURNS:
+			var d := dir.rotated(ang)
+			if _wet_path(a, d, dist * k):
+				a.tgt = a.p + d * dist * k
+				return
+	a.tgt = a.p + dir * 0.15 * U
+
+
+## a.p 에서 d 쪽으로 len 만큼 가는 길이 물고기가 설 수 있는 물 안인가(네 점을 봄)
+static func _wet_path(a: Actor, d: Vector2, len: float) -> bool:
+	for f: float in [0.25, 0.5, 0.75, 1.0]:
+		var q := a.p + d * len * f
+		if not a.ok(q.x, q.y):
+			return false
+	return true

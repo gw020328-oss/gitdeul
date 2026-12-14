@@ -140,7 +140,7 @@
   function aiPanel() {
     const s = S(), zid = s.zone, z = GD.zone(zid), Z = s.z[zid], n = RL.counts(zid), unk = RL.unknown(zid, n);
     const hdTag = document.querySelector('#ai .hd .tag'); if (hdTag) hdTag.outerHTML = zoneBasis(zid);
-    $('aisays').innerHTML = (z.dilemma ? '<span class="k"><i>고민</i>' + esc(z.dilemma) + '</span>' : '') + (once('ai_' + zid) ? '이 구역의 AI는 ' + (SCOPE[z.aiDetail] || '') : '');
+    $('aisays').innerHTML = (z.dilemma ? '<span class="k"><i>고민</i>' + esc(z.dilemma) + '</span>' : '') + (once('ai_' + zid) ? '이 구역의 예보는 ' + (SCOPE[z.aiDetail] || '') : '');
     if (!selSp || GD.SP[selSp].zone !== zid) selSp = null;
     let h = ''; const cnt = [0, 0, 0, 0];
     for (const sp of z.species) {
@@ -150,7 +150,7 @@
       cnt[silent ? 3 : L]++;
       h += '<div class="row' + (selSp === sp.id ? ' on' : '') + '" data-sp="' + sp.id + '"><div class="l1">' + (Z.here[sp.id] ? hereMark(hw) : '') + '<b>' + esc(sp.name) + '</b>' + stg(st, stgState(sp.id, st), true) + tierMark(sp) + '<span class="tier">' + GD.TIER[sp.tier] + '</span>'
         + lvMeter(L, silent) + '</div>'
-        + '<p>' + esc(unk || usp ? '이런 땅은 본 적이 없어요.' : silent ? (sp.stub ? '아직 내용 자료가 없어요.' : '관찰 기록이 없어서 AI가 아직 몰라요.') : RL.why(sp.id, n)) + (unc ? ' <span class="unsure" title="기록이 드물어 덜 확실해요"><i></i>덜 확실</span>' : '') + '</p>'
+        + '<p>' + esc(unk || usp ? '이런 땅은 본 적이 없어요.' : silent ? (sp.stub ? '아직 내용 자료가 없어요.' : '관찰 기록이 없어서 예보가 아직 몰라요.') : RL.why(sp.id, n)) + (unc ? ' <span class="unsure" title="기록이 드물어 덜 확실해요"><i></i>덜 확실</span>' : '') + '</p>'
         + '<div class="st"><span>머묾 ' + lvMeter(SL, silent, '머물 가능성') + '</span>' + (st ? '<span>' + stg(st, stgState(sp.id, st), true) + stgWord(st) + '</span>' : '') + '</div>'
         + '<i class="cf" title="편안함 ' + c + '"><u style="width:' + c + '%"></u></i></div>';
     }
@@ -237,7 +237,7 @@
     $('vfl').textContent = L.name + ' · ' + L.zoom + '배';
     const RM = GD.room;
     if (RM.on) { $('tag').innerHTML = RM.resting ? '<span>쉬는 중 · ' + esc((CFG.phases.find(p => p.id === RM.resting) || {}).name || '') + '까지</span><br><span class="st">누르거나 C 로 일어나기</span>' : '<span>사진 벽, 흔들의자, 침대를 눌러요 · R 나가기</span><span class="more"> · C 쉬기 · Z 잠자리 · M 가꾸기 · B 도감 · P 사진첩 · T 지도</span>'; return; }
-    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · V 사진기 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 앉기 · M 가꾸기 · B 도감 · P 사진첩 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : RM.near ? '<br><span class="st">집 문 앞 · R 들어가기</span>' : '');
+    $('tag').innerHTML = '<span>WASD 걷기 · F 쌍안경 · V 사진기 · ' + (WK.locked ? 'Esc 풀기' : WK.freeLook ? '마우스로 둘러보기' : '누르면 둘러보기') + '</span><span class="more"> · Shift 뛰기 · C 기다리기 · M 가꾸기 · B 도감 · P 사진첩 · T 지도 · N 소리</span>' + (st ? '<br><span class="st">' + st + '</span>' : RM.near ? '<br><span class="st">집 문 앞 · R 들어가기</span>' : '');
   }
   UI.refresh = function () {
     if (!S() || !S().today) return;
@@ -285,7 +285,7 @@
   GD.on('spooked', sp => UI.toast('너무 가까이 갔어요', U.josa(GD.SP[sp].name, '이/가') + ' 놀라 물러났어요. 오늘은 편안함이 깎여요. 천천히 다가가세요.'));
   GD.on('trace', o => {
     const sp = GD.SP[o.sp], what = GD.TRACE[o.trace.what] || '흔적';
-    if (o.trace.type === 'passed') UI.toast(sp.name + '의 ' + U.josa(what, '을/를') + ' 찾았어요', '다녀간 흔적이에요. 가까워지고 있어요. AI가 ' + sp.name + '에 대해 더 자세히 말해 줘요.', 7000);
+    if (o.trace.type === 'passed') UI.toast(sp.name + '의 ' + U.josa(what, '을/를') + ' 찾았어요', '다녀간 흔적이에요. 가까워지고 있어요. 예보가 ' + sp.name + '에 대해 더 자세히 말해 줘요.', 7000);
     else UI.toast(sp.name + '의 ' + U.josa(what, '을/를') + ' 찾았어요', '숨은 이웃의 흔적이에요. 지금 어딘가에 있어요. ' + (sp.dayPart.length < 4 ? '나오는 때: ' + sp.dayPart.map(p => CFG.phases.find(x => x.id === p).name).join(', ') + '.' : ''), 7000);
     UI.dirty();
   });
@@ -316,7 +316,7 @@
     h += '</table>';
     const other = SIM.openZones().filter(z => z.id !== s.zone);
     if (other.length) h += '<small>다른 구역에서 높음 ' + other.reduce((a, z) => a + st.tomorrow.filter(t => t.zone === z.id && !t.silent && t.lv === 2).length, 0) + '종</small>';
-    h += '<small>' + (once('settle_note') ? '높아도 매번 오지는 않아요. AI가 정해요. ' : '') + '오늘 돈 ' + (st.moneyDelta >= 0 ? '+' : '') + st.moneyDelta + '</small>'; saw('settle_note');
+    h += '<small>' + (once('settle_note') ? '높아도 매번 오지는 않아요. 예보는 가능성이에요. ' : '') + '오늘 돈 ' + (st.moneyDelta >= 0 ? '+' : '') + st.moneyDelta + '</small>'; saw('settle_note');
     const go = () => { UI.close(); const next = () => UI.fadeTo(() => { const r = SIM.nextMorning(); }); if (!(GD.room.on && GD.room.sleepScene(next))) next(); return false; };      // 집 안이면 잠드는 장면 뒤에(room.js)
     UI.modal(s.day + '일째의 결산', h, forced ? [['잠자리에 들기', go]] : [['잠자리에 들기', go], ['조금 더 있기']]);
   };
@@ -326,7 +326,7 @@
     const s = S(), rows = sum.rows.map(r => '<tr><td>' + esc(GD.zone(r.zone).name) + '</td><td>' + esc(GD.SP[r.sp].name) + '</td><td><span class="stg-line">' + (r.stage ? stg(r.stage, r.rec >= r.stage ? 'done' : 'due', true) + stgWord(r.stage) : '오지 않음') + '</span></td><td><span class="stgs" title="도감 ' + r.rec + ' / 3">' + [1, 2, 3].map(i => stg(i, r.rec >= i ? 'done' : r.stage >= i ? 'due' : 'off', true)).join('') + '</span></td></tr>').join('');
     UI.modal(sum.year + '해째가 끝났어요', '철새와 여름새가 떠났어요. 이번 해의 기록이에요.<table>' + (rows || '<tr><td>아직 만난 이웃이 없어요</td></tr>') + '</table>'
       + (sum.names.length ? '<p>이름을 지은 자리: ' + esc(sum.names.map(n => n.name).join(', ')) + '</p>' : '') + '모은 돈 ' + sum.money + ' · 수확 수입 +' + sum.crop + tag('game')
-      + '<small>깃들었던 이웃은 땅이 머물 만하게 남아 있으면 다음 해 첫 며칠 안에 돌아와요. 돌아오는지도 AI가 정해요. 도감의 기록과 자리의 이름은 그대로 남아요.</small>',
+      + '<small>깃들었던 이웃은 땅이 머물 만하게 남아 있으면 다음 해 첫 며칠 안에 돌아와요. 돌아올 가능성도 예보가 알려 줘요. 도감의 기록과 자리의 이름은 그대로 남아요.</small>',
       [['다음 해로', () => { UI.close(); UI.fadeTo(() => { const crop = SIM.newYear(); UI.toast('새 해가 왔어요', '수확으로 돈 +' + crop + '. 작은 벌이도 새로 할 수 있어요.', 7000); }); return false; }]]);
   });
 
@@ -366,7 +366,7 @@
         else {
           if (scenes[i - 1]) c += '<p class="scene">' + esc(scenes[i - 1]) + '</p>';
           // 까닭과 그날의 땅은 접어 둔다
-          c += fold('rec' + i, '자세히', i < 3 ? '<p><span class="k">' + (i === 1 ? '온 까닭' : '머문 까닭') + '</span>' + esc(r.why || 'AI가 아직 모르는 이웃이에요') + '</p><p><span class="k">그날의 내 땅</span>' + esc(r.land) + '</p>'
+          c += fold('rec' + i, '자세히', i < 3 ? '<p><span class="k">' + (i === 1 ? '온 까닭' : '머문 까닭') + '</span>' + esc(r.why || '예보가 아직 모르는 이웃이에요') + '</p><p><span class="k">그날의 내 땅</span>' + esc(r.land) + '</p>'
             : '<p><span class="k">깃들기까지</span>' + r.days + '일</p><p><span class="k">그동안 내가 한 일</span>' + esc(r.did) + '</p>', 'recfold');
         }
         return c + '</section>';
@@ -492,7 +492,7 @@
       + '<button class="mbtn b2" data-act="export">파일로 내보내기</button><button class="mbtn b2" data-act="import">파일에서 불러오기</button><button class="mbtn b2" data-act="reset">처음부터 다시</button><input type="file" id="impf" accept=".json,application/json" style="display:none">'
       + '<label>이름</label><div class="line">지킴이 <input type="text" id="setKeeper" maxlength="10" style="width:120px;font-size:13px;padding:4px 8px" value="' + esc(s.keeper || '') + '"> 보호구역 <input type="text" id="setPark" maxlength="14" style="width:160px;font-size:13px;padding:4px 8px" value="' + esc(s.park || '') + '"> <button class="mbtn b2" data-act="names" style="margin:0;padding:5px 12px;font-size:13px">바꾸기</button></div>'
       + '<label>안내</label><div class="line">처음 온 사람을 위한 첫 아침 안내를 다시 볼 수 있어요. 지금 하던 판은 그대로 두고, 들녘의 새벽으로 돌아가 한 번 더 밟아요.</div><button class="mbtn b2" data-act="tut">첫 아침 다시 보기</button>'
-      + '<label>이 데모에 대하여</label><div class="line">' + (FMon() ? '겨울 들녘 일곱 종의 올 가능성은 탐조 기록으로 배운 실제 모델이 판단해요. 나머지 구역은 아직 임시 규칙이에요.' : 'AI의 판단은 모두 임시 규칙이에요. 실제 모델은 아직 연결하지 않았어요.') + ' 숫자는 모두 임시예요. 내용 자료: 구역 ' + info.zones.length + '곳, 이웃 ' + info.species + '종' + (info.stubs ? ' (자료 없는 종 ' + info.stubs + ')' : '') + '. 간단한 모형: ' + (window.GD_SIMPLE ? '있음' : '없음(임시 덩어리로 보여요)') + '.</div></div>';
+      + '<label>이 데모에 대하여</label><div class="line">' + (FMon() ? '겨울 들녘 일곱 종의 올 가능성은 탐조 기록으로 배운 실제 모델이 판단해요. 나머지 구역은 아직 임시 규칙이에요.' : '예보는 모두 임시 규칙이에요. 실제 모델은 아직 연결하지 않았어요.') + ' 숫자는 모두 임시예요. 내용 자료: 구역 ' + info.zones.length + '곳, 이웃 ' + info.species + '종' + (info.stubs ? ' (자료 없는 종 ' + info.stubs + ')' : '') + '. 간단한 모형: ' + (window.GD_SIMPLE ? '있음' : '없음(임시 덩어리로 보여요)') + '.</div></div>';
     UI.modal('설정', h, [['닫기']]);
     $('mb').onclick = e => {
       const d = e.target.dataset;

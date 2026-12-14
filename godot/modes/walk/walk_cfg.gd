@@ -28,6 +28,9 @@ const CONE := 0.86  # 바라보기: 화면 가운데에서 이웃까지의 코�
 const CONE_BINOC := 0.975
 const FLOAT_RANGE := 1.25  # 떠 있는 새, 떠서 사냥하는 새는 바라보기 거리가 이만큼 더 김
 const SIT_SPEED_FALLBACK := 12.0  # 앉아 있으면 시간이 빨리 감(config.js sitSpeed)
+## 숨죽이고 기다리기(앉기, 12월 10일 회의): 이웃이 알아채는 거리와 달아나는 거리에 곱하는 값. 길 위 배율(pathWary 0.6)과 곱해짐.
+## 탐조대(아예 알아채지 않음)보다 약하게. Game.cfg.walk.sitWary 가 있으면 그것(웹 판 config.js walk.sitWary)
+const SIT_WARY_FALLBACK := 0.7
 
 var speed: float  # 걷기 m/s
 var run: float  # 뛰기 m/s
@@ -52,6 +55,7 @@ var sit_drop: float
 var bob: float
 var actor_gap: float
 var sit_speed: float
+var sit_wary: float  # 배율
 var raw: Dictionary
 
 
@@ -83,6 +87,7 @@ func _init(src: Dictionary = {}) -> void:
 	bob = BOB_U * U
 	actor_gap = ACTOR_GAP_U * U
 	sit_speed = SIT_SPEED_FALLBACK
+	sit_wary = float(w.get("sitWary", SIT_WARY_FALLBACK))
 
 
 ## 지금 판의 숫자(Game.cfg 가 있으면 그것)

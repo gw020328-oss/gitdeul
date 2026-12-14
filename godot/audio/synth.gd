@@ -175,6 +175,19 @@ static func hoot() -> PackedFloat32Array:
 
 
 ## 가장 큰 값(절댓값)
+## 물방울 하나: 짧게 올라가는 사인(freq0 에서 freq1 로)이 빠르게 사그라짐. 물을 밟을 때 튀는 소리
+static func drop(freq0: float, freq1: float, dur: float, vol: float, rate: int = RATE) -> PackedFloat32Array:
+	var n := int(dur * rate)
+	var x := PackedFloat32Array()
+	x.resize(n)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / float(n)
+		ph += TAU * lerpf(freq0, freq1, sqrt(t)) / float(rate)
+		x[i] = sin(ph) * vol * exp(-5.5 * t) * minf(1.0, float(i) / 40.0)
+	return x
+
+
 static func peak(x: PackedFloat32Array) -> float:
 	var m := 0.0
 	for v in x:

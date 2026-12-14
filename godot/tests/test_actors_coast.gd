@@ -321,3 +321,54 @@ func test_물범은_땅이_주는_바위에_눕고_밀물에_잠기면_물로_�
 		t += DT
 	ok(not s1.gone and not s2.gone, "물이 빠지면 나옴 (%.1f초)" % t)
 	return true
+
+
+## 3차 회의(준형 5번): 물이 차서 스스로 숨는 것은 놀람이 아님. 사람이 없으면(가꾸는 화면, 탐조대 안) 알림도, 편안함 깎임도 없음
+func test_밀물에_스스로_숨는_것은_놀람이_아님() -> bool:
+	var r := _rig_coast()
+	var root: ActorsRoot = r[0]
+	var w: FakeCoast = r[1]
+	var heard := []
+	var cb := func(sp: String) -> void: heard.append(sp)
+	Bus.spooked.connect(cb)
+	var c := root.spawn_one("fiddler", "crab", "burrower", "0,0", 0, 2)
+	var s := root.spawn_one("seal", "mammal", "lounger", "0,0", 0, 2)
+	for i in 50:
+		root.update(DT, NOBODY)
+	w.level = 0.0
+	var in_blind := {"on": true, "x": c.p.x, "z": c.p.y + 30.0, "still": 0.0, "fast": false, "hide": true, "k": 1.0}  # 탐조대 안
+	var guard := 0
+	while not (c.gone and s.gone) and guard < 800:
+		root.update(DT, NOBODY if guard % 2 == 0 else in_blind)
+		guard += 1
+	ok(c.gone and s.gone, "밀물에 게는 구멍으로, 물범은 물로 감")
+	eq(heard.size(), 0, "놀람 알림이 없음 (%s)" % [heard])
+	ok(not Num.truthy(Game.state.today.spooked.get("fiddler")), "농게 놀람이 규칙에 적히지 않음")
+	ok(not Num.truthy(Game.state.today.spooked.get("seal")), "물범 놀람이 규칙에 적히지 않음")
+	# 물이 빠져 나왔다가 다시 차도 마찬가지
+	w.level = -0.31
+	var t := 0.0
+	while (c.gone or s.gone) and t < 80.0:
+		root.update(DT, NOBODY)
+		t += DT
+	ok(not c.gone and not s.gone, "물이 빠지면 나옴")
+	w.level = 0.0
+	for i in 800:
+		root.update(DT, NOBODY)
+	eq(heard.size(), 0, "다시 물이 차도 놀람이 없음")
+	Bus.spooked.disconnect(cb)
+	return true
+
+
+## 밀물이어도 사람이 가까이 와서 숨으면 놀람으로 셈
+func test_밀물에도_사람이_다가가면_놀람() -> bool:
+	var r := _rig_coast()
+	var root: ActorsRoot = r[0]
+	var w: FakeCoast = r[1]
+	var c := root.spawn_one("fiddler", "crab", "burrower", "0,0", 0, 2)
+	for i in 50:
+		root.update(DT, NOBODY)
+	w.level = 0.0
+	root.update(DT, _P(c.p.x, c.p.y - 0.5))  # 0.5m 앞
+	ok(Num.truthy(Game.state.today.spooked.get("fiddler")), "다가간 농게는 놀람으로 적힘")
+	return true

@@ -1,0 +1,63 @@
+extends TestCase
+## 글 줄인 화면 초안(GD-46): 기본은 꺼짐(지금 그대로), 켜면 칸 칩에 아이콘 한 줄과 문장 하나(goodFor)
+
+var game: Node
+var main: Node
+var ui: GameUi
+var tend: Node
+
+
+func _boot(on: bool) -> void:
+	UiToolBar.compact = on
+	game = tree.root.get_node("Game")
+	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	ui = main.get_node("UI")
+	tend = main.get_node("Modes/Tend")
+	await frames(2)
+	game.new_game()
+	game.set_mode(Game.MODE_TEND)
+	ui.state.tab = "tile"
+	ui.refresh()
+	await frames(2)
+
+
+func _chip() -> Button:
+	return ui.tools.find_child("Chip_paddy", true, false)
+
+
+func test_꺼져_있으면_지금_그대로() -> bool:
+	await _boot(false)
+	var c := _chip()
+	ok(c != null, "논 칩이 있음")
+	ok(not c.has_meta("compact"), "아이콘 줄 표시가 없음")
+	ok(c.find_child("Icons", true, false) == null, "아이콘 노드가 없음")
+	ok(c.tooltip_text == TendText.tile_desc("field", "paddy"), "풀이는 지금 그대로")
+	UiToolBar.compact = false
+	return true
+
+
+func test_켜면_아이콘_한_줄() -> bool:
+	await _boot(true)
+	var c := _chip()
+	ok(c.has_meta("compact"), "아이콘 줄")
+	var nb := UiTileIcons.neighbours("field", "paddy")
+	eq(c.get_meta("up").size(), nb.up.size(), "좋아하는 이웃 수가 자료와 같음")
+	ok("crane" in c.get_meta("up"), "두루미는 논을 좋아함")
+	ok(c.find_child("TriUp", true, false) != null, "위 세모")
+	ok(c.has_meta("price"), "드는 돈 숫자는 그대로")
+	var t: Dictionary = game.content.zone("field").tile.paddy
+	ok(c.tooltip_text.contains(str(t.goodFor).trim_suffix(".")), "올려놓으면 goodFor 문장")
+	ok(not c.tooltip_text.contains("\n"), "문장은 하나")
+	UiToolBar.compact = false
+	return true
+
+
+func test_말풍선이_뜨고_닫힘() -> bool:
+	await _boot(true)
+	var c := _chip()
+	UiTileIcons.show_balloon(c, str(c.get_meta("line")), ui.m, ui.tools)
+	ok(ui.tools.get_parent().get_node_or_null("Balloon") != null, "말풍선이 뜸")
+	UiTileIcons.hide_balloon(ui.tools)
+	ok(ui.tools.get_parent().get_node_or_null("Balloon") == null, "떼면 닫힘")
+	UiToolBar.compact = false
+	return true
