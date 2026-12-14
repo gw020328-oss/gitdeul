@@ -260,7 +260,7 @@ func _tile(id: String, head: String) -> Array:
 	return [pc, v]
 
 
-## 오늘 온 이웃: 수와 이름, 오늘 적은 이웃은 눈 기호
+## 오늘 온 이웃: 수와 이름, 오늘 적었거나 지켜본 이웃은 눈 기호
 func _tile_came(zid: String) -> Control:
 	var t := _tile("Came", "오늘 온 이웃")
 	var v: VBoxContainer = t[1]

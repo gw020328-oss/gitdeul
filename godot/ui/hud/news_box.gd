@@ -1,6 +1,6 @@
 class_name UiNewsBox
 extends VBoxContainer
-## 오늘의 소식(웹 판 #news)과 손님(#guest). 왼쪽, 위 띠 아래. 오늘 온 이웃을 줄로 보이고 오늘 적은 이웃에 눈 기호(GD-46).
+## 오늘의 소식(웹 판 #news)과 손님(#guest). 왼쪽, 위 띠 아래. 오늘 온 이웃을 줄로 보이고 오늘 적었거나 지켜본 이웃에 눈 기호(GD-46).
 ## PC: 펼친 종이 한 장(머리를 누르면 접힘). 폰: 접힌 단추(새 기호와 온 이웃 수)만, 누르면 펼침.
 ## 손님이 기다리면 손님 종이는 접지 않음(정할 일이라서).
 
@@ -159,7 +159,7 @@ func refresh() -> void:
 	_guest()
 
 
-## 오늘 온 이웃마다 한 줄: 오늘 바라봐 적었으면 눈 기호와 "오늘 적었어요", 아니면 어느 때 어디쯤 나오는지 귀띔.
+## 오늘 온 이웃마다 한 줄: 오늘 바라봐 적었거나 지켜봤으면 눈 기호와 "오늘 적었어요"/"오늘 지켜봤어요", 아니면 어느 때 어디쯤 나오는지 귀띔.
 ## today 는 날마다 새로 차므로 지난 날의 줄은 남지 않음
 func _came_rows(came: Array, zid: String) -> void:
 	for c in came_box.get_children():
@@ -182,7 +182,8 @@ func _came_rows(came: Array, zid: String) -> void:
 		var nm := UiKit.label(str(sp.name), "Small", NotebookTheme.C.ink if done else NotebookTheme.C.ink_2)
 		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r.add_child(nm)
-		var hint := UiKit.label("오늘 적었어요" if done else hint_of(str(id), zid), "Small", NotebookTheme.C.accent if done else NotebookTheme.C.ink_2)
+		var told := "오늘 적었어요" if recorded_today(str(id)) else "오늘 지켜봤어요"
+		var hint := UiKit.label(told if done else hint_of(str(id), zid), "Small", NotebookTheme.C.accent if done else NotebookTheme.C.ink_2)
 		hint.name = "Hint"
 		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -195,8 +196,13 @@ func _came_rows(came: Array, zid: String) -> void:
 		came_box.add_child(sum)
 
 
-## 오늘 그 이웃을 바라봐 도감에 적었는가(기록의 해와 날이 오늘)
+## 오늘 그 이웃을 보았는가: 도감에 적었거나 조용히 지켜봄(12월 14일 준형: 어제 적은 이웃을 지켜봐도 1.0.6에서는 안 셌음)
 static func seen_today(sp_id: String) -> bool:
+	return recorded_today(sp_id) or Num.truthy(Game.state.get("today", {}).get("watched", {}).get(sp_id))
+
+
+## 오늘 그 이웃을 바라봐 도감에 적었는가(기록의 해와 날이 오늘)
+static func recorded_today(sp_id: String) -> bool:
 	var s: Dictionary = Game.state
 	for info in s.get("recInfo", {}).get(sp_id, []):
 		if info is Dictionary and float(info.get("year", -1)) == float(s.year) and float(info.get("day", -1)) == float(s.day):
