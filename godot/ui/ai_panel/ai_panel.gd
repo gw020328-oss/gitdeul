@@ -216,6 +216,7 @@ func _rows(zid: String, z: Dictionary, n: Dictionary) -> Array:
 			"silent": silent, "unc": unc, "usp": usp, "unk": unk,
 			"L": R.level(R.score(sp.id, n)), "SL": R.level(R.stay_score(sp.id, n, zid)),
 			"st": Game.sim.stage(sp.id), "here": Z.here.has(sp.id), "hw": _here_word(Z, sp),
+			"c": float(s.comfort.get(sp.id, 0)),
 		})
 	return out
 
@@ -375,6 +376,21 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	var mt := UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter))
 	mt.tooltip_text = "올 가능성: " + ("아직 모름" if r.silent else str(Game.content.words.LV[int(r.L)]))
 	l1.add_child(mt)
+	# 편안함 막대(GD-63): 만난 뒤부터 깃들기 전까지만 보임. 눈금이 머묾, 오른쪽 끝이 깃듦.
+	# 이름 줄과 한 묶음(Head)으로 첫 칸에 둠: 줄의 둘째 칸은 그대로 "할 것 한 문장"
+	if int(r.st) >= 1 and int(r.st) < 3:
+		var head := UiKit.vbox(float(m.gap) * 0.25)
+		head.name = "Head"
+		v.remove_child(l1)
+		v.add_child(head)
+		head.add_child(l1)
+		var cf := UiKit.Comfort.new(float(r.get("c", 0.0)), float(Game.cfg.comfort.stay), float(Game.cfg.comfort.settle), int(r.st), maxf(8.0, float(m.gap)))
+		cf.name = "Comfort"
+		head.add_child(cf)
+		if on:
+			var cap := UiKit.label("편안함 · 눈금은 머묾, 끝은 깃듦", "Small")
+			cap.name = "ComfortCap"
+			head.add_child(cap)
 	if not on:
 		return pc
 	# 고른 줄: 할 것 한 문장(귀띔이나 까닭), 계획. 올 가능성과 머묾의 낱말, 근거 도장, 까닭, 기여표, 모름의 까닭, 절충은

@@ -40,6 +40,7 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			go = dir.normalized()
 			speed = FLEE_SPEED
 	elif d < r_a:
+		ActorMove.warn(a, P)
 		a.state = "alert"
 		var to := ActorMove.person(P) - a.p
 		ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y), dt, 2.0)
