@@ -194,6 +194,7 @@ func test_끝까지_놀며_나온_글() -> bool:
 	await _check_screen("설정")
 	ok(ui.settings.find_child("Credits", true, false) != null, "설정에 만든 사람과 출처")
 	eq(ui.settings.find_child("Privacy", true, false) == null, UiSettings.privacy_url() == "", "처리방침 줄은 주소가 있을 때만")
+	eq(ui.settings.find_child("Support", true, false) == null, UiSettings.support_url() == "", "도움말과 문의 줄은 주소가 있을 때만")
 	(ui.settings.find_child("Credits", true, false) as Button).pressed.emit()
 	await frames(2)
 	ok(ui.credits.visible, "만든 사람과 출처")
