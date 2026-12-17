@@ -170,6 +170,7 @@ python model/stream/stream_fish.py <정리표 폴더> .
 
 ```bash
 node model/stream/check.js
+node model/connect/check_stream.js
 ```
 
 저장소 맨 위에서 돌림. 4코어에서 2분쯤. 같은 판에서 두 번 돌리면 같은 숫자가 나옴.
@@ -184,4 +185,6 @@ node model/stream/check.js
 | `strict_basin.py` | 물길로 가리는 더 엄한 시험 `results/strict_basin.json` |
 | `results/scores.json` | 종마다 A, B, B0, C 점수(묶음마다 점수 포함), 단계별 잡힌 비율, 방향과 근거, 판 몇 개의 점수 |
 | `results/student_check.json` | 점검용 지점 50곳의 입력과 파이썬 로짓 |
+| `../export/student_stream_check.json` | 위와 같은 값을 들녘과 같은 자리, 같은 열쇠(`X`, `pred`)로 둔 것 (GD-45) |
+| `../connect/check_stream.js` | 들녘 `connect/check.js`를 본뜬 점검. 위 파일을 읽음 (GD-45) |
 | `../export/student_stream.json` | 게임과 서버가 읽을 모델 |

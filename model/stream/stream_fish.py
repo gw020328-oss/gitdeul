@@ -14,7 +14,7 @@ exp14b.py(GD-10에서 다시 돌린 어름치 실험)를 바탕으로 종을 넓
 - 부스팅 설정은 exp14b 와 같음 (나무 300, 잎 15, 학습률 0.05)
 쓰는 법: python stream_fish.py <자료 폴더> <저장소 맨 위 폴더>
   자료 폴더: fish_site_feats.csv, biomon_fish.csv.gz, biomon_fish_grade.csv.gz (드라이브 나영_자료 정리표)
-나오는 것: model/export/student_stream.json, model/stream/results/scores.json, model/stream/results/student_check.json
+나오는 것: model/export/student_stream.json, model/stream/results/scores.json, model/stream/results/student_check.json, model/export/student_stream_check.json
 """
 import sys, os, math, json, time
 from pathlib import Path
@@ -262,4 +262,6 @@ json.dump(out, open(EXP / "student_stream.json", "w"), ensure_ascii=False, separ
 RES = ROOT / "model/stream/results"; RES.mkdir(parents=True, exist_ok=True)
 json.dump(res, open(RES / "scores.json", "w"), ensure_ascii=False, indent=1)
 json.dump(chk, open(RES / "student_check.json", "w"))
+# 들녘(model/export/student_check.json)과 같은 자리와 열쇠 이름(pred = 로짓)으로도 냄 (GD-45)
+json.dump({"X": chk["X"], "pred": chk["logit"]}, open(EXP / "student_stream_check.json", "w"))
 log("끝", round(time.time() - t0), "s | student_stream.json KB", round((EXP / "student_stream.json").stat().st_size / 1024))
