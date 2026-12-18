@@ -1,6 +1,6 @@
 # modes/walk
 
-걷는 화면(1인칭). 주인은 G4. 웹 판 `game/demo/js/walk.js`와 `main.js`의 화면 오가기를 옮기고, 손가락 두 방식을 더함(`docs/엔진_옮기기/설계.md` 5장). 약속은 `modes/README.md`.
+걷는 화면(1인칭. 3인칭 시점 시험은 아래 `walk_third.gd`). 주인은 G4. 웹 판 `game/demo/js/walk.js`와 `main.js`의 화면 오가기를 옮기고, 손가락 두 방식을 더함(`docs/엔진_옮기기/설계.md` 5장). 약속은 `modes/README.md`.
 
 ## 파일
 
@@ -19,6 +19,8 @@
 | `walk_hud.gd` | `WalkHud`. 막대, 바라보기 고리, 쌍안경 테, 가려는 곳 표시. 개발용 단추와 키 안내(처음에는 꺼짐) |
 | `walk_stand_ins.gd` | `WalkStandIns`. 대역 이웃(G6이 서기 전까지 가만히 선 모형) |
 | `dev/walk_shots.gd` | 그림 찍기. 창을 띄우므로 사람이 이 컴퓨터를 쓰는 동안에는 돌리지 않음 |
+| `walk_third.gd`, `walk_avatar.gd` | 3인칭 시점 시험(GD-0 view-3rd, 12월 18일). 완성 기능이 아님. `WalkMode.third`가 ""(기본)이면 1인칭 그대로이고, `set_third("near"/"mid"/"high")`로 사람 뒤 위에서 따라가는 카메라와 코드로 지은 임시 사람 모형을 씀. 후보 값은 `WalkThird.VIEWS` 한곳. 쌍안경과 사진기를 들면 1인칭으로 들어감. 가림은 카메라를 당기는 것만(나무는 `WalkLeaves.crowns`의 모형 키와 둘레). 디버그 판은 `-- --walk-3rd=mid`로 켬 |
+| `dev/third_shot.gd` | 3인칭 시험 그림의 장면 차림(`sets.json`의 `view3rd` 묶음). 두루미와 사람 모형이 화면 높이의 몇 %인지 `--out` 폴더의 `view3rd_measure.tsv`에 적음 |
 
 ## 조작
 

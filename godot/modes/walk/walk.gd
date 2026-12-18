@@ -1,6 +1,6 @@
 class_name WalkMode
 extends Node3D
-## 걷는 화면 (1인칭). 주인은 G4. 웹 판 walk.js 를 옮기고 손가락 두 방식을 더함(설계 5장).
+## 걷는 화면 (1인칭. 3인칭 시점 시험은 third, walk_third.gd). 주인은 G4. 웹 판 walk.js 를 옮기고 손가락 두 방식을 더함(설계 5장).
 ## 약속(G0): Bus.mode 를 받아 자기 차례면 켜지고 아니면 꺼짐. 켜진 화면만 카메라와 입력을 가짐.
 ##
 ## 조작
@@ -64,6 +64,12 @@ var look_node: Node = null
 var settled := true
 ## 개발용 단추가 켜져 있는가(set_dev_ui)
 var dev_ui := false
+## 3인칭 시점 시험(GD-0 view-3rd, walk_third.gd). "" 이면 지금의 1인칭(기본). "near", "mid", "high" 는 WalkThird.VIEWS 의 후보.
+## 켜고 끄는 값은 이것 하나(set_third). 디버그 판은 `-- --walk-3rd=mid` 처럼 열어도 켬
+var third := ""
+var third_rig := WalkThird.new()
+## 이번 장면에 걸은 쪽(땅 위 x, z. 걷지 않았으면 앞 값). 3인칭 모형이 몸을 돌릴 때 읽음
+var move_dir := Vector2.ZERO
 
 ## 누른 곳으로 걷기
 var route := PackedVector2Array()
@@ -110,6 +116,7 @@ func _ready() -> void:
 	Bus.phase.connect(func(ph: String): if ph == "dusk" and sit: set_sit(false))
 	_bind_world()
 	set_dev_ui(dev_ui_wanted())
+	set_third(third_wanted())
 	_apply(Game.mode)
 
 
@@ -117,6 +124,23 @@ func _ready() -> void:
 ## 처음에는 끔(G7 의 화면이 같은 일을 함). 디버그 판을 `-- --walk-dev-ui` 로 열면 켬
 static func dev_ui_wanted() -> bool:
 	return OS.is_debug_build() and "--walk-dev-ui" in OS.get_cmdline_user_args()
+
+
+## 디버그 판을 `-- --walk-3rd=near|mid|high` 로 열면 그 3인칭 후보로 시작함. 내보낸 판은 늘 1인칭
+static func third_wanted() -> String:
+	if not OS.is_debug_build():
+		return ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--walk-3rd="):
+			var id := a.trim_prefix("--walk-3rd=")
+			return id if WalkThird.has_view(id) else ""
+	return ""
+
+
+## 3인칭 후보로 바꿈. "" 이면 1인칭
+func set_third(id: String) -> void:
+	third = id if WalkThird.has_view(id) else ""
+	third_rig.set_view(third, self)
 
 
 ## 개발용 단추를 켜고 끔(스위치 하나로 둘 다: 걷는 화면의 단추들과 왼쪽 위 화면 바꾸기 단추)
@@ -522,6 +546,7 @@ func step(dt: float) -> void:
 			var before := pos
 			if body.move(dir, sp):
 				mv = true
+				move_dir = dir
 				bob += dt * (11.0 if fast else 7.0)
 			if routing():
 				_route_after(before, dt, dir)
@@ -538,7 +563,11 @@ func step(dt: float) -> void:
 	sit_k += ((1.0 if sit else 0.0) - sit_k) * minf(1.0, dt * 4.0)
 	var target := stand_y() + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
 	eye_y += (target - eye_y) * minf(1.0, dt * 8.0)
-	cam.transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
+	var eye := Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
+	if third == "":
+		cam.transform = eye
+	else:
+		third_rig.apply(self, eye, dt)
 	_interact(dt, act)
 
 

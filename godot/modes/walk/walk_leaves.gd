@@ -25,6 +25,8 @@ var count := 0
 var widest := 0.0
 ## 참이면 다음에 물을 때(near) 다시 읽음
 var dirty := true
+## 나무 전체의 둘레와 키(3인칭 시점 시험의 카메라 가림, walk_third.gd). 칸(4m) -> [Vector4(x, z, 가장 넓은 반지름, 키)]. 걷는 몸은 쓰지 않음
+var crowns := {}
 ## 가지 끝에서 몸(반지름 0.23m)을 이만큼 더 떨어뜨림. 눈(카메라)이 가지에 닿을 듯이 붙어 화면이 잎으로 차지 않게.
 ## 12월 8일에 0, 0.15, 0.2, 0.25, 0.3, 0.5m를 견줌: 숲에서 설 수 있는 땅은 0.2m에서 15% 줄지만 97.8%가 처음 자리에서 이어짐(고치기 전 98.5%)
 const GAP := 0.2
@@ -45,6 +47,7 @@ func _init(w) -> void:
 func rebuild() -> void:
 	dirty = false
 	grid.clear()
+	crowns.clear()
 	count = 0
 	widest = 0.0
 	if world == null or not is_instance_valid(world):
@@ -99,6 +102,10 @@ func _add_tree(pf: Dictionary, xf: Transform3D, nm: String) -> void:
 	if trunk < 0.0:
 		return
 	var side := maxf(xf.basis.x.length(), xf.basis.z.length())
+	var ck := Vector2i(floori(o.x / CELL), floori(o.z / CELL))
+	if not crowns.has(ck):
+		crowns[ck] = []
+	crowns[ck].append(Vector4(o.x, o.z, _reach(pf, 0.0, float(pf.hi) - float(pf.lo)) * side, (float(pf.hi) - float(pf.lo)) * sy))
 	var r := _reach(pf, BAND_LO / sy, BAND_HI / sy) * side
 	if r <= trunk + 0.02:
 		return
@@ -161,6 +168,19 @@ static func _profile(m: Mesh) -> Dictionary:
 		pf = {"lo": lo, "hi": hi, "r": r}
 	_profiles[m] = pf
 	return pf
+
+
+## p 둘레 pad 안의 칸에 있는 나무 전체의 둘레와 키(crowns)
+func crowns_near(x: float, z: float, pad: float) -> Array:
+	if dirty:
+		rebuild()
+	var out := []
+	for i in range(floori((x - pad) / CELL), floori((x + pad) / CELL) + 1):
+		for j in range(floori((z - pad) / CELL), floori((z + pad) / CELL) + 1):
+			var g = crowns.get(Vector2i(i, j))
+			if g != null:
+				out.append_array(g)
+	return out
 
 
 ## p 둘레의 잎 둘레들(가장 넓은 잎 반지름에 pad 를 더한 거리 안의 칸)
