@@ -31,6 +31,9 @@ var cell_items := {}  # 판의 칸 열쇠 -> [[이름, Transform3D, Color], ...]
 var board_mmi := {}  # 이름 -> MultiMeshInstance3D
 var board_root: Node3D
 var ring_root: Node3D
+## 둘레의 큰 것(vis "big")의 그림자만 물건마다 한 덩이로 그리는 것(폰. world_tier.gd 의 shadow_merge). ring_root 밖에 둠(걷는 화면이 ring_root 의 나무를 읽음)
+var ring_shadow_root: Node3D
+var shadow_merge := 0
 var far_root: Node3D
 ## 걸어서 못 지나가는 것: Vector3(x, z, 반지름) 미터. 판의 것은 칸마다, 둘레의 것은 한 목록 (G4가 씀)
 var board_solids := {}
@@ -48,6 +51,7 @@ func setup(t: Terrain, q: Dictionary) -> void:
 	terrain = t
 	density = float(q.get("scatter", 1.0))
 	shadows = bool(q.get("shadows", true))
+	shadow_merge = int(q.get("shadow_merge", 0))
 	var far: float = q.get("far", 200.0)
 	# 작은 것을 끄는 거리는 먼 것의 거리에 맞춰 줄임 (폰 낮음 60m면 작은 것 18m)
 	# grass: 위에서 본 풀 융단(GD-0, 들녘). 작은 것보다 조금 멀리(폰 보통 36m, PC 50m)
@@ -128,6 +132,8 @@ func set_ring_big(show: bool, light := false) -> void:
 		if not g.has_meta("shadow"):
 			g.set_meta("shadow", g.cast_shadow)
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if light and not show else g.get_meta("shadow")
+	if ring_shadow_root != null:
+		ring_shadow_root.visible = show
 
 
 ## glb 에서 그물을 꺼내고, 재질을 무광으로(빛을 부드럽게 감싸고 반짝임 없이) 맞춤.
@@ -183,6 +189,11 @@ func build_all() -> void:
 	far_root = Node3D.new()
 	far_root.name = "Far"
 	add_child(far_root)
+	ring_shadow_root = null
+	if shadow_merge > 0 and shadows:
+		ring_shadow_root = Node3D.new()
+		ring_shadow_root.name = "RingShadow"
+		add_child(ring_shadow_root)
 	for k in terrain.tiles:
 		cell_items[k] = _cleared(k, terrain.zone.board_cell(self, k))
 	_fill_board()
@@ -370,8 +381,12 @@ func _write(mm: MultiMesh, list: Array) -> void:
 
 
 ## bag: "이름|조각x|조각z" -> 목록. 조각마다 MultiMesh 하나
+## 폰(shadow_merge)의 둘레는 큰 것의 그림자를 조각마다 그리지 않고, 물건마다 판 가운데서 본 방향(shadow_merge 갈래)으로 모은 덩이(그림자만)로 그림.
+## 큰 것은 끄는 거리(먼 것의 거리, 폰 보통 120m)가 해 그림자 거리(걷는 화면 56m)보다 멀어 조각이 꺼진 채 그림자만 남는 일이 없음.
+## 같은 그물과 재질이라 그림자 꼴은 같음(덩이가 커서 먼 나무도 가까운 LOD 로 드리움). 숲의 그림자 그리기가 30번쯤 줆
 func _fill_chunks(bag: Dictionary, parent: Node3D) -> void:
 	var total := 0
+	var merged := {}
 	for key in bag:
 		var parts: PackedStringArray = key.split("|")
 		var nm := parts[0]
@@ -380,8 +395,28 @@ func _fill_chunks(bag: Dictionary, parent: Node3D) -> void:
 		parent.add_child(mmi)
 		_write(mmi.multimesh, bag[key])
 		total += bag[key].size()
+		if parent == ring_root and ring_shadow_root != null and _shadow_mergeable(nm) and mmi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for it in bag[key]:
+				var o: Vector3 = (it[1] as Transform3D).origin
+				var sec := int(floorf((atan2(o.z, o.x) + PI) / TAU * shadow_merge)) % shadow_merge
+				var mk := "%s|%d" % [nm, sec]
+				if not merged.has(mk):
+					merged[mk] = []
+				merged[mk].append(it)
+	for mk in merged:
+		var nm: String = mk.split("|")[0]
+		var sh := _new_mmi(nm, mk.replace("|", "_"), false)
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		ring_shadow_root.add_child(sh)
+		_write(sh.multimesh, merged[mk])
 	counts[parent.name] = total
 	counts[parent.name + "_nodes"] = bag.size()
+
+
+func _shadow_mergeable(nm: String) -> bool:
+	var p: Dictionary = props.get(nm, {})
+	return str(p.get("vis", "small")) == "big" and not p.has("end") and not p.has("begin")
 
 
 ## chunk 를 주면 그 조각 크기(m)로, 없으면 물건의 chunk(없으면 12m)

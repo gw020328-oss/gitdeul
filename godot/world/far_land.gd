@@ -8,6 +8,9 @@ const U := Terrain.U
 
 var mat: ShaderMaterial
 var tris := 0
+## 참이면 산줄기 여럿을 그물 하나로 모아 한 번에 그림(폰. world_tier.gd 의 merge_static). 같은 재질이라 그림은 같음
+var merge_ridges := false
+var _ridge_arr: Array = []
 
 
 func build(t: Terrain) -> void:
@@ -20,8 +23,11 @@ func build(t: Terrain) -> void:
 		mat.set_shader_parameter("detail_nm", WorldTex.ground_normal(6.0))
 	_plain(t)
 	var o := t.r_in - 10.0  # 넓은 들이 있으면 능선을 들 바깥으로 밂
+	_ridge_arr = [PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
 	for rd in t.zone.ridges():
 		_ridge(rd[0] + o, rd[1] + o, rd[2], rd[3], Color(rd[4]), Color(rd[5]), rd[6], t.snowy)
+	if merge_ridges and not (_ridge_arr[2] as PackedInt32Array).is_empty():
+		_add(_ridge_arr[0], _ridge_arr[1], _ridge_arr[2], "Ridges")
 
 
 ## 너른 들: 가운데가 뚫린 둥근 띠. 들의 끝과 같은 높이와 빛깔로 이어짐
@@ -110,6 +116,14 @@ func _ridge(r0: float, r1: float, hmax: float, seed: int, lo: Color, hi: Color, 
 			var b := a + 1
 			var c := a + SEG + 1
 			idx.append_array([a, c, b, b, c, c + 1])
+	if merge_ridges:
+		var base: int = (_ridge_arr[0] as PackedVector3Array).size()
+		for i in idx.size():
+			idx[i] += base
+		_ridge_arr[0].append_array(pos)
+		_ridge_arr[1].append_array(col)
+		_ridge_arr[2].append_array(idx)
+		return
 	_add(pos, col, idx, "Ridge%d" % seed)
 
 

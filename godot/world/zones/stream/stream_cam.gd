@@ -52,9 +52,43 @@ func setup(l: StreamLand, w: Node3D) -> void:
 
 
 func _ready() -> void:
+	var wt: Variant = world.get("wt") if world != null else null
+	_merge = {} if wt is Dictionary and bool((wt as Dictionary).get("merge_static", false)) else null
 	for c in cams:
 		_build_post(c)
+	_merged_out()
 	_build_view()
+
+
+## 폰(world_tier.gd 의 merge_static): 두 카메라의 조각을 재질이 같은 것끼리 그물 하나로 모음(16조각이 4개. 보이는 것과 그림자 그리기가 12번씩 줆).
+## 빛깔은 꼭짓점 빛깔로 옮김(같은 sRGB 값이라 그림은 같음). null 이면 조각마다 따로(PC)
+var _merge: Variant = null
+
+
+## 모은 꼭짓점을 그룹마다 MeshInstance3D 하나로
+func _merged_out() -> void:
+	if _merge == null:
+		return
+	for k in _merge:
+		var g: Dictionary = _merge[k]
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = g.v
+		arr[Mesh.ARRAY_NORMAL] = g.n
+		arr[Mesh.ARRAY_COLOR] = g.c
+		arr[Mesh.ARRAY_INDEX] = g.i
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var mi := MeshInstance3D.new()
+		mi.name = "Cam_" + k
+		mi.mesh = m
+		var mat: StandardMaterial3D = g.mat
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.albedo_color = Color.WHITE
+		mi.material_override = mat
+		mi.layers = g.layers
+		add_child(mi)
 
 
 # ---------------------------------------------------------------- 모형
@@ -70,13 +104,37 @@ func _mat(c: Color, rough := 0.85) -> StandardMaterial3D:
 	return m
 
 
-func _mesh(parent: Node3D, mesh: Mesh, col: Color, at: Vector3, basis := Basis.IDENTITY) -> MeshInstance3D:
+## group: 폰에서 모을 무리(같은 재질끼리). mat 를 주면 그 재질(빛깔은 col)
+func _mesh(parent: Node3D, mesh: Mesh, col: Color, at: Vector3, basis := Basis.IDENTITY, group := "base", mat: StandardMaterial3D = null, layers := 1) -> void:
+	if mat == null:
+		mat = _mat(col)
+	else:
+		mat.albedo_color = col
+	if _merge != null:
+		_merge_add(group, mesh, col, Transform3D(basis, at), mat, layers)
+		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _mat(col)
+	mi.material_override = mat
 	mi.transform = Transform3D(basis, at)
+	mi.layers = layers
 	parent.add_child(mi)
-	return mi
+
+
+func _merge_add(group: String, mesh: Mesh, col: Color, t: Transform3D, mat: StandardMaterial3D, layers: int) -> void:
+	if not _merge.has(group):
+		_merge[group] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "i": PackedInt32Array(), "mat": mat, "layers": layers}
+	var g: Dictionary = _merge[group]
+	var a := mesh.surface_get_arrays(0)
+	var base: int = (g.v as PackedVector3Array).size()
+	var nb := t.basis.inverse().transposed()
+	for v: Vector3 in a[Mesh.ARRAY_VERTEX]:
+		g.v.append(t * v)
+		g.c.append(col)
+	for n: Vector3 in a[Mesh.ARRAY_NORMAL]:
+		g.n.append((nb * n).normalized())
+	for i: int in a[Mesh.ARRAY_INDEX]:
+		g.i.append(base + i)
 
 
 ## 둑의 말뚝(위에 작은 화면 상자), 물속 렌즈까지 비스듬히 내린 대, 렌즈 통
@@ -113,15 +171,16 @@ func _build_post(c: Dictionary) -> void:
 	glass.top_radius = 0.03
 	glass.bottom_radius = 0.03
 	glass.height = 0.01
-	var gm := _mesh(post, glass, Color(0.2, 0.42, 0.5), top + face * Vector3(0, 0, -0.126), lens_b)
-	(gm.material_override as StandardMaterial3D).roughness = 0.15
-	(gm.material_override as StandardMaterial3D).metallic = 0.4
+	var gmat := _mat(Color.WHITE, 0.15)
+	gmat.metallic = 0.4
+	_mesh(post, glass, Color(0.2, 0.42, 0.5), top + face * Vector3(0, 0, -0.126), lens_b, "glass", gmat)
 	var dot := SphereMesh.new()
 	dot.radius = 0.012
 	dot.height = 0.024
-	var lm := _mesh(post, dot, Color(0.9, 0.25, 0.2), top + face * Vector3(0.045, 0.035, -0.08))
-	(lm.material_override as StandardMaterial3D).emission_enabled = true
-	(lm.material_override as StandardMaterial3D).emission = Color(0.9, 0.2, 0.15)
+	var dmat := _mat(Color.WHITE)
+	dmat.emission_enabled = true
+	dmat.emission = Color(0.9, 0.2, 0.15)
+	_mesh(post, dot, Color(0.9, 0.25, 0.2), top + face * Vector3(0.045, 0.035, -0.08), Basis.IDENTITY, "dot", dmat)
 	# 대: 말뚝 아래에서 렌즈까지
 	var wy := land.wl * U - 0.06
 	var a := Vector3(pp.x, g + 0.05, pp.y)
@@ -142,8 +201,8 @@ func _build_post(c: Dictionary) -> void:
 	var fwd := Vector3(lk.x, 0, lk.y).normalized()
 	var r := Vector3.UP.cross(fwd).normalized()
 	# 렌즈 통과 렌즈는 물속 창(LENS_LAYER 를 빼고 그림)에 비치지 않음
-	_mesh(post, cap, BODY, b, Basis(r, fwd, r.cross(fwd)).orthonormalized()).layers = LENS_LAYER
-	_mesh(post, SphereMesh.new(), LENS, b + fwd * 0.1, Basis.from_scale(Vector3.ONE * 0.07)).layers = LENS_LAYER
+	_mesh(post, cap, BODY, b, Basis(r, fwd, r.cross(fwd)).orthonormalized(), "lens", null, LENS_LAYER)
+	_mesh(post, SphereMesh.new(), LENS, b + fwd * 0.1, Basis.from_scale(Vector3.ONE * 0.07), "lens", null, LENS_LAYER)
 
 
 # ---------------------------------------------------------------- 물속 창
