@@ -542,6 +542,246 @@ class Prop:
                 sbm.free()
         return bm_
 
+    def plank(self, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.008, seg=1, color='#9C7759', color2=None, warp=0.0, **kw):
+        """날렵한 모서리의 목재 판자·각재. 기존 box 의 큰 모따기 대신 또렷한 나무 각을 살린다."""
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts[:])
+        bmesh.ops.translate(bm, vec=Vector((0, 0, size[2] / 2)), verts=bm.verts[:])
+        if warp > 0.0:
+            for v in bm.verts:
+                v.co.x += self.rng.uniform(-warp, warp)
+                v.co.y += self.rng.uniform(-warp, warp)
+                v.co.z += self.rng.uniform(-warp * 0.5, warp * 0.5)
+        if bevel > 0.0:
+            b = min(bevel, min(size) * 0.35)
+            bmesh.ops.bevel(bm, geom=bm.verts[:] + bm.edges[:], offset=b, offset_type='OFFSET', segments=seg, profile=0.5, affect='EDGES', clamp_overlap=True)
+        return self.add(bm, color, color2=color2, mat=_mat(loc, rot), **kw)
+
+    def ribbed_lathe(self, profile, sides=16, loc=(0, 0, 0), rot=(0, 0, 0), color='#D7B36D', dark='#87673B',
+                     ridges=8, ridge_amp=0.045, jitter=0.015, twist=0.0, shade=0.22, rng=None, **kw):
+        """세로 골과 결이 살아있는 돌림체(볏짚 낟가리, 볏단). 오목한 골은 dark 빛깔로 깊게 그늘을 굽는다."""
+        r_rng = rng or self.rng
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        rings = []
+        rmax = max(r for r, z in profile) or 1.0
+        zmin = min(z for r, z in profile)
+        zmax = max(z for r, z in profile)
+        zh = max(zmax - zmin, 1e-4)
+        phase = r_rng.uniform(0.0, math.tau)
+        for ri, (rad, z) in enumerate(profile):
+            if rad <= 1e-5:
+                v = bm.verts.new((0.0, 0.0, z))
+                v[kl] = 0.72
+                rings.append([v])
+            else:
+                u = (z - zmin) / zh
+                ring = []
+                for k in range(sides):
+                    a = k / sides * math.tau
+                    # 두 주파수 세로 골을 섞어 자연스러운 짚 다발 결 형성
+                    g1 = math.sin(ridges * a + phase + twist * u)
+                    g2 = 0.5 * math.sin((ridges * 2 - 1) * a + phase * 1.7 - twist * u * 0.6)
+                    g = (g1 + g2) / 1.5
+                    rr = rad * (1.0 + ridge_amp * g + r_rng.uniform(-jitter, jitter))
+                    dz = r_rng.uniform(-jitter, jitter) * rad * 0.65
+                    v = bm.verts.new((math.cos(a) * rr, math.sin(a) * rr, z + dz))
+                    v[kl] = max(0.10, min(1.0, 0.58 + 0.42 * g))
+                    ring.append(v)
+                rings.append(ring)
+        for i in range(len(rings) - 1):
+            A, B = rings[i], rings[i + 1]
+            if len(A) == 1 and len(B) == 1:
+                continue
+            for k in range(sides):
+                if len(A) == 1:
+                    bm.faces.new((A[0], B[k], B[(k + 1) % sides]))
+                elif len(B) == 1:
+                    bm.faces.new((A[k], A[(k + 1) % sides], B[0]))
+                else:
+                    bm.faces.new((A[k], A[(k + 1) % sides], B[(k + 1) % sides], B[k]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, mat=_mat(loc, rot), shade=shade, **kw)
+        if dark is not None:
+            self.parts[-1]['dark'] = hexrgb(dark) if isinstance(dark, str) else dark
+        return bm_
+
+    def frayed_ring(self, z, r_base, count=12, length=(0.10, 0.22), width=0.045, droop=0.10, lift=0.0,
+                    loc=(0, 0, 0), rot=(0, 0, 0), color='#D7B36D', color2='#E5C986', dark='#87673B', rng=None, **kw):
+        """둘레를 따라 삐죽삐죽 뻗는 납작한 짚다발 끝 고리(세모 4개/가닥). 낟가리 층과 볏단 끝 윤곽을 자연스레 깬다."""
+        r_rng = rng or self.rng
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        up = Vector((0.0, 0.0, 1.0))
+        for i in range(count):
+            a = (i / count) * math.tau + r_rng.uniform(-0.22, 0.22)
+            fwd = Vector((math.cos(a), math.sin(a), 0.0))
+            side = Vector((-math.sin(a), math.cos(a), 0.0))
+            L = r_rng.uniform(length[0], length[1])
+            W = width * r_rng.uniform(0.72, 1.32)
+            dz = r_rng.uniform(-0.03, 0.03)
+            p0 = fwd * (r_base * r_rng.uniform(0.92, 1.02)) + up * (z + dz)
+            p_mid = p0 + fwd * (L * 0.52) + up * (lift * 0.6 - droop * 0.35)
+            p_tip = p0 + fwd * L + up * (lift - droop)
+            th = W * 0.28
+            v0 = bm.verts.new(p0)
+            v0[kl] = 0.22
+            v_l = bm.verts.new(p_mid - side * W * 0.5)
+            v_l[kl] = 0.85
+            v_r = bm.verts.new(p_mid + side * W * 0.5)
+            v_r[kl] = 0.85
+            v_t = bm.verts.new(p_mid + up * th)
+            v_t[kl] = 0.96
+            v_tip = bm.verts.new(p_tip)
+            v_tip[kl] = 1.0
+            bm.faces.new((v0, v_r, v_t))
+            bm.faces.new((v0, v_t, v_l))
+            bm.faces.new((v_r, v_tip, v_t))
+            bm.faces.new((v_t, v_tip, v_l))
+            bm.faces.new((v0, v_l, v_r))
+            bm.faces.new((v_l, v_tip, v_r))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color2, mat=_mat(loc, rot), shade=0.22, **kw)
+        if dark is not None:
+            self.parts[-1]['dark'] = hexrgb(dark) if isinstance(dark, str) else dark
+        return bm_
+
+    def rope_band(self, z, radius, thickness=0.024, sides=16, twists=10, sag=0.018, loc=(0, 0, 0), rot=(0, 0, 0),
+                  color='#8C6C42', dark='#5C4426', knot=False, rng=None, **kw):
+        """꼬인 새끼줄 띠. 둘레를 따라 굵기가 살짝 꼬이고 처짐을 주며, knot=True 이면 매듭 끝 두 가닥을 더한다."""
+        r_rng = rng or self.rng
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        csides = 5
+        rings = []
+        ph = r_rng.uniform(0.0, math.tau)
+        for i in range(sides):
+            a = i / sides * math.tau
+            ca, sa = math.cos(a), math.sin(a)
+            tw = math.sin(a * twists + ph)
+            rr = radius + thickness * 0.14 * tw
+            zz = z + sag * math.sin(a * 2.0 + ph)
+            c = Vector((ca * rr, sa * rr, zz))
+            rad_v = Vector((ca, sa, 0.0))
+            up_v = Vector((0.0, 0.0, 1.0))
+            th = thickness * (1.0 + 0.18 * tw)
+            ring = []
+            for k in range(csides):
+                b = k / csides * math.tau + a * 2.0
+                pt = c + rad_v * (math.cos(b) * th) + up_v * (math.sin(b) * th * 1.15)
+                v = bm.verts.new(pt)
+                v[kl] = 0.45 + 0.50 * (0.5 + 0.5 * math.sin(b + tw))
+                ring.append(v)
+            rings.append(ring)
+        for i in range(sides):
+            A, B = rings[i], rings[(i + 1) % sides]
+            for k in range(csides):
+                bm.faces.new((A[k], A[(k + 1) % csides], B[(k + 1) % csides], B[k]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, mat=_mat(loc, rot), grad=0.04, shade=0.22, **kw)
+        self.parts[-1]['dark'] = hexrgb(dark) if isinstance(dark, str) else dark
+        if knot:
+            ka = ph
+            ko = Vector((math.cos(ka) * (radius + thickness * 0.7), math.sin(ka) * (radius + thickness * 0.7), z))
+            out_d = Vector((math.cos(ka), math.sin(ka), 0.0))
+            side_d = Vector((-math.sin(ka), math.cos(ka), 0.0))
+            for sgn in (-1, 1):
+                p1 = ko + out_d * (thickness * 1.4) + side_d * (sgn * thickness * 1.6) - Vector((0, 0, thickness * 1.8))
+                p2 = p1 + out_d * (thickness * 1.0) + side_d * (sgn * thickness * 1.2) - Vector((0, 0, thickness * 2.8))
+                self.tube([ko, p1, p2], [thickness * 0.75, thickness * 0.52, thickness * 0.24], sides=4, tip=True,
+                          mat=_mat(loc, rot), color=color, grad=0.05)
+        return bm_
+
+    def faceted_rock(self, radius, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0, 0), subdiv=2, planes=9,
+                     wobble=0.14, flat_bottom=None, color='#9B939C', dark='#5C5563', color2=None, seed=None, **kw):
+        """각진 자연석 바위. 평면 절단과 거친 능선으로 점토 공 대신 깎인 화강암·현무암 질감을 낸다."""
+        r_rng = random.Random(self.rng.random() if seed is None else seed)
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=radius)
+        kl = bm.verts.layers.float.new('gd_k')
+        cuts = []
+        for _ in range(planes):
+            d = Vector((r_rng.uniform(-1, 1), r_rng.uniform(-1, 1), r_rng.uniform(-0.7, 1.0))).normalized()
+            dist = radius * r_rng.uniform(0.56, 0.88)
+            cuts.append((d, dist))
+        s = r_rng.random() * 100.0
+        for v in bm.verts:
+            co = v.co.copy()
+            n = co.normalized()
+            # 암석 노이즈
+            n1 = noise.noise(n * 1.8 + Vector((s, s * 0.6, s * 0.3)))
+            co *= (1.0 + wobble * n1)
+            # 평면 절단으로 각진 면 형성
+            cut_depth = 0.0
+            for d, dist in cuts:
+                over = co.dot(d) - dist
+                if over > 0.0:
+                    co -= d * (over * 0.86)
+                    cut_depth = max(cut_depth, over / radius)
+            v.co = co
+            # 윗면과 모서리는 밝고, 눌린 면과 아랫면은 어둡게
+            v[kl] = max(0.12, min(1.0, 0.62 + 0.25 * n.z - 0.30 * cut_depth + 0.16 * n1))
+        bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts[:])
+        if flat_bottom is not None:
+            for v in bm.verts:
+                if v.co.z < flat_bottom:
+                    v.co.z = flat_bottom + (v.co.z - flat_bottom) * 0.12
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color2, smooth_shade=False, mat=_mat(loc, rot), shade=0.20, **kw)
+        if dark is not None:
+            self.parts[-1]['dark'] = hexrgb(dark) if isinstance(dark, str) else dark
+        return bm_
+
+    def snow_drift(self, size, loc=(0, 0, 0), rot=(0, 0, 0), seg_x=6, seg_y=4, wobble=0.025,
+                   color='#F2EDE4', shade_col='#C3BBD5', rng=None, **kw):
+        """지붕·가로대·돌담 위에 자연스럽게 쌓인 포슬한 눈 이불. 가장자리가 얇게 녹아내리고 울퉁불퉁하다."""
+        r_rng = rng or self.rng
+        wx, wy, hz = size
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        top_grid, bot_grid = [], []
+        ph = r_rng.uniform(0.0, 50.0)
+        for iy in range(seg_y + 1):
+            ty = iy / seg_y
+            y0 = (ty - 0.5) * wy
+            ey = math.sin(ty * math.pi)
+            t_row, b_row = [], []
+            for ix in range(seg_x + 1):
+                tx = ix / seg_x
+                x0 = (tx - 0.5) * wx
+                ex = math.sin(tx * math.pi)
+                edge = (ex * ey) ** 0.55
+                n = noise.noise(Vector((tx * 2.8 + ph, ty * 2.8, ph * 0.3)))
+                # 가장자리 윤곽도 미세하게 흔들어 직사각 판 느낌 제거
+                jx = (0.0 if 0 < ix < seg_x else (n * 0.06 * wx))
+                jy = (0.0 if 0 < iy < seg_y else (n * 0.08 * wy))
+                zt = max(0.004, hz * (0.20 + 0.80 * edge) + wobble * n * (0.35 + 0.65 * edge))
+                zb = -hz * 0.12 * edge
+                vt = bm.verts.new((x0 + jx, y0 + jy, zt))
+                vt[kl] = 0.65 + 0.35 * edge
+                vb = bm.verts.new((x0 + jx * 0.7, y0 + jy * 0.7, zb))
+                vb[kl] = 0.25
+                t_row.append(vt)
+                b_row.append(vb)
+            top_grid.append(t_row)
+            bot_grid.append(b_row)
+        for iy in range(seg_y):
+            for ix in range(seg_x):
+                bm.faces.new((top_grid[iy][ix], top_grid[iy][ix + 1], top_grid[iy + 1][ix + 1], top_grid[iy + 1][ix]))
+                bm.faces.new((bot_grid[iy][ix], bot_grid[iy + 1][ix], bot_grid[iy + 1][ix + 1], bot_grid[iy][ix + 1]))
+        # 네 옆면 잇기
+        for ix in range(seg_x):
+            bm.faces.new((bot_grid[0][ix], bot_grid[0][ix + 1], top_grid[0][ix + 1], top_grid[0][ix]))
+            bm.faces.new((top_grid[seg_y][ix], top_grid[seg_y][ix + 1], bot_grid[seg_y][ix + 1], bot_grid[seg_y][ix]))
+        for iy in range(seg_y):
+            bm.faces.new((top_grid[iy][0], top_grid[iy + 1][0], bot_grid[iy + 1][0], bot_grid[iy][0]))
+            bm.faces.new((bot_grid[iy][seg_x], bot_grid[iy + 1][seg_x], top_grid[iy + 1][seg_x], top_grid[iy][seg_x]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, mat=_mat(loc, rot), ao=False, grad=0.02, shade=0.14, **kw)
+        self.parts[-1]['dark'] = mix(color, shade_col, 0.42)
+        return bm_
+
     # ---- 마무리: 칠하고 잇고 뽑기 ----
     def finish(self, budget=None):
         objs = []
@@ -552,9 +792,11 @@ class Prop:
             zs = [v.co.z for v in bm.verts]
             z0, z1 = min(zs), max(zs)
             kl = bm.verts.layers.float.get('gd_k')
+            dl = bm.verts.layers.float.get('gd_dirt')
             bm.normal_update()
             base0 = hexrgb(P['color']) if isinstance(P['color'], str) else P['color']
             top = (hexrgb(P['color2']) if isinstance(P['color2'], str) else P['color2']) if P.get('color2') else None
+            dirt_c = (hexrgb(P['dirt']) if isinstance(P['dirt'], str) else P['dirt']) if P.get('dirt') else None
             for f in bm.faces:
                 for l in f.loops:
                     p = l.vert.co
@@ -564,6 +806,8 @@ class Prop:
                         base = mix(P['dark'], base, smooth(0.15, 0.75, l.vert[kl]))
                     elif kl is not None:
                         k *= l.vert[kl]
+                    if dl is not None and dirt_c is not None:       # 밑동 흙·얼룩·이끼 번짐(레이어가 있을 때만)
+                        base = mix(base, dirt_c, max(0.0, min(1.0, l.vert[dl])))
                     if P.get('shade'):                              # 위는 밝고 아래는 그늘(하늘빛을 받는 쪽)
                         k *= 1 + P['shade'] * (0.55 * l.vert.normal.z - 0.1)
                     if P['ao']:

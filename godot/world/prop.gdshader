@@ -27,6 +27,7 @@ uniform float backlight_amt = 0.0;// 풀·갈대·소나무 잎의 햇빛 역광
 uniform float grain_tint = 0.12;  // 표면 미세 명암 변화
 uniform float crown_grad = 0.16;  // 아래쪽은 그늘지고 위쪽은 밝은 입체감
 uniform float foliage_mode = 0.0; // 1.0 이면 겨울 나무·덤불(바늘잎 역광 투과 + 포슬한 눈)
+uniform float no_snow_auto = 0.0; // 1.0 이면 밝은 흰 물건(곤포 비닐 등)을 눈 재질로 바꾸지 않음
 
 varying float hn;
 varying float dy;
@@ -79,7 +80,7 @@ void fragment() {
 	// 흰 눈이 얹힌 정점(소나무 눈·지붕 눈 등)은 눈 재질로 자동 분기
 	float lum = dot(c, vec3(0.299, 0.587, 0.114));
 	float sat = (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) / max(lum, 0.001);
-	float is_snow_v = smoothstep(0.55, 0.78, lum) * (1.0 - smoothstep(0.10, 0.24, sat));
+	float is_snow_v = smoothstep(0.55, 0.78, lum) * (1.0 - smoothstep(0.10, 0.24, sat)) * (1.0 - no_snow_auto);
 
 	// 개체별 자연스러운 미세 색조 변화(완전히 똑같은 복제물 느낌 제거)
 	c *= mix(0.92, 1.08, inst_hash);
