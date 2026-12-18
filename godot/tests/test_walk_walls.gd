@@ -182,7 +182,7 @@ func test_정자는_기둥만_막고_가운데에_들어감() -> bool:
 	ok(fy - g > 0.25 and fy - g < 0.4, "정자 마루가 땅보다 높음 (%.2fm)" % (fy - g))
 	for i in int(1.0 / DT):
 		w.step(DT)
-	near(w.cam.global_position.y, fy + w.cfg.eye, 0.08, "마루 위의 눈높이 = 마루 + 선 눈높이")
+	near(w.eye_y, fy + w.cfg.eye, 0.08, "마루 위의 눈높이(1인칭 눈자리, 쌍안경을 들면 카메라가 가는 곳) = 마루 + 선 눈높이")
 	ok(walls.floor_y(c.x + 3.0, c.y + 3.0) == -INF, "정자 밖은 마루가 아님")
 	_done(w, "field")
 	return true

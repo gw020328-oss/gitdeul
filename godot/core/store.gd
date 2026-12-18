@@ -233,3 +233,36 @@ func import_text(text: String) -> bool:
 	S = patch(data)
 	save_now()
 	return true
+
+
+# ---------------------------------------------------------------- 주인공 꾸미기
+
+## 주인공 꾸미기(걷는 화면의 사람 모형, modes/walk/README.md "주인공 꾸미기"). 조각 -> "#RRGGBB".
+## 고른 뒤에만 S.avatar 에 둠(고르기 전의 저장 글은 1.0 판과 같음). 새 판이면 지워짐
+const LOOK_KEY := "avatar"
+## 첫 값(임시 모형의 빛깔). 고르지 않았거나 빈 값이면 이것
+const LOOK_FIRST := {"hat": "#DBCCA8", "coat": "#6B8566", "bag": "#8C5C3D"}
+
+
+## 꾸미기 값을 약속의 꼴로: 세 조각 모두 "#RRGGBB"(대문자). 빈 값, 못 읽는 값, 빠진 열쇠는 첫 값. 모르는 열쇠는 뺌
+static func fill_look(v: Variant) -> Dictionary:
+	var out := LOOK_FIRST.duplicate()
+	if v is Dictionary:
+		for k: String in LOOK_FIRST:
+			var c: Variant = v.get(k)
+			if c is String and Color.html_is_valid(c.strip_edges()):
+				c = Color.html(c.strip_edges())
+			if c is Color:
+				out[k] = "#" + (c as Color).to_html(false).to_upper()
+	return out
+
+
+## 지금 판의 꾸미기(늘 세 조각이 다 있음)
+func avatar_look() -> Dictionary:
+	return fill_look(S.get(LOOK_KEY))
+
+
+## 꾸미기를 판에 둠(빈 값과 빠진 열쇠는 첫 값). 조금 뒤에 씀
+func set_avatar_look(v: Dictionary) -> void:
+	S[LOOK_KEY] = fill_look(v)
+	save()

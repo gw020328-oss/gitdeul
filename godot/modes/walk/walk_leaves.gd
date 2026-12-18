@@ -27,6 +27,9 @@ var widest := 0.0
 var dirty := true
 ## 나무 전체의 둘레와 키(3인칭 시점 시험의 카메라 가림, walk_third.gd). 칸(4m) -> [Vector4(x, z, 가장 넓은 반지름, 키)]. 걷는 몸은 쓰지 않음
 var crowns := {}
+## 나무 전체의 높이별 둘레(3인칭 카메라 가림, walk_third.gd). 칸(4m) -> [{c: Vector2, y0: 모형 바닥의 땅 높이, sy, side, pf: 모형 옆모습, r: 가장 넓은 반지름, top: 꼭대기 높이}].
+## 줄기만 드러난 아래(소나무)나 가지 밑으로는 카메라가 지나갈 수 있게 높이마다의 둘레를 씀
+var crown_shapes := {}
 ## 가지 끝에서 몸(반지름 0.23m)을 이만큼 더 떨어뜨림. 눈(카메라)이 가지에 닿을 듯이 붙어 화면이 잎으로 차지 않게.
 ## 12월 8일에 0, 0.15, 0.2, 0.25, 0.3, 0.5m를 견줌: 숲에서 설 수 있는 땅은 0.2m에서 15% 줄지만 97.8%가 처음 자리에서 이어짐(고치기 전 98.5%)
 const GAP := 0.2
@@ -48,6 +51,7 @@ func rebuild() -> void:
 	dirty = false
 	grid.clear()
 	crowns.clear()
+	crown_shapes.clear()
 	count = 0
 	widest = 0.0
 	if world == null or not is_instance_valid(world):
@@ -105,7 +109,11 @@ func _add_tree(pf: Dictionary, xf: Transform3D, nm: String) -> void:
 	var ck := Vector2i(floori(o.x / CELL), floori(o.z / CELL))
 	if not crowns.has(ck):
 		crowns[ck] = []
-	crowns[ck].append(Vector4(o.x, o.z, _reach(pf, 0.0, float(pf.hi) - float(pf.lo)) * side, (float(pf.hi) - float(pf.lo)) * sy))
+	var rmax := _reach(pf, 0.0, float(pf.hi) - float(pf.lo)) * side
+	crowns[ck].append(Vector4(o.x, o.z, rmax, (float(pf.hi) - float(pf.lo)) * sy))
+	if not crown_shapes.has(ck):
+		crown_shapes[ck] = []
+	crown_shapes[ck].append({"c": Vector2(o.x, o.z), "y0": o.y, "sy": sy, "side": side, "pf": pf, "r": rmax, "top": o.y + float(pf.hi) * sy})
 	var r := _reach(pf, BAND_LO / sy, BAND_HI / sy) * side
 	if r <= trunk + 0.02:
 		return
@@ -181,6 +189,39 @@ func crowns_near(x: float, z: float, pad: float) -> Array:
 			if g != null:
 				out.append_array(g)
 	return out
+
+
+## p 둘레 pad 안의 칸에 있는 나무의 높이별 둘레(crown_shapes)
+func crown_shapes_near(x: float, z: float, pad: float) -> Array:
+	if dirty:
+		rebuild()
+	var out := []
+	for i in range(floori((x - pad) / CELL), floori((x + pad) / CELL) + 1):
+		for j in range(floori((z - pad) / CELL), floori((z + pad) / CELL) + 1):
+			var g = crown_shapes.get(Vector2i(i, j))
+			if g != null:
+				out.append_array(g)
+	return out
+
+
+## 나무(crown_shapes 의 하나)가 땅 높이 y 에서 퍼진 가로 반지름(m). 그 높이 칸과 위아래 칸 가운데 가장 넓은 것. 나무 밖의 높이면 0
+static func crown_r_at(t: Dictionary, y: float) -> float:
+	var pf: Dictionary = t.pf
+	var sy: float = t.sy
+	var lo: float = pf.lo
+	var hi: float = pf.hi
+	var my := (y - float(t.y0)) / sy
+	if my < lo or my > hi:
+		return 0.0
+	var step := maxf(1e-5, (hi - lo) / BINS)
+	var b := clampi(int((my - lo) / step), 0, BINS - 1)
+	var r: PackedFloat32Array = pf.r
+	var out := r[b]
+	if b > 0:
+		out = maxf(out, r[b - 1])
+	if b < BINS - 1:
+		out = maxf(out, r[b + 1])
+	return out * float(t.side)
 
 
 ## p 둘레의 잎 둘레들(가장 넓은 잎 반지름에 pad 를 더한 거리 안의 칸)
