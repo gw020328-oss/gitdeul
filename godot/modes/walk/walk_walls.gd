@@ -34,6 +34,17 @@ const VIEW_ONLY := {"bush": 0.6, "forest_bush": 0.9}
 ## 올라서는 마루: 이름 -> [윗면 높이, 반폭] (모형 배율 1, m). 정자 마루는 판자 윗면 0.43m, 반폭 1.1m(모형의 꼭짓점에서 잼)
 const FLOORS := {"pavilion": [0.43, 1.1], "tree_hide": [1.9, 1.05]}  # 숲의 나무 위 관찰대 마루(ForestProps.DECK_TOP, DECK_HALF)
 const SAME := 0.3  # 땅의 둥근 막힘이 이만큼 안이면 이미 막혔다고 봄
+## 3인칭 카메라가 뚫지 않을 상자(walk_third.gd): 이름 -> 모형 자리(배율 1, m)의 [x0, y0, z0, x1, y1, z1]. 12월 19일 모형의 꼭짓점에서 잼.
+## 탐조대: 옆벽(x ±1.1~1.2, 높이 2.15), 앞벽은 창(0.95~1.7m) 아래와 위, 지붕(2.1~2.6m, x ±1.35, z ±1.25). 뒤는 트임.
+## 정자: 기둥 넷과 지붕(2.4~3.1m, ±1.75). 나무 위 관찰대: 마루(1.74~1.9m)와 다리. 난간은 낮아 치지 않음
+const CAM_BOXES := {
+	"bird_hide": [[-1.22, 0.0, -0.97, -1.08, 2.2, 1.02], [1.08, 0.0, -0.97, 1.22, 2.2, 1.02],
+		[-1.22, 0.0, 0.88, 1.22, 0.95, 1.02], [-1.22, 1.7, 0.88, 1.22, 2.2, 1.02], [-1.37, 2.08, -1.27, 1.37, 2.6, 1.27]],
+	"pavilion": [[-1.1, 0.0, -1.1, -0.86, 2.6, -0.86], [0.86, 0.0, -1.1, 1.1, 2.6, -0.86], [-1.1, 0.0, 0.86, -0.86, 2.6, 1.1],
+		[0.86, 0.0, 0.86, 1.1, 2.6, 1.1], [-1.77, 2.38, -1.77, 1.77, 3.1, 1.77]],
+	"tree_hide": [[-1.05, 1.66, -1.05, 1.05, 1.9, 1.05], [-1.0, 0.0, -1.0, -0.8, 1.8, -0.8], [0.8, 0.0, -1.0, 1.0, 1.8, -0.8],
+		[-1.0, 0.0, 0.8, -0.8, 1.8, 1.0], [0.8, 0.0, 0.8, 1.0, 1.8, 1.0]],
+}
 
 var world  # WorldRoot
 ## 칸(4m) -> [[a: Vector2, b: Vector2, r: float]]
@@ -45,6 +56,8 @@ var by_name := {}
 var view_only: Array[Vector3] = []
 ## 마루들 [[모형 자리의 역변환 Transform3D, 윗면 높이(m, 모형 단위), 반폭(모형 단위)]]
 var floors := []
+## 3인칭 카메라가 뚫지 않을 상자들 [{inv: 모형 자리의 역변환, box: AABB(모형 단위), c: Vector2(가운데), r: 위에서 본 둘레 반지름(m), k: 가장 작은 배율}]
+var cam_boxes := []
 var dirty := true
 
 
@@ -59,6 +72,7 @@ func rebuild() -> void:
 	by_name.clear()
 	view_only.clear()
 	floors.clear()
+	cam_boxes.clear()
 	if world == null or not is_instance_valid(world):
 		return
 	var sc = world.get("scatter")
@@ -96,6 +110,15 @@ func _read(mmi: MultiMeshInstance3D) -> void:
 
 
 func _place(nm: String, xf: Transform3D) -> void:
+	if CAM_BOXES.has(nm):
+		var inv := xf.affine_inverse()
+		var k := minf(xf.basis.x.length(), minf(xf.basis.y.length(), xf.basis.z.length()))
+		for b in CAM_BOXES[nm]:
+			var box := AABB(Vector3(b[0], b[1], b[2]), Vector3(b[3] - b[0], b[4] - b[1], b[5] - b[2]))
+			var c3 := xf * box.get_center()
+			var side := maxf(xf.basis.x.length(), xf.basis.z.length())
+			var r := Vector2(box.size.x, box.size.z).length() * 0.5 * side
+			cam_boxes.append({"inv": inv, "box": box, "c": Vector2(c3.x, c3.z), "r": r, "k": maxf(k, 1e-4)})
 	if FLOORS.has(nm):
 		floors.append([xf.affine_inverse(), float(FLOORS[nm][0]), float(FLOORS[nm][1]), xf])
 	var side := maxf(xf.basis.x.length(), xf.basis.z.length())
@@ -188,6 +211,24 @@ func floor_y(x: float, z: float) -> float:
 		if absf(l.x) <= float(f[2]) and absf(l.z) <= float(f[2]):
 			out = maxf(out, (xf * Vector3(0.0, float(f[1]), 0.0)).y)
 	return out
+
+
+## (x, z) 둘레 pad 안에 걸칠 수 있는 카메라 상자들(cam_boxes)
+func cam_boxes_near(x: float, z: float, pad: float) -> Array:
+	if dirty:
+		rebuild()
+	var out := []
+	var p := Vector2(x, z)
+	for b: Dictionary in cam_boxes:
+		if p.distance_to(b.c) < float(b.r) + pad:
+			out.append(b)
+	return out
+
+
+## 점 q 가 상자(cam_boxes 의 하나)에서 pad(m) 안인가
+static func in_box(b: Dictionary, q: Vector3, pad: float) -> bool:
+	var l: Vector3 = (b.inv as Transform3D) * q
+	return (b.box as AABB).grow(pad / float(b.k)).has_point(l)
 
 
 ## 처음 자리의 눈앞(WalkView)에 넘길 둥근 막힘들: 벽을 0.2m마다 둥근 것으로 나눔. 눈앞만 가리는 덤불도 넣음. [Vector3(x, z, r)]

@@ -1,6 +1,6 @@
 class_name WalkMode
 extends Node3D
-## 걷는 화면 (1인칭. 3인칭 시점 시험은 third, walk_third.gd). 주인은 G4. 웹 판 walk.js 를 옮기고 손가락 두 방식을 더함(설계 5장).
+## 걷는 화면 (3인칭 중간 시점이 기본, 설정으로 1인칭. 3인칭 카메라는 walk_third.gd, 사람 모형은 walk_avatar.gd). 주인은 G4. 웹 판 walk.js 를 옮기고 손가락 두 방식을 더함(설계 5장).
 ## 약속(G0): Bus.mode 를 받아 자기 차례면 켜지고 아니면 꺼짐. 켜진 화면만 카메라와 입력을 가짐.
 ##
 ## 조작
@@ -14,6 +14,8 @@ const MODE_ID := "walk"
 const AUTO_TURN := 2.2  # 누른 곳으로 걸을 때 가는 쪽으로 몸을 돌리는 빠르기(라디안/초)
 const AUTO_TURN_WAIT := 1.2  # 손으로 둘러본 뒤 이만큼은 저절로 돌지 않음(초)
 const ROUTE_STUCK := 0.6  # 이만큼 못 나아가면 걷기를 멈춤(초)
+const FIRST_KEY := "controls/walk_first"  # 기기 설정 "1인칭으로 걷기"(core/settings.gd)
+const LOOK_KEY := "avatar"  # 판(Game.state)에 둔 주인공 꾸미기: 조각 -> "rrggbb"
 
 @onready var cam: Camera3D = $Camera
 
@@ -64,8 +66,8 @@ var look_node: Node = null
 var settled := true
 ## 개발용 단추가 켜져 있는가(set_dev_ui)
 var dev_ui := false
-## 3인칭 시점 시험(GD-0 view-3rd, walk_third.gd). "" 이면 지금의 1인칭(기본). "near", "mid", "high" 는 WalkThird.VIEWS 의 후보.
-## 켜고 끄는 값은 이것 하나(set_third). 디버그 판은 `-- --walk-3rd=mid` 처럼 열어도 켬
+## 3인칭 시점(walk_third.gd). "" 이면 1인칭. "mid"(기본), "near", "high" 는 WalkThird.VIEWS 의 후보.
+## 기기 설정 controls/walk_first 가 참이면 1인칭(set_first_person). 디버그 판은 `-- --walk-3rd=near|mid|high|off` 로 열어 고를 수 있음
 var third := ""
 var third_rig := WalkThird.new()
 ## 이번 장면에 걸은 쪽(땅 위 x, z. 걷지 않았으면 앞 값). 3인칭 모형이 몸을 돌릴 때 읽음
@@ -114,6 +116,7 @@ func _ready() -> void:
 	Bus.zone.connect(_on_zone)
 	Bus.room.connect(_on_room)
 	Bus.phase.connect(func(ph: String): if ph == "dusk" and sit: set_sit(false))
+	Bus.ui.connect(_on_ui)
 	_bind_world()
 	set_dev_ui(dev_ui_wanted())
 	set_third(third_wanted())
@@ -126,21 +129,36 @@ static func dev_ui_wanted() -> bool:
 	return OS.is_debug_build() and "--walk-dev-ui" in OS.get_cmdline_user_args()
 
 
-## 디버그 판을 `-- --walk-3rd=near|mid|high` 로 열면 그 3인칭 후보로 시작함. 내보낸 판은 늘 1인칭
+## 걸을 때의 시점: 기기 설정이 1인칭(controls/walk_first)이면 "", 아니면 기본 3인칭(WalkThird.DEFAULT).
+## 디버그 판을 `-- --walk-3rd=near|mid|high` 로 열면 그 후보, `-- --walk-3rd=off` 면 1인칭(설정보다 앞섬)
 static func third_wanted() -> String:
-	if not OS.is_debug_build():
-		return ""
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--walk-3rd="):
-			var id := a.trim_prefix("--walk-3rd=")
-			return id if WalkThird.has_view(id) else ""
-	return ""
+	if OS.is_debug_build():
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--walk-3rd="):
+				var id := a.trim_prefix("--walk-3rd=")
+				return id if WalkThird.has_view(id) else ""
+	return "" if first_person() else WalkThird.DEFAULT
+
+
+## 기기 설정의 "1인칭으로 걷기"(controls/walk_first)
+static func first_person() -> bool:
+	return Game.settings != null and bool(Game.settings.get_value(FIRST_KEY))
+
+
+## "1인칭으로 걷기"를 켜고 끔. 기기 설정에 쓰고(Bus.settings_changed) 곧바로 따름. 화면의 단추(G7)가 부름
+func set_first_person(on: bool) -> void:
+	if Game.settings != null:
+		Game.settings.set_value(FIRST_KEY, on)  # _on_settings 가 받아 set_third
+	else:
+		set_third("" if on else WalkThird.DEFAULT)
 
 
 ## 3인칭 후보로 바꿈. "" 이면 1인칭
 func set_third(id: String) -> void:
 	third = id if WalkThird.has_view(id) else ""
 	third_rig.set_view(third, self)
+	if third == "":
+		cam.fov = fov
 
 
 ## 개발용 단추를 켜고 끔(스위치 하나로 둘 다: 걷는 화면의 단추들과 왼쪽 위 화면 바꾸기 단추)
@@ -180,6 +198,8 @@ func _apply(mode_id: String) -> void:
 		_place()
 		_nav_dirty()
 		touch.reset()
+		third_rig.reset()
+		_apply_look()
 	elif not on and _on:
 		release_mouse()
 		set_sit(false)
@@ -199,6 +219,58 @@ func _on_settings(key: String, _v: Variant) -> void:
 	if key == "controls/walk_mode":
 		touch.set_mode(Game.settings.walk_mode())
 		stop_route()
+	elif key == FIRST_KEY:
+		set_third(third_wanted())
+
+
+## 새 판, 이어 하기(Bus.ui): 판에 둔 꾸미기를 다시 입힘
+func _on_ui() -> void:
+	_apply_look()
+
+
+# ---------------------------------------------------------------- 주인공 꾸미기
+
+## 조각마다 빛깔을 고름. {"hat": Color, "coat": Color, "bag": Color}(빠진 조각은 그대로, Color 대신 "rrggbb" 도 됨).
+## 판(Game.state.avatar)에 "rrggbb" 로 저장하고 곧바로 모형에 입힘. 꾸미기 화면(G7)이 부름
+func set_look(want: Dictionary) -> void:
+	var saved := saved_look()
+	for p: String in WalkAvatar.PARTS:
+		var c = WalkAvatar.to_color(want.get(p))
+		if c is Color:
+			saved[p] = c
+	if Game.state is Dictionary and not Game.state.is_empty():
+		Game.state[LOOK_KEY] = WalkAvatar.look_to_save(saved)
+		if Game.store != null:
+			Game.store.save()
+	_apply_look()
+
+
+## 고른 빛깔을 지우고 처음 빛깔로
+func reset_look() -> void:
+	if Game.state is Dictionary and Game.state.has(LOOK_KEY):
+		Game.state.erase(LOOK_KEY)
+		if Game.store != null:
+			Game.store.save()
+	_apply_look()
+
+
+## 판에 저장된 꾸미기(조각 -> Color). 고르지 않은 조각은 없음
+func saved_look() -> Dictionary:
+	return WalkAvatar.look_from_save(Game.state.get(LOOK_KEY) if Game.state is Dictionary else null)
+
+
+## 지금 입은 빛깔(조각 -> Color). 고르지 않은 조각은 모형의 처음 빛깔
+func get_look() -> Dictionary:
+	if third_rig.avatar != null:
+		return third_rig.avatar.look.duplicate()
+	var out := WalkAvatar.DEFAULT_LOOK.duplicate()
+	out.merge(saved_look(), true)
+	return out
+
+
+func _apply_look() -> void:
+	if third_rig.avatar != null:
+		third_rig.avatar.set_look(saved_look())
 
 
 func _on_built(zid: String) -> void:
@@ -281,6 +353,7 @@ func to_spawn() -> void:
 	pitch = -0.04
 	eye_y = body.ground(body.pos.x, body.pos.y) + cfg.eye
 	stop_route()
+	third_rig.reset()
 
 
 ## 지금 자리에 설 수 없으면 처음 자리로 (웹 판 ensure)
@@ -322,9 +395,17 @@ func look(rel: Vector2, by_hand: bool = false) -> void:
 		return
 	var k := maxf(0.27, fov / WalkCfg.FOV) * _look_mul()
 	yaw -= rel.x * k
-	pitch = clampf(pitch - rel.y * k, -WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
+	var lim := pitch_range()
+	pitch = clampf(pitch - rel.y * k, minf(lim.x, pitch), maxf(lim.y, pitch))
 	if by_hand:
 		_look_t = 0.0
+
+
+## 위아래로 볼 수 있는 범위(walk.pitch). 3인칭은 좁게(카메라가 사람 둘레를 돌되 위아래로는 조금만). 쌍안경, 사진기를 들면 1인칭의 범위
+func pitch_range() -> Vector2:
+	if third != "" and not binoc and not cam_on:
+		return Vector2(WalkThird.PITCH_LO, WalkThird.PITCH_HI)
+	return Vector2(-WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
 
 
 func _look_mul() -> float:
@@ -550,15 +631,22 @@ func step(dt: float) -> void:
 				bob += dt * (11.0 if fast else 7.0)
 			if routing():
 				_route_after(before, dt, dir)
+			elif mv and third != "" and _look_t > AUTO_TURN_WAIT and not binoc and not cam_on:
+				yaw += WalkThird.recenter(yaw, dir, dt)  # 3인칭: 걸으면 카메라가 천천히 사람 뒤로(누른 곳으로 걷기는 _route_dir 이 돌림)
 	else:
 		fast = false
 	moving = mv
+	if third != "":
+		# 3인칭: 쌍안경을 내리면 위아래로 본 만큼을 좁은 범위로 천천히 되돌림
+		var lim := pitch_range()
+		pitch += (clampf(pitch, lim.x, lim.y) - pitch) * minf(1.0, dt * 6.0)
 	still_t = 0.0 if mv else still_t + dt
 	_guide_step(dt, act, mv)
 	bin_k += ((1.0 if binoc and act else 0.0) - bin_k) * minf(1.0, dt * 7.0)
 	cam_k += ((1.0 if cam_on and act else 0.0) - cam_k) * minf(1.0, dt * 7.0)
 	fov = WalkCfg.FOV + (cfg.binoc_fov - WalkCfg.FOV) * bin_k
-	cam.fov = fov
+	if third == "":
+		cam.fov = fov
 	_walk_state(act)
 	sit_k += ((1.0 if sit else 0.0) - sit_k) * minf(1.0, dt * 4.0)
 	var target := stand_y() + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
@@ -567,7 +655,7 @@ func step(dt: float) -> void:
 	if third == "":
 		cam.transform = eye
 	else:
-		third_rig.apply(self, eye, dt)
+		third_rig.apply(self, eye, dt, act)
 	_interact(dt, act)
 
 

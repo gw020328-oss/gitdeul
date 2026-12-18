@@ -127,7 +127,7 @@ func _behind_clear(w: WalkMode, p: Vector2, c: Vector2) -> bool:
 		var v: Dictionary = WalkThird.VIEWS[id]
 		var aim := WalkThird.aim_point(v, p, y, yaw)
 		var tp := WalkThird.view_xform(v, p, y, yaw, -0.05)
-		if w.third_rig.clear_dist(w, aim, tp.origin, float(v.dist)) < float(v.dist):
+		if w.third_rig.clear_dist(w, aim, (tp.origin - aim).normalized(), float(v.dist)) < float(v.dist):
 			return false
 	return true
 

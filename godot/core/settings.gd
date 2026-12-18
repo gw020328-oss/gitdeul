@@ -17,6 +17,7 @@ const WALK_MODES := [WALK_TAP, WALK_STICKS]
 ## 열쇠는 "갈래/이름". ConfigFile의 [갈래] 이름=값 으로 저장됨
 const DEFAULTS := {
 	"controls/walk_mode": WALK_TAP,
+	"controls/walk_first": false,  # 걷는 화면을 1인칭으로. 거짓이면 3인칭 중간 시점(기본, 12월 18일 규원이 정함). 바꾸는 곳은 WalkMode.set_first_person
 	"ui/layout": "auto",          # auto, pc, phone. auto면 폰에서 phone, 그 밖에는 pc(설계 6장). 고르는 것은 Game.ui_layout()
 	"ui/scale": 1.0,              # 글자와 단추에 더 곱하는 배율. 1.0이 기준(사람이 바꾸는 설정은 발표 뒤, 설계 6장)
 	"graphics/quality": "auto",   # auto 또는 Quality의 단계 이름(phone_low, phone_mid, pc_low, pc_mid, pc_high)

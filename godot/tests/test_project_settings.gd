@@ -12,6 +12,7 @@ func test_기본값() -> bool:
 	eq(s.get_value("controls/walk_mode"), "tap", "걷는 조작의 기본은 누른 곳으로 걷기")
 	eq(s.walk_mode(), Settings.WALK_TAP, "walk_mode()")
 	eq(Settings.WALK_MODES, ["tap", "sticks"], "걷는 조작의 두 값")
+	eq(s.get_value("controls/walk_first"), false, "걷는 화면의 기본은 3인칭(1인칭으로 걷기는 꺼짐)")
 	eq(s.get_value("graphics/fps"), 0, "초당 장면 수는 단계 값을 따름")
 	eq(s.get_value("graphics/quality"), "auto", "품질 기본")
 	eq(s.get_value("ui/layout"), "auto", "배치 기본(폰이면 phone, 아니면 pc)")
