@@ -19,6 +19,7 @@ var density := 1.0
 var vis_end := {"small": 36.0, "mid": 70.0, "big": 200.0, "far": 0.0}
 var shadows := true
 var meshes := {}
+var _prop_nm: ImageTexture = null
 var cell_items := {}  # 판의 칸 열쇠 -> [[이름, Transform3D, Color], ...]
 var board_mmi := {}  # 이름 -> MultiMeshInstance3D
 var board_root: Node3D
@@ -44,6 +45,8 @@ func setup(t: Terrain, q: Dictionary) -> void:
 	# 작은 것을 끄는 거리는 먼 것의 거리에 맞춰 줄임 (폰 낮음 60m면 작은 것 18m)
 	vis_end = {"small": clampf(far * 0.18, 16.0, 44.0), "mid": clampf(far * 0.38, 30.0, 90.0), "big": far, "far": 0.0}
 	props = t.zone.props()
+	if _prop_nm == null:
+		_prop_nm = WorldTex.prop_normal()
 	for nm in props:
 		if nm == "wire":
 			continue
@@ -72,7 +75,7 @@ func _load_mesh(path: String, nm := "") -> Mesh:
 		if mat == null:
 			continue
 		if mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_texture == null and mat.vertex_color_use_as_albedo:
-			m.surface_set_material(s, PropLook.material(mat, nm, m.get_aabb()))
+			m.surface_set_material(s, PropLook.material(mat, nm, m.get_aabb(), _prop_nm))
 			continue
 		mat = mat.duplicate()
 		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
@@ -206,13 +209,13 @@ func tuft(list: Array, p: Vector2, r: WorldNoise.NoiseRng, kind: String, s := 1.
 	match kind:
 		"stub":
 			sc = (0.42 + r.next() * 0.2) * s
-			col = Color(1.04 + r.next() * 0.06, 0.94 + r.next() * 0.06, 0.78 + r.next() * 0.06)
+			col = Color(0.92 + r.next() * 0.08, 0.87 + r.next() * 0.06, 0.74 + r.next() * 0.06)
 		"marsh":
 			sc = (0.6 + r.next() * 0.3) * s
-			col = Color(0.84 + r.next() * 0.06, 0.88 + r.next() * 0.06, 0.66)
+			col = Color(0.78 + r.next() * 0.06, 0.82 + r.next() * 0.06, 0.64)
 		_:
 			sc = (0.6 + r.next() * 0.45) * s
-			col = Color(0.96 + r.next() * 0.1, 0.92 + r.next() * 0.08, 0.84 + r.next() * 0.08)
+			col = Color(0.88 + r.next() * 0.09, 0.86 + r.next() * 0.08, 0.78 + r.next() * 0.08)
 	put(list, "grass_tuft", p.x, h - 0.004, p.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.45), sc), col, Vector2((r.next() - 0.5) * 0.25, (r.next() - 0.5) * 0.25))
 
 

@@ -4,9 +4,9 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
 
-uniform vec3 box = vec3(14.0, 8.0, 14.0);   // 카메라 둘레 상자(m)
-uniform float size = 0.055;                 // 송이 크기(m)
-uniform float amount = 0.85;
+uniform vec3 box = vec3(16.0, 9.0, 16.0);   // 카메라 둘레 상자(m)
+uniform float size = 0.028;                 // 송이 크기(m): 화면을 가리지 않고 섬세하게
+uniform float amount = 0.72;
 uniform vec3 tint : source_color = vec3(1.0);
 
 varying float fade;

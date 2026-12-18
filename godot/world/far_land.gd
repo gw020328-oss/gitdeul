@@ -1,8 +1,8 @@
 class_name FarLand
 extends Node3D
 ## 들 너머의 너른 들과 먼 산 (웹 판 buildFar). 걷는 화면에서만 보임.
-## 먼 산의 겹과 빛깔은 구역이 줌(zone.ridges(), plain_color()). 들녘은 네 겹, 빛깔표의 먼 산 빛을 쓰고, 안개가 겹마다 옅게 물러나게 함(공기 원근).
-## 공기 원근(멀수록 하늘빛, 골짜기가 더 흐림)과 해 쪽 산등성이의 햇빛 테는 far_land.gdshader. 웹 판은 누런 한 빛깔이었음. 실제 지형 자료는 쓰지 않음(내려받기라 따로 정함). 대신 능선을 잡음으로 지음.
+## 능선 다중 프랙탈(ridged multifractal) 지형으로 실제 한국 겨울 산맥의 주능선·지릉·골짜기를 깎고,
+## far_land.gdshader 로 바위·침엽수림·눈골·먼 논배미 질감과 방향성 대기 원근을 입힘.
 
 const U := Terrain.U
 
@@ -15,19 +15,19 @@ func build(t: Terrain) -> void:
 		c.free()
 	tris = 0
 	if mat == null:
-		# 공기 원근과 해 쪽 산등성이(그래픽 올리기 10). 빛 받는 방식은 예전 StandardMaterial3D 와 같음
 		mat = ShaderMaterial.new()
 		mat.shader = preload("res://world/far_land.gdshader")
+		mat.set_shader_parameter("detail_nm", WorldTex.ground_normal(6.0))
 	_plain(t)
-	var o := t.r_in - 10.0  # 넓은 들이 있으면 능선을 들 바깥으로 밂 (웹 판과 같음)
+	var o := t.r_in - 10.0  # 넓은 들이 있으면 능선을 들 바깥으로 밂
 	for rd in t.zone.ridges():
 		_ridge(rd[0] + o, rd[1] + o, rd[2], rd[3], Color(rd[4]), Color(rd[5]), rd[6], t.snowy)
 
 
 ## 너른 들: 가운데가 뚫린 둥근 띠. 들의 끝과 같은 높이와 빛깔로 이어짐
 func _plain(t: Terrain) -> void:
-	var SEG := 72
-	var RING := 22
+	var SEG := 80
+	var RING := 24
 	var pc: Color = t.zone.plain_color()
 	var snow_c: Color = t.zone.colors()["snow"]
 	var pos := PackedVector3Array()
@@ -35,16 +35,16 @@ func _plain(t: Terrain) -> void:
 	var idx := PackedInt32Array()
 	for j in RING + 1:
 		var f := float(j) / RING
-		var d := t.r_in + (80.0 - t.r_in) * f * f
+		var d := t.r_in + (82.0 - t.r_in) * f * f
 		for i in SEG + 1:
 			var a := float(i) / SEG * TAU
 			var x := cos(a) * d
 			var z := sin(a) * d
 			var y := t.far_y(x, z, d)
 			pos.append(Vector3(x, y, z) * U)
-			var sn := WorldNoise.sstep(0.46, 0.62, WorldNoise.fbm(x * 0.21 + 3.0, z * 0.21 + 7.0)) if t.snowy else 0.0
-			var k := 0.97 + 0.06 * WorldNoise.vnoise(x * 0.3, z * 0.3)
-			col.append((pc * k).lerp(snow_c, sn * 0.9))
+			var sn := WorldNoise.sstep(0.45, 0.62, WorldNoise.fbm(x * 0.21 + 3.0, z * 0.21 + 7.0)) if t.snowy else 0.0
+			var k := 0.96 + 0.08 * WorldNoise.vnoise(x * 0.3, z * 0.3)
+			col.append((pc * k).lerp(snow_c, sn * 0.88))
 	for j in RING:
 		for i in SEG:
 			var a := j * (SEG + 1) + i
@@ -55,10 +55,10 @@ func _plain(t: Terrain) -> void:
 	_add(pos, col, idx, "Plain")
 
 
-## 능선 한 겹. 앞(판 쪽)에서 뒤로 오르는 띠이고, 뒤 가장자리가 능선이 됨
+## 능선 한 겹: 능선형 프랙탈(ridged noise)로 날렵한 봉우리와 골짜기 지릉을 조각
 func _ridge(r0: float, r1: float, hmax: float, seed: int, lo: Color, hi: Color, snowcap: float, snowy: bool) -> void:
-	var SEG := 160
-	var ROW := 8
+	var SEG := 200
+	var ROW := 12
 	var ph := seed * 13.7
 	var pos := PackedVector3Array()
 	var col := PackedColorArray()
@@ -69,19 +69,26 @@ func _ridge(r0: float, r1: float, hmax: float, seed: int, lo: Color, hi: Color, 
 			var a := float(i) / SEG * TAU
 			var ca := cos(a)
 			var sa := sin(a)
-			var nx := ca * 2.4 + ph
-			var nz := sa * 2.4 + ph
-			# 큰 굴곡과 봉우리. 웹 판의 셈에 봉우리를 조금 더 세움
-			var peak := WorldNoise.fbm(nx * 3.3 + 9.0, nz * 3.3)
-			var hh := hmax * (0.18 + 0.82 * WorldNoise.fbm(nx, nz)) * (0.6 + 0.8 * peak * peak)
+			var nx := ca * 2.5 + ph
+			var nz := sa * 2.5 + ph
+			# 한국 겨울 산맥 윤곽: 완만한 대산괴(65%) + 절제된 주능선·지릉(35%)으로 뾰족한 톱니 대신 묵직한 산세
+			var base_n := WorldNoise.fbm(nx * 0.85, nz * 0.85)
+			var mid_n := WorldNoise.fbm(nx * 2.1 + 5.2, nz * 2.1 + 3.4)
+			var r1_n := 1.0 - absf(WorldNoise.fbm(nx * 2.2 + 9.0, nz * 2.2 + 1.3) * 2.0 - 1.0)
+			var ridge_shape := lerpf(mid_n, r1_n * r1_n, 0.42)
+			var hh := hmax * (0.28 + 0.72 * base_n) * (0.58 + 0.68 * ridge_shape)
 			var rad := r0 + (r1 - r0) * tt
-			var y := hh * pow(sin(tt * PI / 2.0), 1.5) + (WorldNoise.fbm(ca * rad * 0.4 + 3.0, sa * rad * 0.4) - 0.5) * hmax * 0.18 * tt - 0.45
+			# 비탈면 침식 골짜기(완만한 지릉)
+			var spur := (WorldNoise.fbm(ca * rad * 0.22 + 3.0 + ph * 0.2, sa * rad * 0.22 + ph * 0.3) - 0.5) * 1.15
+			var profile := pow(sin(tt * PI * 0.5), 1.25)
+			var y := hh * profile + spur * hmax * 0.16 * sin(tt * PI) - 0.45
 			pos.append(Vector3(ca * rad, y, sa * rad) * U)
-			var m := WorldNoise.sstep(0.3, 0.98, tt * (0.85 + 0.3 * WorldNoise.fbm(nx * 5.0, nz * 5.0)))
+			var alt := clampf(y / maxf(hmax * 0.92, 0.1), 0.0, 1.0)
+			var m := WorldNoise.sstep(0.18, 0.92, alt * (0.85 + 0.3 * WorldNoise.fbm(nx * 4.5, nz * 4.5)))
 			var c := lo.lerp(hi, m)
 			if snowy and snowcap > 0.0:
-				var cap := WorldNoise.sstep(0.55, 0.85, y / maxf(hmax, 0.1)) * snowcap
-				c = c.lerp(Color("eeeaf0"), cap)
+				var gully_snow := WorldNoise.sstep(0.46, 0.86, alt + spur * 0.22) * snowcap
+				c = c.lerp(Color("dfe5ef"), gully_snow)
 			col.append(c)
 	for j in ROW:
 		for i in SEG:

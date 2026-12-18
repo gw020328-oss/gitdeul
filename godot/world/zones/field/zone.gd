@@ -7,81 +7,80 @@ extends WorldZone
 const U := Terrain.U
 const DIR := "res://assets/props/field/"
 
-## 땅의 빛깔 (sRGB). 들녘 빛깔표(docs/그림_방향.md)의 볏짚 빛 둘레
-const C_BUND := Color("b8a676")
-const C_SNOW := Color("f0ebe3")
-const C_PADDY := Color("c8a76c")
-const C_FLOOD := Color("7d7262")
-const C_BUND_F := Color("b4a175")
-const C_DITCH := Color("7b6e58")
-const C_ROAD := Color("ab9a7d")
-const C_RUT := Color("8c7a60")
-const C_FAR := Color("c6ae78")
+## 땅의 빛깔 (sRGB). 실제 겨울 한국 들녘의 차분한 볏짚 흙빛, 마른 논둑, 젖은 도랑 흙빛
+const C_BUND := Color("9e8e68")
+const C_SNOW := Color("eff2f7")
+const C_PADDY := Color("b49664")
+const C_FLOOD := Color("635c50")
+const C_BUND_F := Color("9a8a66")
+const C_DITCH := Color("645a4a")
+const C_ROAD := Color("9c8d74")
+const C_RUT := Color("786852")
+const C_FAR := Color("b09c72")
 
-## 하루의 빛. 해는 낮게, 그늘은 보랏빛, 해 질 녘은 웹 판보다 덜 붉게, 밤은 읽히게(world/README.md "하늘과 빛")
+## 하루의 빛. 맑고 서늘한 겨울 하늘빛과 선명한 낮은 햇빛, 자연스러운 푸른 그늘
 const KEYS := [
-	{"t": 0.00, "el": 0.13, "az": -2.5, "sun": "ffc9a6", "si": 1.52, "amb": "8a7fb2", "ae": 0.55, "top": "8f9dc8", "hor": "efc9b8", "fog": "dcc6c2", "glow": 0.7, "cl": "ffe2d0", "cs": "a49ab8", "stars": 0.15, "ex": 1.0},
-	{"t": 0.15, "el": 0.30, "az": -2.9, "sun": "ffe0c0", "si": 1.92, "amb": "8e86b4", "ae": 0.62, "top": "a9bdd8", "hor": "f1d8c0", "fog": "e5d5c6", "glow": 0.5, "cl": "fff6ec", "cs": "c2bccf", "stars": 0.0, "ex": 1.0},
-	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "ffe9d2", "si": 2.08, "amb": "9088b4", "ae": 0.64, "top": "a9bdd8", "hor": "f1d8c0", "fog": "e5d5c6", "glow": 0.4, "cl": "fff8f0", "cs": "c6c1d2", "stars": 0.0, "ex": 1.0},
-	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffdcb8", "si": 1.95, "amb": "8d84b2", "ae": 0.62, "top": "a6b8d6", "hor": "f2d4b8", "fog": "e6d2c0", "glow": 0.55, "cl": "fff0e0", "cs": "c4b9cc", "stars": 0.0, "ex": 1.0},
-	{"t": 0.74, "el": 0.12, "az": -4.6, "sun": "ffc59c", "si": 2.08, "amb": "917fae", "ae": 0.62, "top": "9da2cc", "hor": "f0c2a2", "fog": "e2b39b", "glow": 0.85, "cl": "ffd8b8", "cs": "a58fb2", "stars": 0.0, "ex": 1.0},
-	# 해 질 녘 끝(0.78): 해가 지평선에 닿는 때. 해 질 녘(살구)에서 밤(남보라)으로 곧장 섞으면 사이가 붉은 연보라가 되어 하나 넣음. 들녘에서 고른 값(12월 8일)이 해 질 녘과 밤의 가운데에서 벗어난 만큼을 이 구역의 가운데에 더함
-	# 견줌에서 고르지 않은 센 값: hor 8a84b0, top 4a5088, fog 7a78a4, amb 6e6c9c, acc_warm 0.2
-	{"t": 0.78, "el": 0.0, "az": -4.6, "sun": "e0b4bc", "si": 0.35, "amb": "7a70a0", "ae": 0.58, "top": "5a5a8c", "hor": "a88ea8", "fog": "9a8aa4", "glow": 0.50, "cl": "c0a8c0", "cs": "625e88", "stars": 0.2, "ex": 1.06, "acc_warm": 0.5},
-	{"t": 0.82, "el": 0.42, "az": -1.2, "sun": "a8b8ea", "si": 0.67, "amb": "5a5c8c", "ae": 0.55, "top": "28305a", "hor": "4b4d78", "fog": "3e4268", "glow": 0.25, "cl": "5f6390", "cs": "3c3f66", "stars": 0.8, "ex": 1.15},
-	{"t": 1.00, "el": 0.55, "az": -1.8, "sun": "a0b2e6", "si": 0.61, "amb": "4f5284", "ae": 0.5, "top": "1f2650", "hor": "3d406a", "fog": "353a60", "glow": 0.2, "cl": "4f5482", "cs": "33375e", "stars": 1.0, "ex": 1.15},
+	{"t": 0.00, "el": 0.13, "az": -2.5, "sun": "ffcba4", "si": 1.65, "amb": "7b80ae", "ae": 0.56, "top": "6880b8", "hor": "ecc2ad", "fog": "d6c0bc", "glow": 0.72, "cl": "ffe3ce", "cs": "8f8eb0", "stars": 0.15, "ex": 1.0},
+	{"t": 0.15, "el": 0.30, "az": -2.9, "sun": "ffe4c6", "si": 2.15, "amb": "7a87b4", "ae": 0.62, "top": "7498c8", "hor": "ebd5be", "fog": "ddd2c7", "glow": 0.52, "cl": "fff7ee", "cs": "aeb6cb", "stars": 0.0, "ex": 1.0},
+	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "ffeed8", "si": 2.32, "amb": "7c8ab4", "ae": 0.64, "top": "6c94c6", "hor": "eae0d2", "fog": "dad6d0", "glow": 0.42, "cl": "fffaf4", "cs": "b0bad0", "stars": 0.0, "ex": 1.0},
+	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffdfb8", "si": 2.18, "amb": "7c84b0", "ae": 0.62, "top": "7090c2", "hor": "ecd0b4", "fog": "dfcec0", "glow": 0.58, "cl": "fff0de", "cs": "aeb0c8", "stars": 0.0, "ex": 1.0},
+	{"t": 0.74, "el": 0.12, "az": -4.6, "sun": "ffc498", "si": 2.25, "amb": "827ba8", "ae": 0.62, "top": "6c7bb4", "hor": "e9ba9a", "fog": "d8ae98", "glow": 0.88, "cl": "ffd6b4", "cs": "8e82a8", "stars": 0.0, "ex": 1.0},
+	# 해 질 녘 끝(0.78): 해가 지평선에 닿는 때
+	{"t": 0.78, "el": 0.0, "az": -4.6, "sun": "deb4be", "si": 0.36, "amb": "6c709e", "ae": 0.58, "top": "465288", "hor": "9c8aa6", "fog": "8c86a2", "glow": 0.50, "cl": "baa8c2", "cs": "585c84", "stars": 0.2, "ex": 1.06, "acc_warm": 0.5},
+	{"t": 0.82, "el": 0.42, "az": -1.2, "sun": "a6baf0", "si": 0.72, "amb": "4e5888", "ae": 0.55, "top": "1f2b58", "hor": "3f4874", "fog": "353e66", "glow": 0.25, "cl": "586290", "cs": "353c64", "stars": 0.8, "ex": 1.15},
+	{"t": 1.00, "el": 0.55, "az": -1.8, "sun": "9cb4ec", "si": 0.66, "amb": "444e80", "ae": 0.50, "top": "18224c", "hor": "323b66", "fog": "2c345a", "glow": 0.20, "cl": "4a5480", "cs": "2d345c", "stars": 1.0, "ex": 1.15},
 ]
 
 ## 칸의 생김새 가운데 규칙에 없는 것(흙빛, 자라는 것, 눈, 울퉁불퉁함). 높이(h)는 Content.vis_h
 const LOOKS := {
-	"paddy": {"c": "c9a86e", "veg": "stubble", "snow": -0.08},
-	"paddy+watergate": {"c": "7a6a52", "veg": "stubble", "snow": -1.0},
-	"marsh": {"c": "a09a68", "veg": "marsh", "snow": -0.25, "rough": 0.13},
-	"water": {"c": "6a6c62", "veg": "", "snow": -1.0, "rough": 0.05},
-	"reedbed": {"c": "b59c6a", "veg": "reed", "snow": -0.16, "rough": 0.04},
-	"grass": {"c": "c2b07a", "veg": "grass", "snow": 0.0},
-	"wood": {"c": "8a8160", "veg": "pine", "snow": 0.1, "rough": 0.1},
-	"house": {"c": "bba684", "veg": "yard", "snow": -0.02},
-	"greenhouse": {"c": "a99c82", "veg": "", "snow": -0.3},
-	"path": {"c": "b09674", "veg": "", "snow": -0.5},
-	"pavilion": {"c": "b2a27a", "veg": "yard", "snow": -0.3},
+	"paddy": {"c": "b69866", "veg": "stubble", "snow": -0.08},
+	"paddy+watergate": {"c": "665946", "veg": "stubble", "snow": -1.0},
+	"marsh": {"c": "8a855c", "veg": "marsh", "snow": -0.25, "rough": 0.13},
+	"water": {"c": "565b54", "veg": "", "snow": -1.0, "rough": 0.05},
+	"reedbed": {"c": "a08c62", "veg": "reed", "snow": -0.16, "rough": 0.04},
+	"grass": {"c": "aa9a6c", "veg": "grass", "snow": 0.0},
+	"wood": {"c": "767054", "veg": "pine", "snow": 0.1, "rough": 0.1},
+	"house": {"c": "a69376", "veg": "yard", "snow": -0.02},
+	"greenhouse": {"c": "978c76", "veg": "", "snow": -0.3},
+	"path": {"c": "9f896c", "veg": "", "snow": -0.5},
+	"pavilion": {"c": "9f906e", "veg": "yard", "snow": -0.3},
 }
 
-## 먼 산: 안쪽 반지름, 바깥 반지름, 가장 높은 곳(땅 단위), 씨앗, 아래 빛, 위 빛, 꼭대기 눈
+## 먼 산: 안쪽 반지름, 바깥 반지름, 가장 높은 곳(땅 단위), 씨앗, 아래 빛(소나무·바위), 위 빛(능선), 꼭대기 눈
 const RIDGES := [
-	[12.5, 20.0, 2.0, 3, "9c8a7c", "bca99c", 0.0],
-	[21.0, 31.0, 6.0, 1, "9a8698", "b9a6b6", 0.3],
-	[34.0, 50.0, 13.0, 2, "8f7ea2", "c2b4cc", 0.55],
-	[54.0, 76.0, 22.0, 5, "a99cbc", "ddd5e4", 0.85],
+	[12.5, 20.5, 2.1, 3, "565b52", "7b7c74", 0.06],
+	[21.0, 32.0, 5.4, 1, "545e6a", "7d8492", 0.28],
+	[34.0, 51.0, 11.2, 2, "606c84", "929cb0", 0.48],
+	[54.0, 77.0, 18.8, 5, "7684a0", "bac4d6", 0.70],
 ]
 
 const PROPS := {  # 이름 -> 멀리서 끄는 거리의 갈래(vis), 그림자. 자리는 DIR + 이름 + ".glb" (wire 는 가는 상자)
-	"grass_tuft": {"vis": "small", "shadow": false},
-	"stone_small": {"vis": "small", "shadow": false},
-	"bush": {"vis": "mid", "shadow": true},
-	"reed_clump": {"vis": "mid", "shadow": true},
-	"straw_sheaves": {"vis": "mid", "shadow": true},
-	"straw_sheaves_b": {"vis": "mid", "shadow": true},
-	"straw_sheaves_c": {"vis": "mid", "shadow": true},
-	"straw_sheaves_d": {"vis": "mid", "shadow": true},
+	"grass_tuft": {"vis": "small", "shadow": false, "chunk": 24.0},
+	"stone_small": {"vis": "small", "shadow": false, "chunk": 24.0},
+	"bush": {"vis": "mid", "shadow": true, "chunk": 18.0},
+	"reed_clump": {"vis": "mid", "shadow": true, "chunk": 18.0},
+	"straw_sheaves": {"vis": "mid", "shadow": true, "chunk": 18.0},
+	"straw_sheaves_b": {"vis": "mid", "shadow": true, "chunk": 18.0},
+	"straw_sheaves_c": {"vis": "mid", "shadow": true, "chunk": 18.0},
+	"straw_sheaves_d": {"vis": "mid", "shadow": true, "chunk": 18.0},
 	"water_gate": {"vis": "mid", "shadow": true},
 	"sign_post": {"vis": "mid", "shadow": true},
-	"fence": {"vis": "mid", "shadow": true},
+	"fence": {"vis": "mid", "shadow": true, "chunk": 24.0},
 	"stone_big": {"vis": "big", "shadow": true},
-	"bale_wrap": {"vis": "big", "shadow": true},
-	"straw_stack": {"vis": "big", "shadow": true},
-	"straw_stack_b": {"vis": "big", "shadow": true},
-	"straw_stack_c": {"vis": "big", "shadow": true},
-	"bare_tree": {"vis": "big", "shadow": true},
+	"bale_wrap": {"vis": "big", "shadow": true, "chunk": 24.0},
+	"straw_stack": {"vis": "big", "shadow": true, "chunk": 24.0},
+	"straw_stack_b": {"vis": "big", "shadow": true, "chunk": 24.0},
+	"straw_stack_c": {"vis": "big", "shadow": true, "chunk": 24.0},
+	"bare_tree": {"vis": "big", "shadow": true, "chunk": 24.0},
 	"snow_pine": {"vis": "big", "shadow": true},
-	"power_pole": {"vis": "big", "shadow": true},
+	"power_pole": {"vis": "big", "shadow": true, "chunk": 32.0},
 	"bird_hide": {"vis": "big", "shadow": true},
 	"farm_hut": {"vis": "big", "shadow": true},
 	"greenhouse": {"vis": "big", "shadow": true},
 	"pavilion": {"vis": "big", "shadow": true},
 	"sotdae": {"vis": "big", "shadow": true},
-	"pine_far": {"vis": "far", "shadow": false},
-	"wire": {"vis": "big", "shadow": false},
+	"pine_far": {"vis": "far", "shadow": false, "chunk": 42.0},
+	"wire": {"vis": "big", "shadow": false, "chunk": 32.0},
 }
 
 ## 볏단과 낟가리의 여러 꼴(12월 7일 모형 다시 만들기). 칸의 씨앗 난수로 고르고, 줄지어 놓는 곳은 이웃끼리 다른 꼴
@@ -119,6 +118,9 @@ func plain_color() -> Color:
 	return C_FAR
 
 
+const GRASS_SHADER := preload("res://world/winter_grass.gdshader")
+
+
 func props() -> Dictionary:
 	var out := {}
 	for nm in PROPS:
@@ -126,7 +128,81 @@ func props() -> Dictionary:
 		if nm != "wire":
 			p["path"] = DIR + nm + ".glb"
 		out[nm] = p
+	# 초저폴리곤 절차적 겨울 들풀·억새·논 그루터기(가늘고 부드럽게 휘어진 겨울 밀짚·마른 억새 잎 다발)
+	out["winter_grass"] = {"mesh": _grass_mesh(11, 0.30, 0.032, 0.25, 2, Color("8a7858"), Color("d4c094"), 0.060, 0.56), "vis": "small", "shadow": false, "chunk": 24.0}
+	out["tall_sedge"] = {"mesh": _grass_mesh(11, 0.68, 0.036, 0.30, 3, Color("807254"), Color("dfd0a8"), 0.12, 0.64), "vis": "mid", "shadow": false, "chunk": 24.0}
+	out["paddy_stub"] = {"mesh": _grass_mesh(9, 0.20, 0.026, 0.17, 1, Color("8e7b56"), Color("cbb382"), 0.024, 0.36), "vis": "small", "shadow": false, "chunk": 24.0}
 	return out
+
+
+## 곡선으로 휘어 끝이 뾰족해지는 겨울 풀·억새 다발 그물(코드 생성, 바깥 파일 없음)
+static func _grass_mesh(blades: int, height: float, width: float, radius: float, segs: int, c_root: Color, c_tip: Color, sway_v: float, back_v: float) -> ArrayMesh:
+	var pos := PackedVector3Array()
+	var nor := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var r := WorldNoise.NoiseRng.new(blades * 97 + int(height * 1000.0))
+	for b in blades:
+		var ang := (float(b) / blades) * TAU + (r.next() - 0.5) * 0.55
+		var dist := radius * (0.2 + 0.8 * r.next())
+		var ox := cos(ang) * dist
+		var oz := sin(ang) * dist
+		var dir_x := cos(ang + (r.next() - 0.5) * 0.8)
+		var dir_z := sin(ang + (r.next() - 0.5) * 0.8)
+		var side_x := -dir_z
+		var side_z := dir_x
+		var bh := height * (0.68 + 0.52 * r.next())
+		var bw := width * (0.76 + 0.42 * r.next())
+		var bend := bh * (0.32 + 0.46 * r.next())
+		var tone := 0.90 + 0.20 * r.next()
+		var base := pos.size()
+		for s in segs + 1:
+			var t := float(s) / segs
+			var w := bw * (1.0 - t * 0.88)
+			var arch := t * t * bend
+			var y := bh * t - t * t * bend * 0.18
+			var cx := ox + dir_x * arch
+			var cz := oz + dir_z * arch
+			var cc := c_root.lerp(c_tip, pow(t, 0.85)) * tone
+			cc.a = 1.0
+			var nrm := Vector3(dir_x * 0.35, 0.92, dir_z * 0.35).normalized()
+			if s == segs:
+				pos.append(Vector3(cx, y, cz))
+				nor.append(nrm)
+				col.append(cc)
+				uv.append(Vector2(0.5, 1.0))
+			else:
+				pos.append(Vector3(cx - side_x * w * 0.5, y, cz - side_z * w * 0.5))
+				pos.append(Vector3(cx + side_x * w * 0.5, y, cz + side_z * w * 0.5))
+				nor.append(nrm)
+				nor.append(nrm)
+				col.append(cc)
+				col.append(cc)
+				uv.append(Vector2(0.0, t))
+				uv.append(Vector2(1.0, t))
+		for s in segs:
+			var i0 := base + s * 2
+			if s == segs - 1:
+				var tip_i := base + segs * 2
+				idx.append_array([i0, i0 + 1, tip_i])
+			else:
+				idx.append_array([i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pos
+	arr[Mesh.ARRAY_NORMAL] = nor
+	arr[Mesh.ARRAY_COLOR] = col
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := ShaderMaterial.new()
+	mat.shader = GRASS_SHADER
+	mat.set_shader_parameter("sway", sway_v)
+	mat.set_shader_parameter("backlight_amt", back_v)
+	m.surface_set_material(0, mat)
+	return m
 
 
 func terrain_params(t: Terrain) -> Dictionary:
@@ -253,12 +329,22 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 
 # ---------------------------------------------------------------- 흩뿌림
 
+## 빽빽한 절차적 겨울 들풀/억새/그루터기 한 포기 놓기
+func _blade(list: Array, nm: String, s: Scatter, p: Vector2, r: WorldNoise.NoiseRng, sc_min: float, sc_max: float, col: Color) -> void:
+	var h := s.h_at(p)
+	if h < s.terrain.wl + 0.01:
+		return
+	var sc := sc_min + r.next() * (sc_max - sc_min)
+	s.put(list, nm, p.x, h - 0.006, p.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.45), sc), col, Vector2((r.next() - 0.5) * 0.22, (r.next() - 0.5) * 0.22))
+
+
 func board_cell(s: Scatter, key: String) -> Array:
 	var list := []
 	var tile: String = s.terrain.tiles.get(key, "grass")
 	var look := s.terrain.look(tile)
 	var veg: String = look.get("veg", "")
 	var r := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 31 + 5)
+	var rg := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 43 + 11)
 	var d := s.density
 	var c := WorldHex.center_k(key)
 	var solids: Array[Vector3] = []
@@ -272,17 +358,39 @@ func board_cell(s: Scatter, key: String) -> Array:
 					r.next()
 					continue
 				s.tuft(list, p, r, "stub")
+			# 빽빽한 수확 논 그루터기(별도 난수 rg 로 기존 물건 자리는 그대로 유지)
+			for i in roundi(48 * d):
+				var p := s.rnd_in(key, rg, 0.02)
+				if s.terrain.snow_at_u(p.x, p.y) > 0.65:
+					continue
+				_blade(list, "paddy_stub", s, p, rg, 0.90, 1.45, Color(0.96 + rg.next() * 0.12, 0.92 + rg.next() * 0.08, 0.80))
 			# 볏단 세움: 웹 판의 작은 볏짚 더미 넷을 두 무더기로
 			var si := int(r.next() * SHEAVES.size())
 			for i in 2:
 				var p := s.rnd_in(key, r, 0.3)
 				si = (si + 1 + int(r.next() * 2.0)) % SHEAVES.size()
 				s.put(list, SHEAVES[si], p.x, maxf(s.h_at(p), s.terrain.wl) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.15))
+				# 볏단 밑동 둘레에 마른 풀을 둘러 접지감 강화
+				for g in roundi(4 * d):
+					var gp := p + Vector2((rg.next() - 0.5) * 0.22, (rg.next() - 0.5) * 0.22)
+					_blade(list, "winter_grass", s, gp, rg, 0.70, 1.15, Color(0.95, 0.90, 0.78))
 			if s.terrain.items.has(key) and s.terrain.items[key].get("watergate", false):
 				s.put(list, "water_gate", c.x + 0.3, s.h_at(Vector2(c.x + 0.3, c.y)), c.y, PI / 2, Vector3.ONE)
 		"grass", "yard":
 			for i in roundi((18 if veg == "grass" else 8) * d):
 				s.tuft(list, s.rnd_in(key, r), r, "dry")
+			# 벨워터 스타일: 땅을 거의 덮는 촘촘한 겨울 들풀 카펫(칸 경계도 자연스럽게 이어짐)
+			for i in roundi((60 if veg == "grass" else 22) * d):
+				var p := s.rnd_in(key, rg, 0.01)
+				if s.terrain.snow_at_u(p.x, p.y) > 0.68:
+					continue
+				var warm := 0.88 + rg.next() * 0.18
+				_blade(list, "winter_grass", s, p, rg, 0.82, 1.48, Color(warm, warm * 0.96, warm * 0.85))
+			if veg == "grass":
+				for i in roundi(9 * d):
+					var p := s.rnd_in(key, rg, 0.05)
+					if s.terrain.snow_at_u(p.x, p.y) < 0.62:
+						_blade(list, "tall_sedge", s, p, rg, 0.68, 1.12, Color(0.94, 0.90, 0.80))
 			for i in 2:
 				if r.next() < 0.6:
 					s.stone(list, s.rnd_in(key, r), r)
@@ -292,6 +400,8 @@ func board_cell(s: Scatter, key: String) -> Array:
 		"marsh":
 			for i in roundi(12 * d):
 				s.tuft(list, s.rnd_in(key, r), r, "marsh")
+			for i in roundi(22 * d):
+				_blade(list, "tall_sedge", s, s.rnd_in(key, rg, 0.04), rg, 0.7, 1.2, Color(0.88, 0.90, 0.72))
 			for i in 3:
 				var p := s.rnd_in(key, r, 0.1)
 				s.put(list, "reed_clump", p.x, maxf(s.h_at(p), s.terrain.wl) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.6 + r.next() * 0.35))
@@ -299,6 +409,8 @@ func board_cell(s: Scatter, key: String) -> Array:
 			for i in roundi(9 * maxf(d, 0.6)):
 				var p := s.rnd_in(key, r, 0.04)
 				s.put(list, "reed_clump", p.x, maxf(s.h_at(p), s.terrain.wl) - 0.02, p.y, r.next() * TAU, Vector3.ONE * (0.75 + r.next() * 0.4), Color(1.0 + r.next() * 0.05, 1.0, 0.95))
+			for i in roundi(20 * d):
+				_blade(list, "tall_sedge", s, s.rnd_in(key, rg, 0.03), rg, 0.85, 1.35, Color(0.98, 0.92, 0.78))
 		"pine":
 			# 웹 판(world3d.js genCell 의 pine)처럼 한 칸에 다섯 그루, 키 1.9~2.8m(땅 단위 0.8 x 0.9~1.3).
 			# 칸의 폭이 2.9m라 이보다 크면 가꾸는 화면에서 뒤 칸을 가림. glb(키 6.66m)를 줄이고 옆으로 조금 넓혀 두툼하게
@@ -306,7 +418,8 @@ func board_cell(s: Scatter, key: String) -> Array:
 				var p := s.rnd_in(key, r, 0.22)
 				var ps := 0.8 * (0.9 + r.next() * 0.4) * U / 6.66
 				var h := s.h_at(p)
-				s.put(list, "snow_pine", p.x, h - 0.01, p.y, r.next() * TAU, Vector3(ps * 1.3, ps, ps * 1.3), Color(0.95 + r.next() * 0.1, 0.95 + r.next() * 0.1, 0.95 + r.next() * 0.1))
+				var pt := 0.88 + r.next() * 0.20
+				s.put(list, "snow_pine", p.x, h - 0.01, p.y, r.next() * TAU, Vector3(ps * 1.3, ps, ps * 1.3), Color(pt * 0.95, pt, pt * 0.97))
 				solids.append(Vector3(p.x * U, p.y * U, 0.2))
 				trees.append(Vector3(p.x * U, h * U + 6.66 * ps * 0.42, p.y * U))
 			if r.next() < 0.5:
@@ -314,6 +427,8 @@ func board_cell(s: Scatter, key: String) -> Array:
 				s.put(list, "bush", p.x, s.h_at(p) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.7 + r.next() * 0.3))
 			for i in roundi(5 * d):
 				s.tuft(list, s.rnd_in(key, r), r, "dry", 0.9)
+			for i in roundi(14 * d):
+				_blade(list, "winter_grass", s, s.rnd_in(key, rg, 0.04), rg, 0.65, 1.15, Color(0.84, 0.84, 0.74))
 	match tile:
 		"house":
 			s.put(list, "farm_hut", c.x, s.h_at(c) - 0.01, c.y, face, Vector3.ONE * 0.8)
@@ -331,13 +446,14 @@ func board_cell(s: Scatter, key: String) -> Array:
 	return list
 
 
-## 둘레의 들 한 칸 (웹 판 genFieldCell 의 들녘 몫)
+## 둘레의 들 한 칸 (웹 판 genFieldCell 의 들녘 몫 + 빽빽한 겨울 풀·억새·논 그루터기)
 func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 	var c := WorldHex.center_k(key)
 	var rc := c.length()
 	if rc > s.terrain.field_r + 1.4:
 		return
 	var r := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 17 + 3)
+	var rg := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 53 + 19)
 	var zr := s.terrain.zone_r
 	var far_cell := rc > s.terrain.field_r - 0.5
 	var dens := s.density * (1.0 - 0.6 * WorldNoise.sstep(zr + 2.0, s.terrain.field_r, rc))
@@ -392,7 +508,7 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 		var p := s.rnd_in(key, r, 0.3)
 		s.put(tmp, STACKS[mini(int(r.next() * STACKS.size()), STACKS.size() - 1)], p.x, s.h_at(p) - 0.01, p.y, r.next() * TAU, Vector3.ONE * (0.85 + r.next() * 0.2))
 		s.ring_solids.append(Vector3(p.x * U, p.y * U, 0.9))
-	# 논둑의 겨울나무
+	# 논둑의 겨울나무(기존 난수 차례와 확률 그대로 유지해 보행 막힘 경로 보존)
 	if rc > zr + 2.2 and r.next() < 0.035 and road_d > 1.0:
 		var p := s.rnd_in(key, r, 0.25)
 		s.terrain.field_at(p.x, p.y)
@@ -403,17 +519,33 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 			if not s.perches.has(key):
 				s.perches[key] = []
 			s.perches[key].append(Vector3(p.x * U, (s.h_at(p) + 1.6) * U, p.y * U))
-	for it in tmp:
-		var t: Transform3D = it[1]
-		var cx := floori(t.origin.x / Scatter.CHUNK)
-		var cz := floori(t.origin.z / Scatter.CHUNK)
-		var k := "%s|%d|%d" % [it[0], cx, cz]
-		if not bag.has(k):
-			bag[k] = []
-		bag[k].append(it)
+	# 추가 겨울 식생(별도 난수 rg): 논 그루터기·논둑 들풀·물가 억새와 잔돌(충돌 없음)
+	var gdens := s.density * (1.0 - 0.55 * WorldNoise.sstep(zr + 2.5, s.terrain.field_r, rc))
+	for i in roundi(22 * gdens):
+		var p := s.rnd_in(key, rg)
+		s.terrain.field_at(p.x, p.y)
+		if s.terrain.fo_kind != "paddy" or s.terrain.snow_at_u(p.x, p.y) > 0.60:
+			continue
+		if rg.next() < 0.32:
+			_blade(tmp, "winter_grass", s, p, rg, 0.72, 1.25, Color(0.92 + rg.next() * 0.12, 0.88 + rg.next() * 0.08, 0.76))
+		else:
+			_blade(tmp, "paddy_stub", s, p, rg, 0.90, 1.50, Color(0.96 + rg.next() * 0.1, 0.91 + rg.next() * 0.08, 0.78))
+	for i in roundi(28 * gdens):
+		var p := s.rnd_in(key, rg)
+		s.terrain.field_at(p.x, p.y)
+		var fk := s.terrain.fo_kind
+		if fk == "bund" or fk == "plain":
+			if s.terrain.snow_at_u(p.x, p.y) < 0.68:
+				var is_tall := rg.next() < 0.22
+				_blade(tmp, "tall_sedge" if is_tall else "winter_grass", s, p, rg, 0.78 if is_tall else 0.88, 1.32 if is_tall else 1.62, Color(0.92 + rg.next() * 0.12, 0.89 + rg.next() * 0.08, 0.78))
+		elif fk == "ditch":
+			_blade(tmp, "tall_sedge", s, p, rg, 0.90, 1.55, Color(0.92, 0.88, 0.75))
+			if rg.next() < 0.28:
+				s.stone(tmp, p, rg, 1.35)
+	s.bag_add(bag, tmp)
 
 
-## 둘레의 큰 것: 전봇대와 전깃줄, 먼 마을, 탐조대, 솟대와 푯말, 울타리 (웹 판 genFieldExtras)
+## 둘레의 큰 것: 전봇대와 전깃줄, 먼 마을, 탐조대, 솟대와 푯말, 울타리 + 길가·물건 밑동 풀숲
 func extras(s: Scatter, bag: Dictionary) -> void:
 	var t := s.terrain
 	var zr := t.zone_r
@@ -425,6 +557,8 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		poles.append(null if (rr > t.field_r + 0.4 or rr < zr + 0.8) else p)
 		u += 4.6
 	var ry := t.view_a
+	var rg := WorldNoise.NoiseRng.new(8821)
+	var verge := []
 	for i in poles.size():
 		var p = poles[i]
 		if p == null:
@@ -433,6 +567,11 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		var h := s.h_at(pp) - 0.01
 		s.bag_put(bag, "power_pole", pp.x, h, pp.y, -ry, Vector3.ONE)
 		s.ring_solids.append(Vector3(pp.x * U, pp.y * U, 0.2))
+		# 전봇대 밑동 마른 풀·억새
+		for g in roundi(5 * s.density):
+			var a := rg.next() * TAU
+			var rad := 0.09 + rg.next() * 0.16
+			_blade(verge, "winter_grass" if g % 2 == 0 else "tall_sedge", s, pp + Vector2(cos(a), sin(a)) * rad, rg, 0.7, 1.2, Color(0.95, 0.90, 0.78))
 		if i + 1 < poles.size() and poles[i + 1] != null:
 			var q: Vector2 = poles[i + 1]
 			var hq := s.h_at(q) - 0.01
@@ -444,7 +583,8 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 				var l := a.distance_to(b)
 				var yaw := atan2(b.x - a.x, b.z - a.z)
 				var bs := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(0.025, 0.025, l))
-				var k := "wire|%d|%d" % [floori(m.x / Scatter.CHUNK), floori(m.z / Scatter.CHUNK)]
+				var ch := float(s.props.get("wire", {}).get("chunk", Scatter.CHUNK))
+				var k := "wire|%d|%d" % [floori(m.x / ch), floori(m.z / ch)]
 				if not bag.has(k):
 					bag[k] = []
 				bag[k].append(["wire", Transform3D(bs, m), Color(1, 1, 1)])
@@ -463,9 +603,13 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		var nm := "farm_hut" if i % 2 == 0 else "greenhouse"
 		s.bag_put(bag, nm, x, s.h_at(Vector2(x, z)) - 0.02, z, atan2(-x, -z) + (rr2.next() - 0.5) * 0.4, Vector3.ONE * 0.9)
 		s.ring_solids.append(Vector3(x * U, z * U, 1.8))
-	# 탐조대: 판을 바라보게 길가에
+	# 탐조대: 판을 바라보게 길가에 + 주변 억새·들풀로 바닥 접지
 	for hd in t.hides:
 		s.bag_put(bag, "bird_hide", hd.x, s.h_at(hd) - 0.005, hd.y, atan2(-hd.x, -hd.y), Vector3.ONE)
+		for g in roundi(10 * s.density):
+			var a := rg.next() * TAU
+			var rad := 0.42 + rg.next() * 0.28
+			_blade(verge, "tall_sedge" if rg.next() < 0.45 else "winter_grass", s, hd + Vector2(cos(a), sin(a)) * rad, rg, 0.75, 1.25, Color(0.94, 0.88, 0.76))
 	# 판으로 들어오는 둑길 어귀에 솟대와 푯말, 길을 따라 울타리 몇 칸
 	var ent := s.uv(zr + 0.9, road_v(zr + 0.9) - 0.45)
 	s.bag_put(bag, "sotdae", ent.x, s.h_at(ent) - 0.01, ent.y, -ry + PI / 2, Vector3.ONE)
@@ -476,6 +620,47 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		var f := s.uv(uu, road_v(uu) - 0.5)
 		var f2 := s.uv(uu + 0.74, road_v(uu + 0.74) - 0.5)
 		s.bag_put(bag, "fence", f.x, s.h_at(f) - 0.01, f.y, atan2(f2.x - f.x, f2.y - f.y) + PI / 2, Vector3.ONE)
+		# 울타리 밑동 풀숲
+		for g in roundi(6 * s.density):
+			var fp := s.uv(uu + (rg.next() - 0.5) * 0.72, road_v(uu) - 0.48 + (rg.next() - 0.5) * 0.24)
+			_blade(verge, "tall_sedge" if rg.next() < 0.35 else "winter_grass", s, fp, rg, 0.75, 1.35, Color(0.98, 0.92, 0.78))
+	# 둑길 양쪽 갓길에 우거진 마른 풀·키 큰 억새·잔돌(길과 눈·논의 경계를 벨워터처럼 자연스럽게 녹임)
+	var step_u := lerpf(0.55, 0.22, clampf(s.density, 0.0, 1.0))
+	var ru_cur := -t.field_r + 0.8
+	while ru_cur <= t.field_r - 0.8:
+		var rv_c := road_v(ru_cur)
+		for side_s in [-1.0, 1.0]:
+			for layer in 2:
+				var off := (0.28 + rg.next() * 0.20) if layer == 0 else (0.46 + rg.next() * 0.42)
+				var p := s.uv(ru_cur + (rg.next() - 0.5) * 0.24, rv_c + side_s * off)
+				var rr_p := p.length()
+				if rr_p < zr + 0.30 or rr_p > t.field_r - 0.2:
+					continue
+				t.field_at(p.x, p.y)
+				if t.fo_kind == "road" or t.fo_kind == "flood":
+					continue
+				if t.snow_at_u(p.x, p.y) > 0.72:
+					continue
+				var tall := (layer == 1 and rg.next() < 0.38) or (layer == 0 and rg.next() < 0.16)
+				_blade(verge, "tall_sedge" if tall else "winter_grass", s, p, rg, 0.72 if tall else 0.85, 1.32 if tall else 1.58, Color(0.92 + rg.next() * 0.12, 0.88 + rg.next() * 0.09, 0.76))
+				if layer == 0 and rg.next() < 0.14:
+					s.stone(verge, p, rg, 0.85)
+		ru_cur += step_u
+	# 둘째 둑길(옆으로 가로지르는 길)과 옆 물길 가장자리에도 마른 들풀·억새 띠를 이어 줌
+	var rv_cur := -t.field_r * 0.85
+	while rv_cur <= t.field_r * 0.85:
+		var ru_c := road_u(rv_cur)
+		for side_s in [-1.0, 1.0]:
+			var p := s.uv(ru_c + side_s * (0.27 + rg.next() * 0.28), rv_cur + (rg.next() - 0.5) * 0.25)
+			var rr_p := p.length()
+			if rr_p < zr + 0.35 or rr_p > t.field_r - 0.2:
+				continue
+			t.field_at(p.x, p.y)
+			if t.fo_kind == "road" or t.fo_kind == "flood" or t.snow_at_u(p.x, p.y) > 0.72:
+				continue
+			var tall := t.fo_kind == "ditch" or rg.next() < 0.24
+			_blade(verge, "tall_sedge" if tall else "winter_grass", s, p, rg, 0.74 if tall else 0.85, 1.32 if tall else 1.52, Color(0.92 + rg.next() * 0.11, 0.88 + rg.next() * 0.08, 0.76))
+		rv_cur += step_u * 1.25
 	# 길가의 볏단 몇 무더기
 	var rs := WorldNoise.NoiseRng.new(4242)
 	var s0 := int(rs.next() * SHEAVES.size())
@@ -486,33 +671,36 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		if t.fo_kind == "ditch" or t.fo_kind == "flood":
 			continue
 		s.bag_put(bag, SHEAVES[(s0 + i) % SHEAVES.size()], p.x, s.h_at(p) - 0.01, p.y, rs.next() * TAU, Vector3.ONE * (0.8 + rs.next() * 0.3))
+	s.bag_add(bag, verge)
 
 
-## 들 너머의 먼 숲 (웹 판 buildFar 의 소나무 몫). 덩어리로 모이게 각도에 잡음을 씀
+## 들 너머의 먼 숲: 야산 기슭에 자연스레 뭉친 겨울 소나무 군락(안개빛을 머금은 차분한 침엽수 색조)
 func far(s: Scatter, bag: Dictionary) -> void:
 	var t := s.terrain
 	var r := WorldNoise.NoiseRng.new(123)
-	var n := roundi(lerpf(60.0, 220.0, clampf(s.density, 0.0, 1.0)))
+	var n := roundi(lerpf(90.0, 320.0, clampf(s.density, 0.0, 1.0)))
 	var placed := 0
 	var tries := 0
 	while placed < n and tries < n * 8:
 		tries += 1
 		var a := r.next() * TAU
-		var grove := WorldNoise.fbm(cos(a) * 2.2 + 5.0, sin(a) * 2.2 + 1.0)
-		if r.next() > WorldNoise.sstep(0.35, 0.6, grove):
+		var grove := WorldNoise.fbm(cos(a) * 2.8 + 5.0, sin(a) * 2.8 + 1.0)
+		if r.next() > WorldNoise.sstep(0.36, 0.62, grove):
 			continue
-		var d := t.r_in + 4.0 + pow(r.next(), 0.8) * 26.0  # 들 바로 뒤에 벽처럼 서지 않게 멀리 흩음
+		var d := t.r_in + 5.5 + pow(r.next(), 0.75) * 30.0
 		var x := cos(a) * d
 		var z := sin(a) * d
-		var ts := 0.8 + r.next() * 0.6
-		var y := far_y(t, x, z, d) - 0.01
-		var tone := 0.9 + r.next() * 0.2
-		s.bag_put(bag, "pine_far", x, y, z, r.next() * TAU, Vector3(ts, ts * (0.9 + r.next() * 0.3), ts), Color(tone, tone, tone))
+		var ts := 0.62 + r.next() * 0.68
+		var y := far_y(t, x, z, d) - 0.04
+		var tone := 0.66 + r.next() * 0.20
+		# 먼 소나무 군락이 붕 뜨는 콘처럼 보이지 않게 옆으로 퍼뜨리고 겨울 솔빛을 차분히 눌러 줌
+		s.bag_put(bag, "pine_far", x, y, z, r.next() * TAU, Vector3(ts * (1.05 + r.next() * 0.45), ts * (0.75 + r.next() * 0.40), ts * (1.05 + r.next() * 0.45)), Color(tone * 0.84, tone * 0.88, tone * 0.92))
 		placed += 1
-	# 멀리 잎 진 나무 몇 그루
-	for i in roundi(18 * s.density):
+	# 멀리 잎 진 겨울나무 군락
+	for i in roundi(24 * s.density):
 		var a := r.next() * TAU
-		var d := t.r_in + 0.5 + r.next() * 6.0
+		var d := t.r_in + 1.2 + r.next() * 9.5
 		var x := cos(a) * d
 		var z := sin(a) * d
-		s.bag_put(bag, "bare_tree", x, far_y(t, x, z, d) - 0.01, z, r.next() * TAU, Vector3.ONE * (0.9 + r.next() * 0.5))
+		var sc := 0.80 + r.next() * 0.55
+		s.bag_put(bag, "bare_tree", x, far_y(t, x, z, d) - 0.02, z, r.next() * TAU, Vector3.ONE * sc, Color(0.84, 0.82, 0.80))

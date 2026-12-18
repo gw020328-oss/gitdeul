@@ -111,6 +111,8 @@ var fo_fk := 0.0  # 숲 밀도(숲 구역)
 func _init() -> void:
 	material = ShaderMaterial.new()
 	material.shader = preload("res://world/terrain.gdshader")
+	material.set_shader_parameter("ground_nm", WorldTex.ground_normal())
+	material.set_shader_parameter("ground_det", WorldTex.ground_detail())
 	water_material = ShaderMaterial.new()
 	water_material.shader = preload("res://world/water.gdshader")
 	ice_material = ShaderMaterial.new()
@@ -648,6 +650,7 @@ func _build_skirt() -> void:
 		if skirt_material == null:
 			skirt_material = ShaderMaterial.new()
 			skirt_material.shader = preload("res://world/skirt.gdshader")
+			skirt_material.set_shader_parameter("ground_nm", WorldTex.ground_normal(6.5))
 		skirt.material_override = skirt_material
 		skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(skirt)

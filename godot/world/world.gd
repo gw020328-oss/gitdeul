@@ -35,10 +35,10 @@ var world_env: WorldEnvironment
 var sun: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var tier := "pc_mid"
-## 화면 다듬기의 값(12월 7일 그래픽 올리기 2: 대비와 빛깔). 예전: 흰 점 2.6, 채도 1.18, 바닥 빛 그대로, 번짐과 곡선 없음
+## 화면 다듬기의 값(실사적인 대비, 자연스러운 그늘 깊이, 맑은 겨울 빛깔)
 ## amb: 하루 빛 표의 바닥 빛(ae)에 곱함(그늘이 들뜨지 않게). ex: 노출에 곱함. curve: 빛깔 곡선의 S 정도(0 직선). warm_r, warm_b: 붉은빛, 푸른빛의 곱
 ## glow: 번짐 세기, glow_from: 번지기 시작하는 밝기. vignette: 네 귀퉁이의 어둡기(0~1). fog: 구역의 안개 짙기에 곱함(멀리까지 또렷하게)
-const GRADE := {"white": 2.6, "sat": 1.14, "amb": 0.7, "ex": 1.06, "curve": 0.55, "warm_r": 1.03, "warm_b": 0.95, "glow": 0.6, "glow_from": 0.85, "vignette": 0.28, "fog": 0.65}
+const GRADE := {"white": 2.8, "sat": 0.98, "amb": 0.48, "ex": 1.05, "curve": 0.34, "warm_r": 1.015, "warm_b": 0.975, "glow": 0.28, "glow_from": 1.15, "vignette": 0.18, "fog": 0.52}
 var q: Dictionary = {}
 var mode := "tend"
 var time_of_day := 0.36
@@ -93,42 +93,46 @@ func _setup_env() -> void:
 	sky_mat.shader = preload("res://world/sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	# 그늘의 보랏빛은 바닥 빛으로 냄. 바닥 빛은 sky.gdshader 의 빛 셈용 하늘(위 밝고 아래 어두운 보랏빛)에서 받아, 그늘에서도 덩이의 꼴이 읽힘. 하늘 비침은 쓰지 않음(무광이라 필요 없고, 밤에 낮 하늘이 비치는 일도 없음)
+	# 바닥 빛과 PBR 반사를 sky.gdshader 의 AT_CUBEMAP_PASS(방향성 하늘·지평선·해·대지 돔)에서 함께 받음.
+	# 때에 따라 갱신되어 낮·해 질 녘·밤마다 젖은 땅·눈·얼음·물건 표면의 반사가 자연스럽게 바뀜
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	# 해가 낮아 땅에 닿는 빛이 적으므로 해를 세게 하고 필믹으로 밝은 곳을 눌러 담음. 필믹이 빼는 빛깔은 채도로 조금 돌려줌
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# AgX 톤매핑: 밝은 겨울 눈과 햇빛이 누렇게 뜨지 않고 사진처럼 부드럽게 눌리며 깊은 대비를 냄
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_white = GRADE["white"]
-	# 화면 다듬기(12월 7일 그래픽 올리기): 웹 판 높음 설정의 후처리(buildPost)를 옮김. 빛깔 곡선(가운데 대비와 따뜻함), 채도, 번짐, 가장자리 어둡게
+	# 화면 다듬기: 빛깔 곡선, 채도, 절제된 하이라이트 번짐, 부드러운 가장자리 비네팅
 	env.adjustment_enabled = true
 	env.adjustment_saturation = GRADE["sat"]
 	env.adjustment_color_correction = grade_lut()
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.glow_hdr_threshold = GRADE["glow_from"]
+	env.glow_hdr_scale = 1.6
 	env.glow_intensity = GRADE["glow"]
-	env.glow_bloom = 0.0
+	env.glow_bloom = 0.04
 	for i in 7:
 		env.set("glow_levels/%d" % (i + 1), 1.0 if i + 1 in [3, 5] else 0.0)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_sky_affect = 0.0
+	env.fog_aerial_perspective = 0.45
 	world_env = WorldEnvironment.new()
 	world_env.name = "Env"
 	world_env.environment = env
 	add_child(world_env)
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_specular = 0.0
+	# 직접 태양 정반사(specular)를 켜 눈 결정, 젖은 흙, 얼음, 나무·돌·비닐 표면에 햇빛 질감이 살게 함
+	sun.light_specular = 1.0
 	sun.shadow_enabled = bool(q.get("shadows", true))
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if int(q.get("shadow_splits", 2)) >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.shadow_blur = 1.5
-	sun.shadow_bias = 0.08
-	sun.shadow_normal_bias = 2.2
+	sun.shadow_blur = 1.45
+	sun.shadow_bias = 0.028
+	sun.shadow_normal_bias = 0.92
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	_add_vignette()
@@ -187,19 +191,19 @@ func set_time(t: float) -> void:
 	sun.light_energy = k["sun_energy"]
 	var amb: Color = k["amb"]
 	env.ambient_light_color = amb
-	sky_mat.set_shader_parameter("amb_top", amb.lerp(k["top"], 0.2) * 1.12)
-	sky_mat.set_shader_parameter("amb_side", amb * 0.88)
-	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("b08a5c"), 0.3) * 0.5)
+	sky_mat.set_shader_parameter("amb_top", amb.lerp(k["top"], 0.35) * 1.15)
+	sky_mat.set_shader_parameter("amb_side", amb.lerp(k["hor"], 0.2) * 0.85)
+	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("6e563e"), 0.55) * 0.42)
 	env.ambient_light_energy = k["ae"] * GRADE["amb"]
 	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zone.env_values().get("exposure", 1.0) if zone != null else 1.0)
 	var fog: Color = k["fog"]
 	env.fog_light_color = fog
-	env.fog_sun_scatter = 0.18 * k["glow"]
+	env.fog_sun_scatter = 0.32 * k["glow"]
 	sky_mat.set_shader_parameter("top_color", k["top"])
 	sky_mat.set_shader_parameter("horizon_color", k["hor"])
 	sky_mat.set_shader_parameter("ground_color", fog)
 	sky_mat.set_shader_parameter("sun_dir", sd)
-	sky_mat.set_shader_parameter("sun_glow", (k["sun"] as Color).lerp(Color(1, 0.8, 0.6), 0.3))
+	sky_mat.set_shader_parameter("sun_glow", (k["sun"] as Color).lerp(Color(1, 0.82, 0.62), 0.25))
 	sky_mat.set_shader_parameter("glow_amt", k["glow"])
 	sky_mat.set_shader_parameter("disk_amt", 1.0 if sd.y > -0.02 and float(k["stars"]) < 0.5 else 0.0)
 	sky_mat.set_shader_parameter("cloud_lit", k["cl"])
@@ -207,15 +211,19 @@ func set_time(t: float) -> void:
 	sky_mat.set_shader_parameter("stars", k["stars"])
 	if terrain:
 		terrain.material.set_shader_parameter("fade_color", fog)
+		terrain.material.set_shader_parameter("sun_dir", sd)
+		terrain.material.set_shader_parameter("sun_color", k["sun"])
+		terrain.material.set_shader_parameter("sun_energy", float(k["sun_energy"]) * (0.35 if float(k["stars"]) > 0.5 else 1.0))
 		if terrain.rim_line:
-			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 옅게
-			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.9, 0.3 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
+			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 아주 은은하게
+			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(0.96, 0.94, 0.90, 0.14 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
 	if far != null and far.mat != null:
-		# 먼 산의 공기 원근은 하늘 아래쪽 빛으로, 햇빛 테는 해 빛깔로. 밤에는 테가 거의 없음(그래픽 올리기 10)
-		far.mat.set_shader_parameter("air_color", (k["hor"] as Color).lerp(fog, 0.5))
+		# 먼 산의 공기 원근은 하늘 아래쪽 빛으로, 햇빛 테는 해 빛깔로. 밤에는 테가 거의 없음
+		far.mat.set_shader_parameter("air_color", (k["hor"] as Color).lerp(fog, 0.45))
+		far.mat.set_shader_parameter("sky_top_color", k["top"])
 		far.mat.set_shader_parameter("sun_dir", sd)
 		far.mat.set_shader_parameter("sun_color", k["sun"])
-		far.mat.set_shader_parameter("rim", 0.55 * clampf(float(k["sun_energy"]) / 1.8, 0.0, 1.0) * (1.0 - float(k["stars"])))
+		far.mat.set_shader_parameter("rim", 0.62 * clampf(float(k["sun_energy"]) / 1.8, 0.0, 1.0) * (1.0 - float(k["stars"])))
 	_water_light(k)
 	if snowfall != null:
 		snowfall.set_light(k)
@@ -395,12 +403,15 @@ func set_mode(m: String) -> void:
 	scatter.ring_root.visible = walk
 	scatter.far_root.visible = walk
 	far.visible = walk
-	# 걷는 화면은 공기 원근(먼 산이 겹마다 옅어짐). 가꾸는 화면은 바탕이 안개 빛 하나
+	# 걷는 화면은 공기 원근과 들판 낮은 안개. 가꾸는 화면은 깔끔한 대기 바탕
 	var ev := zone.env_values()
 	env.fog_density = (float(ev.get("walk_fog", 0.0033)) if walk else float(ev.get("tend_fog", 0.0012))) * GRADE["fog"]
-	env.fog_sky_affect = 0.0 if walk else 1.0
-	sun.directional_shadow_max_distance = 40.0 if walk else 95.0
-	sun.directional_shadow_split_1 = 0.25 if walk else 0.5
+	env.fog_sky_affect = 0.0 if walk else 0.88
+	env.fog_aerial_perspective = 0.48 if walk else 0.0
+	env.fog_height = -1.5
+	env.fog_height_density = 0.032 if walk else 0.0
+	sun.directional_shadow_max_distance = 56.0 if walk else 86.0
+	sun.directional_shadow_split_1 = 0.22 if walk else 0.45
 
 
 # ---------------------------------------------------------------- 묻기 (미터)

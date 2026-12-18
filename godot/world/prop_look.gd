@@ -1,9 +1,8 @@
 class_name PropLook
 extends RefCounted
-## 흩뿌린 물건의 재질(world/prop.gdshader)을 만듦. 12월 7일 그래픽 올리기(GD-46).
-## glb 의 재질은 모두 흰 바탕에 정점 빛깔이라 셰이더 하나로 바꿀 수 있음. 빛을 받는 방식은 예전(무광, 감싸는 빛, 반짝임 없음)과 같음.
+## 흩뿌린 물건의 실사적인 PBR 재질(world/prop.gdshader)을 만듦.
 ## SWAY: 이름 -> [꼭대기 폭(m), 휨, 빠르기, 끝 밝게]. 없는 물건은 움직이지 않음(돌, 집, 울타리, 볏단, 먼 나무)
-## 밑동 그늘은 모든 물건에 줌(AO 세기와 닿는 높이)
+## PBR: 이름 -> [rough, spec, norm_amt, norm_sx, norm_sy, frost, backlight, grain_tint, crown_grad, ao]
 
 const PROP_SHADER := preload("res://world/prop.gdshader")
 
@@ -19,12 +18,12 @@ const SWAY := {
 	"sea_aster": [0.04, 1.6, 1.0, 0.12],
 	"bank_sedge": [0.07, 1.8, 1.0, 0.15],
 	# 갈대: 크게 천천히
-	"reed_clump": [0.16, 2.2, 0.8, 0.12],
-	"coast_reed": [0.16, 2.2, 0.8, 0.12],
+	"reed_clump": [0.16, 2.2, 0.8, 0.16],
+	"coast_reed": [0.16, 2.2, 0.8, 0.16],
 	# 덤불
-	"bush": [0.025, 2.0, 0.8, 0.0],
-	"spring_bush": [0.03, 2.0, 0.8, 0.0],
-	"forest_bush": [0.03, 2.0, 0.8, 0.0],
+	"bush": [0.025, 2.0, 0.8, 0.04],
+	"spring_bush": [0.03, 2.0, 0.8, 0.04],
+	"forest_bush": [0.03, 2.0, 0.8, 0.04],
 	# 나무: 잎 덩이만 느리게
 	"willow": [0.14, 2.5, 0.55, 0.0],
 	"cherry_tree": [0.06, 3.0, 0.5, 0.0],
@@ -38,19 +37,53 @@ const SWAY := {
 	"dead_tree": [0.03, 3.0, 0.5, 0.0],
 }
 
-## 밑동 그늘(차례 4): 땅에 닿은 곳을 이만큼 어둡게(0~1)하고, 닿는 높이(m)까지 차츰 밝아짐. 풀처럼 낮은 것은 높이의 60%까지
-const AO := 0.38
-const AO_LEN := 0.32
+## 재질별 PBR 프로파일: [rough, spec, norm_amt, norm_sx, norm_sy, frost, backlight, grain_tint, crown_grad, ao]
+const PBR := {
+	# 마른 풀·갈대: 따스한 역광 투과, 은은한 마른 줄기 광택, 강한 밑동 접지 음영
+	"grass_tuft": [0.60, 0.40, 0.16, 3.5, 1.2, 0.06, 0.42, 0.10, 0.18, 0.55],
+	"reed_clump": [0.58, 0.42, 0.18, 4.0, 1.0, 0.05, 0.48, 0.12, 0.22, 0.55],
+	"bush": [0.76, 0.30, 0.26, 3.2, 2.8, 0.16, 0.22, 0.14, 0.20, 0.54],
+	# 볏단·낟가리: 세로로 긴 짚 섬유 노멀, 겨울 서리, 묵직한 접지 음영
+	"straw_sheaves": [0.80, 0.32, 0.32, 5.2, 1.2, 0.14, 0.12, 0.16, 0.18, 0.56],
+	"straw_stack": [0.82, 0.30, 0.30, 4.6, 1.4, 0.18, 0.08, 0.16, 0.16, 0.58],
+	# 곤포 사일리지: 겨울 논 특유의 반질반질한 흰 비닐 랩 광택 + 주름 노멀
+	"bale_wrap": [0.28, 0.68, 0.14, 2.2, 2.2, 0.04, 0.05, 0.06, 0.10, 0.52],
+	# 나무(소나무, 겨울 활엽수, 먼 소나무): 거친 껍질·솔잎 질감, 깊은 수관 입체감
+	"snow_pine": [0.70, 0.36, 0.28, 2.8, 2.4, 0.08, 0.18, 0.14, 0.24, 0.54],
+	"bare_tree": [0.84, 0.26, 0.34, 3.6, 1.1, 0.14, 0.04, 0.16, 0.16, 0.52],
+	"pine_far": [0.92, 0.12, 0.18, 1.8, 1.8, 0.16, 0.08, 0.10, 0.18, 0.40],
+	# 돌: 울퉁불퉁한 암석 노멀, 윗면 서리, 단단한 접지 음영
+	"stone_small": [0.72, 0.42, 0.36, 3.4, 3.4, 0.16, 0.0, 0.16, 0.12, 0.58],
+	"stone_big": [0.74, 0.40, 0.38, 2.4, 2.4, 0.18, 0.0, 0.18, 0.14, 0.58],
+	# 목재·구조물(울타리, 탐조대, 농막, 정자, 푯말, 솟대, 전봇대, 수문)
+	"fence": [0.76, 0.34, 0.32, 3.8, 1.0, 0.14, 0.0, 0.18, 0.14, 0.54],
+	"bird_hide": [0.78, 0.32, 0.30, 3.2, 1.2, 0.10, 0.0, 0.18, 0.16, 0.56],
+	"farm_hut": [0.74, 0.36, 0.26, 2.6, 1.4, 0.08, 0.0, 0.14, 0.14, 0.54],
+	"pavilion": [0.74, 0.36, 0.28, 2.8, 1.2, 0.10, 0.0, 0.14, 0.14, 0.52],
+	"sign_post": [0.76, 0.34, 0.30, 3.4, 1.0, 0.12, 0.0, 0.16, 0.12, 0.52],
+	"sotdae": [0.78, 0.32, 0.32, 3.6, 1.0, 0.12, 0.0, 0.16, 0.12, 0.50],
+	"power_pole": [0.72, 0.38, 0.28, 3.0, 0.8, 0.06, 0.0, 0.14, 0.10, 0.50],
+	"water_gate": [0.54, 0.52, 0.24, 2.8, 2.8, 0.10, 0.0, 0.14, 0.12, 0.52],
+	# 비닐하우스: 반짝이는 투명·반투명 비닐 반사
+	"greenhouse": [0.24, 0.72, 0.10, 2.0, 2.0, 0.06, 0.14, 0.06, 0.10, 0.48],
+}
+
+const DEFAULT_PBR := [0.76, 0.34, 0.24, 2.6, 1.6, 0.10, 0.08, 0.13, 0.15, 0.48]
+
+## 밑동 그늘 기본값
+const AO := 0.48
+const AO_LEN := 0.38
 
 
-## glb 의 재질 하나를 바꿈. nm 은 물건 이름, aabb 는 그물의 상자(높이로 휨과 그늘을 셈)
-static func material(src: BaseMaterial3D, nm: String, aabb: AABB) -> ShaderMaterial:
+## glb 의 재질 하나를 실사 PBR 셰이더로 바꿈. prop_nm_tex 를 공유하면 텍스처 생성을 아낌
+static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: Texture2D = null) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = PROP_SHADER
 	m.set_shader_parameter("albedo", src.albedo_color)
 	m.set_shader_parameter("vc_srgb", 1.0 if src.vertex_color_is_srgb else 0.0)
 	m.set_shader_parameter("h0", aabb.position.y)
 	m.set_shader_parameter("h1", aabb.size.y)
+	m.set_shader_parameter("prop_nm", prop_nm_tex if prop_nm_tex != null else WorldTex.prop_normal())
 	# 여러 꼴(이름_b, _c, _d)은 첫째 꼴의 값을 씀
 	var base := nm
 	for suf in ["_b", "_c", "_d"]:
@@ -61,6 +94,15 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB) -> ShaderMater
 	m.set_shader_parameter("bend_pow", s[1])
 	m.set_shader_parameter("sway_speed", s[2])
 	m.set_shader_parameter("tip", s[3])
-	m.set_shader_parameter("ao", AO)
-	m.set_shader_parameter("ao_len", minf(AO_LEN, aabb.size.y * 0.6))
+	var p: Array = PBR.get(nm, PBR.get(base, DEFAULT_PBR))
+	m.set_shader_parameter("rough_val", p[0])
+	m.set_shader_parameter("spec_val", p[1])
+	m.set_shader_parameter("norm_amt", p[2])
+	m.set_shader_parameter("norm_scale", Vector2(p[3], p[4]))
+	m.set_shader_parameter("frost_amt", p[5])
+	m.set_shader_parameter("backlight_amt", p[6])
+	m.set_shader_parameter("grain_tint", p[7])
+	m.set_shader_parameter("crown_grad", p[8])
+	m.set_shader_parameter("ao", p[9])
+	m.set_shader_parameter("ao_len", minf(AO_LEN, aabb.size.y * 0.65))
 	return m

@@ -1,86 +1,127 @@
-// 하늘. 지평선에서 꼭대기로의 빛깔, 해 둘레의 빛, 몇 덩이 안 되는 둥근 구름. 사진 같은 구름은 쓰지 않음.
-// 빛깔은 light_keys.gd 가 때마다 넣음(빛깔표의 하늘 위, 아래).
+// 실사적인 겨울 하늘: 레일리·미 대기 산란 그라데이션, 층진 입체 구름(자가 그림자와 은빛 가장자리), 상층 권운, 밤하늘 별.
+// 구름 흐름은 world.gd 가 0.25초마다 drift 로 넘김(하늘 셰이더는 매 프레임 재렌더를 피하기 위해 시간 변수를 쓰지 않음).
 shader_type sky;
 render_mode use_debanding;
 
-uniform vec3 top_color : source_color = vec3(0.66, 0.74, 0.85);
+uniform vec3 top_color : source_color = vec3(0.42, 0.56, 0.78);
 uniform vec3 horizon_color : source_color = vec3(0.95, 0.85, 0.75);
 uniform vec3 ground_color : source_color = vec3(0.95, 0.86, 0.76);
 uniform vec3 sun_dir = vec3(-0.8, 0.3, 0.3);
 uniform vec3 sun_glow : source_color = vec3(1.0, 0.78, 0.55);
 uniform float glow_amt = 0.5;
 uniform float disk_amt = 1.0;
-uniform vec3 cloud_lit : source_color = vec3(1.0, 0.95, 0.9);
-uniform vec3 cloud_shade : source_color = vec3(0.78, 0.74, 0.84);
-uniform float cloud_amt = 0.8;
+uniform vec3 cloud_lit : source_color = vec3(1.0, 0.96, 0.92);
+uniform vec3 cloud_shade : source_color = vec3(0.68, 0.72, 0.82);
+uniform float cloud_amt = 0.82;
 uniform float stars = 0.0;
-uniform float drift = 0.0;            // 구름이 흐른 거리(world.gd 가 조금씩 늘림. TIME 을 쓰면 하늘을 매 프레임 다시 그려 폰에 무거움)
-uniform float top_deepen = 0.14;      // 꼭대기를 이만큼 짙고 푸르게(그래픽 올리기 9)
-// 바닥 빛(ambient)을 셈하는 하늘. 보이는 하늘과 따로 둠(AT_CUBEMAP_PASS).
-// 위는 밝은 보랏빛, 옆은 조금 어둡게, 아래는 더 어둡고 따뜻하게. 그늘에서도 덩이의 위아래가 갈려 꼴이 읽힘
-uniform vec3 amb_top : source_color = vec3(0.62, 0.58, 0.78);
-uniform vec3 amb_side : source_color = vec3(0.52, 0.48, 0.66);
-uniform vec3 amb_bottom : source_color = vec3(0.36, 0.30, 0.34);
+uniform float drift = 0.0;
+uniform float top_deepen = 0.22;
+// PBR 바닥빛과 반사 셈용 하늘(AT_CUBEMAP_PASS). 위는 서늘한 하늘빛, 지평선은 따뜻한 대기, 해 쪽은 빛기둥, 아래는 어두운 대지 반사
+uniform vec3 amb_top : source_color = vec3(0.56, 0.62, 0.80);
+uniform vec3 amb_side : source_color = vec3(0.52, 0.52, 0.64);
+uniform vec3 amb_bottom : source_color = vec3(0.32, 0.28, 0.26);
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float fbm(vec2 p) { return vn(p) * 0.55 + vn(p * 2.03 + 7.0) * 0.3 + vn(p * 4.1 + 3.0) * 0.15; }
+float fbm4(vec2 p) {
+	float v = vn(p) * 0.50;
+	p = p * 2.03 + vec2(7.3, 3.1);
+	v += vn(p) * 0.26;
+	p = p * 2.07 + vec2(2.7, 9.4);
+	v += vn(p) * 0.14;
+	p = p * 2.05 + vec2(5.1, 1.9);
+	v += vn(p) * 0.10;
+	return v;
+}
 
 void sky() {
 	vec3 d = normalize(EYEDIR);
+	vec3 sd = normalize(sun_dir);
+	float s = max(dot(d, sd), 0.0);
+
 	if (AT_CUBEMAP_PASS) {
+		// PBR 반사와 환경광용 물리적 돔: 위쪽 하늘·따뜻한 지평선·해 방향 반사 로브·대지 반사
 		float ea = d.y;
-		COLOR = ea > 0.0 ? mix(amb_side, amb_top, smoothstep(0.0, 0.7, ea)) : mix(amb_side, amb_bottom, smoothstep(0.0, -0.5, ea));
+		vec3 dome;
+		if (ea > 0.0) {
+			dome = mix(mix(amb_side, horizon_color * 0.72, 0.35), amb_top, pow(smoothstep(0.0, 0.78, ea), 0.7));
+			dome += sun_glow * (pow(s, 8.0) * 0.35 + pow(s, 48.0) * 0.7) * glow_amt * (1.0 - stars * 0.7);
+		} else {
+			dome = mix(amb_side * 0.82, amb_bottom, smoothstep(0.0, -0.55, ea));
+		}
+		COLOR = dome;
 	} else {
 		float e = d.y;
 		vec3 c;
 		if (e > 0.0) {
-			// 꼭대기 쪽은 빛깔표의 하늘 위보다 조금 짙고 푸름(희끄무레하지 않게). 지평선 띠는 그대로
-			vec3 zen = top_color * mix(vec3(1.0), vec3(0.78, 0.86, 1.03), top_deepen / 0.14);
-			c = mix(horizon_color, top_color, pow(smoothstep(0.0, 0.42, e), 0.6));
-			c = mix(c, zen, smoothstep(0.04, 0.5, e));
+			// 레일리 대기 그라데이션: 천정은 맑고 짙은 겨울 코발트빛, 지평선 쪽은 따스한 공기 띠
+			vec3 zen = top_color * mix(vec3(1.0), vec3(0.62, 0.76, 1.04), top_deepen / 0.22);
+			// 해 반대쪽 지평선은 조금 서늘하게, 해 쪽 지평선은 따스하게(대기 비대칭 산란)
+			float sun_az = clamp(dot(normalize(d.xz + vec2(1e-5)), normalize(sd.xz + vec2(1e-5))) * 0.5 + 0.5, 0.0, 1.0);
+			vec3 hor_dir = mix(horizon_color * vec3(0.92, 0.95, 1.04), horizon_color * vec3(1.04, 0.99, 0.94), sun_az * (1.0 - stars));
+			c = mix(hor_dir, top_color, pow(smoothstep(0.0, 0.44, e), 0.56));
+			c = mix(c, zen, smoothstep(0.08, 0.65, e));
+			// 지평선 바로 위의 얇은 안개빛 띠
+			float haze_band = exp(-e * 11.0) * (1.0 - stars * 0.65);
+			c = mix(c, hor_dir * 1.04, haze_band * 0.42);
 		} else {
-			c = mix(horizon_color, ground_color, smoothstep(0.0, -0.06, e));
+			c = mix(horizon_color, ground_color, smoothstep(0.0, -0.07, e));
 		}
-		vec3 sd = normalize(sun_dir);
-		float s = max(dot(d, sd), 0.0);
+
+		// 미(Mie) 전방 산란 해무리와 선명한 태양 원반
 		float above = smoothstep(-0.08, 0.04, e);
-		c += sun_glow * (pow(s, 5.0) * 0.32 + pow(s, 40.0) * 0.45) * glow_amt * above;
-		c = mix(c, sun_glow * 1.6 + vec3(0.25), smoothstep(0.9993, 0.9997, s) * disk_amt * above);
-		// 구름: 둥근 덩이 몇 개. 가장자리는 부드럽지만 안은 고른 빛깔(그림처럼)
-		if (e > 0.005) {
-			// 구름은 하늘 높이의 평평한 판에 있다고 보고 그 자리를 셈(d.xz / e). 수평선 쪽은 판이 멀어 잘게 모이고,
-			// 너무 낮은 곳(e < 0.04)은 그리지 않고 옅게 사라지게 함. 예전 셈(d.xz / (e + 0.18))은 수평선과 해 쪽에서
-			// 덩이가 위아래로 길게 늘어져 흰 줄기처럼 보였음(바닷가 세션이 찾음, 12월 6일). 덩이 하나가 화면을 덮지 않게 조금 잘게(1.3)
-			vec2 p = d.xz / max(e, 0.04) * 0.55 + vec2(drift, drift * 0.35);
-			vec2 q = p * 1.15;
-			float n = fbm(q);
-			// 덩이: 가장자리를 조금 또렷하게(그림처럼 둥근 덩이로 읽히게. 그래픽 올리기 9)
-			float cl = smoothstep(0.55, 0.61, n) * smoothstep(0.04, 0.2, e);
-			// 밝은 쪽: 해 쪽으로 옮긴 자리의 잡음과 견줌. 그늘 쪽: 수평선 쪽(화면 아래) 가장자리가 어두움
-			float n2 = fbm(q + sd.xz * 0.12);
+		float mie = pow(s, 4.0) * 0.26 + pow(s, 22.0) * 0.36 + pow(s, 140.0) * 0.55;
+		c += sun_glow * mie * glow_amt * above;
+		c = mix(c, sun_glow * 2.2 + vec3(0.5), smoothstep(0.99935, 0.99975, s) * disk_amt * above);
+
+		// 다층 겨울 구름: 상층 새털구름(권운) + 중층 입체 층적운
+		if (e > 0.008) {
+			float persp = smoothstep(0.015, 0.22, e);
+			// 1) 상층 권운(길게 뻗은 얇은 겨울 구름결)
+			vec2 cp = d.xz / (e + 0.10) * 0.85 + vec2(drift * 0.6, drift * 0.22);
+			vec2 cwarp = vec2(fbm4(cp * 0.7), fbm4(cp * 0.7 + vec2(4.2, 1.8))) * 0.45;
+			float cirrus = fbm4(vec2(cp.x * 1.7 + cp.y * 0.45, cp.y * 0.55 - cp.x * 0.2) + cwarp);
+			float cirrus_m = smoothstep(0.56, 0.76, cirrus) * persp * 0.36 * cloud_amt;
+			vec3 cirrus_c = mix(cloud_lit, sun_glow * 1.1 + vec3(0.15), pow(s, 3.0) * 0.35);
+			c = mix(c, cirrus_c, cirrus_m * (1.0 - stars * 0.75));
+
+			// 2) 중층 입체 구름: 도메인 왜곡 FBM + 해 방향 자가 그림자 + 은빛 가장자리 산란
+			vec2 p = d.xz / max(e + 0.03, 0.06) * 0.48 + vec2(drift, drift * 0.32);
+			vec2 warp = vec2(vn(p * 1.4 + 2.3) - 0.5, vn(p * 1.4 + 8.7) - 0.5) * 0.38;
+			vec2 q = p * 1.12 + warp;
+			float n = fbm4(q);
+			float cl = smoothstep(0.51, 0.67, n) * smoothstep(0.03, 0.20, e);
+			// 해 쪽 2단계 샘플로 구름 자체 그림자와 밝은 윗면 표현
+			vec2 step_dir = sd.xz * 0.10;
+			float n_s1 = fbm4(q + step_dir);
+			float n_s2 = fbm4(q + step_dir * 2.2);
+			float self_sh = clamp((n - n_s1) * 4.2 + (n - n_s2) * 2.2, -0.5, 0.65);
+			// 구름 밑면은 지평선 방향으로 서늘한 그늘
 			vec2 out_dir = d.xz / max(length(d.xz), 0.001);
-			float n3 = fbm(q + out_dir * 0.2);
-			float lit = clamp(0.62 + (n - n2) * 6.0 + pow(s, 3.0) * 0.25, 0.0, 1.0);
-			float bottom = clamp((n - n3) * 7.0, 0.0, 1.0);
-			lit *= 1.0 - bottom * 0.6;
-			vec3 cc = mix(cloud_shade * 0.9, cloud_lit * 1.12, lit);
-			// 해 쪽 가장자리의 밝은 테
-			float edge = smoothstep(0.53, 0.565, n) * (1.0 - smoothstep(0.565, 0.6, n));
-			cc += sun_glow * edge * pow(s, 4.0) * 0.5;
-			c = mix(c, cc, cl * min(cloud_amt * 1.2, 1.0));
+			float n_bot = fbm4(q + out_dir * 0.16);
+			float bottom = clamp((n - n_bot) * 4.8, 0.0, 1.0);
+			float lit = clamp(0.56 + self_sh * 0.9 - bottom * 0.38 + pow(s, 3.0) * 0.22, 0.0, 1.0);
+			vec3 cc = mix(cloud_shade * 0.86, cloud_lit * 1.10, lit);
+			// 해 쪽 구름 얇은 테두리의 은빛 전방 산란(silver lining)
+			float thin_edge = smoothstep(0.49, 0.57, n) * (1.0 - smoothstep(0.57, 0.68, n));
+			cc += sun_glow * thin_edge * (pow(s, 4.0) * 0.55 + pow(s, 18.0) * 0.75) * (1.0 - stars);
+			// 먼 지평선 구름은 대기 색으로 자연스럽게 스며듦
+			cc = mix(horizon_color, cc, smoothstep(0.02, 0.26, e));
+			c = mix(c, cc, cl * min(cloud_amt * 1.05, 0.96));
 		}
-		// 밤의 별: 작고 드문 점
-		if (stars > 0.0 && e > 0.05) {
-			vec2 q = d.xz / (e + 0.35) * 140.0;
-			vec2 iq = floor(q);
-			float r = h21(iq);
-			float st = step(0.985, r) * smoothstep(0.42, 0.05, length(fract(q) - 0.5));
-			c += vec3(0.9, 0.9, 1.0) * st * stars * smoothstep(0.05, 0.3, e) * (0.4 + 0.6 * h21(iq + 3.0));
+
+		// 밤의 별: 밝기와 빛깔이 조금씩 다른 선명한 별
+		if (stars > 0.0 && e > 0.04) {
+			vec2 q1 = d.xz / (e + 0.35) * 155.0;
+			vec2 iq1 = floor(q1);
+			float r1 = h21(iq1);
+			float st1 = step(0.986, r1) * smoothstep(0.38, 0.04, length(fract(q1) - 0.5));
+			vec3 tint1 = mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.93, 0.82), h21(iq1 + 11.3));
+			c += tint1 * st1 * stars * smoothstep(0.04, 0.28, e) * (0.45 + 0.85 * h21(iq1 + 3.0));
 		}
 		COLOR = c;
 	}
