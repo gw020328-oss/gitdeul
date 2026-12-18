@@ -5,13 +5,13 @@
    "id": "bare_tree",
    "name": "잎 진 나무",
    "use": "",
-   "tris": 662,
-   "verts": 357,
-   "glbKB": 17.4,
+   "tris": 1652,
+   "verts": 972,
+   "glbKB": 42.4,
    "size": [
-    3.79,
-    3.31,
-    5.99
+    4.14,
+    3.92,
+    5.98
    ],
    "colliders": [
     "bare_tree_1-colonly"
@@ -23,16 +23,58 @@
    "problems": []
   },
   {
+   "id": "bare_tree_b",
+   "name": "잎 진 나무 (넓고 굽은 꼴)",
+   "use": "잎 진 나무와 섞어 놓음",
+   "tris": 1652,
+   "verts": 972,
+   "glbKB": 42.5,
+   "size": [
+    4.27,
+    4.34,
+    5.65
+   ],
+   "colliders": [
+    "bare_tree_b_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "bare_tree_c",
+   "name": "잎 진 나무 (높고 곧은 꼴)",
+   "use": "잎 진 나무와 섞어 놓음",
+   "tris": 1652,
+   "verts": 972,
+   "glbKB": 42.5,
+   "size": [
+    3.26,
+    3.43,
+    6.12
+   ],
+   "colliders": [
+    "bare_tree_c_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
    "id": "snow_pine",
    "name": "눈 얹힌 소나무",
    "use": "",
-   "tris": 1544,
-   "verts": 794,
-   "glbKB": 36.2,
+   "tris": 3133,
+   "verts": 2428,
+   "glbKB": 96.6,
    "size": [
-    3.33,
-    3.33,
-    6.66
+    3.24,
+    3.02,
+    6.67
    ],
    "colliders": [
     "snow_pine_1-colonly"
@@ -44,16 +86,58 @@
    "problems": []
   },
   {
+   "id": "snow_pine_b",
+   "name": "눈 얹힌 소나무 (넓고 눈 많은 꼴)",
+   "use": "눈 얹힌 소나무와 섞어 놓음",
+   "tris": 3136,
+   "verts": 2374,
+   "glbKB": 95.0,
+   "size": [
+    3.42,
+    3.32,
+    6.48
+   ],
+   "colliders": [
+    "snow_pine_b_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "snow_pine_c",
+   "name": "눈 얹힌 소나무 (날씬하고 눈 적은 꼴)",
+   "use": "눈 얹힌 소나무와 섞어 놓음",
+   "tris": 3108,
+   "verts": 2278,
+   "glbKB": 91.8,
+   "size": [
+    2.64,
+    2.64,
+    6.72
+   ],
+   "colliders": [
+    "snow_pine_c_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
    "id": "pine_far",
    "name": "먼 숲 소나무",
    "use": "",
-   "tris": 160,
-   "verts": 94,
-   "glbKB": 5.0,
+   "tris": 236,
+   "verts": 138,
+   "glbKB": 6.8,
    "size": [
-    3.2,
-    2.77,
-    6.65
+    3.23,
+    3.05,
+    6.66
    ],
    "colliders": [],
    "perches": [],
@@ -66,13 +150,32 @@
    "id": "bush",
    "name": "마른 덤불",
    "use": "",
-   "tris": 980,
-   "verts": 610,
-   "glbKB": 25.9,
+   "tris": 1378,
+   "verts": 835,
+   "glbKB": 35.3,
    "size": [
-    1.25,
-    1.26,
-    1.03
+    1.35,
+    1.45,
+    1.15
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_field.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "bush_b",
+   "name": "마른 덤불 (낮고 넓은 꼴)",
+   "use": "마른 덤불과 섞어 놓음",
+   "tris": 1456,
+   "verts": 882,
+   "glbKB": 37.2,
+   "size": [
+    1.59,
+    1.46,
+    1.0
    ],
    "colliders": [],
    "perches": [],

@@ -26,6 +26,7 @@ uniform float frost_amt = 0.08;   // 윗면에 살짝 앉은 겨울 서리
 uniform float backlight_amt = 0.0;// 풀·갈대·소나무 잎의 햇빛 역광 투과
 uniform float grain_tint = 0.12;  // 표면 미세 명암 변화
 uniform float crown_grad = 0.16;  // 아래쪽은 그늘지고 위쪽은 밝은 입체감
+uniform float foliage_mode = 0.0; // 1.0 이면 겨울 나무·덤불(바늘잎 역광 투과 + 포슬한 눈)
 
 varying float hn;
 varying float dy;
@@ -112,8 +113,11 @@ void fragment() {
 	c *= (0.45 + 0.55 * base_ao) * crown * (1.0 + tip * hn);
 
 	// 눈 얹힌 정점은 조금 더 매끈하고 맑은 겨울 빛, 나머지는 물건별 거칠기
-	float r = mix(rough_val + micro_g * 0.14, 0.44, is_snow_v);
-	float sp = mix(spec_val, 0.54, is_snow_v);
+	// 겨울 나무(foliage_mode > 0.5)의 눈은 포슬한 무광으로, 바늘잎은 햇빛이 비쳐 들게 분리
+	float snow_rough = mix(0.44, 0.82, foliage_mode);
+	float snow_spec = mix(0.54, 0.24, foliage_mode);
+	float r = mix(rough_val + micro_g * 0.14, snow_rough + micro_g * 0.08 * foliage_mode, is_snow_v);
+	float sp = mix(spec_val, snow_spec, is_snow_v);
 
 	ALBEDO = c;
 	ROUGHNESS = clamp(r, 0.12, 0.98);
@@ -121,5 +125,12 @@ void fragment() {
 	AO = mix(base_ao, 1.0, 0.15) * mix(0.84, 1.0, nm_s.x);
 	// 식생 역광 투과(갈대·풀·덤불·소나무 잎) 및 눈의 은은한 푸른 산란
 	vec3 bl = mix(c * backlight_amt * 1.4, vec3(0.14, 0.18, 0.25), is_snow_v * 0.7);
+	if (foliage_mode > 0.5) {
+		float is_needle = smoothstep(0.01, 0.06, c.g - c.r) * (1.0 - is_snow_v);
+		vec3 needle_bl = c * vec3(1.22, 1.32, 0.92) * backlight_amt * 2.1;
+		vec3 twig_bl = c * backlight_amt * 0.55;
+		vec3 snow_bl = vec3(0.18, 0.21, 0.28) * 0.85;
+		bl = mix(mix(twig_bl, needle_bl, is_needle), snow_bl, is_snow_v);
+	}
 	BACKLIGHT = bl;
 }
