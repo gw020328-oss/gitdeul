@@ -19,6 +19,14 @@ FIELD = {        # 겨울 들녘: 볏짚 빛 들, 따뜻한 흰 눈, 보랏빛 �
     'shrub': '#86705A', 'shrub_dark': '#6C5A4B',
     'stone': '#9B939C', 'stone_dark': '#7B7283', 'concrete': '#9F978F', 'wrap': '#E9E2D6',
     'roof': '#6E6371', 'accent': '#B4553F',
+    # 물건 디테일용 새 빛깔(GD-0 물건 새로 빚기)
+    'wrap_hi': '#F0EAE0', 'wrap_crease': '#C7BFB4', 'wrap_dirty': '#9B8A72',
+    'straw_light': '#E5C986', 'straw_deep': '#87673B', 'rope': '#8C6C42',
+    'wood_light': '#B8916C', 'wood_weathered': '#7A6757',
+    'iron_dark': '#49474C', 'iron_rust': '#785042', 'concrete_dark': '#7B756E', 'ceramic': '#DDD7CE',
+    'stone_light': '#B4ADB3', 'stone_deep': '#5C5563', 'moss_dry': '#7B7D58',
+    'roof_dark': '#504756', 'roof_light': '#857A8C',
+    'vinyl_frame': '#7A7974', 'vinyl_crease': '#C7CECC', 'plaster_shade': '#DEC9AE',
     # 하늘과 빛
     'sky_top': '#A9BDD8', 'sky_low': '#F1D8C0', 'sun_day': '#FFE3C1', 'sun_dusk': '#FFAE78',
     'fog_day': '#E5D5C6', 'fog_dusk': '#E2B39B', 'shade': '#7D72A0',
