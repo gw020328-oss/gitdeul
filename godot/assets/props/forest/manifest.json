@@ -11,7 +11,7 @@
    "size": [
     4.04,
     3.5,
-    6.66
+    6.65
    ],
    "colliders": [
     "oak_tree_1-colonly"
@@ -38,7 +38,7 @@
    "size": [
     4.92,
     3.37,
-    6.65
+    6.64
    ],
    "colliders": [
     "oak_tree_b_1-colonly"
@@ -63,8 +63,8 @@
    "verts": 934,
    "glbKB": 95.5,
    "size": [
-    2.51,
-    2.46,
+    2.3,
+    2.19,
     7.64
    ],
    "colliders": [
@@ -90,9 +90,9 @@
    "verts": 991,
    "glbKB": 101.4,
    "size": [
-    3.11,
-    2.53,
-    7.84
+    2.84,
+    2.31,
+    7.83
    ],
    "colliders": [
     "hornbeam_tree_b_1-colonly"
@@ -117,9 +117,9 @@
    "verts": 1183,
    "glbKB": 49.4,
    "size": [
-    3.48,
-    3.51,
-    7.71
+    2.95,
+    3.17,
+    7.7
    ],
    "colliders": [
     "red_pine_1-colonly"
@@ -127,22 +127,20 @@
    "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
-   "technical_checks_passed": false,
-   "problems": [
-    "바닥 가운데가 원점에서 벗어났다 (0.70, 0.10)"
-   ]
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "red_pine_b",
    "name": "소나무 (둘째 꼴)",
    "use": "소나무와 섞어 놓을 굽은 늙은 적송",
-   "tris": 1728,
-   "verts": 1195,
-   "glbKB": 49.9,
+   "tris": 1712,
+   "verts": 1183,
+   "glbKB": 49.4,
    "size": [
-    3.28,
-    3.73,
-    7.46
+    2.96,
+    3.19,
+    7.45
    ],
    "colliders": [
     "red_pine_b_1-colonly"
@@ -150,10 +148,8 @@
    "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_forest.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
-   "technical_checks_passed": false,
-   "problems": [
-    "바닥 가운데가 원점에서 벗어났다 (0.36, 0.80)"
-   ]
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "fir_tree",
@@ -161,11 +157,11 @@
    "use": "침엽수림 칸과 먼 숲",
    "tris": 2156,
    "verts": 1550,
-   "glbKB": 63.4,
+   "glbKB": 63.5,
    "size": [
-    3.3,
-    2.99,
-    7.51
+    2.92,
+    2.65,
+    7.5
    ],
    "colliders": [
     "fir_tree_1-colonly"
@@ -180,13 +176,13 @@
    "id": "fir_tree_b",
    "name": "전나무 (둘째 꼴)",
    "use": "전나무와 섞어 놓을 짙은 늙은 전나무",
-   "tris": 2284,
-   "verts": 1646,
-   "glbKB": 67.2,
+   "tris": 2268,
+   "verts": 1634,
+   "glbKB": 66.8,
    "size": [
-    3.31,
-    3.27,
-    7.36
+    3.03,
+    3.0,
+    7.35
    ],
    "colliders": [
     "fir_tree_b_1-colonly"
@@ -245,7 +241,7 @@
    "size": [
     1.97,
     1.44,
-    4.78
+    4.77
    ],
    "colliders": [
     "dead_tree_1-colonly"
@@ -272,7 +268,7 @@
    "size": [
     1.98,
     1.68,
-    4.99
+    4.98
    ],
    "colliders": [
     "dead_tree_b_1-colonly"

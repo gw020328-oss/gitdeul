@@ -39,8 +39,8 @@ def _oak_tree(name, seed, height=6.85, spread=0.92, lean=0.0, split_trunk=False,
     lx = math.sin(lean) * 0.22
     ly = math.cos(lean) * 0.10 * (1.0 if lean else 0.0)
     p.ribbed_lathe([
-        (0.46, 0.0), (0.37, 0.45 * hk), (0.31, 1.15 * hk), (0.28, 1.95 * hk),
-    ], sides=10, ridges=5, ridge_amp=0.06, jitter=0.015,
+        (0.42, 0.0), (0.35, 0.45 * hk), (0.30, 1.15 * hk), (0.28, 1.95 * hk),
+    ], sides=10, ridges=5, ridge_amp=0.055, jitter=0.014,
         color=P['bark_warm'], dark=P['bark_deep'], shade=0.22, rng=rng)
     if split_trunk:
         # 둘째 꼴: 2.0m 부근에서 굵은 두 갈래로 크게 벌어지는 늙은 참나무
@@ -54,7 +54,7 @@ def _oak_tree(name, seed, height=6.85, spread=0.92, lean=0.0, split_trunk=False,
             (0.08 + lx * 0.5, 0.04 + ly * 0.5, 2.45 * hk),
             (0.14 + lx, 0.05 + ly, 3.15 * hk),
         ], [0.29, 0.25, 0.21], sides=8, tip=False, color=P['bark_deep'], color2=P['bark_warm'], grad=0.14)
-    _roots(p, (0, 0, 0), 5, 0.78, P['bark_warm'], P['bark_deep'], seed_a=0.25 + seed * 0.1, thick=0.21)
+    _roots(p, (0, 0, 0), 5, 0.58, P['bark_warm'], P['bark_deep'], seed_a=0.25 + seed * 0.1, thick=0.17)
 
     # 2) 올빼미류가 앉는 낮은 가지 (기존 앉을 자리 (1.45, 0.11, 2.64) 엄격 유지!)
     p.tube([
@@ -176,7 +176,7 @@ def _hornbeam_tree(name, seed, height=7.80, spread=0.92, twin=False, budget=2300
             (0.04, 0.07, 5.55 * hk), (0.02, 0.05, 6.95 * hk),
         ], [0.20, 0.155, 0.105, 0.04], sides=7, tip=True,
                color=P['bark_grey'], color2=P['hornbeam_bark'], grad=0.14)
-    _roots(p, (0, 0, 0), 4, 0.56, P['hornbeam_bark'], P['bark_deep'], seed_a=0.75 + seed * 0.1, thick=0.15)
+    _roots(p, (0, 0, 0), 4, 0.44, P['hornbeam_bark'], P['bark_deep'], seed_a=0.75 + seed * 0.1, thick=0.13)
 
     # 2) 올빼미류가 앉는 옆가지 (기존 앉을 자리 (0.9, 0.0, 2.4) 엄격 유지!)
     p.tube([
@@ -187,10 +187,10 @@ def _hornbeam_tree(name, seed, height=7.80, spread=0.92, twin=False, budget=2300
     # 3) 아래~꼭대기까지 자연스레 포개어지는 4단 가지와 풍성한 들쭉날쭉 잎 층(끊김 없이 연결!)
     tiers = [
         # (줄기 높이, 가지 수, 가지 길이, 올라감, 잎 반지름, 잎 두께)
-        (3.85, 3, 0.88, 0.65, 0.72, 0.56),
-        (4.75, 4, 0.84, 0.72, 0.74, 0.58),
-        (5.65, 4, 0.70, 0.68, 0.68, 0.56),
-        (6.45, 3, 0.48, 0.58, 0.60, 0.54),
+        (3.85, 3, 0.76, 0.65, 0.66, 0.54),
+        (4.75, 4, 0.74, 0.72, 0.68, 0.56),
+        (5.65, 4, 0.64, 0.68, 0.64, 0.54),
+        (6.45, 3, 0.46, 0.58, 0.58, 0.52),
     ]
     leaf_cols = [
         (P['leaf_light'], P['leaf_tip'], P['leaf_dark']),
@@ -252,7 +252,7 @@ def _red_pine(name, seed, height=7.70, bend=0.55, lean_dir=0.18, asymmetric=Fals
         (0.35, 0.0), (0.27, 0.55 * hk), (0.23, 1.30 * hk),
     ], sides=9, ridges=6, ridge_amp=0.055, jitter=0.015,
         color=P['bark_warm'], dark=P['bark_deep'], shade=0.20, rng=rng)
-    _roots(p, (0, 0, 0), 4, 0.58, P['bark_warm'], P['bark_deep'], seed_a=0.25 + seed * 0.1, thick=0.16)
+    _roots(p, (0, 0, 0), 4, 0.44, P['bark_warm'], P['bark_deep'], seed_a=0.25 + seed * 0.1, thick=0.13)
 
     trunk_pts = [
         Vector((0.0, 0.0, 1.15 * hk)),
@@ -275,19 +275,19 @@ def _red_pine(name, seed, height=7.70, bend=0.55, lean_dir=0.18, asymmetric=Fals
     # 2) 구불구불 퍼지는 상단 굵은 가지 + 각 가지 끝 풍성한 우산형 솔잎 뭉치(4갈래 spray + 도톰한 두께)
     if asymmetric:
         bough_specs = [
-            (trunk_pts[3], lean_dir - 0.10, 1.52,  0.28, 1.05, 0.68),
-            (trunk_pts[3], lean_dir + 2.55, 0.92,  0.55, 0.88, 0.58),
-            (trunk_pts[4], lean_dir + 0.95, 1.15,  0.48, 0.95, 0.62),
-            (trunk_pts[4], lean_dir - 1.45, 1.05,  0.42, 0.92, 0.60),
-            (trunk_pts[4], lean_dir - 2.65, 0.85,  0.72, 0.84, 0.56),
+            (trunk_pts[3], lean_dir - 0.10, 1.20,  0.28, 0.92, 0.62),
+            (trunk_pts[3], lean_dir + 2.55, 0.86,  0.55, 0.82, 0.56),
+            (trunk_pts[4], lean_dir + 0.95, 1.00,  0.48, 0.88, 0.58),
+            (trunk_pts[4], lean_dir - 1.45, 0.94,  0.42, 0.86, 0.56),
+            (trunk_pts[4], lean_dir - 2.65, 0.80,  0.72, 0.80, 0.54),
         ]
     else:
         bough_specs = [
-            (trunk_pts[3], lean_dir + 0.15, 1.25,  0.42, 0.98, 0.66),
-            (trunk_pts[3], lean_dir + 2.35, 1.15,  0.52, 0.94, 0.64),
-            (trunk_pts[3], lean_dir - 1.55, 1.05,  0.22, 0.90, 0.60),
-            (trunk_pts[4], lean_dir + 1.05, 0.95,  0.58, 0.90, 0.62),
-            (trunk_pts[4], lean_dir - 2.25, 0.92,  0.65, 0.88, 0.60),
+            (trunk_pts[3], lean_dir + 0.15, 0.98,  0.42, 0.84, 0.58),
+            (trunk_pts[3], lean_dir + 2.35, 0.96,  0.52, 0.84, 0.58),
+            (trunk_pts[3], lean_dir - 1.55, 0.92,  0.24, 0.82, 0.56),
+            (trunk_pts[4], lean_dir + 1.05, 0.86,  0.58, 0.82, 0.56),
+            (trunk_pts[4], lean_dir - 2.25, 0.84,  0.65, 0.80, 0.56),
         ]
     for bi, (orig, ang, L, dz, sp_l, sp_w) in enumerate(bough_specs):
         a = ang + rng.uniform(-0.16, 0.16)
@@ -324,12 +324,12 @@ def _red_pine(name, seed, height=7.70, bend=0.55, lean_dir=0.18, asymmetric=Fals
 
 def red_pine():
     """소나무/적송(첫째 꼴). 붉게 휘어 오른 줄기와 굽은 가지, 풍성한 우산형 솔잎 층. 키 7.7m."""
-    return _red_pine('red_pine', seed=621, height=7.70, bend=0.52, lean_dir=0.16, asymmetric=False, budget=2500)
+    return _red_pine('red_pine', seed=621, height=7.70, bend=0.34, lean_dir=0.16, asymmetric=False, budget=2500)
 
 
 def red_pine_b():
     """소나무/적송(둘째 꼴). 한쪽으로 멋스럽게 굽어 비대칭 긴 가지를 뻗은 늙은 적송. 키 7.45m."""
-    return _red_pine('red_pine_b', seed=627, height=7.45, bend=0.78, lean_dir=0.95, asymmetric=True, budget=2500)
+    return _red_pine('red_pine_b', seed=627, height=7.45, bend=0.54, lean_dir=0.95, asymmetric=True, budget=2500)
 
 
 def _fir_tree(name, seed, height=7.50, width_k=1.0, trunk_bend=0.06, tiers=None,
@@ -346,7 +346,7 @@ def _fir_tree(name, seed, height=7.50, width_k=1.0, trunk_bend=0.06, tiers=None,
         (0.30, 0.0), (0.23, 0.60 * hk), (0.20, 1.40 * hk),
     ], sides=8, ridges=5, ridge_amp=0.05, jitter=0.012,
         color=P['bark_warm'], dark=P['bark_deep'], shade=0.18, rng=rng)
-    _roots(p, (0, 0, 0), 4, 0.52, P['bark_warm'], P['bark_deep'], seed_a=0.4 + seed * 0.1, thick=0.15)
+    _roots(p, (0, 0, 0), 4, 0.40, P['bark_warm'], P['bark_deep'], seed_a=0.4 + seed * 0.1, thick=0.12)
     trunk_pts = [
         (0.0, 0.0, 1.20 * hk),
         (bx * 0.55, by * 0.55, 2.50 * hk),
@@ -364,14 +364,14 @@ def _fir_tree(name, seed, height=7.50, width_k=1.0, trunk_bend=0.06, tiers=None,
 
     if tiers is None:
         tiers = [
-            (1.38, 5, 1.62, 0.60, 0.30,  0.34),
-            (2.12, 5, 1.50, 0.56, 0.29,  0.30),
-            (2.86, 5, 1.38, 0.53, 0.28,  0.26),
-            (3.58, 5, 1.22, 0.49, 0.27,  0.21),
-            (4.28, 4, 1.06, 0.45, 0.25,  0.16),
-            (4.94, 4, 0.90, 0.41, 0.24,  0.11),
-            (5.56, 4, 0.72, 0.36, 0.22,  0.05),
-            (6.14, 4, 0.52, 0.30, 0.19, -0.02),
+            (1.42, 5, 1.48, 0.56, 0.29,  0.32),
+            (2.14, 5, 1.38, 0.53, 0.28,  0.28),
+            (2.86, 5, 1.28, 0.50, 0.27,  0.24),
+            (3.58, 5, 1.15, 0.47, 0.26,  0.20),
+            (4.28, 4, 1.00, 0.43, 0.25,  0.15),
+            (4.94, 4, 0.86, 0.40, 0.24,  0.10),
+            (5.56, 4, 0.70, 0.35, 0.22,  0.05),
+            (6.14, 4, 0.50, 0.29, 0.19, -0.02),
             (6.66, 3, 0.34, 0.24, 0.17, -0.07),
         ]
 
@@ -411,21 +411,21 @@ def _fir_tree(name, seed, height=7.50, width_k=1.0, trunk_bend=0.06, tiers=None,
 
 def fir_tree():
     """전나무(첫째 꼴). 층층이 처진 가지와 들쭉날쭉한 여름 바늘잎 뭉치. 키 7.5m."""
-    return _fir_tree('fir_tree', seed=631, height=7.50, width_k=0.98, trunk_bend=0.06, budget=2600)
+    return _fir_tree('fir_tree', seed=631, height=7.50, width_k=0.95, trunk_bend=0.06, budget=2600)
 
 
 def fir_tree_b():
     """전나무(둘째 꼴). 아래 줄기가 살짝 더 드러나고 가지가 넓고 짙은 오래된 전나무. 키 7.35m."""
     tiers = [
-        (1.65, 5, 1.66, 0.60, 0.30,  0.38),
-        (2.34, 6, 1.54, 0.56, 0.29,  0.33),
-        (3.00, 5, 1.40, 0.53, 0.28,  0.28),
-        (3.66, 5, 1.24, 0.49, 0.27,  0.23),
-        (4.30, 5, 1.08, 0.45, 0.25,  0.18),
-        (4.92, 4, 0.92, 0.41, 0.24,  0.13),
-        (5.50, 4, 0.74, 0.36, 0.22,  0.07),
-        (6.02, 4, 0.56, 0.31, 0.20,  0.01),
-        (6.48, 4, 0.40, 0.26, 0.18, -0.05),
+        (1.65, 5, 1.52, 0.56, 0.29,  0.36),
+        (2.34, 6, 1.42, 0.53, 0.28,  0.31),
+        (3.00, 5, 1.30, 0.50, 0.27,  0.26),
+        (3.66, 5, 1.16, 0.47, 0.26,  0.21),
+        (4.30, 5, 1.02, 0.43, 0.25,  0.16),
+        (4.92, 4, 0.88, 0.40, 0.24,  0.11),
+        (5.50, 4, 0.72, 0.35, 0.22,  0.06),
+        (6.02, 4, 0.54, 0.30, 0.20,  0.01),
+        (6.48, 4, 0.38, 0.25, 0.18, -0.05),
     ]
     return _fir_tree('fir_tree_b', seed=637, height=7.35, width_k=0.96, trunk_bend=0.11, tiers=tiers,
                      tone_dark='pine_deep', tone_main='pine_dark', tone_tip='pine', budget=2600)
@@ -491,7 +491,7 @@ def _dead_tree(name, seed, height=4.56, lean=0.0, single_snag=False, budget=1500
         (0.08 + lx, 0.05 + ly, 3.20 * hk),
     ], [0.30, 0.27, 0.24, 0.20], sides=8, tip=False,
            color=P['dead_deep'], color2=P['dead_warm'], grad=0.14)
-    _roots(p, (0, 0, 0), 5, 0.64, P['dead_warm'], P['bark_deep'], seed_a=0.5 + seed * 0.1, thick=0.18)
+    _roots(p, (0, 0, 0), 5, 0.50, P['dead_warm'], P['bark_deep'], seed_a=0.5 + seed * 0.1, thick=0.14)
 
     # 2) 부러진 꼭대기(첫째 꼴: 두 갈래 부러진 가지 / 둘째 꼴: 비스듬히 쪼개진 외가닥 창끝)
     top = Vector((0.08 + lx, 0.05 + ly, 3.12 * hk))
