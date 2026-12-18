@@ -76,6 +76,16 @@ w.build("field")           # 처음부터 다시 지음. 끝나면 Bus.built
 | 그림자 거리 | 86m | 56m |
 
 - 폰(`phone_low`, `phone_mid`)과 `pc_low`의 가꾸는 화면은 가볍게 그림: 둘레의 땅 조각과 들녘의 너른 들은 가벼운 땅 셰이더(`tend_ring.gdshader`. 몸은 `terrain_body.gdshaderinc`를 `terrain.gdshader`와 함께 쓰고 `TEND_LITE`로 잔결 한 장, 법선 요철, 눈의 반짝임과 푸른 산란, 두 번째 풀 깔개를 빼며 눈 잡음과 넓은 얼룩은 꼭짓점에서 셈), 둘레의 풀 융단과 작은 것은 숨기고 남은 것은 그림자를 드리우지 않음, 먼 들과 산과 먼 숲은 그리지 않고 둘레가 들의 끝에서 안개 빛에 다 잠김(`haze_max` 1). 화면 전체가 땅이 되어 판과 같은 셰이더로 그리면 폰 보통에서 한 장면이 4할쯤 늘었기 때문. `pc_mid`, `pc_high`는 판과 같은 셰이더와 먼 들을 그대로 그림
+- 빠르기(12월 19일, 맥 M5, `run.py bench --tiers=phone_mid --reps=5`, 1200x540, 다른 고도가 없을 때 전과 후를 번갈아 두 번씩. 한 장면 ms, 괄호는 그리기와 세모):
+
+| 장면 | 전(흙 덩어리) | 후 | 늘어난 몫 |
+|---|---|---|---|
+| `tl_field_phone_day` | 0.73 (103, 11만 4천) | 0.93 (122, 16만 8천) | 27% |
+| `tl_field_phone_far` (가장 멀리) | 0.67~0.70 (104, 9만 3천) | 0.80~0.81 (117, 14만 2천) | 17% |
+| `tl_field_phone_near` (가장 가까이) | 0.90~0.91 (102, 10만 1천) | 0.98 (108, 11만 9천) | 8% |
+| `tl_field_phone_paint` (붓질) | 0.76 (111, 11만 9천) | 0.94 (130, 17만 3천) | 24% |
+
+  가벼운 셰이더 없이 판과 같은 셰이더로 둘레를 그리면 같은 장면이 35~60% 늘었음. 다른 작업 사본이 고도를 돌리는 동안 재면 숫자가 두세 배까지 흔들리니 조용할 때 잼
 - 값은 `world.gd`의 `TEND_LAND` 한 곳에 모음(금과 테두리의 진하기와 폭, 구역 밖을 가라앉히는 정도, 둘레 안개, 깊이 안개)
 - 둘레 안개는 땅(`terrain.gdshader`, 바닷가 `coast_terrain.gdshader`), 먼 들(`far_land.gdshader`), 물 셋(`water_common.gdshaderinc`를 쓰는 셰이더)이 같은 셈을 씀. 물건 셰이더(`prop.gdshader`)는 쓰지 않음(물건 몫 세션의 파일)
 - 시험: `tests/test_world_tend_land.gd`. 그림: `tools/shots/sets.json`의 `tend_land` 묶음(`modes/tend/dev/tend_land_shots.gd`. 카메라를 가장 멀리, 가장 가까이, 돌린 쪽에 둠)
