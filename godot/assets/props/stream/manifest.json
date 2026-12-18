@@ -5,13 +5,13 @@
    "id": "willow",
    "name": "버드나무",
    "use": "강둑과 물가 숲 칸(riparian, bankwood)의 나무. 둘레 강둑에 줄지어",
-   "tris": 970,
-   "verts": 513,
-   "glbKB": 24.1,
+   "tris": 1804,
+   "verts": 1056,
+   "glbKB": 122.9,
    "size": [
-    3.26,
-    3.02,
-    5.22
+    3.72,
+    4.16,
+    5.33
    ],
    "colliders": [
     "willow_1-colonly"
@@ -23,16 +23,37 @@
    "problems": []
   },
   {
+   "id": "willow_b",
+   "name": "버드나무 (둘째 꼴)",
+   "use": "물 쪽으로 더 기운 늙은 수양버들",
+   "tris": 1804,
+   "verts": 1056,
+   "glbKB": 122.9,
+   "size": [
+    3.8,
+    4.29,
+    5.25
+   ],
+   "colliders": [
+    "willow_b_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
    "id": "cherry_tree",
    "name": "벚나무",
    "use": "둑과 마을 둘레에 드문드문. 봄의 눈길이 머무는 곳",
-   "tris": 546,
-   "verts": 291,
-   "glbKB": 14.7,
+   "tris": 1580,
+   "verts": 928,
+   "glbKB": 106.0,
    "size": [
-    4.04,
-    3.58,
-    4.87
+    4.24,
+    4.44,
+    4.84
    ],
    "colliders": [
     "cherry_tree_1-colonly"
@@ -44,16 +65,56 @@
    "problems": []
   },
   {
+   "id": "cherry_tree_b",
+   "name": "벚나무 (둘째 꼴)",
+   "use": "넓게 꽃 가지를 드리운 벚나무",
+   "tris": 1580,
+   "verts": 928,
+   "glbKB": 106.0,
+   "size": [
+    4.86,
+    4.88,
+    4.84
+   ],
+   "colliders": [
+    "cherry_tree_b_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
    "id": "spring_bush",
    "name": "봄 덤불",
    "use": "둑과 빈 땅, 물가 숲 칸의 아래층",
-   "tris": 640,
-   "verts": 360,
-   "glbKB": 16.1,
+   "tris": 632,
+   "verts": 378,
+   "glbKB": 46.4,
    "size": [
-    1.66,
-    1.31,
-    0.93
+    1.56,
+    1.39,
+    0.81
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
+  },
+  {
+   "id": "spring_bush_b",
+   "name": "봄 덤불 (둘째 꼴)",
+   "use": "노란 개나리가 풍성히 핀 둑 비탈 덤불",
+   "tris": 666,
+   "verts": 403,
+   "glbKB": 52.0,
+   "size": [
+    1.83,
+    1.54,
+    0.83
    ],
    "colliders": [],
    "perches": [],
@@ -66,13 +127,13 @@
    "id": "river_grass",
    "name": "물가 풀 포기",
    "use": "땅에 흩뿌리는 작은 것(둔치, 둑, 논밭 가)",
-   "tris": 154,
-   "verts": 91,
-   "glbKB": 4.9,
+   "tris": 120,
+   "verts": 80,
+   "glbKB": 10.1,
    "size": [
-    0.47,
-    0.4,
-    0.38
+    0.51,
+    0.45,
+    0.31
    ],
    "colliders": [],
    "perches": [],
@@ -85,13 +146,13 @@
    "id": "wildflower",
    "name": "들꽃 포기",
    "use": "둑과 풀밭에 풀 포기 사이로 조금씩",
-   "tris": 166,
-   "verts": 103,
-   "glbKB": 5.3,
+   "tris": 162,
+   "verts": 109,
+   "glbKB": 7.2,
    "size": [
-    0.28,
-    0.28,
-    0.42
+    0.3,
+    0.32,
+    0.41
    ],
    "colliders": [],
    "perches": [],
@@ -104,13 +165,13 @@
    "id": "pebbles",
    "name": "자갈 무더기",
    "use": "여울 칸(riffle)과 자갈 여울에 흩뿌림",
-   "tris": 196,
-   "verts": 108,
-   "glbKB": 5.7,
+   "tris": 140,
+   "verts": 84,
+   "glbKB": 15.1,
    "size": [
     0.44,
-    0.41,
-    0.09
+    0.45,
+    0.07
    ],
    "colliders": [],
    "perches": [],
@@ -123,13 +184,13 @@
    "id": "river_rock",
    "name": "둥근 바위",
    "use": "물가와 여울의 큰 돌. 걸어서 막힘",
-   "tris": 254,
-   "verts": 129,
-   "glbKB": 7.9,
+   "tris": 420,
+   "verts": 216,
+   "glbKB": 44.2,
    "size": [
-    1.0,
-    0.75,
-    0.45
+    1.13,
+    0.74,
+    0.46
    ],
    "colliders": [
     "river_rock_1-colonly"
@@ -144,13 +205,13 @@
    "id": "stepping_stone",
    "name": "징검돌",
    "use": "냇물을 건너는 자리에 줄지어",
-   "tris": 176,
-   "verts": 90,
-   "glbKB": 5.0,
+   "tris": 80,
+   "verts": 42,
+   "glbKB": 9.1,
    "size": [
-    0.66,
-    0.55,
-    0.29
+    0.59,
+    0.53,
+    0.27
    ],
    "colliders": [],
    "perches": [],
@@ -163,13 +224,13 @@
    "id": "bank_sedge",
    "name": "물가 풀숲",
    "use": "물가 가장자리. 아이템 \"물가 풀숲\"의 모습",
-   "tris": 242,
-   "verts": 143,
-   "glbKB": 7.0,
+   "tris": 202,
+   "verts": 134,
+   "glbKB": 13.7,
    "size": [
-    0.6,
-    0.61,
-    0.9
+    0.75,
+    0.72,
+    1.03
    ],
    "colliders": [],
    "perches": [],
@@ -182,13 +243,13 @@
    "id": "weir",
    "name": "보",
    "use": "보 칸(weir). 큰 벌이 \"보를 막아 논밭에 물 대기\"",
-   "tris": 696,
-   "verts": 364,
-   "glbKB": 17.8,
+   "tris": 900,
+   "verts": 488,
+   "glbKB": 56.7,
    "size": [
-    2.6,
-    1.45,
-    0.57
+    2.68,
+    1.4,
+    0.56
    ],
    "colliders": [
     "weir_1-colonly"
@@ -196,22 +257,20 @@
    "perches": [],
    "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_stream.py)",
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
-   "technical_checks_passed": false,
-   "problems": [
-    "바닥 가운데가 원점에서 벗어났다 (0.00, -0.33)"
-   ]
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "fishway",
    "name": "물고기 길",
    "use": "아이템 \"물고기 길\". 보 옆에",
-   "tris": 490,
-   "verts": 269,
-   "glbKB": 12.4,
+   "tris": 764,
+   "verts": 416,
+   "glbKB": 75.9,
    "size": [
-    0.98,
-    1.62,
-    0.44
+    1.16,
+    1.59,
+    0.51
    ],
    "colliders": [],
    "perches": [],
@@ -224,12 +283,12 @@
    "id": "village_house",
    "name": "마을 집",
    "use": "마을 칸(village)에 둘씩, 둘레의 먼 마을",
-   "tris": 1342,
-   "verts": 737,
-   "glbKB": 34.0,
+   "tris": 2254,
+   "verts": 1359,
+   "glbKB": 63.6,
    "size": [
-    3.23,
-    2.41,
+    3.21,
+    2.44,
     3.36
    ],
    "colliders": [
@@ -245,13 +304,13 @@
    "id": "village_house_b",
    "name": "마을 집 (기와 꼴)",
    "use": "마을 집과 섞어 놓음",
-   "tris": 1342,
-   "verts": 747,
-   "glbKB": 34.4,
+   "tris": 2450,
+   "verts": 1509,
+   "glbKB": 70.0,
    "size": [
-    3.25,
-    2.41,
-    3.4
+    3.06,
+    2.44,
+    3.37
    ],
    "colliders": [
     "village_house_b_1-colonly"
@@ -266,13 +325,13 @@
    "id": "village_house_c",
    "name": "마을 집 (초가 꼴)",
    "use": "마을 집과 섞어 놓음",
-   "tris": 1342,
-   "verts": 733,
-   "glbKB": 33.9,
+   "tris": 2548,
+   "verts": 1466,
+   "glbKB": 69.5,
    "size": [
-    3.44,
-    2.74,
-    2.52
+    3.54,
+    2.97,
+    2.62
    ],
    "colliders": [
     "village_house_c_1-colonly"

@@ -782,6 +782,244 @@ class Prop:
         self.parts[-1]['dark'] = mix(color, shade_col, 0.42)
         return bm_
 
+    def _leaf_tuft_bm(self, bm, kl, center, radius, scale, rot_m, k_base=0.22, k_tip=0.96, rng=None):
+        """하나의 풍성하고 울퉁불퉁한 활엽수·꽃 잎 뭉치(2단 5각 잎 다발, 세모 20개)를 기존 bmesh 에 더한다."""
+        r = rng or self.rng
+        c = Vector(center)
+        sx, sy, sz = scale
+        n = 5
+        ph = r.uniform(0.0, math.tau)
+        vt = bm.verts.new(c + rot_m @ Vector((0.0, 0.0, radius * sz * r.uniform(0.82, 1.02))))
+        vt[kl] = min(1.0, k_tip)
+        vb = bm.verts.new(c + rot_m @ Vector((0.0, 0.0, -radius * sz * r.uniform(0.55, 0.72))))
+        vb[kl] = max(0.05, k_base * 0.55)
+        upper, lower = [], []
+        for k in range(n):
+            a = ph + k / n * math.tau + r.uniform(-0.16, 0.16)
+            lobe = (1.14 if k % 2 == 0 else 0.84) * r.uniform(0.90, 1.10)
+            ru = radius * 0.74 * lobe
+            rl = radius * 1.02 * lobe
+            zu = radius * sz * r.uniform(0.32, 0.48)
+            zl = radius * sz * r.uniform(-0.18, 0.02)
+            vu = bm.verts.new(c + rot_m @ Vector((math.cos(a) * ru * sx, math.sin(a) * ru * sy, zu)))
+            vl = bm.verts.new(c + rot_m @ Vector((math.cos(a + 0.18) * rl * sx, math.sin(a + 0.18) * rl * sy, zl)))
+            vu[kl] = min(1.0, k_tip if k % 2 == 0 else (k_base + k_tip) * 0.65)
+            vl[kl] = max(0.08, (k_base * 0.7 + k_tip * 0.3) if k % 2 == 0 else k_base * 0.85)
+            upper.append(vu)
+            lower.append(vl)
+        for k in range(n):
+            kn = (k + 1) % n
+            bm.faces.new((vt, upper[k], upper[kn]))
+            bm.faces.new((upper[k], lower[k], lower[kn], upper[kn]))
+            bm.faces.new((lower[kn], lower[k], vb))
+
+    def leaf_cluster(self, center, radius, scale=(1.0, 1.0, 0.75), tufts=7, tuft_r=0.56,
+                     color='#4F8A4A', color_tip='#86B45C', color_dark='#204230',
+                     flat_shade=True, rng=None, **kw):
+        """활엽수·꽃나무·덤불용 풍성하고 들쭉날쭉한 잎 뭉치(cluster). 매끈한 공 대신 여러 잎 다발을 겹쳐 틈과 굴곡을 살린다."""
+        r = rng or self.rng
+        c = Vector(center)
+        sx, sy, sz = scale
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        rm0 = Euler((r.uniform(-0.22, 0.22), r.uniform(-0.22, 0.22), r.uniform(0, math.tau)), 'XYZ').to_matrix()
+        self._leaf_tuft_bm(bm, kl, c + Vector((0, 0, radius * sz * 0.04)), radius * tuft_r * 1.18,
+                           (sx * 0.98, sy * 0.98, sz * 0.95), rm0, k_base=0.14, k_tip=0.76, rng=r)
+        base_a = r.uniform(0.0, math.tau)
+        for i in range(max(1, tufts - 1)):
+            u = i / max(1, tufts - 1)
+            a = base_a + i * 2.39996 + r.uniform(-0.22, 0.22)
+            rad_k = 0.44 + 0.30 * ((i % 2) * 0.55 + r.uniform(0.0, 0.45))
+            z_k = -0.22 + 0.64 * u + r.uniform(-0.10, 0.12)
+            off = Vector((math.cos(a) * radius * sx * rad_k,
+                          math.sin(a) * radius * sy * rad_k,
+                          radius * sz * z_k))
+            tr = radius * tuft_r * r.uniform(0.82, 1.14)
+            rm = Euler((r.uniform(-0.35, 0.35), r.uniform(-0.35, 0.35), a), 'XYZ').to_matrix()
+            kb = 0.12 + 0.22 * max(0.0, z_k + 0.25)
+            kt = 0.72 + 0.28 * max(0.0, min(1.0, z_k + 0.45))
+            self._leaf_tuft_bm(bm, kl, c + off, tr, (1.12, 0.96, 0.78), rm, k_base=kb, k_tip=kt, rng=r)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=not flat_shade, shade=0.34, grad=0.10, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
+    def leaf_layer(self, origin, yaw, length, width, thickness=0.46, droop=0.06, tufts=5,
+                   color='#4F8A4A', color_tip='#86B45C', color_dark='#204230',
+                   flat_shade=True, rng=None, **kw):
+        """가지 끝을 따라 부채꼴 층으로 풍성하게 펼쳐진 활엽수 잎 층(layer). 층과 들쭉날쭉한 윤곽을 살린다."""
+        r = rng or self.rng
+        o = Vector(origin)
+        fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+        up = Vector((0.0, 0.0, 1.0))
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        for i in range(tufts):
+            t = (i + 0.25) / max(1, tufts)
+            sgn = 0.0 if (i == tufts - 1 or i == 0) else (1.0 if i % 2 == 1 else -1.0)
+            lat = sgn * width * (0.44 + 0.24 * math.sin(t * math.pi)) * r.uniform(0.78, 1.12)
+            z_off = -droop * (t ** 1.35) + (0.16 if i == 0 else r.uniform(-0.06, 0.14)) * thickness
+            pos = o + fwd * (length * t) + side * lat + up * z_off
+            tr = (width * 0.56) * (1.08 - 0.28 * abs(t - 0.50)) * r.uniform(0.86, 1.14)
+            rm = Euler((r.uniform(-0.28, 0.28), r.uniform(-0.28, 0.28), yaw + sgn * 0.45), 'XYZ').to_matrix()
+            kb = 0.12 + 0.18 * t
+            kt = 0.76 + 0.24 * t
+            self._leaf_tuft_bm(bm, kl, pos, tr, (1.16, 0.98, max(0.55, thickness / max(tr, 0.05) * 0.85)), rm,
+                               k_base=kb, k_tip=kt, rng=r)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=not flat_shade, shade=0.34, grad=0.08, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
+    def fern_frond(self, origin, yaw, length, width, arch=0.18, droop=0.14, segs=5,
+                   color='#6FA04E', color_tip='#9EC868', color_dark='#2F5E3F', rng=None, **kw):
+        """고사리 깃잎 한 줄기(우상복엽 느낌의 톱니 윤곽과 부드러운 아치, 얇은 닫힌 단면)."""
+        r = rng or self.rng
+        o = Vector(origin)
+        fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+        up = Vector((0.0, 0.0, 1.0))
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+
+        def sp(t):
+            z = arch * math.sin(t * math.pi * 0.85) - droop * (t ** 2.2)
+            return o + fwd * (length * t) + up * max(0.01, z)
+
+        v_root = bm.verts.new(o + up * 0.01)
+        v_root[kl] = 0.10
+        rings = []
+        n_rows = segs * 2
+        for i in range(1, n_rows):
+            t = i / n_rows
+            c = sp(t)
+            env = math.sin(t * math.pi) ** 0.72
+            notch = 1.0 if (i % 2 == 1) else 0.42
+            w = width * env * notch * r.uniform(0.90, 1.10)
+            th = max(0.005, 0.013 * env)
+            # 4점 고리: 윗등, 우끝, 아랫배, 좌끝
+            vt = bm.verts.new(c + up * th)
+            vr = bm.verts.new(c + side * w + up * (th * 0.35))
+            vb = bm.verts.new(c - up * th)
+            vl = bm.verts.new(c - side * w + up * (th * 0.35))
+            vt[kl] = 0.55 + 0.35 * t
+            vr[kl] = 0.72 + 0.28 * t
+            vb[kl] = 0.10 + 0.15 * t
+            vl[kl] = 0.72 + 0.28 * t
+            rings.append((vt, vr, vb, vl))
+        v_tip = bm.verts.new(sp(1.0))
+        v_tip[kl] = 1.0
+
+        for k in range(4):
+            bm.faces.new((v_root, rings[0][(k + 1) % 4], rings[0][k]))
+        for i in range(len(rings) - 1):
+            A, B = rings[i], rings[i + 1]
+            for k in range(4):
+                bm.faces.new((A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]))
+        for k in range(4):
+            bm.faces.new((rings[-1][k], rings[-1][(k + 1) % 4], v_tip))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=False, shade=0.24, grad=0.06, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
+    def willow_drape(self, origin, length, width=0.13, sway_out=0.22, yaw=0.0, segs=5,
+                     color='#A9C46A', color_tip='#C9D98F', color_dark='#557F45', rng=None, **kw):
+        """버드나무 늘어진 잔가지 잎 커튼 한 가닥. 위에서 바깥으로 휘어 아래로 길게 처지며 마디마다 들쭉날쭉하다."""
+        r = rng or self.rng
+        o = Vector(origin)
+        fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+        up = Vector((0.0, 0.0, 1.0))
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+
+        def pt(t):
+            out = sway_out * math.sin(min(1.0, t * 1.45) * math.pi * 0.5) + 0.06 * t
+            z = -length * (t ** 1.15)
+            return o + fwd * out + up * z
+
+        v0 = bm.verts.new(o)
+        v0[kl] = 0.20
+        rings = []
+        for i in range(1, segs):
+            t = i / segs
+            c = pt(t)
+            env = math.sin(t * math.pi) ** 0.55 * (1.0 - 0.25 * t)
+            notch = 1.12 if (i % 2 == 1) else 0.72
+            w = width * env * notch * r.uniform(0.85, 1.15)
+            th = w * 0.55
+            ring = []
+            for p_off, kv in (
+                (fwd * th, 0.85 - 0.15 * t),
+                (side * w, 0.95 - 0.10 * t),
+                (-fwd * th, 0.18),
+                (-side * w, 0.95 - 0.10 * t),
+            ):
+                v = bm.verts.new(c + p_off)
+                v[kl] = kv
+                ring.append(v)
+            rings.append(ring)
+        v_end = bm.verts.new(pt(1.0))
+        v_end[kl] = 0.92
+        for k in range(4):
+            bm.faces.new((v0, rings[0][k], rings[0][(k + 1) % 4]))
+        for i in range(len(rings) - 1):
+            A, B = rings[i], rings[i + 1]
+            for k in range(4):
+                bm.faces.new((A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]))
+        for k in range(4):
+            bm.faces.new((rings[-1][k], v_end, rings[-1][(k + 1) % 4]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=False, shade=0.25, grad=0.14, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
+    def reed_blade(self, origin, yaw, height, width=0.042, lean=0.26, droop=0.06, segs=4,
+                   color='#8DB35A', color_tip='#C9D98F', color_dark='#557F45', rng=None, **kw):
+        """날렵한 V자/마름모 단면 풀잎·사초·갈대 잎 한 가닥(닫힌 단면, 18~24세모)."""
+        r = rng or self.rng
+        o = Vector(origin)
+        fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+        up = Vector((0.0, 0.0, 1.0))
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+
+        def sp(t):
+            x = lean * (t ** 1.75)
+            z = height * (t ** 0.85) - droop * (t ** 3.0)
+            return o + fwd * x + up * z
+
+        rings = []
+        for i in range(segs):
+            t = i / segs
+            c = sp(t)
+            w = width * (1.0 - 0.65 * (t ** 1.3))
+            th = max(0.004, w * 0.24)
+            # 3점 닫힌 납작 삼각 단면: 앞등, 좌끝, 우끝
+            vf = bm.verts.new(c + fwd * th)
+            vl = bm.verts.new(c - side * w - fwd * (th * 0.4))
+            vr = bm.verts.new(c + side * w - fwd * (th * 0.4))
+            kv = 0.25 + 0.72 * t
+            vf[kl] = kv * 0.75
+            vl[kl] = kv
+            vr[kl] = kv
+            rings.append((vf, vl, vr))
+        vt = bm.verts.new(sp(1.0))
+        vt[kl] = 1.0
+        for i in range(len(rings) - 1):
+            A, B = rings[i], rings[i + 1]
+            for k in range(3):
+                bm.faces.new((A[k], A[(k + 1) % 3], B[(k + 1) % 3], B[k]))
+        for k in range(3):
+            bm.faces.new((rings[-1][k], rings[-1][(k + 1) % 3], vt))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=False, shade=0.20, grad=0.10, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
     # ---- 마무리: 칠하고 잇고 뽑기 ----
     def finish(self, budget=None):
         objs = []
