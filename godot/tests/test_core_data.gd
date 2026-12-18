@@ -7,6 +7,7 @@ const COPIES := [
 	["game/demo_content/species.json", "data/content/species.json"],
 	["game/demo_content/news.json", "data/content/news.json"],
 	["model/export/student_field.json", "data/student_field.json"],
+	["model/export/student_stream.json", "data/student_stream.json"],
 ]
 
 

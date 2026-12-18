@@ -98,7 +98,7 @@ func _build() -> void:
 	# 내일: 가능성이 바뀐 이웃만 오르내림 표시와 함께
 	var hd := UiKit.hbox(float(m.gap) * 0.6)
 	hd.add_child(UiKit.label("내일", "Title"))
-	hd.add_child(UiKit.stamp("model" if zid == "field" and Game.rules.fm != null else "temp", m))
+	hd.add_child(UiKit.stamp("model" if Game.rules.model(zid) != null else "temp", m))
 	var shown_sp: Array = GameUi.shown_species(zid).map(func(x): return x.id)
 	var moved := UiKit.hbox(float(m.gap) * 1.2)
 	moved.name = "Changes"

@@ -3,6 +3,10 @@ extends RefCounted
 ## AI 판단(웹 판 rules.js와, 그 위에 들녘 7종을 학생 모델로 바꾸는 field_model.js의 install).
 ## 판단은 칸 종류별 개수(counts)로 함. 칸의 자리는 쓰지 않음.
 ## - 들녘 7종: 학생 모델(FieldModel). 모델이 없으면 손으로 적은 임시 규칙(FIELD)
+## - 다른 구역: 학생 모델 자리(models). data/student_<구역>.json 이 있으면 load_model 로 읽어 set_model 로 꽂음(GD-57).
+##   어느 종을 모델로 볼지는 config.json 의 modelUse.<구역>(표가 없는 구역은 모델에 든 종 모두). 모델이 문헌 규칙보다 잘 맞힐 때만 model.
+##   점수 = 모델 점수(둘레의 땅: 모델의 tile2land 에 든 칸) x 문헌 규칙 점수(땅 짝이 없는 칸과 아이템의 likes, dislikes만으로
+##   지금 규칙을 셈한 것). 들녘 두루미의 "모델 x 잠잘 물가"와 같은 곱. 땅으로 셀 칸이 하나도 없는 판은 규칙으로 판단
 ## - 나머지 종: 자료의 likes, dislikes로 만든 규칙
 ##
 ##   var rl := Rules.new(content, store)       store는 지금 판(S)을 읽으려고 둠(흔적을 찾았는가)
@@ -21,8 +25,14 @@ const FIELD_OPTS := {
 
 var content: Content
 var store: Store
-## 들녘의 학생 모델. null이면 손으로 적은 임시 규칙
-var fm: FieldModel = null
+## 구역마다의 학생 모델(구역 id -> FieldModel). 없는 구역은 규칙. 웹 판과 금본은 들녘 것만으로 셈
+var models := {}
+## 들녘의 학생 모델. null이면 손으로 적은 임시 규칙(models.field 와 같은 것)
+var fm: FieldModel:
+	get:
+		return models.get("field")
+	set(v):
+		set_model("field", v)
 var CFG: Dictionary
 
 
@@ -347,9 +357,63 @@ func generic_why(sp: Dictionary, n: Dictionary) -> String:
 
 # ---------- 밖에서 쓰는 것 ----------
 
-## 학생 모델이 맡는 종인가(들녘 7종)
+## 구역의 학생 모델 파일을 읽음. data/student_<구역>.json 이 없으면 null. 들녘은 FieldModel.shared() 와 같은 것
+static func load_model(zone_id: String) -> FieldModel:
+	if zone_id == "field":
+		return FieldModel.shared()
+	var path := "res://data/student_%s.json" % zone_id
+	return FieldModel.shared_at(path) if FileAccess.file_exists(path) else null
+
+
+func set_model(zone_id: String, m: FieldModel) -> void:
+	if m == null:
+		models.erase(zone_id)
+	else:
+		models[zone_id] = m
+
+
+## 구역의 학생 모델(없으면 null)
+func model(zone_id: String) -> FieldModel:
+	return models.get(zone_id)
+
+
+## 이 종을 학생 모델이 판단하는가. 모델에 들어 있고, config.json modelUse.<구역> 이 "model" 일 때.
+## 표가 없는 구역(들녘)은 모델에 든 종 모두
+func uses_model(id: String) -> bool:
+	if not content.sp.has(id):
+		return false
+	var zid := String(content.sp[id].zone)
+	var m := model(zid)
+	if m == null or not m.has(id):
+		return false
+	var use: Dictionary = CFG.get("modelUse", {})
+	return not use.has(zid) or str(use[zid].get(id, "rule")) == "model"
+
+
+## 근거의 갈래 한 낱말: 모델이 판단하면 "model", 모델이 있는 구역에서 규칙이 판단하면 "literature", 모델이 없는 구역은 "temp"
+func basis_kind(id: String) -> String:
+	if uses_model(id):
+		return "model"
+	return "literature" if content.sp.has(id) and model(String(content.sp[id].zone)) != null else "temp"
+
+
+## 들녘 학생 모델이 맡는 종인가(들녘 7종). 들녘은 모델 위에 기여표, 계획, 본 적 없는 땅까지 얹혀 있어 따로 셈
 func is_f(id: String) -> bool:
-	return fm != null and fm.has(id) and content.sp.has(id) and content.sp[id].zone == "field"
+	return uses_model(id) and content.sp[id].zone == "field"
+
+
+## 들녘 밖에서 모델이 맡는 종인가
+func is_m(id: String) -> bool:
+	return uses_model(id) and content.sp[id].zone != "field"
+
+
+func _zm(id: String) -> FieldModel:
+	return model(String(content.sp[id].zone))
+
+
+## 이 판을 그 구역 모델이 판단하는가(모델의 땅으로 셀 칸이 하나라도 있을 때)
+func _m_on(id: String, n: Dictionary) -> bool:
+	return is_m(id) and not _zm(id).no_land(n)
 
 
 func _base_score(id: String, n: Dictionary) -> float:
@@ -359,7 +423,11 @@ func _base_score(id: String, n: Dictionary) -> float:
 
 
 func score(id: String, n: Dictionary) -> float:
-	return fm.score(id, n) if is_f(id) else _base_score(id, n)
+	if is_f(id):
+		return fm.score(id, n)
+	if _m_on(id, n):
+		return _zm(id).model_score(id, n) * lit_part(id, n)
+	return _base_score(id, n)
 
 
 func level(s: float) -> int:
@@ -371,6 +439,9 @@ func _base_why(id: String, n: Dictionary) -> String:
 
 
 func why(id: String, n: Dictionary) -> String:
+	if _m_on(id, n):
+		var wsp := _lit_sp(id)
+		return model_why(id) + (" " + generic_why(wsp, n) if lacking(wsp, n) != null else "")
 	if not is_f(id):
 		return _base_why(id, n)
 	var le := fm.lack_and_excess(id, n)
@@ -378,6 +449,66 @@ func why(id: String, n: Dictionary) -> String:
 	if le.excess != null:
 		s += " " + Text.josa(_fname(le.excess.T), "이/가") + " 많아 꺼려요."
 	return s
+
+
+## 종의 자료에서 그 구역 모델의 땅(tile2land)에 든 칸을 뺀 것: 땅 짝이 없는 칸(물속 칸 등)과 아이템만 남음
+func _lit_sp(id: String) -> Dictionary:
+	var sp: Dictionary = content.sp[id].duplicate()
+	var land: Dictionary = _zm(id).M.tile2land
+	sp.likes = sp.likes.filter(func(l): return not land.has(l.tile))
+	sp.dislikes = sp.dislikes.filter(func(d): return not land.has(d.tile))
+	return sp
+
+
+## 문헌 규칙의 몫(0~1): 지금 규칙(generic_score)을 땅 짝 없는 칸과 아이템만으로 셈. 크기(NEED, WGT, PEN)는 규칙 그대로.
+## 남는 바람이 없으면 1(곱해도 바뀌지 않음)
+func lit_part(id: String, n: Dictionary) -> float:
+	var sp := _lit_sp(id)
+	var s := generic_score(sp, n) if _like_parts(sp, n).size() > 0 else _dislike_only(sp, n)
+	return cl(s)
+
+
+## 문헌 규칙 몫(lit_part)에 실제로 드는 칸과 아이템의 id(근거 글에 씀)
+func lit_keys(id: String) -> Array:
+	var sp := _lit_sp(id)
+	var out := []
+	for l in like_list(sp):
+		if not l.tile in out:
+			out.append(l.tile)
+	for d in sp.dislikes:
+		if not d.tile in out:
+			out.append(d.tile)
+	return out
+
+
+func _dislike_only(sp: Dictionary, n: Dictionary) -> float:
+	var s := 1.0
+	for d in sp.dislikes:
+		var p: Dictionary = PEN.get(d.weight, PEN.some)
+		s *= 1.0 - p.pen * cl((_cnt(n, d.tile) - p.free) / p.span)
+	return s
+
+
+## 모델의 까닭: 모델이 배운 땅의 방향(dirs. 문헌으로 정한 방향 묶음)을 말함
+func model_why(id: String) -> String:
+	var z: Dictionary = content.zone(content.sp[id].zone)
+	var M: Dictionary = _zm(id).M
+	var up := PackedStringArray()
+	var down := PackedStringArray()
+	for t in M.tile2land:
+		var d = M.species[id].dirs.get(M.tile2land[t])
+		if d == null or not z.tile.has(t):
+			continue
+		if float(d) > 0:
+			up.append(z.tile[t].name)
+		elif float(d) < 0:
+			down.append(z.tile[t].name)
+	var s := ""
+	if up.size() > 0:
+		s = "모델은 둘레에 " + Text.josa(", ".join(up), "이/가") + " 많을수록 오기 쉽다고 봐요."
+	if down.size() > 0:
+		s += (" " if s != "" else "") + "모델은 " + Text.josa(", ".join(down), "이/가") + " 많으면 덜 온다고 봐요."
+	return s if s != "" else "모델이 둘레의 땅으로 판단해요."
 
 
 func _fname(t: String) -> String:

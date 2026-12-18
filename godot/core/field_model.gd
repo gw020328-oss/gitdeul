@@ -60,6 +60,27 @@ static func shared() -> FieldModel:
 	return _shared
 
 
+static var _by_path := {}
+
+## 다른 구역의 학생 모델(같은 꼴의 파일). 냇가: FieldModel.shared_at(FieldModel.STREAM_PATH). 셈은 들녘과 같고,
+## 들녘만의 것(두루미의 잠자리, 칸 바꾸기의 귀띔과 기여표)은 쓰지 않음
+static func shared_at(path: String) -> FieldModel:
+	if not _by_path.has(path):
+		_by_path[path] = FieldModel.new(Cfg.read_json(path))
+	return _by_path[path]
+
+
+const STREAM_PATH := "res://data/student_stream.json"
+
+
+## 판에 모델의 땅으로 셀 칸이 하나도 없는가(냇가의 여울, 깊은 물, 둔치만 있는 판. 땅 비율이 모두 0)
+func no_land(n: Dictionary) -> bool:
+	for t in _t2l_keys:
+		if g(n, t) > 0:
+			return false
+	return true
+
+
 func _init(m: Dictionary) -> void:
 	M = m
 	_land = M.land

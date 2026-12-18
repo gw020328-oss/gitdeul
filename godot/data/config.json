@@ -421,5 +421,17 @@
   }
  },
  "defaultQuality": "mid",
- "autoLowerFps": 26
+ "autoLowerFps": 26,
+ "modelUse": {
+  "_": "종마다 올 가능성을 무엇이 판단하는가. model = 학생 모델(data/student_<구역>.json), rule = 자료의 likes로 만든 문헌 규칙. 모델에 없는 종은 늘 rule. 구역 표가 없으면 모델에 든 종 모두 model(들녘). 모델이 문헌 규칙보다 잘 맞힐 때만 model(reports/서른여섯 종 검증표.md)",
+  "stream": {
+   "eoreumchi": "rule",
+   "gamdol": "rule",
+   "ssogari": "model",
+   "ayu": "model",
+   "pirami": "model",
+   "galgyeoni": "model",
+   "beodeulchi": "model"
+  }
+ }
 }
