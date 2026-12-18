@@ -89,7 +89,7 @@ func test_먼_풍경() -> bool:
 	ok(f.tris > 1000, "먼 산과 섬이 있음")
 	w.set_mode("tend")
 	w.zone.process(w, w.zone_extra, 0.0)
-	ok(not f.visible, "가꾸는 화면에서는 먼 풍경이 숨음")
+	ok(f.visible, "가꾸는 화면에서도 먼 풍경이 보임(GD-0 넓은 땅 위의 가꿀 구역)")
 	w.set_mode("walk")
 	w.zone.process(w, w.zone_extra, 0.0)
 	ok(f.visible, "걷는 화면에서는 보임")

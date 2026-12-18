@@ -4,6 +4,9 @@
 // - 비침: 반사 방향의 하늘·지평선·구름·해 산란을 셰이더에서 직접 셈(추가 렌더 패스 없음)
 // - 해 반짝임: 좁고 날카로운 반짝임 점과 물결 따라 길게 늘어지는 황금빛 반사 길
 
+// 가꾸는 화면에서 판에서 멀어질수록 옅은 안개 빛으로(땅과 같은 셈. 셋 모두 fragment 끝에서 tend_haze 를 씀)
+#include "res://world/tend_land.gdshaderinc"
+
 uniform sampler2D wave_nm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform vec3 sky_top : source_color = vec3(0.45, 0.60, 0.80);
 uniform vec3 sky_hor : source_color = vec3(0.95, 0.86, 0.76);

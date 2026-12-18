@@ -18,6 +18,17 @@ float gd_noise(vec2 p) {
 	return mix(mix(gd_hash(i), gd_hash(i + vec2(1, 0)), f.x), mix(gd_hash(i + vec2(0, 1)), gd_hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+// 얼룩 몫만(결 없음)의 곱. 꼭짓점에서도 쓸 수 있음(가꾸는 화면 둘레의 가벼운 땅, GD-0). ground_detail 의 얼룩과 같은 셈
+vec3 ground_blotch(vec2 p) {
+	if (detail <= 0.0) {
+		return vec3(1.0);
+	}
+	vec2 q = vec2(p.x * 0.8 + p.y * 0.35, p.y * 0.9 - p.x * 0.3);
+	float m = gd_noise(q / 5.5) * 0.6 + gd_noise(q / 2.2 + 17.0) * 0.4;
+	float hue = gd_noise(p / 7.0 + 41.0);
+	return vec3(1.0 + (m - 0.5) * 0.2 * detail) * mix(vec3(1.0, 1.0, 1.0), mix(vec3(0.97, 0.99, 1.04), vec3(1.04, 1.01, 0.93), hue), detail);
+}
+
 // c: 선형 바탕빛, p: 월드 xz(미터). 얼룩과 결을 입힌 빛을 돌려줌
 vec3 ground_detail(vec3 c, vec2 p) {
 	if (detail <= 0.0) {

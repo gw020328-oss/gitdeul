@@ -209,14 +209,16 @@ func set_time(t: float) -> void:
 	sky_mat.set_shader_parameter("cloud_lit", k["cl"])
 	sky_mat.set_shader_parameter("cloud_shade", k["cs"])
 	sky_mat.set_shader_parameter("stars", k["stars"])
+	if far != null and far.mat != null:
+		far.mat.set_shader_parameter("tl_haze_color", fog)
 	if terrain:
 		terrain.material.set_shader_parameter("fade_color", fog)
+		terrain.material.set_shader_parameter("tl_haze_color", fog)
 		terrain.material.set_shader_parameter("sun_dir", sd)
 		terrain.material.set_shader_parameter("sun_color", k["sun"])
 		terrain.material.set_shader_parameter("sun_energy", float(k["sun_energy"]) * (0.35 if float(k["stars"]) > 0.5 else 1.0))
-		if terrain.rim_line:
-			# 판 테두리 선은 빛을 받지 않는 재질이라 밤에 홀로 밝게 뜸. 햇빛 세기에 맞춰 아주 은은하게
-			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(0.96, 0.94, 0.90, 0.14 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
+		if mode != "walk":
+			_sync_ring_material()
 	if far != null and far.mat != null:
 		# 먼 산의 공기 원근은 하늘 아래쪽 빛으로, 햇빛 테는 해 빛깔로. 밤에는 테가 거의 없음
 		far.mat.set_shader_parameter("air_color", (k["hor"] as Color).lerp(k["fog"], 0.45))
@@ -246,14 +248,7 @@ func _fog_now(k: Dictionary) -> Color:
 ## 물(Terrain.WATER_GROUP 무리)의 재질에 하늘빛과 해를 넣음. 물 셰이더가 반사 방향의 하늘빛과 해 반짝임을 직접 셈(water_common.gdshaderinc)
 ## 밤에는 해 대신 달(light_keys 의 sun_dir 이 달 쪽)이라 반짝임이 옅고 푸름
 func _water_light(k: Dictionary) -> void:
-	var mats := {}
-	if terrain:
-		mats[terrain.water_material] = true
-		mats[terrain.ice_material] = true
-	if is_inside_tree():
-		for n in get_tree().get_nodes_in_group(Terrain.WATER_GROUP):
-			if is_ancestor_of(n) and n is GeometryInstance3D and (n as GeometryInstance3D).material_override is ShaderMaterial:
-				mats[(n as GeometryInstance3D).material_override] = true
+	var mats := _water_mats()
 	var sd: Vector3 = k["sun_dir"]
 	var se := float(k["sun_energy"])
 	var detail := 0.0 if tier == "phone_low" else 1.0
@@ -264,6 +259,20 @@ func _water_light(k: Dictionary) -> void:
 		m.set_shader_parameter("sun_col", (k["sun"] as Color).lerp(Color(1, 0.85, 0.7), 0.2))
 		m.set_shader_parameter("sun_amt", se * (0.35 if float(k["stars"]) > 0.5 else 1.0))
 		m.set_shader_parameter("water_detail", detail)
+		m.set_shader_parameter("tl_haze_color", _fog_now(k))
+
+
+## 물(Terrain.WATER_GROUP 무리)의 재질들. 구역의 물(냇물, 바닷물)도 이 무리에 듦
+func _water_mats() -> Dictionary:
+	var mats := {}
+	if terrain:
+		mats[terrain.water_material] = true
+		mats[terrain.ice_material] = true
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group(Terrain.WATER_GROUP):
+			if is_ancestor_of(n) and n is GeometryInstance3D and (n as GeometryInstance3D).material_override is ShaderMaterial:
+				mats[(n as GeometryInstance3D).material_override] = true
+	return mats
 
 
 # ---------------------------------------------------------------- 짓기
@@ -392,45 +401,142 @@ func apply_quality(t: String) -> void:
 	build(zone_id)
 
 
-## 가꾸는 화면: 판이 주인공. 둘레는 바탕빛으로 사라지고 먼 것은 그리지 않음. 걷는 화면: 다 보임
+## 가꾸는 화면의 땅(GD-0 넓은 땅 위의 가꿀 구역). 규원이 고를 만한 값은 여기에 모음
+##   line: 칸의 금 진하기(0~1). rim: 구역 테두리 진하기. line_w, rim_w: 금과 테두리의 반폭(m. 화소 하나보다 가늘면 옅어짐)
+##   out_dim: 구역 밖을 어둡게(0~1). out_desat: 구역 밖의 빛깔을 뺌(0~1). out_ramp: 테두리에서 밖으로 가라앉기까지의 폭(m)
+##   glow: 구역 안 테두리 가까이를 밝게(0~1). glow_w: 그 폭(m)
+##   haze_max: 둘레가 걸을 수 있는 들의 끝에서 안개 빛에 잠기는 정도(0~1. 폰의 가벼운 단계는 1이고 먼 들을 그리지 않음). haze_from: 구역 테두리 밖 이만큼(m)부터 잠기기 시작
+##   fog_max: 가장 먼 곳의 안개 진하기(0~1). fog_from: 판의 반지름에 곱해 카메라가 보는 곳 너머 이만큼부터 안개. fog_len: 안개가 다 차는 데까지의 거리(m)
+const TEND_LAND := {"line": 0.4, "rim": 0.9, "line_w": 0.035, "rim_w": 0.08, "out_dim": 0.26, "out_desat": 0.5, "out_ramp": 1.4,
+	"glow": 0.08, "glow_w": 1.2, "haze_max": 0.8, "haze_from": 4.0, "fog_max": 0.62, "fog_from": 0.9, "fog_len": 80.0}
+## 가꾸는 화면 카메라에서 보는 곳(판 가운데)까지의 거리(m). 가꾸는 화면(modes/tend)이 카메라를 옮길 때마다 알려 줌
+var tend_view_dist := 60.0
+
+
+## 가꾸는 화면에서 둘레의 땅 조각(과 들녘의 너른 들)이 쓰는 가벼운 땅 재질(tend_ring.gdshader). 구역이 제 땅 셰이더를 쓰면(바닷가) 없음
+var ring_material: ShaderMaterial = null
+const TERRAIN_SHADER := preload("res://world/terrain.gdshader")
+const RING_SHADER := preload("res://world/tend_ring.gdshader")
+
+
+## 가꾸는 화면은 둘레를 가벼운 재질로, 걷는 화면은 예전대로 판과 같은 재질로 그림. PC 보통과 높음은 가꾸는 화면도 판과 같은 재질(잔결과 요철이 보임)
+const RING_LITE_TIERS := [Quality.PHONE_LOW, Quality.PHONE_MID, Quality.PC_LOW]
+
+
+## 가꾸는 화면을 가볍게 그리는 단계인가(폰. 둘레의 가벼운 땅, 먼 들 안 그림, 둘레의 그림자 없음)
+func _tend_lite() -> bool:
+	return mode != "walk" and tier in RING_LITE_TIERS
+
+
+func _ring_material(walk: bool) -> void:
+	var lite := not walk and terrain.material.shader == TERRAIN_SHADER and tier in RING_LITE_TIERS
+	if lite and ring_material == null:
+		ring_material = ShaderMaterial.new()
+		ring_material.shader = RING_SHADER
+	if lite:
+		_sync_ring_material()
+	var m: Material = ring_material if lite else terrain.material
+	for mi in terrain.ring_chunks:
+		mi.material_override = m
+	var plain := far.get_node_or_null("Plain") as MeshInstance3D if far != null else null
+	if plain != null and (plain.material_override == terrain.material or plain.material_override == ring_material):
+		plain.material_override = m
+
+
+## 판의 땅 재질의 값을 둘레의 가벼운 재질에 그대로 옮김(구역의 값, 하루의 빛, 가꾸는 화면의 값)
+func _sync_ring_material() -> void:
+	if ring_material == null or terrain == null:
+		return
+	for u in RING_SHADER.get_shader_uniform_list():
+		var nm: String = u["name"]
+		ring_material.set_shader_parameter(nm, terrain.material.get_shader_parameter(nm))
+
+
+## 가꾸는 화면 카메라가 옮겨짐(당기기와 밀기). 안개가 판 너머부터 차게 맞춤
+func set_tend_view(dist_m: float) -> void:
+	tend_view_dist = dist_m
+	if mode != "walk" and env != null:
+		_apply_tend_fog()
+
+
+func _apply_tend_fog() -> void:
+	var r := zone_radius() if terrain != null else 10.0
+	env.fog_depth_begin = tend_view_dist + r * float(TEND_LAND["fog_from"])
+	env.fog_depth_end = env.fog_depth_begin + float(TEND_LAND["fog_len"])
+	env.fog_depth_curve = 1.0
+
+
+## 땅 셰이더에 구역의 칸 겹 수와 테두리, 금, 둘레 안개의 값을 넣음. 먼 들(far_land)과 물은 둘레 안개만 씀
+func _tend_land_params() -> void:
+	var tend := 0.0 if mode == "walk" else 1.0
+	var m := terrain.material
+	m.set_shader_parameter("tend_on", tend)
+	m.set_shader_parameter("zone_rings", float(terrain.rings))
+	m.set_shader_parameter("hex_r", WorldHex.R)
+	for k in ["line", "rim", "line_w", "rim_w", "out_dim", "out_desat", "out_ramp", "glow", "glow_w"]:
+		m.set_shader_parameter("tl_" + k, float(TEND_LAND[k]))
+	# 둘레 안개: 구역의 테두리 조금 밖에서 시작해 걸을 수 있는 들의 끝(먼 들이 시작하는 곳)에서 다 참
+	var r0 := zone_radius() + float(TEND_LAND["haze_from"])
+	var r1 := (terrain.field_r + 1.4) * Terrain.U
+	var mats: Array = [m, far.mat if far != null else null]
+	mats.append_array(_water_mats().keys())
+	for mat: ShaderMaterial in mats:
+		if mat == null:
+			continue
+		mat.set_shader_parameter("tend_on", tend)
+		mat.set_shader_parameter("tl_haze_r0", r0)
+		mat.set_shader_parameter("tl_haze_r1", maxf(r1, r0 + 1.0))
+		mat.set_shader_parameter("tl_haze_max", 1.0 if _tend_lite() else float(TEND_LAND["haze_max"]))
+
+
+## 가꾸는 화면(GD-0 넓은 땅 위의 가꿀 구역): 걷는 화면과 같은 넓은 땅(둘레의 들, 흩뿌림, 먼 들과 산)이 화면 끝까지 이어지고,
+## 가꿀 구역은 땅 셰이더가 얇은 테두리와 칸의 금으로 보이게 함. 구역 밖은 조금 가라앉고(TEND_LAND), 멀어질수록 옅은 안개로 물러남(set_tend_view).
+## 예전의 흙 덩어리(흙 단면, 바닥 그늘, 테두리 선)는 이제 짓지 않음(terrain.gd). 걷는 화면은 그대로
 func set_mode(m: String) -> void:
 	mode = m
 	if terrain == null:
 		return
 	var walk := m == "walk"
-	terrain.material.set_shader_parameter("fade_on", 0.0 if walk else 1.0)
+	# 둘레를 바탕빛으로 지우던 것(fade_on, 예전 가꾸는 화면)은 이제 쓰지 않음. 걷는 화면은 예전에도 0
+	terrain.material.set_shader_parameter("fade_on", 0.0)
 	terrain.material.set_shader_parameter("fade_r0", terrain.fade0 * Terrain.U)
 	terrain.material.set_shader_parameter("fade_r1", terrain.fade1 * Terrain.U)
-	# 가꾸는 화면은 판만 두툼한 흙 덩어리로(둘레는 그리지 않음, 그래픽 올리기 7). 걷는 화면은 둘레가 다 보임
+	terrain.material.set_shader_parameter("tend_on", 0.0 if walk else 1.0)
 	for mi in terrain.ring_chunks:
-		mi.visible = walk
-	if terrain.skirt:
-		terrain.skirt.visible = not walk
-	if terrain.base_shadow:
-		terrain.base_shadow.visible = not walk
+		mi.visible = true
+	_ring_material(walk)
 	if terrain.ring_water:
-		terrain.ring_water.visible = walk
-	if terrain.rim_line:
-		terrain.rim_line.visible = not walk
-	scatter.ring_root.visible = walk
-	scatter.far_root.visible = walk
+		terrain.ring_water.visible = true
+	scatter.ring_root.visible = true
+	# 폰(가벼운 단계)의 가꾸는 화면: 먼 들과 산, 먼 숲은 그리지 않고 둘레가 들의 끝에서 안개 빛에 다 잠김(그리기 횟수를 줄임)
+	scatter.far_root.visible = walk or not _tend_lite()
 	scatter.set_walk(walk)
-	far.visible = walk
-	# 걷는 화면은 공기 원근과 들판 낮은 안개. 가꾸는 화면은 깔끔한 대기 바탕
+	scatter.set_ring_big(walk, tier in RING_LITE_TIERS)
+	far.visible = walk or not _tend_lite()
+	# 걷는 화면은 공기 원근과 들판 낮은 안개. 가꾸는 화면은 카메라에서 판 너머로 갈수록 짙어지는 안개(깊이 안개, set_tend_view)
 	var ev := zone.env_values()
-	env.fog_density = (float(ev.get("walk_fog", 0.0033)) if walk else float(ev.get("tend_fog", 0.0012))) * GRADE["fog"]
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL if walk else Environment.FOG_MODE_DEPTH
+	env.fog_density = float(ev.get("walk_fog", 0.0033)) * GRADE["fog"] if walk else float(TEND_LAND["fog_max"])
 	env.fog_sky_affect = 0.0 if walk else 0.88
 	env.fog_aerial_perspective = 0.48 if walk else 0.0
 	env.fog_height = -1.5
 	env.fog_height_density = 0.032 if walk else 0.0
+	if not walk:
+		_apply_tend_fog()
 	sun.directional_shadow_max_distance = 56.0 if walk else 86.0
 	sun.directional_shadow_split_1 = 0.22 if walk else 0.45
+	_tend_land_params()
 	# 바탕(안개 빛)이 화면마다 다를 수 있음(_fog_now)
 	if not keys_now.is_empty():
 		var fog := _fog_now(keys_now)
 		env.fog_light_color = fog
 		sky_mat.set_shader_parameter("ground_color", fog)
 		terrain.material.set_shader_parameter("fade_color", fog)
+		terrain.material.set_shader_parameter("tl_haze_color", fog)
+		if far != null and far.mat != null:
+			far.mat.set_shader_parameter("tl_haze_color", fog)
+	if not walk:
+		_sync_ring_material()
 
 
 # ---------------------------------------------------------------- 묻기 (미터)

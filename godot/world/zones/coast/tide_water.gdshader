@@ -68,4 +68,8 @@ void fragment() {
 	ALPHA = clamp(mix(0.70, 0.96, smoothstep(0.0, 0.2, depth)) + F * 0.3, 0.0, 0.98) * smoothstep(0.0, 0.012, depth);
 	ROUGHNESS = 0.3;
 	SPECULAR = 0.3;
+	// 가꾸는 화면: 판에서 멀어질수록 옅은 안개 빛으로(world/tend_land.gdshaderinc, 땅과 같은 셈)
+	float hz = tend_haze(wpos.xz);
+	ALBEDO *= 1.0 - hz;
+	EMISSION = EMISSION * (1.0 - hz) + tl_haze_color * hz;
 }

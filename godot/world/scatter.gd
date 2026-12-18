@@ -108,6 +108,28 @@ func set_walk(walk: bool) -> void:
 				mat.set_shader_parameter("fade_on", 1.0 if walk else 0.0)
 
 
+## 가꾸는 화면(GD-0 넓은 땅 위의 가꿀 구역)에서는 둘레의 큰 것(실제 크기의 나무, 전봇대, 곤포, 탐조대, 집)을 숨김.
+## 판의 물건은 풍경을 줄여 그린 크기라, 위에서 내려다보면 둘레의 실제 크기 물건 곁에서 판이 장난감처럼 작아 보이고 앞쪽 큰 나무가 칸을 가림.
+## 풀, 돌, 덤불, 갈대 같은 작은 것과 중간 것, 먼 숲(far_root)은 그대로 둠. 걷는 화면은 다 보임
+## light 가 참이면(폰의 가꾸는 화면) 둘레의 풀 융단과 작은 것도 숨기고, 남은 것은 그림자를 드리우지 않음.
+## 내려다보는 거리에서 둘레의 작은 풀과 덤불 그림자는 거의 보이지 않고(땅에 마른 풀 깔개가 그려져 있음), 그리기 횟수가 줄어듦
+func set_ring_big(show: bool, light := false) -> void:
+	if ring_root == null:
+		return
+	for c in ring_root.get_children():
+		if not c is GeometryInstance3D:
+			continue
+		var g := c as GeometryInstance3D
+		var vis := str(g.get_meta("vis", ""))
+		if vis == "big":
+			g.visible = show
+		elif vis == "small" or vis == "grass":
+			g.visible = show or not light
+		if not g.has_meta("shadow"):
+			g.set_meta("shadow", g.cast_shadow)
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if light and not show else g.get_meta("shadow")
+
+
 ## glb 에서 그물을 꺼내고, 재질을 무광으로(빛을 부드럽게 감싸고 반짝임 없이) 맞춤.
 ## 12월 7일부터 재질은 PropLook 의 셰이더(바람에 흔들림, 밑동 그늘). 빛을 받는 방식은 같음
 func _load_mesh(path: String, nm := "") -> Mesh:
@@ -354,6 +376,7 @@ func _fill_chunks(bag: Dictionary, parent: Node3D) -> void:
 		var parts: PackedStringArray = key.split("|")
 		var nm := parts[0]
 		var mmi := _new_mmi(nm, "%s_%s_%s" % [nm, parts[1], parts[2]], true)
+		mmi.set_meta("vis", str(props.get(nm, {}).get("vis", "small")))
 		parent.add_child(mmi)
 		_write(mmi.multimesh, bag[key])
 		total += bag[key].size()

@@ -16,7 +16,6 @@ func test_판과_둘레() -> bool:
 	ok(t.n > 1000, "꼭짓점이 있음")
 	ok(t.board_tris.size() > 0 and t.out_idx.size() > 0, "판 그물과 둘레의 세모가 있음")
 	ok(t.ring_chunks.size() >= 8 and t.ring_chunks.size() <= 16, "둘레는 조각 8~16개 (%d)" % t.ring_chunks.size())
-	ok(t.rim_edges.size() > 0, "판의 가장자리 변")
 	# 판 가운데(논)는 높이 0 둘레, 숲 칸은 그보다 높음
 	near(t.height_at(0, 0), 0.0, 0.25, "가운데 논의 높이(m)")
 	var wood := WorldHex.center_k("-3,1") * U
@@ -105,12 +104,12 @@ func test_세계_뿌리() -> bool:
 	var fz: FieldZone = w.zone
 	var p := Vector2((t.zone_r + 2.0) * t.ca - fz.road_v(t.zone_r + 2.0) * t.sa, (t.zone_r + 2.0) * t.sa + fz.road_v(t.zone_r + 2.0) * t.ca) * U
 	ok(w.on_path(p.x, p.y), "둑길 위는 길")
-	# 화면 오가기: 걷는 화면에서만 먼 땅과 둘레의 흩뿌림이 보임
+	# 화면 오가기: 두 화면 모두 먼 땅과 둘레의 흩뿌림이 보임(GD-0 넓은 땅 위의 가꿀 구역. 자세한 것은 test_world_tend_land.gd)
 	w.set_mode("walk")
 	ok(w.far.visible and w.scatter.ring_root.visible, "걷는 화면은 다 보임")
 	w.set_mode("tend")
-	ok(not w.far.visible and not w.scatter.ring_root.visible, "가꾸는 화면은 판이 주인공")
-	ok(t.rim_line.visible, "가꾸는 화면의 판 테두리")
+	ok(w.far.visible and w.scatter.ring_root.visible, "가꾸는 화면도 넓은 땅이 보임")
+	eq(float(t.material.get_shader_parameter("tend_on")), 1.0, "가꾸는 화면의 구역 테두리와 칸의 금")
 	# 하루의 빛
 	w.set_time(0.9)
 	var night: float = w.sun.light_energy

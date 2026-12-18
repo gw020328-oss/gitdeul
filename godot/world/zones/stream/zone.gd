@@ -144,8 +144,6 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	var tr := StreamTraces.new()
 	tr.setup(land, world)
 	parent.add_child(tr)
-	if _ring_water != null:
-		_ring_water.visible = _petals.visible
 	_plug_fish()
 
 
@@ -203,9 +201,7 @@ func process(world: Node3D, _parent: Node3D, dt: float) -> void:
 	if _petals == null or not is_instance_valid(_petals):
 		return
 	_petals.visible = str(world.get("mode")) == "walk"
-	# 둘레의 냇물은 걷는 화면에서만(가꾸는 화면은 판만 흙 덩어리로 보임, 그래픽 올리기 7)
-	if _ring_water != null and is_instance_valid(_ring_water):
-		_ring_water.visible = _petals.visible
+	# 둘레의 냇물은 두 화면 모두 보임(GD-0 가꾸는 화면도 넓은 땅 위의 가꿀 구역)
 	if _petals.visible:
 		_petals.step(dt)
 
