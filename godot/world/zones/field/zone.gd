@@ -230,7 +230,10 @@ const COVER_OUT := 0.9     # 판 밖(둘레의 들)을 볼 때
 ## 둥근 물가와 부드러운 눈: 꼭짓점 둘레 원(반지름 SHORE_R x 칸 크기) 안의 칸들로 물가와 눈 치우침을 다시 셈.
 ## 칸의 규칙(어느 칸이 물인가)은 그대로이고 보이는 꼴만 둥글어짐. 원 안에서 물 칸의 몫이 0.5 인 곳이 물가
 const SHORE_R := 0.95
-const SHORE_K := 0.62   # 물가 비탈(땅 단위): 몫 0.5 에서 물 높이, 몫 1 이면 물 높이 - SHORE_K / 2
+const SHORE_K := 0.62   # 물가 비탈(땅 단위): 몫 0.5 에서 물 높이, 몫 0 이면 물 높이 + SHORE_K / 2
+## 물 쪽 비탈은 가파르게: 몫 0.62 쯤에서 걷는 사람이 못 들어가는 깊이(WalkCfg.DEEP_U 0.165)에 닿음.
+## 완만하면 얕은 물이 칸 가운데까지 넓어져 걸어 들어가게 됨(칸의 규칙이 바뀜)
+const SHORE_KW := 1.4
 var _cells := {}        # 칸 자리(Vector2i) -> [물인가, 높이, 빛깔, 눈 치우침, 덮는 정도]
 var _disc: Array[Vector2] = []
 
@@ -303,7 +306,7 @@ func board_vertex(t: Terrain, x: float, z: float, v: Dictionary) -> void:
 		# 몫을 흔들어 곧은 변도 굽이지게(넓은 굽이 + 잔 굽이)
 		var wob := (WorldNoise.vnoise(x * 2.6 + 3.0, z * 2.6) - 0.5) * 0.36 + (WorldNoise.vnoise(x * 6.0, z * 6.0 + 2.0) - 0.5) * 0.1
 		var fw := clampf(float(nw) / n + wob, 0.0, 1.0)
-		var ramp := t.wl + (0.5 - fw) * SHORE_K
+		var ramp := t.wl + (0.5 - fw) * (SHORE_K if fw < 0.5 else SHORE_KW)
 		if h0 >= t.wl:
 			v["h"] = minf(h0, maxf(ramp, wh))
 		else:

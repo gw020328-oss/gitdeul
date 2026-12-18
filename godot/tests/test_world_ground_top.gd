@@ -48,13 +48,20 @@ func test_둥근_물가() -> bool:
 	eq(w.tile_at(0.0, 0.0), "water", "칸은 그대로 물")
 	var c := WorldHex.center_k("0,0")
 	ok(t.sample_u(c.x, c.y) < t.wl - 0.1, "가운데는 물 높이 아래")
+	# 둘레 0.98R 열두 곳: 꼭짓점 쪽(물 칸 안)은 모두 땅, 변 쪽(이웃 땅 칸)은 둥글게 부풀어도 얕음
 	var wet := 0
+	var low := 0.0
 	for i in 12:
 		var a := deg_to_rad(30.0 * i)
 		var p := c + Vector2(cos(a), sin(a)) * WorldHex.R * 0.98
-		if t.sample_u(p.x, p.y) < t.wl:
-			wet += 1
-	eq(wet, 0, "칸 가장자리 둘레 열두 곳이 모두 땅(육각 꼭짓점까지 물이 차지 않음)")
+		var dh := t.sample_u(p.x, p.y) - t.wl
+		if WorldHex.at_k(p.x, p.y) == "0,0":
+			if dh < 0.0:
+				wet += 1
+		else:
+			low = minf(low, dh)
+	eq(wet, 0, "육각 꼭짓점 여섯 곳이 모두 땅(꼭짓점까지 물이 차지 않음)")
+	ok(low > -0.05, "변 바깥으로 부푼 물은 얕음 (%.3f)" % low)
 	ok(t.board_water != null, "판의 물이 있음")
 	return true
 
