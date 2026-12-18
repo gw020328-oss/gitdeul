@@ -15,7 +15,6 @@ const AUTO_TURN := 2.2  # 누른 곳으로 걸을 때 가는 쪽으로 몸을 �
 const AUTO_TURN_WAIT := 1.2  # 손으로 둘러본 뒤 이만큼은 저절로 돌지 않음(초)
 const ROUTE_STUCK := 0.6  # 이만큼 못 나아가면 걷기를 멈춤(초)
 const FIRST_KEY := "controls/walk_first"  # 기기 설정 "1인칭으로 걷기"(core/settings.gd)
-const LOOK_KEY := "avatar"  # 판(Game.state)에 둔 주인공 꾸미기: 조각 -> "rrggbb"
 
 @onready var cam: Camera3D = $Camera
 
@@ -231,47 +230,31 @@ func _on_ui() -> void:
 
 # ---------------------------------------------------------------- 주인공 꾸미기
 
-## 조각마다 빛깔을 고름. {"hat": Color, "coat": Color, "bag": Color}(빠진 조각은 그대로, Color 대신 "rrggbb" 도 됨).
-## 판(Game.state.avatar)에 "rrggbb" 로 저장하고 곧바로 모형에 입힘. 꾸미기 화면(G7)이 부름
-func set_look(want: Dictionary) -> void:
-	var saved := saved_look()
-	for p: String in WalkAvatar.PARTS:
-		var c = WalkAvatar.to_color(want.get(p))
-		if c is Color:
-			saved[p] = c
-	if Game.state is Dictionary and not Game.state.is_empty():
-		Game.state[LOOK_KEY] = WalkAvatar.look_to_save(saved)
-		if Game.store != null:
-			Game.store.save()
-	_apply_look()
-
-
-## 고른 빛깔을 지우고 처음 빛깔로
-func reset_look() -> void:
-	if Game.state is Dictionary and Game.state.has(LOOK_KEY):
-		Game.state.erase(LOOK_KEY)
-		if Game.store != null:
-			Game.store.save()
-	_apply_look()
-
-
-## 판에 저장된 꾸미기(조각 -> Color). 고르지 않은 조각은 없음
-func saved_look() -> Dictionary:
-	return WalkAvatar.look_from_save(Game.state.get(LOOK_KEY) if Game.state is Dictionary else null)
-
-
-## 지금 입은 빛깔(조각 -> Color). 고르지 않은 조각은 모형의 처음 빛깔
-func get_look() -> Dictionary:
+## 꾸미기를 판에 저장하고 곧바로 모형에 입힘. 값의 꼴은 {"hat": "#DBCCA8", "coat": "#6B8566", "bag": "#8C5C3D"}(Store.LOOK_FIRST).
+## 빈 값과 빠진 열쇠는 첫 값. 꾸미기 창(ui/dialogs/look/look.gd, UiLook)의 신호 picked(look) 를 여기에 이음(README "주인공 꾸미기")
+func set_look(look: Dictionary) -> void:
+	if Game.store != null and not Game.state.is_empty():
+		Game.store.set_avatar_look(look)
 	if third_rig.avatar != null:
-		return third_rig.avatar.look.duplicate()
-	var out := WalkAvatar.DEFAULT_LOOK.duplicate()
-	out.merge(saved_look(), true)
-	return out
+		third_rig.avatar.set_look(look)
+
+
+## 지금 판의 꾸미기(늘 세 조각이 다 있는 같은 꼴). 꾸미기 창을 열 때 UiLook.open_with 에 줌
+func get_look() -> Dictionary:
+	return Game.store.avatar_look() if Game.store != null else Store.fill_look(null)
+
+
+## 고른 것을 지우고 첫 값으로(판에서 열쇠를 뺌)
+func reset_look() -> void:
+	if Game.state.has(Store.LOOK_KEY):
+		Game.state.erase(Store.LOOK_KEY)
+		Game.store.save()
+	_apply_look()
 
 
 func _apply_look() -> void:
 	if third_rig.avatar != null:
-		third_rig.avatar.set_look(saved_look())
+		third_rig.avatar.set_look(get_look())
 
 
 func _on_built(zid: String) -> void:

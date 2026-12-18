@@ -5,7 +5,7 @@ extends RefCounted
 ## args: zone_view.gd 의 것 + view(기본 mid, "" 1인칭), at(spawn, crane, water, trees, paddy, edge 는 third_shot.gd 와 같음, hide 탐조대 안에서 창 쪽),
 ##       face(at 의 보는 쪽에 더할 도. 사람도 그쪽을 봄), orbit(사람은 두고 카메라만 돌릴 도),
 ##       act(side 오른쪽 옆걸음, walk 앞으로, run 뛰기, binoc 쌍안경 들기, binoc_down 든 쌍안경 내리기, sit 앉기), t(동작 초),
-##       look({"hat": "rrggbb", ...} 꾸민 빛깔)
+##       look({"hat": "#RRGGBB", ...} 꾸민 빛깔. 빠진 열쇠는 첫 값)
 ## 찍기 명령의 --out 폴더에 walkctl_measure.tsv 로 한 줄씩 더함(사람 모형이 화면 높이의 몇 %, 카메라 거리, 내려다보는 각)
 
 const ZONE_VIEW := "res://tools/shots/zone_view.gd"
@@ -48,6 +48,8 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	w.set_third(str(a.get("view", "mid")))
 	if a.get("look") is Dictionary:
 		w.set_look(a["look"])
+	else:
+		w.reset_look()  # 모아 찍으면 앞 장면의 판이 이어지므로 첫 값으로
 	# 자리
 	var at := str(a.get("at", "spawn"))
 	var p := Vector2.ZERO

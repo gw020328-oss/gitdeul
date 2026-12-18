@@ -88,8 +88,8 @@ func set_view(id: String, walk: Node3D) -> void:
 		avatar.name = "Avatar"
 		walk.add_child(avatar)
 		avatar.top_level = true
-		if walk.has_method("saved_look"):
-			avatar.set_look(walk.saved_look())
+		if walk.has_method("get_look"):
+			avatar.set_look(walk.get_look())
 	if avatar != null:
 		avatar.visible = view != ""
 	if view != "" and listener == null:
