@@ -68,6 +68,21 @@ const PBR := {
 	"reed_blind": [0.88, 0.22, 0.36, 5.4, 1.0, 0.12, 0.14, 0.18, 0.16, 0.56],
 	# 비닐하우스: 반짝이는 반투명 비닐 반사 + 주름 노멀
 	"greenhouse": [0.24, 0.72, 0.14, 2.4, 2.2, 0.06, 0.16, 0.08, 0.10, 0.50],
+	# ---- 여름 숲: 서리 0.0, 잎 역광 투과, 거친 나무껍질과 화강암 노멀 ----
+	"oak_tree": [0.76, 0.26, 0.24, 3.0, 2.4, 0.0, 0.42, 0.14, 0.24, 0.52],
+	"hornbeam_tree": [0.74, 0.28, 0.22, 3.2, 2.2, 0.0, 0.45, 0.13, 0.24, 0.50],
+	"red_pine": [0.76, 0.26, 0.26, 3.2, 2.4, 0.0, 0.36, 0.15, 0.24, 0.52],
+	"fir_tree": [0.74, 0.28, 0.24, 3.2, 2.8, 0.0, 0.38, 0.14, 0.26, 0.52],
+	"oak_mid": [0.86, 0.16, 0.16, 2.0, 2.0, 0.0, 0.26, 0.10, 0.22, 0.40],
+	"fir_mid": [0.86, 0.16, 0.18, 2.0, 2.0, 0.0, 0.24, 0.10, 0.22, 0.40],
+	"dead_tree": [0.88, 0.22, 0.38, 4.0, 1.1, 0.0, 0.04, 0.18, 0.16, 0.54],
+	"stump": [0.86, 0.24, 0.36, 3.8, 1.2, 0.0, 0.04, 0.18, 0.14, 0.58],
+	"forest_bush": [0.78, 0.24, 0.24, 3.0, 2.6, 0.0, 0.26, 0.14, 0.20, 0.54],
+	"fern": [0.68, 0.30, 0.18, 3.2, 2.4, 0.0, 0.30, 0.12, 0.18, 0.54],
+	"mossy_rock": [0.80, 0.30, 0.38, 2.8, 2.6, 0.0, 0.0, 0.20, 0.16, 0.60],
+	"stone_cairn": [0.78, 0.32, 0.38, 3.2, 3.0, 0.0, 0.0, 0.18, 0.14, 0.56],
+	"nest_box": [0.80, 0.28, 0.34, 3.6, 1.0, 0.0, 0.0, 0.18, 0.14, 0.52],
+	"path_block": [0.82, 0.26, 0.36, 3.8, 1.0, 0.0, 0.0, 0.18, 0.12, 0.54],
 }
 
 const DEFAULT_PBR := [0.76, 0.34, 0.24, 2.6, 1.6, 0.10, 0.08, 0.13, 0.15, 0.48]
@@ -107,8 +122,11 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: T
 	m.set_shader_parameter("crown_grad", p[8])
 	m.set_shader_parameter("ao", p[9])
 	m.set_shader_parameter("ao_len", minf(AO_LEN, aabb.size.y * 0.65))
-	if base == "snow_pine" or base == "pine_far" or base == "bare_tree" or base == "bush":
+	if base in ["snow_pine", "pine_far", "bare_tree", "bush",
+			"oak_tree", "hornbeam_tree", "red_pine", "fir_tree", "oak_mid", "fir_mid", "forest_bush", "fern"]:
 		m.set_shader_parameter("foliage_mode", 1.0)
-	if base == "bale_wrap":
+	if base in ["bale_wrap",
+			"oak_tree", "hornbeam_tree", "red_pine", "fir_tree", "oak_mid", "fir_mid",
+			"dead_tree", "stump", "forest_bush", "fern", "mossy_rock", "stone_cairn", "nest_box", "path_block"]:
 		m.set_shader_parameter("no_snow_auto", 1.0)
 	return m
