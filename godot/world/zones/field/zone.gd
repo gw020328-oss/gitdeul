@@ -99,6 +99,9 @@ func light_keys() -> Array:
 func env_values() -> Dictionary:
 	var e := super()
 	e["snow"] = true
+	# 가꾸는 화면의 바탕(안개 빛)을 낮에는 따뜻한 아이보리 쪽으로(GD-0. 실사 시안에서 잿빛이 되었던 것을 되돌림). world.gd 가 읽음
+	e["tend_bg"] = Color("eee0c8")
+	e["tend_bg_amt"] = 0.8
 	return e
 
 
@@ -129,14 +132,17 @@ func props() -> Dictionary:
 			p["path"] = DIR + nm + ".glb"
 		out[nm] = p
 	# 초저폴리곤 절차적 겨울 들풀·억새·논 그루터기(가늘고 부드럽게 휘어진 겨울 밀짚·마른 억새 잎 다발)
-	out["winter_grass"] = {"mesh": _grass_mesh(11, 0.30, 0.032, 0.25, 2, Color("8a7858"), Color("d4c094"), 0.060, 0.56), "vis": "small", "shadow": false, "chunk": 24.0}
+	# 작은 풀은 "grass" 갈래(scatter.gd: 품질 단계마다 끄는 거리)와 16m 조각. 셰이더가 끄는 거리 앞에서 풀을 땅으로 눌러 사라지게 함(fade)
+	out["winter_grass"] = {"mesh": _grass_mesh(11, 0.30, 0.032, 0.25, 2, Color("8a7858"), Color("d4c094"), 0.060, 0.56), "vis": "grass", "shadow": false, "chunk": 16.0, "fade": true}
 	out["tall_sedge"] = {"mesh": _grass_mesh(11, 0.68, 0.036, 0.30, 3, Color("807254"), Color("dfd0a8"), 0.12, 0.64), "vis": "mid", "shadow": false, "chunk": 24.0}
-	out["paddy_stub"] = {"mesh": _grass_mesh(9, 0.20, 0.026, 0.17, 1, Color("8e7b56"), Color("cbb382"), 0.024, 0.36), "vis": "small", "shadow": false, "chunk": 24.0}
+	out["paddy_stub"] = {"mesh": _grass_mesh(9, 0.20, 0.026, 0.17, 1, Color("8e7b56"), Color("cbb382"), 0.024, 0.36), "vis": "grass", "shadow": false, "chunk": 16.0, "fade": true}
+	# 위에서 본 풀 융단(GD-0): 낮게 눕고 엉킨 마른 풀 무더기. 잎 하나가 세모 하나라 가벼움(무더기 하나 18세모)
+	out["grass_mat"] = {"mesh": _grass_mesh(18, 0.15, 0.05, 0.24, 1, Color("8c7b5a"), Color("d2bd8e"), 0.03, 0.5, 2.1), "vis": "grass", "shadow": false, "chunk": 16.0, "fade": true}
 	return out
 
 
 ## 곡선으로 휘어 끝이 뾰족해지는 겨울 풀·억새 다발 그물(코드 생성, 바깥 파일 없음)
-static func _grass_mesh(blades: int, height: float, width: float, radius: float, segs: int, c_root: Color, c_tip: Color, sway_v: float, back_v: float) -> ArrayMesh:
+static func _grass_mesh(blades: int, height: float, width: float, radius: float, segs: int, c_root: Color, c_tip: Color, sway_v: float, back_v: float, lie := 1.0) -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var nor := PackedVector3Array()
 	var col := PackedColorArray()
@@ -154,7 +160,7 @@ static func _grass_mesh(blades: int, height: float, width: float, radius: float,
 		var side_z := dir_x
 		var bh := height * (0.68 + 0.52 * r.next())
 		var bw := width * (0.76 + 0.42 * r.next())
-		var bend := bh * (0.32 + 0.46 * r.next())
+		var bend := bh * (0.32 + 0.46 * r.next()) * lie
 		var tone := 0.90 + 0.20 * r.next()
 		var base := pos.size()
 		for s in segs + 1:
@@ -206,7 +212,108 @@ static func _grass_mesh(blades: int, height: float, width: float, radius: float,
 
 
 func terrain_params(t: Terrain) -> Dictionary:
-	return {"ruts": 1.0, "road_u": ub, "view_ca": t.ca, "view_sa": t.sa}
+	# plain_snow, plain_cover: 너른 들(far_land.gd)이 땅 셰이더로 그릴 때의 눈 치우침과 풀이 덮는 정도(들의 끝과 같게)
+	return {"ruts": 1.0, "road_u": ub, "view_ca": t.ca, "view_sa": t.sa, "thatch": 1.0, "snow_soft": 1.0, "plain_snow": -0.06, "plain_cover": 0.85}
+
+
+## 물: 둘레는 얼음(바탕 값). 판의 물은 가장자리에 살얼음(water.gdshader 의 shore_ice)
+func water(t: Terrain) -> Dictionary:
+	return {"ring_ice": t.snowy, "shore_ice": 1.0}
+
+
+# ---------------------------------------------------------------- 판 꼭짓점 다듬기 (위에서 본 땅, GD-0)
+
+## 풀이 땅을 덮는 정도(꼭짓점 알파. terrain.gdshader 의 마른 풀 깔개가 읽음). 칸의 자라는 것(veg)으로 정함
+const COVER := {"stubble": 0.8, "grass": 1.0, "yard": 0.55, "marsh": 0.85, "reed": 0.9, "pine": 0.6}
+const COVER_BARE := 0.14   # 길, 비닐하우스처럼 자라는 것이 없는 칸: 흙 위에 풀 부스러기만
+const COVER_OUT := 0.9     # 판 밖(둘레의 들)을 볼 때
+## 둥근 물가와 부드러운 눈: 꼭짓점 둘레 원(반지름 SHORE_R x 칸 크기) 안의 칸들로 물가와 눈 치우침을 다시 셈.
+## 칸의 규칙(어느 칸이 물인가)은 그대로이고 보이는 꼴만 둥글어짐. 원 안에서 물 칸의 몫이 0.5 인 곳이 물가
+const SHORE_R := 0.95
+const SHORE_K := 0.62   # 물가 비탈(땅 단위): 몫 0.5 에서 물 높이, 몫 1 이면 물 높이 - SHORE_K / 2
+var _cells := {}        # 칸 자리(Vector2i) -> [물인가, 높이, 빛깔, 눈 치우침, 덮는 정도]
+var _disc: Array[Vector2] = []
+
+
+func has_board_hook() -> bool:
+	return true
+
+
+func board_hook_wide() -> bool:
+	return true
+
+
+func board_begin(t: Terrain) -> void:
+	_cells.clear()
+	for k in t.tiles:
+		var tile: String = t.tiles[k]
+		var lk := tile
+		if tile == "paddy" and t.items.has(k) and t.items[k].get("watergate", false):
+			lk = "paddy+watergate"
+		var l := t.look(lk)
+		var h: float = l["h"]
+		var water := h < t.wl - 0.1
+		var cov: float = 0.0 if water else float(COVER.get(l.get("veg", ""), COVER_BARE))
+		_cells[WorldHex.parse(k)] = [water, h, Color(l["c"]), float(l["snow"]), cov]
+	if _disc.is_empty():
+		_disc.append(Vector2.ZERO)
+		for i in 6:
+			_disc.append(Vector2.from_angle(TAU * i / 6.0) * 0.5)
+		for i in 6:
+			_disc.append(Vector2.from_angle(TAU * (i + 0.5) / 6.0))
+
+
+func board_vertex(t: Terrain, x: float, z: float, v: Dictionary) -> void:
+	var rr := WorldHex.R * SHORE_R
+	# 원의 가운데를 조금 흔들어 물가와 눈의 경계가 굽이지게
+	var jx := (WorldNoise.vnoise(x * 1.7 + 11.0, z * 1.7) - 0.5) * 0.5 * WorldHex.R
+	var jz := (WorldNoise.vnoise(x * 1.7, z * 1.7 + 5.0) - 0.5) * 0.5 * WorldHex.R
+	var h0: float = v["h"]
+	var n := _disc.size()
+	var nw := 0
+	var cov := 0.0
+	var sb := 0.0
+	var wh := 0.0
+	var lh := 0.0
+	var lc := Color(0, 0, 0, 0)
+	var nl := 0
+	for d in _disc:
+		var info = _cells.get(WorldHex.at(x + jx + d.x * rr, z + jz + d.y * rr))
+		if info == null:
+			# 판 밖(둘레의 들): 물이 아닌 땅. 높이와 빛깔과 눈은 이 꼭짓점의 것
+			cov += COVER_OUT
+			sb += float(v["sb"])
+			lh += maxf(h0, t.wl + 0.03)
+			lc += v["c"]
+			nl += 1
+			continue
+		cov += info[4]
+		sb += info[3]
+		if info[0]:
+			nw += 1
+			wh = minf(wh, info[1])
+		else:
+			lh += info[1]
+			lc += info[2]
+			nl += 1
+	# 눈 치우침은 원 안의 평균(칸 꼴의 곧은 눈 경계가 사라짐). 논둑의 치우침(-0.05)은 조금 남김
+	v["sb"] = lerpf(float(v["sb"]), sb / n, 0.85)
+	var c: Color = v["c"]
+	if nw > 0 and nw < n:
+		# 몫을 흔들어 곧은 변도 굽이지게(넓은 굽이 + 잔 굽이)
+		var wob := (WorldNoise.vnoise(x * 2.6 + 3.0, z * 2.6) - 0.5) * 0.36 + (WorldNoise.vnoise(x * 6.0, z * 6.0 + 2.0) - 0.5) * 0.1
+		var fw := clampf(float(nw) / n + wob, 0.0, 1.0)
+		var ramp := t.wl + (0.5 - fw) * SHORE_K
+		if h0 >= t.wl:
+			v["h"] = minf(h0, maxf(ramp, wh))
+		else:
+			var nh := maxf(h0, minf(ramp, lh / nl))
+			if nh >= t.wl:
+				# 물 칸의 모서리가 땅이 됨: 이웃 땅의 빛깔
+				c = lc / nl
+			v["h"] = nh
+	c.a = clampf(cov / n, 0.0, 1.0)
+	v["c"] = c
 
 
 ## 둑길 둘과 탐조대 둘 (웹 판 layoutField 의 field)
@@ -251,6 +358,7 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 	var ground := maxf(t.base_h + lift, t.wl + 0.03)
 	var h := ground
 	var c := t.base_c * jit
+	var cov := COVER_OUT
 	var sn := t.base_snow
 	var path := 0.0
 	var kind := "plain"
@@ -278,18 +386,21 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 	kind = "paddy"
 	h = lerpf(h, floor_h, away)
 	c = c.lerp(C_PADDY * Color(tone * jit, tone * jit, tone * jit), away)
+	cov = lerpf(cov, COVER["stubble"], away)
 	sn = lerpf(sn, -0.06, away)
 	var frozen := WorldNoise.hash2(iu, iv) < 0.16 and floor_h < t.wl + 0.09
 	if frozen:
 		var tf := WorldNoise.sstep(0.07, 0.16, bd) * away * fade
 		h = lerpf(h, t.wl - 0.022, tf)
 		c = c.lerp(C_FLOOD, tf)
+		cov = lerpf(cov, 0.0, tf)
 		sn = lerpf(sn, -1.0, tf)
 		if tf > 0.5:
 			kind = "flood"
 	var bt := (1.0 - WorldNoise.sstep(0.03, 0.085, bd)) * away * fade
 	h += 0.04 * bt
 	c = c.lerp(C_BUND_F, bt)
+	cov = lerpf(cov, 0.95, bt)
 	sn = lerpf(sn, -0.12, bt)
 	if bt > 0.6:
 		kind = "bund"
@@ -299,6 +410,7 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 	if ct > 0.0:
 		h = lerpf(h, t.wl - 0.06, ct)
 		c = c.lerp(C_DITCH, ct)
+		cov = lerpf(cov, 0.3, ct)
 		sn = lerpf(sn, -1.0, ct)
 		if ct > 0.5:
 			kind = "ditch"
@@ -310,6 +422,7 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 		var top := ground + 0.045 * away
 		h = lerpf(h, top, rt)
 		c = c.lerp(C_ROAD, rt)
+		cov = lerpf(cov, COVER_BARE, rt)
 		sn = lerpf(sn, -0.45, rt)
 		if rt > 0.6:
 			kind = "road"
@@ -319,7 +432,8 @@ func field_at(t: Terrain, x: float, z: float) -> void:
 		var t2 := 1.0 - fade
 		h = lerpf(h, far_y(t, x, z, maxf(r, t.r_in)) + 0.006, t2)
 		c = c.lerp(C_FAR, t2)
-	c.a = 1.0
+		cov = lerpf(cov, 0.85, t2)
+	c.a = cov
 	t.fo_h = h
 	t.fo_c = c
 	t.fo_snow = sn
@@ -336,6 +450,60 @@ func _blade(list: Array, nm: String, s: Scatter, p: Vector2, r: WorldNoise.Noise
 		return
 	var sc := sc_min + r.next() * (sc_max - sc_min)
 	s.put(list, nm, p.x, h - 0.006, p.y, r.next() * TAU, Vector3(sc, sc * (0.8 + r.next() * 0.45), sc), col, Vector2((r.next() - 0.5) * 0.22, (r.next() - 0.5) * 0.22))
+
+
+## 둘레의 잔돌: Scatter.stone 과 같은 난수 차례(넷)를 써서 다른 물건의 자리는 그대로. 크기에 맞춰 땅에 반쯤 묻음
+func _stone(list: Array, s: Scatter, p: Vector2, r: WorldNoise.NoiseRng, k: float) -> void:
+	var sc := (0.5 + r.next() * 0.9) * k
+	var t := 0.9 + r.next() * 0.2
+	s.put(list, "stone_small", p.x, s.h_at(p) - 0.01 - 0.035 * sc, p.y, r.next() * TAU, Vector3(sc, sc * (0.7 + r.next() * 0.5), sc), Color(t, t, t * 1.02))
+
+
+## 위에서 본 풀 융단(GD-0): 칸 하나에 낮은 풀 무더기 n 개. 따로 둔 난수(rm)라 다른 물건의 자리는 그대로.
+## 눈이 짙은 곳과 물에는 두지 않고, 눈 가장자리에서는 작아짐. tint 는 칸의 갈래 빛(논은 밝은 짚, 습지는 올리브)
+func _mats(list: Array, s: Scatter, key: String, n: int, tint: Color, sc_min := 0.8, sc_max := 1.45) -> void:
+	var rm := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 61 + 23)
+	for i in n:
+		var p := s.rnd_in(key, rm, 0.0)
+		var sn := s.terrain.snow_at_u(p.x, p.y)
+		var k := rm.next()
+		var silver := rm.next()
+		if sn > 0.78:
+			continue
+		var tone := 0.86 + k * 0.26
+		var col := Color(tint.r * tone, tint.g * tone, tint.b * tone).lerp(Color(0.86, 0.86, 0.84), silver * silver * 0.35)
+		_blade(list, "grass_mat", s, p, rm, sc_min * (1.0 - sn * 0.4), sc_max * (1.0 - sn * 0.45), col)
+
+
+## 물가(GD-0): 물 칸과 그 이웃 칸의 물 높이 둘레에 반쯤 묻힌 돌, 마른 사초, 드문 갈대. 따로 둔 난수(rs)
+func _shore(list: Array, s: Scatter, key: String, d: float) -> void:
+	var t := s.terrain
+	var shore: bool = t.tiles.get(key, "") == "water"
+	if not shore:
+		for nb in WorldHex.neighbors(key):
+			if t.tiles.get(nb, "") == "water":
+				shore = true
+				break
+	if not shore:
+		return
+	var rs := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 71 + 29)
+	for i in roundi(30 * maxf(d, 0.5)):
+		var p := s.rnd_in(key, rs, 0.0)
+		var above := s.h_at(p) - t.wl
+		var roll := rs.next()
+		var yaw := rs.next() * TAU
+		var k := rs.next()
+		var k2 := rs.next()
+		if above < -0.04 or above > 0.07:
+			continue
+		if above > 0.004 and roll < 0.34:
+			var sc := 0.4 + k * 0.5
+			s.put(list, "stone_small", p.x, t.wl + above * 0.4 - 0.01, p.y, yaw, Vector3(sc, sc * (0.55 + k2 * 0.35), sc), Color(0.9, 0.91, 0.94))
+		elif roll < 0.88:
+			var sc := 0.55 + k * 0.4
+			s.put(list, "tall_sedge", p.x, maxf(t.wl + above, t.wl) - 0.006, p.y, yaw, Vector3(sc, sc * (0.8 + k2 * 0.4), sc), Color(0.96, 0.90, 0.76))
+		elif above > -0.02 and k2 < 0.5:
+			s.put(list, "reed_clump", p.x, maxf(t.wl + above, t.wl) - 0.02, p.y, yaw, Vector3.ONE * (0.42 + k * 0.25), Color(1.0, 0.97, 0.9))
 
 
 func board_cell(s: Scatter, key: String) -> Array:
@@ -429,6 +597,21 @@ func board_cell(s: Scatter, key: String) -> Array:
 				s.tuft(list, s.rnd_in(key, r), r, "dry", 0.9)
 			for i in roundi(14 * d):
 				_blade(list, "winter_grass", s, s.rnd_in(key, rg, 0.04), rg, 0.65, 1.15, Color(0.84, 0.84, 0.74))
+	# 위에서 본 풀 융단: 칸의 갈래마다 다른 양과 빛(가꾸는 화면에서도 논, 풀밭, 습지가 갈려 보이게)
+	match veg:
+		"grass":
+			_mats(list, s, key, roundi(78 * d), Color(0.97, 0.92, 0.80))
+		"stubble":
+			_mats(list, s, key, roundi(40 * d), Color(1.0, 0.95, 0.82), 0.7, 1.2)
+		"yard":
+			_mats(list, s, key, roundi(30 * d), Color(0.95, 0.90, 0.80), 0.7, 1.2)
+		"marsh":
+			_mats(list, s, key, roundi(52 * d), Color(0.86, 0.88, 0.70))
+		"reed":
+			_mats(list, s, key, roundi(36 * d), Color(0.95, 0.90, 0.76))
+		"pine":
+			_mats(list, s, key, roundi(26 * d), Color(0.82, 0.80, 0.70), 0.7, 1.2)
+	_shore(list, s, key, d)
 	match tile:
 		"house":
 			s.put(list, "farm_hut", c.x, s.h_at(c) - 0.01, c.y, face, Vector3.ONE * 0.8)
@@ -478,7 +661,7 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 		var p := s.rnd_in(key, r)
 		s.terrain.field_at(p.x, p.y)
 		if s.terrain.fo_kind != "road" and s.terrain.fo_kind != "flood" and s.terrain.fo_kind != "ditch":
-			s.stone(tmp, p, r, 1.2)
+			_stone(tmp, s, p, r, 0.85)
 	s.terrain.field_at(c.x, c.y)
 	var ck := s.terrain.fo_kind
 	if r.next() < 0.07 and ck == "bund":
@@ -541,7 +724,26 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 		elif fk == "ditch":
 			_blade(tmp, "tall_sedge", s, p, rg, 0.90, 1.55, Color(0.92, 0.88, 0.75))
 			if rg.next() < 0.28:
-				s.stone(tmp, p, rg, 1.35)
+				_stone(tmp, s, p, rg, 0.75)
+	# 위에서 본 풀 융단(GD-0): 논, 논둑, 풀밭을 낮은 풀 무더기로 덮음. 들의 끝으로 가도 덜 줄여 판 밖이 맨땅으로 보이지 않게
+	var rm := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 67 + 31)
+	var mdens := s.density * (1.0 - 0.3 * WorldNoise.sstep(zr + 2.5, s.terrain.field_r + 1.0, rc))
+	# 자리 하나를 물어(field_at 은 무거움) 가까이 두 포기씩 놓음. 무더기가 뭉쳐 나서 더 자연스러움
+	for i in roundi(26 * mdens):
+		var p0 := s.rnd_in(key, rm, 0.0)
+		var keep := rm.next()
+		s.terrain.field_at(p0.x, p0.y)
+		var fk := s.terrain.fo_kind
+		var want := 1.0 if (fk == "bund" or fk == "plain") else (0.8 if fk == "paddy" else (0.3 if fk == "ditch" else (0.05 if fk == "road" else 0.0)))
+		if keep > want:
+			continue
+		for j in 2:
+			var p := p0 + Vector2(rm.next() - 0.5, rm.next() - 0.5) * 0.24 * j
+			var sn := s.terrain.snow_at_u(p.x, p.y)
+			if sn > 0.78:
+				continue
+			var tone := 0.86 + rm.next() * 0.26
+			_blade(tmp, "grass_mat", s, p, rm, 0.8 * (1.0 - sn * 0.4), 1.45 * (1.0 - sn * 0.45), Color(0.98 * tone, 0.93 * tone, 0.80 * tone))
 	s.bag_add(bag, tmp)
 
 
@@ -644,7 +846,8 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 				var tall := (layer == 1 and rg.next() < 0.38) or (layer == 0 and rg.next() < 0.16)
 				_blade(verge, "tall_sedge" if tall else "winter_grass", s, p, rg, 0.72 if tall else 0.85, 1.32 if tall else 1.58, Color(0.92 + rg.next() * 0.12, 0.88 + rg.next() * 0.09, 0.76))
 				if layer == 0 and rg.next() < 0.14:
-					s.stone(verge, p, rg, 0.85)
+					# 길가 돌: 걷는 눈앞을 가리지 않게 작게, 반쯤 묻음(GD-0: 폰 보통의 걷는 화면 앞 큰 바위)
+					_stone(verge, s, p, rg, 0.42)
 		ru_cur += step_u
 	# 둘째 둑길(옆으로 가로지르는 길)과 옆 물길 가장자리에도 마른 들풀·억새 띠를 이어 줌
 	var rv_cur := -t.field_r * 0.85
@@ -704,3 +907,28 @@ func far(s: Scatter, bag: Dictionary) -> void:
 		var z := sin(a) * d
 		var sc := 0.80 + r.next() * 0.55
 		s.bag_put(bag, "bare_tree", x, far_y(t, x, z, d) - 0.02, z, r.next() * TAU, Vector3.ONE * sc, Color(0.84, 0.82, 0.80))
+	# 판 바깥 너른 들의 풀(GD-0): 걸을 수 있는 끝 너머에도 같은 풀 무더기를 이어 판의 끝이 드러나지 않게. 바깥으로 갈수록 성기게
+	var ro := WorldNoise.NoiseRng.new(5813)
+	var r0 := t.field_r + 1.2
+	var r1 := t.field_r + 9.0
+	var step := 0.42 / sqrt(clampf(s.density, 0.2, 1.0))
+	var gx := -r1
+	while gx <= r1:
+		var gz := -r1
+		while gz <= r1:
+			var x := gx + (ro.next() - 0.5) * step
+			var z := gz + (ro.next() - 0.5) * step
+			var keep := ro.next()
+			gz += step
+			var d := sqrt(x * x + z * z)
+			if d < r0 or d > r1 or keep > 0.92 * (1.0 - WorldNoise.sstep(r0 + 1.0, r1, d)):
+				continue
+			var sn := WorldNoise.sstep(0.45, 0.62, WorldNoise.fbm(x * 0.21 + 3.0, z * 0.21 + 7.0)) if d >= t.r_in else s.terrain.snow_at_u(x, z)
+			if sn > 0.5:
+				continue
+			var y := far_y(t, x, z, d) if d >= t.r_in else s.h_at(Vector2(x, z))
+			var nm := "winter_grass" if keep < 0.22 else "grass_mat"
+			var sc := (0.8 + ro.next() * 0.6) * (1.0 - sn * 0.5)
+			var tone := 0.86 + ro.next() * 0.26
+			s.bag_put(bag, nm, x, y - 0.006, z, ro.next() * TAU, Vector3(sc, sc * (0.8 + ro.next() * 0.4), sc), Color(0.98 * tone, 0.93 * tone, 0.80 * tone))
+		gx += step

@@ -2,6 +2,7 @@
 // - PBR(diffuse_burley, specular_schlick_ggx) 기반: 흙덩이·논고랑·바퀴 자국 파임·젖은 진흙 윤기·바람결 눈(사스트루기)·눈 결정 반짝임
 // - 모든 미세 결은 밉맵이 있는 절차적 텍스처(WorldTex)에서 읽어 멀리서 지글거리지 않고 모바일에서 가벼움
 // - UV.x 는 길의 세기(0~1), UV.y 는 칸의 눈 치우침(-9 이면 눈이 없는 곳). 눈 잡음은 CPU 해시 표(hash_lut)와 일치
+// - 꼭짓점 빛깔의 알파는 풀이 땅을 덮는 정도(들녘이 칸마다 줌). thatch 가 0 이면 쓰지 않음(숲, 냇가는 예전 그대로)
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
@@ -26,6 +27,11 @@ uniform sampler2D ground_det : filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_dir = vec3(-0.8, 0.4, 0.3);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.92, 0.82);
 uniform float sun_energy = 2.0;
+// 위에서 본 땅(GD-0): 눕고 엉킨 마른 풀 깔개와 부드러운 눈 가장자리. 들녘만 1, 다른 구역은 0(예전 그대로)
+uniform float thatch = 0.0;
+uniform float snow_soft = 0.0;
+uniform float straw_tile = 2.2;           // 깔개 한 장의 크기(m)
+uniform sampler2D straw_tex : filter_linear_mipmap, repeat_enable;
 
 varying vec3 wpos;
 varying vec3 wn_v;
@@ -74,6 +80,15 @@ void fragment() {
 	vec2 nm_near = texture(ground_nm, wpos.xz * 0.78).xy * 2.0 - 1.0;
 	vec2 nm_fine = texture(ground_nm, wpos.xz * 2.35).xy * 2.0 - 1.0;
 
+	// 마른 풀 깔개: 두 방향으로 놓은 두 장을 넓은 얼룩으로 섞어 되풀이가 보이지 않게 함(R 밝기, G 덮음, B 빛깔 갈래)
+	vec4 st = vec4(0.55, 0.8, 0.6, 1.0);
+	if (thatch + snow_soft > 0.0) {
+		vec4 s1 = texture(straw_tex, wpos.xz / straw_tile);
+		vec2 q2 = vec2(wpos.x * 0.47 - wpos.z * 0.88, wpos.x * 0.88 + wpos.z * 0.47) / (straw_tile * 1.63) + vec2(0.37, 0.71);
+		vec4 s2 = texture(straw_tex, q2);
+		st = mix(s1, s2, smoothstep(0.32, 0.68, det_far.a));
+	}
+
 	// 눈: CPU 해시 표 경계에 고주파 바람결 요철을 더해 또렷하고 자연스러운 눈더미 가장자리 생성
 	float sn = 0.0;
 	float melt = 0.0;
@@ -86,6 +101,18 @@ void fragment() {
 		sn = smoothstep(0.525, 0.562, sv);
 		melt = smoothstep(0.450, 0.532, sv) * (1.0 - sn);
 		snow_edge = smoothstep(0.515, 0.552, sv) * (1.0 - smoothstep(0.552, 0.600, sv));
+		if (snow_soft > 0.0) {
+			// 부드러운 가장자리: 넓은 띠 안에서 풀잎이 얇은 눈을 뚫고 나오고 눈이 군데군데 끊김(오려 붙인 듯한 선이 없게).
+			// 가운데(0.545)는 CPU snow_at 의 경계와 같게 둠
+			float sv2 = sv + (det_near.g - 0.5) * 0.04;
+			float core = smoothstep(0.49, 0.60, sv2);
+			float band = core * (1.0 - core) * 4.0;
+			float brk = (0.8 - st.g) * 0.75 + (det_fine.r - 0.5) * 0.55 + (det_near.r - 0.5) * 0.35;
+			float soft_sn = smoothstep(0.12, 0.88, core + brk * band);
+			sn = mix(sn, soft_sn, snow_soft);
+			melt = mix(melt, smoothstep(0.40, 0.53, sv2) * (1.0 - sn), snow_soft);
+			snow_edge = mix(snow_edge, band * 0.6, snow_soft);
+		}
 	}
 
 	// 넓고 자연스러운 대지 색 변화 + ground_detail 얼룩
@@ -115,11 +142,28 @@ void fragment() {
 	float furrow = sin(furrow_phase);
 	c *= 1.0 + furrow * 0.055 * furrow_mask;
 
+	// 마른 풀 깔개(들녘): 덮는 정도(꼭짓점 알파)가 낮아질수록 촘촘한 무더기만 남아 흙 위에 풀 부스러기로 흩어짐.
+	// 길, 물가의 젖은 흙에는 덜 덮음. 평균 밝기는 칸 빛깔 그대로라 가꾸는 화면에서 칸의 갈래가 그대로 읽힘
+	float blade_ao = 1.0;
+	float thatch_w = 0.0;
+	if (thatch > 0.0) {
+		float wv0 = wpos.y - water_level + (det_near.r - 0.5) * 0.055;
+		float cov = clamp(COLOR.a, 0.0, 1.0) * (1.0 - smoothstep(0.25, 0.8, path)) * smoothstep(0.02, 0.2, wv0);
+		float dens = st.g * 0.55 + det_near.a * 0.45;
+		thatch_w = smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.30, dens + 0.15) * thatch;
+		vec3 tone = mix(vec3(0.90, 0.93, 0.99), vec3(1.10, 1.00, 0.80), st.b);
+		vec3 straw_c = c * mix(0.52, 1.32, st.r) * tone;
+		c = mix(c, straw_c, thatch_w);
+		blade_ao = mix(1.0, mix(0.78, 1.0, st.g), thatch_w);
+	}
+
 	// 미세 노멀 누적(월드 xz 기울기): 3단계 흙덩이·잔자갈 요철
 	vec2 tilt = (nm_far * 0.20 + nm_near * 0.32 * detail_fade + nm_fine * 0.24 * detail_fade) * (0.65 + 0.35 * detail);
 	// 논고랑 법선 미세 기울기
 	vec2 u_dir = vec2(view_ca, view_sa);
 	tilt += u_dir * cos(furrow_phase) * 0.09 * furrow_mask;
+	// 풀잎마다 다른 기울기(햇빛을 받는 잎과 그늘진 잎이 갈림)
+	tilt += vec2(st.b - 0.6, st.r - 0.55) * 0.22 * thatch_w * detail_fade;
 
 	// 둑길과 바퀴 자국: 실제로 움푹 파인 노멀 기울기 + 다져진 흙의 매끈한 거칠기 대비
 	float rut_k = 0.0;
@@ -200,6 +244,7 @@ void fragment() {
 	// 미세 틈새 차폐(AO): 흙 알갱이·눈턱 경계·고랑 골짜기에 자연스러운 접촉 깊이
 	float micro_ao = mix(0.84, 1.0, det_near.r * 0.65 + 0.35);
 	micro_ao *= 1.0 - snow_edge * 0.14;
+	micro_ao *= mix(blade_ao, 1.0, sn);
 
 	float f = fade_on * smoothstep(fade_r0, fade_r1, length(wpos.xz));
 	ALBEDO = c * (1.0 - f);

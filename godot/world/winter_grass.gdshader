@@ -9,6 +9,10 @@ uniform float rough_val = 0.68;
 uniform float spec_val = 0.28;
 uniform float backlight_amt = 0.62;
 uniform float frost_tip = 0.10;
+// 멀어지면 풀을 땅으로 눌러 사라지게 함(걷는 화면만, scatter.gd 가 넣음). 조각이 꺼지기 전에 다 사라져 갑자기 꺼지는 것이 안 보임
+uniform float fade_on = 0.0;
+uniform float fade_near = 20.0;
+uniform float fade_far = 36.0;
 
 varying float hn;
 varying float inst_var;
@@ -25,6 +29,10 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	inst_var = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	if (fade_on > 0.5) {
+		float fk = 1.0 - smoothstep(fade_near, fade_far, length(o - CAMERA_POSITION_WORLD));
+		VERTEX *= vec3(mix(0.5, 1.0, fk), fk, mix(0.5, 1.0, fk));
+	}
 
 	// 들판을 훑고 지나가는 부드러운 겨울 바람 물결
 	float wave = o.x * 0.38 + o.z * 0.26;

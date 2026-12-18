@@ -196,7 +196,7 @@ func set_time(t: float) -> void:
 	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("6e563e"), 0.55) * 0.42)
 	env.ambient_light_energy = k["ae"] * GRADE["amb"]
 	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zone.env_values().get("exposure", 1.0) if zone != null else 1.0)
-	var fog: Color = k["fog"]
+	var fog := _fog_now(k)
 	env.fog_light_color = fog
 	env.fog_sun_scatter = 0.32 * k["glow"]
 	sky_mat.set_shader_parameter("top_color", k["top"])
@@ -219,7 +219,7 @@ func set_time(t: float) -> void:
 			(terrain.rim_line.material_override as StandardMaterial3D).albedo_color = Color(0.96, 0.94, 0.90, 0.14 * clampf(float(k["sun_energy"]) / 1.8, 0.3, 1.0))
 	if far != null and far.mat != null:
 		# 먼 산의 공기 원근은 하늘 아래쪽 빛으로, 햇빛 테는 해 빛깔로. 밤에는 테가 거의 없음
-		far.mat.set_shader_parameter("air_color", (k["hor"] as Color).lerp(fog, 0.45))
+		far.mat.set_shader_parameter("air_color", (k["hor"] as Color).lerp(k["fog"], 0.45))
 		far.mat.set_shader_parameter("sky_top_color", k["top"])
 		far.mat.set_shader_parameter("sun_dir", sd)
 		far.mat.set_shader_parameter("sun_color", k["sun"])
@@ -229,6 +229,18 @@ func set_time(t: float) -> void:
 		snowfall.set_light(k)
 	if zone != null and zone_extra != null:
 		zone.time_changed(self, zone_extra, t)
+
+
+## 안개 빛. 가꾸는 화면에서는 안개 빛이 곧 바탕이라, 구역이 tend_bg 를 주면 낮일수록 그 빛으로 기움(들녘: 따뜻한 아이보리, GD-0)
+func _fog_now(k: Dictionary) -> Color:
+	var fog: Color = k["fog"]
+	if mode == "walk" or zone == null:
+		return fog
+	var ev := zone.env_values()
+	if not ev.has("tend_bg"):
+		return fog
+	var day := clampf(float(k["sun_energy"]) / 1.8, 0.0, 1.0) * (1.0 - float(k["stars"]))
+	return fog.lerp(ev["tend_bg"], day * float(ev.get("tend_bg_amt", 0.7)))
 
 
 ## 물(Terrain.WATER_GROUP 무리)의 재질에 하늘빛과 해를 넣음. 물 셰이더가 반사 방향의 하늘빛과 해 반짝임을 직접 셈(water_common.gdshaderinc)
@@ -402,6 +414,7 @@ func set_mode(m: String) -> void:
 		terrain.rim_line.visible = not walk
 	scatter.ring_root.visible = walk
 	scatter.far_root.visible = walk
+	scatter.set_walk(walk)
 	far.visible = walk
 	# 걷는 화면은 공기 원근과 들판 낮은 안개. 가꾸는 화면은 깔끔한 대기 바탕
 	var ev := zone.env_values()
@@ -412,6 +425,12 @@ func set_mode(m: String) -> void:
 	env.fog_height_density = 0.032 if walk else 0.0
 	sun.directional_shadow_max_distance = 56.0 if walk else 86.0
 	sun.directional_shadow_split_1 = 0.22 if walk else 0.45
+	# 바탕(안개 빛)이 화면마다 다를 수 있음(_fog_now)
+	if not keys_now.is_empty():
+		var fog := _fog_now(keys_now)
+		env.fog_light_color = fog
+		sky_mat.set_shader_parameter("ground_color", fog)
+		terrain.material.set_shader_parameter("fade_color", fog)
 
 
 # ---------------------------------------------------------------- 묻기 (미터)

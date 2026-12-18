@@ -153,13 +153,20 @@ func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int, z
 		"ms_topology": (t1 - t0) / 1000.0, "ms_land": (t2 - t1) / 1000.0, "ms_mesh": (t3 - t2) / 1000.0}
 	material.shader = zone.terrain_shader()
 	var tp := zone.terrain_params(self)
+	# 위에서 본 땅(풀 깔개, 부드러운 눈)은 구역이 줄 때만 켬. 구역을 바꿔도 앞 구역의 값이 남지 않게 먼저 끔
+	material.set_shader_parameter("thatch", 0.0)
+	material.set_shader_parameter("snow_soft", 0.0)
 	for k in tp:
 		material.set_shader_parameter(k, tp[k])
+	if float(tp.get("thatch", 0.0)) > 0.0 or float(tp.get("snow_soft", 0.0)) > 0.0:
+		material.set_shader_parameter("straw_tex", WorldTex.straw())
 	material.set_shader_parameter("water_level", wl * U)
 	if snowy:
 		material.set_shader_parameter("hash_lut", WorldNoise.hash_lut())
 	# 물빛 따위는 구역이 준 것만 넣음(주지 않으면 water.gdshader 의 기본값)
 	var wp := zone.water(self)
+	water_material.set_shader_parameter("shore_ice", 0.0)
+	ice_material.set_shader_parameter("shore_ice", 0.0)
 	for k in wp:
 		if k != "ring_ice":
 			water_material.set_shader_parameter(k, wp[k])
@@ -372,6 +379,8 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 			var t: String = tiles.get(cell_keys[ci], "")
 			padd[ci] = 1 if t == "paddy" or t == "farmland" else 0
 	var hook := zone.has_board_hook()
+	if hook:
+		zone.board_begin(self)
 	var list: PackedInt32Array = only
 	if only.is_empty():
 		list = PackedInt32Array()
@@ -818,11 +827,13 @@ func update_cells(changed: Dictionary) -> float:
 			if c2 >= 0:
 				touch[c2] = true
 	var verts := PackedInt32Array()
+	# 구역의 꼭짓점 다듬기가 이웃 칸까지 미치면(들녘의 둥근 물가) 이웃 칸의 꼭짓점도 다시 셈
+	var reach := cis if not (zone.has_board_hook() and zone.board_hook_wide()) else touch
 	for v in _board_vid:
 		if not dyn[v]:
 			continue
 		for ci in vcells[v]:
-			if cis.has(ci):
+			if reach.has(ci):
 				verts.append(v)
 				break
 	_compute_land(false, verts)

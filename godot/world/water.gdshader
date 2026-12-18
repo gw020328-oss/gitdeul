@@ -15,6 +15,7 @@ uniform float shallow_depth = 0.35;   // 미터. 이만큼 깊어지면 깊은 �
 uniform float sky_mix = 1.0;          // 하늘 비침의 곱(구역이 줄일 수 있음)
 uniform float wind = 1.0;             // 물결의 세기(구역이 줄일 수 있음)
 uniform vec4 reflect_tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);   // 비친 하늘에 섞을 빛깔과 양(숲: 우거진 잎이 비침)
+uniform float shore_ice = 0.0;        // 물가의 살얼음(들녘 1, GD-0). 0 이면 예전 그대로
 
 varying vec3 wpos;
 varying float depth_v;
@@ -80,5 +81,21 @@ void fragment() {
 		ROUGHNESS = mix(0.07, 0.55, lap);
 		SPECULAR = mix(0.75, 0.2, lap);
 		ALPHA = clamp(mix(0.45, 0.96, absorb) + F * 0.48, 0.0, 0.98) * smoothstep(-0.005, 0.032, depth_v);
+		if (shore_ice > 0.0) {
+			// 물가의 살얼음: 얕은 곳부터 굽이진 띠로 얼고, 끝은 얇아 비침. 금 간 하얀 결과 기포
+			float n1 = vn(wpos.xz * 1.6 + 3.7);
+			float n2 = vn(wpos.xz * 5.2 + 1.1);
+			float reach = 0.05 + 0.26 * n1 + 0.06 * n2;
+			float ik = (1.0 - smoothstep(reach * 0.55, reach, d)) * shore_ice;
+			float crack = (1.0 - smoothstep(0.0, 0.025, abs(vn(wpos.xz * 3.1) - 0.5))) * 0.3;
+			vec3 ice_c = mix(ice_color * vec3(0.82, 0.86, 0.92), vec3(0.92, 0.94, 0.97), smoothstep(0.35, 0.85, n2 * 0.6 + n1 * 0.4) * 0.8);
+			ice_c *= 1.0 - crack;
+			float edge_thin = smoothstep(reach * 0.55, reach * 0.9, d);
+			ALBEDO = mix(ALBEDO, ice_c, ik * (0.9 - edge_thin * 0.45));
+			EMISSION *= 1.0 - ik * 0.7;
+			ROUGHNESS = mix(ROUGHNESS, 0.32, ik);
+			SPECULAR = mix(SPECULAR, 0.5, ik);
+			ALPHA = max(ALPHA, ik * mix(0.95, 0.6, edge_thin) * smoothstep(-0.005, 0.02, depth_v));
+		}
 	}
 }

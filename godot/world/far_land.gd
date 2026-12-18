@@ -30,8 +30,14 @@ func _plain(t: Terrain) -> void:
 	var RING := 24
 	var pc: Color = t.zone.plain_color()
 	var snow_c: Color = t.zone.colors()["snow"]
+	# 땅에 마른 풀 깔개를 까는 구역(들녘)은 너른 들도 땅 셰이더로 그림(GD-0): 걸을 수 있는 끝에서 결과 눈과 빛이 끊기지 않게.
+	# 빛깔은 들의 끝과 같은 빛, 알파는 풀이 덮는 정도, UV 는 땅 그물과 같은 꼴(길 0, 눈 치우침)
+	var tp := t.zone.terrain_params(t)
+	var ground := float(tp.get("thatch", 0.0)) > 0.0
+	var sb: float = float(tp.get("plain_snow", 0.0)) if t.snowy else Terrain.SNOW_NONE
 	var pos := PackedVector3Array()
 	var col := PackedColorArray()
+	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
 	for j in RING + 1:
 		var f := float(j) / RING
@@ -42,6 +48,10 @@ func _plain(t: Terrain) -> void:
 			var z := sin(a) * d
 			var y := t.far_y(x, z, d)
 			pos.append(Vector3(x, y, z) * U)
+			if ground:
+				col.append(Color(pc.r, pc.g, pc.b, float(tp.get("plain_cover", 0.85))))
+				uv.append(Vector2(0.0, sb))
+				continue
 			var sn := WorldNoise.sstep(0.45, 0.62, WorldNoise.fbm(x * 0.21 + 3.0, z * 0.21 + 7.0)) if t.snowy else 0.0
 			var k := 0.96 + 0.08 * WorldNoise.vnoise(x * 0.3, z * 0.3)
 			col.append((pc * k).lerp(snow_c, sn * 0.88))
@@ -51,8 +61,12 @@ func _plain(t: Terrain) -> void:
 			var b := a + 1
 			var c := a + SEG + 1
 			var d2 := c + 1
-			idx.append_array([a, b, c, b, d2, c])
-	_add(pos, col, idx, "Plain")
+			if ground:
+				# 땅 셰이더는 뒷면을 그리지 않으므로 위에서 보아 앞면이 되게 차례를 뒤집음(먼 들 셰이더는 양면)
+				idx.append_array([a, c, b, b, c, d2])
+			else:
+				idx.append_array([a, b, c, b, d2, c])
+	_add(pos, col, idx, "Plain", uv if ground else PackedVector2Array(), t.material if ground else null)
 
 
 ## 능선 한 겹: 능선형 프랙탈(ridged noise)로 날렵한 봉우리와 골짜기 지릉을 조각
@@ -99,7 +113,7 @@ func _ridge(r0: float, r1: float, hmax: float, seed: int, lo: Color, hi: Color, 
 	_add(pos, col, idx, "Ridge%d" % seed)
 
 
-func _add(pos: PackedVector3Array, col: PackedColorArray, idx: PackedInt32Array, nm: String) -> void:
+func _add(pos: PackedVector3Array, col: PackedColorArray, idx: PackedInt32Array, nm: String, uv := PackedVector2Array(), m_over: Material = null) -> void:
 	var nor := PackedVector3Array()
 	nor.resize(pos.size())
 	for i in range(0, idx.size(), 3):
@@ -115,13 +129,15 @@ func _add(pos: PackedVector3Array, col: PackedColorArray, idx: PackedInt32Array,
 	arr[Mesh.ARRAY_VERTEX] = pos
 	arr[Mesh.ARRAY_NORMAL] = nor
 	arr[Mesh.ARRAY_COLOR] = col
+	if not uv.is_empty():
+		arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
 	mi.name = nm
 	mi.mesh = m
-	mi.material_override = mat
+	mi.material_override = m_over if m_over != null else mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	tris += idx.size() / 3

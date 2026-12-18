@@ -29,9 +29,10 @@
 | `layout(t)` | `t.view_a`(바라보는 쪽), `t.hides`(탐조대 둘, 땅 단위). 길의 자리 같은 구역만의 값은 구역에 둠 | `layoutField` |
 | `field_at(t, x, z)` | `t.fo_h`, `t.fo_c`, `t.fo_snow`, `t.fo_path`(길 0~1), `t.fo_kind`, `t.fo_fk`(숲 밀도 0~1, 웹 판 `fk`) | `fieldAt`의 그 구역 몫(`kd === 'stream'` 따위) |
 | `far_y(t, x, z, d)` | 들 너머 너른 들의 높이 | `farY`(바닷가는 바다 쪽으로 낮아짐) |
-| `has_board_hook()`, `board_vertex(t, x, z, v)` | 판 꼭짓점의 높이와 빛깔을 고침(`v.h`, `v.c`, `v.sb`) | 냇가 가지 `computeLand`의 `brookAt` 몫 |
-| `terrain_shader()`, `terrain_params(t)` | 땅 셰이더와 그 값. 들녘은 둑길 바퀴 자국 | |
-| `water(t)` | `ring_ice`(둘레 물이 얼음인지)와 물 셰이더의 값(`deep_color`, `ice_color`, `sky_mix`). 주지 않은 값은 셰이더의 기본값 | `buildWater`, `buildFieldWater` |
+| `has_board_hook()`, `board_vertex(t, x, z, v)` | 판 꼭짓점의 높이와 빛깔을 고침(`v.h`, `v.c`, `v.sb`). 빛깔의 알파는 땅 셰이더가 읽을 수 있음(들녘: 풀이 덮는 정도) | 냇가 가지 `computeLand`의 `brookAt` 몫 |
+| `board_begin(t)`, `board_hook_wide()` | 꼭짓점 다듬기 앞에 한 번 부름(칸마다의 값을 모아 둠). `board_hook_wide()`가 참이면 칸을 바꿀 때 이웃 칸의 꼭짓점도 다시 셈. 들녘의 둥근 물가와 눈(GD-0) | |
+| `terrain_shader()`, `terrain_params(t)` | 땅 셰이더와 그 값. 들녘은 둑길 바퀴 자국, 마른 풀 깔개(`thatch`), 부드러운 눈 가장자리(`snow_soft`). `thatch`를 주면 너른 들도 땅 셰이더로 그림(`plain_snow`, `plain_cover`). 땅이 지을 때 `thatch`, `snow_soft`를 먼저 0으로 되돌림 | |
+| `water(t)` | `ring_ice`(둘레 물이 얼음인지)와 물 셰이더의 값(`deep_color`, `ice_color`, `sky_mix`, 들녘의 `shore_ice` 살얼음). 주지 않은 값은 셰이더의 기본값(`shore_ice`는 땅이 지을 때 0으로 되돌림) | `buildWater`, `buildFieldWater` |
 | `replaces_water()` | 참이면 땅의 기본 물(판의 물, 둘레의 물과 얼음)을 짓지 않음. 구역이 `build_extra`로 제 물을 붙일 때 | 냇가의 냇물, 바닷가의 물때 |
 | `water_level(t)` | 지금의 물 높이(땅 단위). 물때처럼 때에 따라 바뀌면 다시 씀. 기본은 `Content.vis_wl()` | 바닷가 `tide.gd` |
 | `water_at(t, x, z)` | 한 자리의 물 `{level, bed, depth, color}`. 물고기와 걷기가 `WorldRoot.water_at(x, z)`(미터)로 읽음 | 냇가 `StreamBrook.at`의 `bed`, 물빛 |

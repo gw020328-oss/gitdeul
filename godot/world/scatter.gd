@@ -16,7 +16,7 @@ var terrain: Terrain
 ## 흩뿌릴 물건: 이름 -> {path, vis, shadow} (구역의 props)
 var props := {}
 var density := 1.0
-var vis_end := {"small": 36.0, "mid": 70.0, "big": 200.0, "far": 0.0}
+var vis_end := {"small": 36.0, "mid": 70.0, "big": 200.0, "far": 0.0, "grass": 50.0}
 var shadows := true
 var meshes := {}
 var _prop_nm: ImageTexture = null
@@ -43,7 +43,8 @@ func setup(t: Terrain, q: Dictionary) -> void:
 	shadows = bool(q.get("shadows", true))
 	var far: float = q.get("far", 200.0)
 	# 작은 것을 끄는 거리는 먼 것의 거리에 맞춰 줄임 (폰 낮음 60m면 작은 것 18m)
-	vis_end = {"small": clampf(far * 0.18, 16.0, 44.0), "mid": clampf(far * 0.38, 30.0, 90.0), "big": far, "far": 0.0}
+	# grass: 위에서 본 풀 융단(GD-0, 들녘). 작은 것보다 조금 멀리(폰 보통 36m, PC 50m)
+	vis_end = {"small": clampf(far * 0.18, 16.0, 44.0), "mid": clampf(far * 0.38, 30.0, 90.0), "big": far, "far": 0.0, "grass": clampf(far * 0.3, 22.0, 50.0)}
 	props = t.zone.props()
 	if _prop_nm == null:
 		_prop_nm = WorldTex.prop_normal()
@@ -53,6 +54,8 @@ func setup(t: Terrain, q: Dictionary) -> void:
 		if not meshes.has(nm):
 			# 코드로 지은 그물(대역 물건)은 mesh 로, glb 는 path 로
 			meshes[nm] = props[nm]["mesh"] if props[nm].has("mesh") else _load_mesh(props[nm]["path"], nm)
+		if props[nm].get("fade", false):
+			_set_fade(nm)
 	if not meshes.has("wire"):
 		var bm := BoxMesh.new()
 		bm.size = Vector3(1, 1, 1)
@@ -61,6 +64,28 @@ func setup(t: Terrain, q: Dictionary) -> void:
 		wm.roughness = 1.0
 		bm.material = wm
 		meshes["wire"] = bm
+
+
+## fade 가 참인 물건(들녘의 작은 풀): 조각을 끄는 거리보다 조각 반 대각선만큼 앞에서 셰이더가 풀을 땅으로 눌러 사라지게 함.
+## 조각이 갑자기 꺼지는 것이 보이지 않음. 걷는 화면에서만(set_walk)
+func _set_fade(nm: String) -> void:
+	var mat := (meshes[nm] as Mesh).surface_get_material(0) as ShaderMaterial
+	if mat == null:
+		return
+	var e: float = props[nm].get("end", vis_end.get(props[nm].get("vis", "small"), 36.0))
+	var half: float = float(props[nm].get("chunk", CHUNK)) * 0.7072
+	var f1 := maxf(e - half, 8.0)
+	mat.set_shader_parameter("fade_far", f1)
+	mat.set_shader_parameter("fade_near", f1 * 0.6)
+
+
+## 걷는 화면이면 fade 가 참인 물건을 멀리서 눌러 사라지게 함. 가꾸는 화면은 판 전체가 보여야 하므로 끔
+func set_walk(walk: bool) -> void:
+	for nm in props:
+		if props[nm].get("fade", false) and meshes.has(nm):
+			var mat := (meshes[nm] as Mesh).surface_get_material(0) as ShaderMaterial
+			if mat != null:
+				mat.set_shader_parameter("fade_on", 1.0 if walk else 0.0)
 
 
 ## glb 에서 그물을 꺼내고, 재질을 무광으로(빛을 부드럽게 감싸고 반짝임 없이) 맞춤.

@@ -93,8 +93,19 @@ func has_board_hook() -> bool:
 
 
 ## 판 꼭짓점 하나를 고침(칸 셈 뒤, 눈 셈 앞). v: {"h": 높이, "c": 빛깔(sRGB), "sb": 눈이 쌓이는 정도}. 고친 값을 v 에 다시 넣음
+## 빛깔의 알파는 땅 셰이더가 쓸 수 있음(들녘: 풀이 덮는 정도). 기본은 1
 func board_vertex(_t: Terrain, _x: float, _z: float, _v: Dictionary) -> void:
 	pass
+
+
+## board_vertex 를 부르기 전에 한 번(칸이 바뀐 뒤에도). 칸마다의 값을 미리 모아 둘 때
+func board_begin(_t: Terrain) -> void:
+	pass
+
+
+## 참이면 board_vertex 가 이웃 칸까지 봄(둥근 물가처럼). 칸을 바꿀 때 이웃 칸의 꼭짓점도 다시 셈
+func board_hook_wide() -> bool:
+	return false
 
 
 ## 땅 셰이더. 들녘은 world/terrain.gdshader(둑길 바퀴 자국)

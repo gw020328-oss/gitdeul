@@ -84,6 +84,98 @@ static func ground_detail() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## 위에서 본 마른 풀 깔개(RGBA8, 이음매 없음). 들녘 땅이 풀밭과 논에서 맨흙이 아니라 눕고 엉킨 겨울 풀로 읽히게 함(GD-0 위에서 본 땅).
+##   R: 풀잎의 밝기(밑동 어둡고 끝 밝음, 틈은 어두움), G: 풀잎이 덮은 정도(틈 0), B: 풀잎마다의 빛깔 갈래(0 잿빛 묵은 풀, 1 금빛), A: 255
+## 작은 풀잎 그림(방향 12 x 길이 2 x 밝기 3)을 먼저 그리고 blend_rect 로 2천여 번 찍어 만듦(고도 안에서 섞으니 빠름).
+## 바이트는 정적 배열에 한 번만 둠(Object 가 아니라 끝날 때 새는 것으로 잡히지 않음). 같은 씨앗이라 늘 같은 그림
+const STRAW_SIZE := 256
+static var _straw_bytes := PackedByteArray()
+
+
+static func straw() -> ImageTexture:
+	if _straw_bytes.is_empty():
+		_straw_bytes = _make_straw()
+	var img := Image.create_from_data(STRAW_SIZE, STRAW_SIZE, false, Image.FORMAT_RGBA8, _straw_bytes)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+static func _make_straw() -> PackedByteArray:
+	const W := STRAW_SIZE
+	const DIRS := 12
+	var lens: Array[int] = [13, 24]
+	# 밝기 갈래: [밑동, 끝, 빛깔 갈래]. 아래 겹(어둡고 잿빛)부터 위 겹(밝고 금빛)으로 찍음
+	var tones: Array = [[0.30, 0.62, 0.25], [0.42, 0.82, 0.55], [0.55, 1.0, 0.85]]
+	var sprites := {}
+	for d in DIRS:
+		for li in lens.size():
+			for ti in tones.size():
+				sprites[Vector3i(d, li, ti)] = _blade_sprite(TAU * d / DIRS, lens[li], tones[ti], d * 7 + li * 3 + ti)
+	var img := Image.create(W, W, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.16, 0.0, 0.5, 1.0))
+	var r := RandomNumberGenerator.new()
+	r.seed = 9127
+	var counts: Array[int] = [900, 900, 700]
+	for ti in tones.size():
+		for i in counts[ti]:
+			var x := r.randf() * W
+			var y := r.randf() * W
+			# 풀잎이 눕는 쪽: 넓게 천천히 바뀌는 결 + 잎마다 흩어짐(엉킨 풀)
+			var flow := sin(x * TAU / W + 1.3) * 1.6 + cos(y * TAU / W + 0.4) * 1.3 + sin((x + y) * TAU * 2.0 / W) * 0.5
+			var ang := flow + r.randfn(0.0, 0.55)
+			var d := posmod(roundi(ang / TAU * DIRS), DIRS)
+			var li := 1 if r.randf() < 0.55 else 0
+			var sp: Image = sprites[Vector3i(d, li, ti)]
+			var sw := sp.get_width()
+			var px := int(x) - sw / 2
+			var py := int(y) - sw / 2
+			var rect := Rect2i(0, 0, sw, sw)
+			for ox in [0, -W, W]:
+				for oy in [0, -W, W]:
+					var qx: int = px + ox
+					var qy: int = py + oy
+					if qx + sw <= 0 or qy + sw <= 0 or qx >= W or qy >= W:
+						continue
+					img.blend_rect(sp, rect, Vector2i(qx, qy))
+	return img.get_data()
+
+
+## 풀잎 하나(바탕 투명). 밑동에서 끝으로 가늘어지고 조금 휨. 알파가 덮은 정도, R 이 밝기
+static func _blade_sprite(ang: float, length: int, tone: Array, seed: int) -> Image:
+	var sw := length + 6
+	var data := PackedByteArray()
+	data.resize(sw * sw * 4)
+	data.fill(0)
+	var dir := Vector2(cos(ang), sin(ang))
+	var side := Vector2(-dir.y, dir.x)
+	var bend := (float(seed % 5) - 2.0) * 0.6
+	var base := Vector2(sw, sw) * 0.5 - dir * length * 0.5
+	var steps := length * 2
+	var b0: float = tone[0]
+	var b1: float = tone[1]
+	var hue: float = tone[2]
+	for s in steps + 1:
+		var t := float(s) / steps
+		var p := base + dir * length * t + side * bend * t * t
+		var half := 1.15 * (1.0 - 0.75 * t) + 0.35
+		var lum := lerpf(b0, b1, pow(t, 0.8))
+		var cx := int(floorf(p.x))
+		var cy := int(floorf(p.y))
+		for yy in range(cy - 1, cy + 3):
+			for xx in range(cx - 1, cx + 3):
+				if xx < 0 or yy < 0 or xx >= sw or yy >= sw:
+					continue
+				var dd := Vector2(xx + 0.5, yy + 0.5).distance_to(p)
+				var a := clampf(half + 0.5 - dd, 0.0, 1.0)
+				var o := (yy * sw + xx) * 4
+				if a * 255.0 > data[o + 3]:
+					data[o] = int(lum * 255.0)
+					data[o + 1] = 255
+					data[o + 2] = int(hue * 255.0)
+					data[o + 3] = int(a * 255.0)
+	return Image.create_from_data(sw, sw, false, Image.FORMAT_RGBA8, data)
+
+
 ## 물건(나무껍질, 판자, 짚, 돌)의 미세 표면 노멀맵
 static func prop_normal(bump := 4.8) -> ImageTexture:
 	var n := FastNoiseLite.new()
