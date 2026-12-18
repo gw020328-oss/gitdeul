@@ -10,84 +10,323 @@ from kit import Prop
 from palette import FIELD as P, ROOM as R
 
 
-def bare_tree():
-    """잎 진 나무. 논둑에 홀로 선 겨울나무. 굵은 줄기가 세 갈래로 갈라져 휘어 오르고, 끝은 둥글게 맺는다. 키 6.3m."""
-    p = Prop('bare_tree', seed=11, ao=(0, 0.8, 0.7))
+def _bare_tree(name, seed, height=6.0, spread=1.0, lean=0.0, limbs_cfg=None, snow_patches=3, budget=1900):
+    """잎 진 겨울 활엽수 꼴 하나. 뿌리 퍼짐, 굽은 줄기, 주가지 -> 곁가지 -> 잔가지 3단 갈래, 가지 가랑이의 눈."""
+    p = Prop(name, seed=seed, ao=(0, 0.9, 0.68))
     rng = p.rng
-    p.tube([(0, 0, 0.0), (0, 0, 0.3), (0.05, 0.02, 1.3), (0.1, 0.0, 2.2)], [0.58, 0.36, 0.3, 0.26], sides=12, tip=False, color=P['bark'])
-    fork = Vector((0.1, 0.0, 2.1))
-    limbs = [(0.3, 0.95, 3.6), (2.4, 0.75, 3.9), (4.3, 0.85, 3.3)]
-    for k, (a, spread, L) in enumerate(limbs):
-        a += rng.uniform(-0.2, 0.2)
-        d = Vector((math.cos(a), math.sin(a), 0))
-        s0 = fork + Vector((0, 0, k * 0.12))
-        s1 = s0 + d * L * 0.28 * spread + Vector((0, 0, L * 0.22))
-        s2 = s0 + d * L * 0.5 * spread + Vector((0, 0, L * 0.55))
-        s3 = s0 + d * L * 0.6 * spread + Vector((0, 0, L * 0.95))
-        p.tube([s0, s1, s2, s3], [0.24, 0.17, 0.12, 0.07], sides=9, color=P['bark'])
-        for j, (f0, f1, side) in enumerate(((0, 1, 1), (1, 2, -1), (2, 3, 1))):     # 잔가지 셋: 바깥으로 휘어 오른다
-            st = [s0, s1, s2, s3][f0].lerp([s0, s1, s2, s3][f1], 0.5)
-            b2 = a + side * rng.uniform(0.7, 1.1)
-            dd = Vector((math.cos(b2), math.sin(b2), 0))
-            l = (1.3 - j * 0.3) * rng.uniform(0.85, 1.1)
-            p.tube([st, st + dd * l * 0.45 + Vector((0, 0, l * 0.25)), st + dd * l * 0.7 + Vector((0, 0, l * 0.75))], [0.1 - j * 0.015, 0.07 - j * 0.01, 0.045], sides=7, color=P['bark'])
+    hk = height / 6.0
+
+    # 줄기: 밑동에서 살짝 퍼지며 자연스럽게 휘어 오름
+    lean_x = math.sin(lean) * 0.30
+    lean_y = math.cos(lean) * 0.10 * (1.0 if lean else 0.0)
+    t0 = Vector((0.0, 0.0, 0.0))
+    t1 = Vector((lean_x * 0.15, lean_y * 0.15, 0.45 * hk))
+    t2 = Vector((lean_x * 0.55 + rng.uniform(-0.04, 0.04), lean_y * 0.5 + rng.uniform(-0.04, 0.04), 1.35 * hk))
+    t3 = Vector((lean_x + rng.uniform(-0.05, 0.05), lean_y + rng.uniform(-0.05, 0.05), 2.10 * hk))
+    p.tube([t0, t1, t2, t3], [0.46, 0.30, 0.24, 0.20], sides=8, tip=False, color=P['bark_dark'], color2=P['bark'], grad=0.14)
+
+    # 뿌리 발 4개(밑동 접지감)
+    for k in range(4):
+        ra = k / 4.0 * math.tau + rng.uniform(-0.35, 0.35)
+        rd = Vector((math.cos(ra), math.sin(ra), 0.0))
+        p.tube([Vector((0, 0, 0.26)) + rd * 0.18, rd * 0.36 + Vector((0, 0, 0.09)), rd * 0.50 + Vector((0, 0, 0.0))],
+               [0.12, 0.08, 0.035], sides=5, tip=True, color=P['bark_dark'], grad=0.06)
+
+    if limbs_cfg is None:
+        limbs_cfg = [(0.25, 0.78, 3.45), (1.85, 0.72, 3.65), (3.45, 0.80, 3.35), (5.05, 0.66, 3.55)]
+
+    snow_spots = []
+    for k, (ang0, sp_k, L0) in enumerate(limbs_cfg):
+        a = ang0 + rng.uniform(-0.22, 0.22)
+        d = Vector((math.cos(a), math.sin(a), 0.0))
+        side_v = Vector((-math.sin(a), math.cos(a), 0.0))
+        L = L0 * hk * rng.uniform(0.94, 1.06)
+        sp = sp_k * spread
+
+        # 1차 주가지 (5점 S자 곡선)
+        s0 = t3 + Vector((0, 0, -0.14 + (k % 2) * 0.12))
+        s1 = s0 + d * (L * 0.24 * sp) + side_v * rng.uniform(-0.12, 0.12) + Vector((0, 0, L * 0.24))
+        s2 = s0 + d * (L * 0.42 * sp) + side_v * rng.uniform(-0.16, 0.16) + Vector((0, 0, L * 0.52))
+        s3 = s0 + d * (L * 0.52 * sp) + side_v * rng.uniform(-0.14, 0.14) + Vector((0, 0, L * 0.78))
+        s4 = s0 + d * (L * 0.58 * sp) + Vector((0, 0, L * 0.98))
+        limb_pts = [s0, s1, s2, s3, s4]
+        p.tube(limb_pts, [0.17, 0.125, 0.088, 0.054, 0.026], sides=6, tip=True, color=P['bark'], color2=P['twig'], grad=0.14)
+
+        if k < snow_patches:
+            snow_spots.append((s0.lerp(s1, 0.25), s1, s1.lerp(s2, 0.55), 0.11))
+
+        # 2차 곁가지 (주가지마다 4개: 아래쪽은 더 옆으로 넓게 퍼져 빗자루 느낌을 줄임)
+        sub_specs = ((0, 1, 0.58, 1, 1.38, 0.72), (1, 2, 0.42, -1, 1.28, 0.78), (2, 3, 0.35, 1, 1.02, 0.88), (2, 3, 0.85, -1, 0.84, 0.96))
+        for j, (i0, i1, frac, sgn, sub_l, z_k) in enumerate(sub_specs):
+            st = limb_pts[i0].lerp(limb_pts[i1], frac)
+            b2 = a + sgn * rng.uniform(0.62, 1.18)
+            dd = Vector((math.cos(b2), math.sin(b2), 0.0))
+            ll = sub_l * hk * rng.uniform(0.84, 1.14)
+            m1 = st + dd * (ll * 0.42 * spread) + Vector((0, 0, ll * 0.32 * z_k))
+            m2 = st + dd * (ll * 0.70 * spread) + Vector((0, 0, ll * 0.64 * z_k))
+            m3 = st + dd * (ll * 0.84 * spread) + Vector((0, 0, ll * 0.88 * z_k))
+            r0 = 0.068 - j * 0.010
+            p.tube([st, m1, m2, m3], [r0, r0 * 0.66, r0 * 0.40, 0.016], sides=4, tip=True, color=P['bark'], color2=P['twig'], grad=0.12)
+
+            # 3차 잔가지 (곁가지마다 2~3개: 멀리서도 또렷하게 읽히는 잔가지 굵기)
+            n_twigs = 3 if j < 2 else 2
+            for tw in range(n_twigs):
+                tf = 0.30 + tw * 0.28 + rng.uniform(-0.06, 0.06)
+                tp0 = m1.lerp(m2, tf) if tw == 0 else m2.lerp(m3, min(0.9, tf - 0.15))
+                ta = b2 + (1 if (tw + j) % 2 == 0 else -1) * rng.uniform(0.48, 1.05)
+                td = Vector((math.cos(ta), math.sin(ta), 0.0))
+                tl = rng.uniform(0.38, 0.64) * hk
+                tp1 = tp0 + td * (tl * 0.52) + Vector((0, 0, tl * 0.40))
+                tp2 = tp0 + td * (tl * 0.80) + Vector((0, 0, tl * 0.78))
+                p.tube([tp0, tp1, tp2], [0.024, 0.016, 0.011], sides=3, tip=True, color=P['twig'], grad=0.10)
+
+        # 주가지 꼭대기 잔가지 갈래 둘
+        for sgn in (-1, 1):
+            ta = a + sgn * rng.uniform(0.45, 0.90)
+            td = Vector((math.cos(ta), math.sin(ta), 0.0))
+            tl = rng.uniform(0.42, 0.64) * hk
+            tp0 = s3.lerp(s4, rng.uniform(0.35, 0.75))
+            tp1 = tp0 + td * (tl * 0.44) + Vector((0, 0, tl * 0.50))
+            tp2 = tp0 + td * (tl * 0.70) + Vector((0, 0, tl * 0.90))
+            p.tube([tp0, tp1, tp2], [0.026, 0.017, 0.011], sides=3, tip=True, color=P['twig'], grad=0.10)
+
     p.collider((0.6, 0.6, 2.5))
-    return p.finish(budget=2000)
+    return p.finish(budget=budget)
+
+
+def bare_tree():
+    """잎 진 나무(첫째 꼴). 논둑의 균형 잡힌 겨울 활엽수. 주가지 넷에서 곁가지와 잔가지가 촘촘히 퍼진다. 키 6.0m."""
+    return _bare_tree('bare_tree', seed=11, height=5.90, spread=0.92, budget=2000)
+
+
+def bare_tree_b():
+    """잎 진 나무(둘째 꼴). 바람을 맞아 한쪽으로 살짝 굽고 가지가 넓게 퍼진 늙은 들녘 나무. 키 5.8m."""
+    limbs = [(0.05, 0.92, 3.45), (1.55, 0.82, 3.55), (3.0, 0.78, 3.25), (4.65, 0.88, 3.45)]
+    return _bare_tree('bare_tree_b', seed=13, height=5.85, spread=0.96, lean=0.45, limbs_cfg=limbs, budget=2000)
+
+
+def bare_tree_c():
+    """잎 진 나무(셋째 꼴). 위로 호리호리하게 솟아 잔가지가 하늘로 뻗은 키 큰 겨울나무. 키 6.2m."""
+    limbs = [(0.55, 0.62, 3.70), (2.25, 0.65, 3.85), (4.05, 0.60, 3.65), (5.55, 0.58, 3.55)]
+    return _bare_tree('bare_tree_c', seed=17, height=6.15, spread=0.80, lean=-0.22, limbs_cfg=limbs, budget=2000)
+
+
+def _snow_pine(name, seed, height=6.65, width_k=1.0, trunk_bend=0.08, tiers=None, snow_base=0.70,
+               tone_dark='pine_dark', tone_main='pine', tone_tip='pine_light', budget=2800):
+    """겨울 소나무 꼴 하나. 굽은 줄기에서 10층의 처진 가지와 들쭉날쭉한 복합 바늘잎 뭉치(spray)가 겹겹이 뻗고,
+    위쪽은 짧은 바늘잎 가지가 줄기를 포근히 감싸며, 바늘잎 등 위에 포슬한 눈 조각이 자연스레 얹힌다."""
+    p = Prop(name, seed=seed, ao=(0, 1.0, 0.70))
+    rng = p.rng
+    hk = height / 6.65
+
+    # 줄기: 밑동에서 위로 갈수록 자연스레 가늘어져 위쪽 수관 속에 녹아듦
+    ba = rng.uniform(0.0, math.tau)
+    bx, by = math.cos(ba) * trunk_bend, math.sin(ba) * trunk_bend
+    trunk_pts = [
+        (0.0, 0.0, 0.0),
+        (bx * 0.15, by * 0.15, 0.55 * hk),
+        (bx * 0.55, by * 0.55, 1.9 * hk),
+        (bx * 0.85, by * 0.85, 3.6 * hk),
+        (bx * 0.50, by * 0.50, 5.0 * hk),
+        (bx * 0.18, by * 0.18, 6.00 * hk),
+    ]
+    p.tube(trunk_pts, [0.24, 0.19, 0.15, 0.10, 0.052, 0.018], sides=6, tip=True,
+           color=P['bark_dark'], color2=P['pine_bark'], grad=0.14)
+
+    def trunk_at(z):
+        t = max(0.0, min(1.0, z / (6.00 * hk)))
+        s = math.sin(t * math.pi * 0.92)
+        return Vector((bx * s * 0.85, by * s * 0.85, z))
+
+    if tiers is None:
+        # (높이 z, 가지 수, 평균 길이, 잎 폭, 두께, 처짐, 눈 비율 배율)
+        # 아래~꼭대기까지 층층이 촘촘히 이어지되 가지 사이와 층 사이에 자연스러운 틈과 불규칙 윤곽이 살아남
+        tiers = [
+            (1.12, 6, 1.56, 0.58, 0.30,  0.34, 0.50),
+            (1.74, 6, 1.46, 0.55, 0.29,  0.30, 0.62),
+            (2.38, 5, 1.36, 0.52, 0.28,  0.26, 0.72),
+            (3.00, 5, 1.24, 0.49, 0.27,  0.22, 0.80),
+            (3.58, 5, 1.12, 0.46, 0.26,  0.18, 0.86),
+            (4.12, 5, 0.98, 0.44, 0.25,  0.14, 0.92),
+            (4.62, 5, 0.86, 0.41, 0.24,  0.10, 0.96),
+            (5.08, 5, 0.74, 0.38, 0.24,  0.06, 1.00),
+            (5.48, 4, 0.62, 0.34, 0.22,  0.02, 1.00),
+            (5.84, 4, 0.48, 0.29, 0.20, -0.04, 1.00),
+            (6.16, 4, 0.34, 0.24, 0.18, -0.10, 1.00),
+        ]
+
+    base_rot = rng.uniform(0.0, math.tau)
+    for ti, (z0, n_br, L0, w0, th0, dr0, sp_m) in enumerate(tiers):
+        z_tier = z0 * hk
+        tier_ang = base_rot + ti * 2.39996
+        col_main = P[tone_main] if ti % 2 == 0 else P[tone_dark]
+        col_tip = P[tone_tip] if ti % 2 == 0 else P[tone_main]
+
+        for bi in range(n_br):
+            a = tier_ang + (bi / n_br) * math.tau + rng.uniform(-0.24, 0.24)
+            dz = rng.uniform(-0.08, 0.10) * hk
+            orig = trunk_at(z_tier + dz)
+            L = L0 * width_k * rng.uniform(0.86, 1.15)
+            W = w0 * width_k * rng.uniform(0.88, 1.14)
+            th = th0 * rng.uniform(0.90, 1.12)
+            droop = dr0 * rng.uniform(0.82, 1.18)
+            tip_lift = (0.08 if ti < 5 else 0.05) * rng.uniform(0.6, 1.3)
+
+            # 아랫층 갈색 가지(위아래 시점에서 줄기와 잎을 이어 줌)
+            if ti < 3 and bi % 2 == 0:
+                fwd = Vector((math.cos(a), math.sin(a), 0.0))
+                b1 = orig + fwd * (L * 0.44) + Vector((0, 0, -droop * 0.44 - th * 0.16))
+                b2 = orig + fwd * (L * 0.70) + Vector((0, 0, -droop * 0.70 - th * 0.10))
+                br_r = 0.042 - ti * 0.008
+                p.tube([orig, b1, b2], [br_r, br_r * 0.62, br_r * 0.28], sides=4, tip=True,
+                       color=P['pine_bark'], grad=0.06)
+
+            sn = min(0.95, snow_base * sp_m) if snow_base > 0.0 else 0.0
+            p.pine_spray(orig, a, L, W, thickness=th, droop=droop, tip_lift=tip_lift,
+                         snow=sn, color=col_main, color_tip=col_tip, color_dark=P['pine_deep'],
+                         snow_color=P['snow'], snow_shade=P['snow_shade'], rng=rng)
+
+    # 꼭대기: 줄기 끝(tc) 자리에 정확히 맞춘 새순 층과 포슬한 눈
+    tc = trunk_at(6.18 * hk)
+    p.star_tier(height, 0.66 * hk, 0.28 * width_k, 0.17 * width_k, points=5, droop=0.05,
+                rot_z=base_rot + 0.7, loc=(tc.x, tc.y, 0.0), color=P[tone_main], color_dark=P['pine_deep'], rng=rng)
+    if snow_base > 0.35:
+        p.star_tier(height + 0.02, 0.32 * hk, 0.16 * width_k, 0.10 * width_k, points=5, droop=0.02,
+                    rot_z=base_rot + 0.7, loc=(tc.x, tc.y, 0.0), color=P['snow'], color_dark=P['snow_shade'], ao=False, rng=rng)
+
+    p.collider((0.45, 0.45, 2.0))
+    return p.finish(budget=budget)
 
 
 def snow_pine():
-    """눈 얹힌 소나무. 처진 가지 층 넷과 그 위의 눈. 키 6.6m."""
-    p = Prop('snow_pine', seed=21, ao=(0, 1.2, 0.7))
-    p.cyl(0.24, 0.16, 1.6, color=P['bark'], bevel=0.05, sides=9)
-    tiers = [(1.0, 2.0, 1.7), (2.1, 1.9, 1.35), (3.2, 1.8, 1.0), (4.2, 1.7, 0.66), (5.2, 1.4, 0.36)]
-    for i, (z0, h, R) in enumerate(tiers):
-        top = z0 + h
-        ph = i * 1.7
-        p.lathe([(0, top), (R * 0.3, top - h * 0.22), (R * 0.72, top - h * 0.62), (R * 0.98, top - h * 0.94), (R * 0.86, top - h * 1.0), (R * 0.35, top - h * 0.86), (0, top - h * 0.8)],
-                sides=16, color=P['pine'] if i % 2 == 0 else P['pine_dark'], wave=(0.07 + 0.02 * R, 7, ph), grad=0.18)
-        sr = R * 0.8
-        p.lathe([(0, top + 0.06), (sr * 0.4, top - h * 0.22 + 0.06), (sr * 0.78, top - h * 0.52 + 0.04), (sr * 0.86, top - h * 0.6), (sr * 0.55, top - h * 0.48), (0, top - h * 0.4)],
-                sides=16, color=P['snow'], wave=(0.06 + 0.025 * R, 5, ph + 0.8), grad=0.05, ao=False)
-    p.collider((0.45, 0.45, 2.0))
-    return p.finish(budget=1600)
+    """눈 얹힌 소나무(첫째 꼴). 층층이 처진 가지와 들쭉날쭉한 바늘잎 뭉치, 가지 위에 포슬하게 얹힌 눈. 키 6.65m."""
+    return _snow_pine('snow_pine', seed=21, height=6.65, width_k=0.96, trunk_bend=0.08, snow_base=0.72, budget=3200)
+
+
+def snow_pine_b():
+    """눈 얹힌 소나무(둘째 꼴). 아래 줄기가 조금 더 드러나고 가지가 넓고 처지며 눈이 넉넉히 얹힌 늙은 소나무. 키 6.45m."""
+    tiers = [
+        (1.38, 5, 1.62, 0.60, 0.30,  0.40, 0.68),
+        (2.02, 6, 1.50, 0.57, 0.29,  0.34, 0.78),
+        (2.64, 5, 1.38, 0.54, 0.28,  0.29, 0.85),
+        (3.22, 5, 1.24, 0.50, 0.27,  0.24, 0.90),
+        (3.78, 5, 1.10, 0.46, 0.26,  0.19, 0.95),
+        (4.30, 5, 0.96, 0.44, 0.25,  0.14, 0.98),
+        (4.78, 5, 0.82, 0.40, 0.24,  0.09, 1.00),
+        (5.20, 4, 0.68, 0.35, 0.22,  0.04, 1.00),
+        (5.58, 4, 0.52, 0.30, 0.20, -0.02, 1.00),
+        (5.94, 4, 0.38, 0.25, 0.18, -0.08, 1.00),
+    ]
+    return _snow_pine('snow_pine_b', seed=25, height=6.45, width_k=0.94, trunk_bend=0.14, tiers=tiers,
+                      snow_base=0.86, tone_dark='pine_dark', tone_main='pine', tone_tip='pine_light', budget=3200)
+
+
+def snow_pine_c():
+    """눈 얹힌 소나무(셋째 꼴). 호리호리하게 솟고 잎 뭉치가 촘촘하며 눈이 살짝 덜 얹힌 젊은 소나무. 키 6.70m."""
+    tiers = [
+        (0.95, 6, 1.38, 0.52, 0.27,  0.24, 0.38),
+        (1.56, 6, 1.30, 0.50, 0.26,  0.22, 0.48),
+        (2.18, 5, 1.22, 0.48, 0.25,  0.19, 0.58),
+        (2.78, 5, 1.12, 0.45, 0.24,  0.16, 0.66),
+        (3.38, 5, 1.02, 0.43, 0.24,  0.13, 0.74),
+        (3.94, 5, 0.90, 0.40, 0.23,  0.10, 0.80),
+        (4.46, 5, 0.80, 0.38, 0.23,  0.06, 0.86),
+        (4.96, 5, 0.68, 0.35, 0.21,  0.02, 0.92),
+        (5.40, 4, 0.56, 0.31, 0.20, -0.02, 0.96),
+        (5.80, 4, 0.44, 0.27, 0.18, -0.06, 1.00),
+        (6.14, 4, 0.32, 0.22, 0.16, -0.10, 1.00),
+    ]
+    return _snow_pine('snow_pine_c', seed=29, height=6.70, width_k=0.90, trunk_bend=0.05, tiers=tiers,
+                      snow_base=0.52, tone_dark='pine_deep', tone_main='pine_dark', tone_tip='pine', budget=3200)
 
 
 def pine_far():
-    """먼 숲의 소나무. 멀리만 보이므로 층 셋, 둘레 여섯 모로 줄였다. 윤곽과 눈 빛깔만 가까운 소나무와 같다. 키 6.6m, 세모 200 남짓."""
-    p = Prop('pine_far', seed=23, ao=(0, 1.0, 0.75), tint_noise=0.0)
-    p.cyl(0.22, 0.16, 1.4, color=P['bark'], bevel=0.0, sides=5)
-    for i, (z0, h, R) in enumerate([(1.0, 2.6, 1.6), (2.6, 2.3, 1.15), (4.1, 2.5, 0.7)]):
-        top = z0 + h
-        p.lathe([(0, top), (R * 0.55, top - h * 0.5), (R, top - h * 0.95), (0, top - h * 0.8)], sides=6, color=P['pine'], grad=0.2, rot=(0, 0, i * 0.5))
-        p.lathe([(0, top + 0.05), (R * 0.42, top - h * 0.38), (R * 0.2, top - h * 0.3), (0, top - h * 0.25)], sides=6, color=P['snow'], grad=0.04, ao=False, rot=(0, 0, i * 0.5))
-    return p.finish(budget=300)
+    """먼 숲의 소나무. 가볍게 두되 원뿔 대신 처진 별 모양 가지 층 다섯으로 새 소나무와 윤곽을 잇는다. 키 6.65m, 세모 280 남짓."""
+    p = Prop('pine_far', seed=23, ao=(0, 1.0, 0.74), tint_noise=0.0)
+    rng = p.rng
+    p.cyl(0.24, 0.14, 1.6, color=P['bark_dark'], bevel=0.0, sides=5)
+    # 5개 어긋난 들쭉날쭉 별 가지 층 (안쪽 골을 적당히 채워 불가사리 느낌을 줄이고 풍성하게)
+    specs = [
+        (2.55, 1.52, 1.62, 1.08, 7, 0.24, False),
+        (3.58, 1.45, 1.38, 0.90, 7, 0.21, True),
+        (4.55, 1.35, 1.12, 0.72, 6, 0.18, True),
+        (5.48, 1.25, 0.82, 0.52, 6, 0.14, True),
+        (6.62, 1.35, 0.48, 0.30, 5, 0.09, True),
+    ]
+    for i, (z_top, h, ro, ri, pts, dr, has_snow) in enumerate(specs):
+        rz = i * 1.35 + rng.uniform(-0.2, 0.2)
+        col = P['pine'] if i % 2 == 0 else P['pine_dark']
+        p.star_tier(z_top, h, ro, ri, points=pts, droop=dr, rot_z=rz, color=col, color_dark=P['pine_deep'], rng=rng)
+        if has_snow:
+            p.star_tier(z_top + 0.04, h * 0.42, ro * 0.62, ri * 0.52, points=pts, droop=dr * 0.35, rot_z=rz,
+                        color=P['snow'], color_dark=P['snow_shade'], ao=False, rng=rng)
+    return p.finish(budget=380)
+
+
+def _bush(name, seed, height=1.02, spread=1.0, n_stems=13, has_snow=True, budget=1600):
+    """마른 겨울 덤불(싸리/찔레 떨기나무). 밑동 판이나 뜬 눈 없이, 호를 그리며 휘어 얽힌 잔가지 덩어리."""
+    p = Prop(name, seed=seed, ao=(0, 0.36, 0.68))
+    rng = p.rng
+
+    # 1차 줄기: 밑동에서 바깥으로 아치를 그리며 휘어 끝이 부드럽게 처짐(가시 느낌 제거)
+    for i in range(n_stems):
+        a = i / n_stems * math.tau + rng.uniform(-0.25, 0.25)
+        d = Vector((math.cos(a), math.sin(a), 0.0))
+        side = Vector((-math.sin(a), math.cos(a), 0.0))
+        is_inner = (i % 3 == 0)
+        reach = (rng.uniform(0.22, 0.38) if is_inner else rng.uniform(0.46, 0.66)) * spread
+        h = (rng.uniform(0.84, 1.02) if is_inner else rng.uniform(0.62, 0.88)) * height
+        b0 = d * rng.uniform(0.02, 0.10)
+        m1 = b0 + d * (reach * 0.30) + side * rng.uniform(-0.06, 0.06) + Vector((0, 0, h * 0.48))
+        m2 = b0 + d * (reach * 0.68) + side * rng.uniform(-0.09, 0.09) + Vector((0, 0, h * 0.92))
+        t = b0 + d * (reach * 1.02) + side * rng.uniform(-0.10, 0.10) + Vector((0, 0, h * (0.86 if not is_inner else 0.98)))
+        p.tube([b0, m1, m2, t], [0.026, 0.019, 0.013, 0.007], sides=4, tip=True,
+               color=P['bark_dark'] if i % 2 == 0 else P['shrub_dark'], color2=P['shrub'], grad=0.18)
+
+        # 2차 곁가지(줄기마다 2~3개, 옆과 안팎으로 구불구불 얽힘)
+        for j, sgn in enumerate((-1, 1, -1 if i % 2 == 0 else 1)):
+            if j == 2 and i % 2 == 1:
+                continue
+            s0 = m1.lerp(m2, rng.uniform(0.15, 0.85)) if j < 2 else m2.lerp(t, rng.uniform(0.1, 0.45))
+            b2 = a + sgn * rng.uniform(0.55, 1.15)
+            dd = Vector((math.cos(b2), math.sin(b2), 0.0))
+            sl = rng.uniform(0.20, 0.36) * spread
+            sh = rng.uniform(0.16, 0.30) * height
+            sm = s0 + dd * (sl * 0.55) + Vector((0, 0, sh * 0.72))
+            st = s0 + dd * sl + Vector((0, 0, sh * 0.82))
+            p.tube([s0, sm, st], [0.012, 0.009, 0.006], sides=3, tip=True, color=P['shrub'], color2=P['twig'], grad=0.12)
+
+            # 3차 잔가지 끝(얽힘과 둥근 떨기 윤곽을 채움)
+            if (i + j) % 2 == 0:
+                b3 = b2 - sgn * rng.uniform(0.45, 0.95)
+                d3 = Vector((math.cos(b3), math.sin(b3), 0.0))
+                p.tube([sm, sm + d3 * 0.12 + Vector((0, 0, 0.10)), sm + d3 * 0.22 + Vector((0, 0, 0.12))],
+                       [0.008, 0.006, 0.004], sides=3, tip=True, color=P['twig'], grad=0.08)
+
+        # 가지 끝에 남은 마른 겨울 잎(작고 납작하게)
+        if i % 2 == 0:
+            lf_loc = m2.lerp(t, rng.uniform(0.25, 0.75))
+            p.blob(0.030, loc=lf_loc, scale=(1.5, 0.85, 0.22),
+                   rot=(rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), a),
+                   subdiv=1, wobble=0.18, color=P['dry_leaf'], grad=0.0, ao=False)
+
+    # 밑동 한가운데 줄기 사이에 아주 낮고 얇게 쌓인 눈(공중 뜬 버섯 덩어리 제거)
+    if has_snow:
+        p.blob(0.17 * spread, loc=(rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), 0.04),
+               scale=(1.25, 1.05, 0.36), subdiv=2, wobble=0.30, flat_bottom=-0.04,
+               color=P['snow'], ao=False, grad=0.03)
+
+    return p.finish(budget=budget)
 
 
 def bush():
-    """마른 덤불(싸리 같은 떨기나무). 밑동에서 가는 가지가 촘촘히 부채처럼 퍼지고, 가지 끝이 둥근 윤곽을 이룬다.
-    가지가 보여야 돌로 읽히지 않는다(첫 판은 둥근 덩이라 돌처럼 보였다). 높이 1.1m, 폭 1.5m."""
-    p = Prop('bush', seed=31, ao=(0, 0.45, 0.72))
-    rng = p.rng
-    for i in range(17):
-        a = i / 17 * math.tau + rng.uniform(-0.2, 0.2)
-        d = Vector((math.cos(a), math.sin(a), 0))
-        lean = rng.uniform(0.45, 0.75)
-        h = rng.uniform(0.75, 1.1) * (1 - 0.25 * lean)
-        b0 = d * 0.05
-        m = b0 + d * lean * 0.3 + Vector((0, 0, h * 0.45))
-        t = b0 + d * lean * 0.7 + Vector((0, 0, h))
-        p.tube([b0, m, t], [0.035, 0.024, 0.012], sides=4, color=P['bark'] if i % 3 else P['shrub'], grad=0.2)
-        for side in (-1, 1):           # 잔가지 둘: 둥근 윤곽을 채운다
-            b2 = a + side * rng.uniform(0.45, 0.8)
-            dd = Vector((math.cos(b2), math.sin(b2), 0))
-            s0 = m.lerp(t, rng.uniform(0.1, 0.5))
-            p.tube([s0, s0 + dd * 0.2 + Vector((0, 0, 0.16)), s0 + dd * 0.3 + Vector((0, 0, 0.34))], [0.018, 0.012, 0.007], sides=3, color=P['shrub'], grad=0.1)
-        if i % 3 == 0:                 # 가지에 남은 마른 잎 몇 장
-            p.blob(0.04, loc=m.lerp(t, 0.7), scale=(1.4, 1.0, 0.5), subdiv=1, wobble=0.2, color=P['reed'], grad=0.0, ao=False)
-    p.blob(0.3, loc=(0, 0, 0.0), scale=(1.4, 1.2, 0.12), subdiv=2, wobble=0.3, color=P['shrub'], grad=0.0)          # 밑동의 마른 잎 (얕게)
-    for k, (x, y, z) in enumerate(((0.25, 0.1, 0.95), (-0.3, -0.15, 0.85))):
-        p.blob(0.11, loc=(x, y, z), scale=(1.4, 1.2, 0.35), subdiv=2, wobble=0.25, color=P['snow'], ao=False, grad=0.03)
-    return p.finish(budget=1000)
+    """마른 덤불(첫째 꼴). 밑동에서 휘어 퍼진 줄기와 2~3차 잔가지가 촘촘히 얽힌 겨울 떨기나무. 높이 1.0m, 폭 1.3m."""
+    return _bush('bush', seed=31, height=1.00, spread=0.92, n_stems=13, has_snow=False, budget=1600)
+
+
+def bush_b():
+    """마른 덤불(둘째 꼴). 낮고 넓게 퍼져 가지가 옆으로 얽힌 겨울 덤불. 높이 0.85m, 폭 1.4m."""
+    return _bush('bush_b', seed=37, height=0.84, spread=1.04, n_stems=14, has_snow=False, budget=1600)
 
 
 def reed_clump():
@@ -521,9 +760,14 @@ def reed_blind():
 # 시안표의 차례. (id, 함수, 한국어 이름)
 PROPS = [
     ('bare_tree', bare_tree, '잎 진 나무'),
+    ('bare_tree_b', bare_tree_b, '잎 진 나무 (넓고 굽은 꼴)', '잎 진 나무와 섞어 놓음'),
+    ('bare_tree_c', bare_tree_c, '잎 진 나무 (높고 곧은 꼴)', '잎 진 나무와 섞어 놓음'),
     ('snow_pine', snow_pine, '눈 얹힌 소나무'),
+    ('snow_pine_b', snow_pine_b, '눈 얹힌 소나무 (넓고 눈 많은 꼴)', '눈 얹힌 소나무와 섞어 놓음'),
+    ('snow_pine_c', snow_pine_c, '눈 얹힌 소나무 (날씬하고 눈 적은 꼴)', '눈 얹힌 소나무와 섞어 놓음'),
     ('pine_far', pine_far, '먼 숲 소나무'),
     ('bush', bush, '마른 덤불'),
+    ('bush_b', bush_b, '마른 덤불 (낮고 넓은 꼴)', '마른 덤불과 섞어 놓음'),
     ('reed_clump', reed_clump, '갈대 포기'),
     ('grass_tuft', grass_tuft, '마른 풀 포기'),
     ('straw_stack', straw_stack, '볏짚 낟가리'),

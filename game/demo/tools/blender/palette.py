@@ -14,6 +14,7 @@ FIELD = {        # 겨울 들녘: 볏짚 빛 들, 따뜻한 흰 눈, 보랏빛 �
     # 물건
     'bark': '#6C5548', 'bark_dark': '#4E3F38', 'wood': '#9C7759', 'wood_dark': '#6F5243',
     'pine': '#4D6E5B', 'pine_dark': '#3A5449',
+    'pine_light': '#64866A', 'pine_deep': '#2A4038', 'pine_bark': '#6E5042', 'twig': '#7A6658', 'dry_leaf': '#A8885C',
     'straw': '#D7B36D', 'straw_dark': '#B48E52', 'reed': '#D3B784', 'plume': '#EEDDBD',
     'shrub': '#86705A', 'shrub_dark': '#6C5A4B',
     'stone': '#9B939C', 'stone_dark': '#7B7283', 'concrete': '#9F978F', 'wrap': '#E9E2D6',

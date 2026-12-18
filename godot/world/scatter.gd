@@ -11,6 +11,13 @@ extends Node3D
 
 const U := Terrain.U
 const CHUNK := 12.0  # 둘레 조각의 한 변(m)
+## 겨울 들녘 나무와 덤불의 여러 꼴. 첫째 꼴이 놓일 때 자리마다 꼴·키·기울기를 섞음
+const TREE_VARIANTS := {
+	"snow_pine": ["snow_pine", "snow_pine_b", "snow_pine_c"],
+	"bare_tree": ["bare_tree", "bare_tree_b", "bare_tree_c"],
+	"bush": ["bush", "bush_b"],
+	"pine_far": ["pine_far"],
+}
 
 var terrain: Terrain
 ## 흩뿌릴 물건: 이름 -> {path, vis, shadow} (구역의 props)
@@ -45,6 +52,19 @@ func setup(t: Terrain, q: Dictionary) -> void:
 	# 작은 것을 끄는 거리는 먼 것의 거리에 맞춰 줄임 (폰 낮음 60m면 작은 것 18m)
 	vis_end = {"small": clampf(far * 0.18, 16.0, 44.0), "mid": clampf(far * 0.38, 30.0, 90.0), "big": far, "far": 0.0}
 	props = t.zone.props()
+	# 나무·덤불의 추가 꼴(_b, _c)이 같은 폴더에 있으면 함께 등록
+	for base_nm in TREE_VARIANTS:
+		if not props.has(base_nm) or not props[base_nm].has("path"):
+			continue
+		var dir: String = String(props[base_nm]["path"]).get_base_dir() + "/"
+		for vnm in TREE_VARIANTS[base_nm]:
+			if vnm == base_nm or props.has(vnm):
+				continue
+			var vp: String = dir + vnm + ".glb"
+			if ResourceLoader.exists(vp):
+				var vp_cfg: Dictionary = props[base_nm].duplicate()
+				vp_cfg["path"] = vp
+				props[vnm] = vp_cfg
 	if _prop_nm == null:
 		_prop_nm = WorldTex.prop_normal()
 	for nm in props:
@@ -228,10 +248,19 @@ func stone(list: Array, p: Vector2, r: WorldNoise.NoiseRng, s := 1.0) -> void:
 func _fill_board() -> void:
 	var by := {}
 	for k in cell_items:
+		var pine_seen := 0
 		for it in cell_items[k]:
-			if not by.has(it[0]):
-				by[it[0]] = []
-			by[it[0]].append(it)
+			var nm: String = it[0]
+			var out_it: Array = it
+			if TREE_VARIANTS.has(nm):
+				var keep_first := (nm == "snow_pine" and pine_seen == 0)
+				if nm == "snow_pine":
+					pine_seen += 1
+				out_it = _vary_tree(it, keep_first)
+				nm = out_it[0]
+			if not by.has(nm):
+				by[nm] = []
+			by[nm].append(out_it)
 	for nm in board_mmi.keys():
 		if not by.has(nm):
 			board_mmi[nm].multimesh.instance_count = 0
@@ -309,24 +338,55 @@ func _fill_chunks(bag: Dictionary, parent: Node3D) -> void:
 
 ## chunk 를 주면 그 조각 크기(m)로, 없으면 물건의 chunk(없으면 12m)
 func bag_put(bag: Dictionary, nm: String, x: float, y: float, z: float, yaw: float, sc: Vector3, col := Color(1, 1, 1), tilt := Vector2.ZERO, chunk := 0.0) -> void:
-	var ch: float = chunk if chunk > 0.0 else float(props.get(nm, {}).get("chunk", CHUNK))
-	var cx := floori(x * U / ch)
-	var cz := floori(z * U / ch)
-	var k := "%s|%d|%d" % [nm, cx, cz]
+	var tmp := []
+	put(tmp, nm, x, y, z, yaw, sc, col, tilt)
+	var it: Array = _vary_tree(tmp[0], false) if TREE_VARIANTS.has(nm) else tmp[0]
+	var vnm: String = it[0]
+	var ch: float = chunk if chunk > 0.0 else float(props.get(vnm, {}).get("chunk", CHUNK))
+	var t: Transform3D = it[1]
+	var k := "%s|%d|%d" % [vnm, floori(t.origin.x / ch), floori(t.origin.z / ch)]
 	if not bag.has(k):
 		bag[k] = []
-	put(bag[k], nm, x, y, z, yaw, sc, col, tilt)
+	bag[k].append(it)
 
 
 ## [이름, Transform3D(미터), Color] 목록을 둘레의 12m 조각에 나눠 넣음
 func bag_add(bag: Dictionary, list: Array) -> void:
 	for it in list:
-		var t: Transform3D = it[1]
-		var ch: float = props.get(it[0], {}).get("chunk", CHUNK)
-		var k := "%s|%d|%d" % [it[0], floori(t.origin.x / ch), floori(t.origin.z / ch)]
+		var out_it: Array = _vary_tree(it, false) if TREE_VARIANTS.has(it[0]) else it
+		var t: Transform3D = out_it[1]
+		var ch: float = props.get(out_it[0], {}).get("chunk", CHUNK)
+		var k := "%s|%d|%d" % [out_it[0], floori(t.origin.x / ch), floori(t.origin.z / ch)]
 		if not bag.has(k):
 			bag[k] = []
-		bag[k].append(it)
+		bag[k].append(out_it)
+
+
+## 나무와 덤불의 꼴·키·기울기를 자리에 따라 자연스럽게 섞음(cell_items 원본은 건드리지 않음)
+func _vary_tree(it: Array, keep_base: bool) -> Array:
+	var nm: String = it[0]
+	var xf: Transform3D = it[1]
+	var col: Color = it[2]
+	var o := xf.origin
+	var h1 := WorldNoise.hash2(floorf(o.x * 3.7) + 13.0, floorf(o.z * 3.7) + 29.0)
+	var h2 := WorldNoise.hash2(floorf(o.x * 5.3) + 41.0, floorf(o.z * 5.3) + 7.0)
+	var h3 := WorldNoise.hash2(floorf(o.x * 7.1) + 67.0, floorf(o.z * 7.1) + 19.0)
+	var h4 := WorldNoise.hash2(floorf(o.x * 11.3) + 3.0, floorf(o.z * 11.3) + 53.0)
+	var vnm := nm
+	if not keep_base:
+		var pool: Array = []
+		for cand in TREE_VARIANTS[nm]:
+			if meshes.has(cand):
+				pool.append(cand)
+		if pool.size() > 1:
+			vnm = pool[mini(int(h1 * pool.size()), pool.size() - 1)]
+	var max_tilt := 0.08 if nm == "snow_pine" else (0.10 if nm == "bare_tree" else (0.07 if nm == "pine_far" else 0.12))
+	var sy_k := 1.0 if nm == "pine_far" else lerpf(0.90, 1.12, h2)
+	var sx_k := 1.0 if nm == "pine_far" else lerpf(0.90, 1.08, h3)
+	var tx := (h3 - 0.5) * 2.0 * max_tilt
+	var tz := (h4 - 0.5) * 2.0 * max_tilt
+	var b := xf.basis * Basis(Vector3.RIGHT, tx) * Basis(Vector3.FORWARD, tz) * Basis.from_scale(Vector3(sx_k, sy_k, sx_k))
+	return [vnm, Transform3D(b, o), col]
 
 
 ## 구역이 바라보는 쪽 좌표(u 앞, v 옆)에서 땅 자리로(땅 단위)

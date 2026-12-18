@@ -225,6 +225,323 @@ class Prop:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         return self.add(bm, color, mat=_mat(loc, rot), **kw)
 
+    def pine_bough(self, origin, yaw, length, width, thickness=0.22, droop=0.24, tip_lift=0.06,
+                   color='#4D6E5B', color_tip='#64866A', color_dark='#2A4038', rng=None, **kw):
+        """소나무 가지 하나의 들쭉날쭉한 바늘잎 뭉치(bough).
+        가지 축을 따라 뻗으며 좌우로 뾰족한 잎 갈래가 어긋나고, 등줄기는 봉긋하며 아랫면은 짙은 그늘을 굽는다.
+        반환값은 가지 윗면 중심선 점 목록(눈을 얹는 기준)."""
+        r = rng or self.rng
+        o = Vector(origin)
+        fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+        up = Vector((0.0, 0.0, 1.0))
+
+        def spine(t):
+            # 가지가 바깥으로 뻗으며 자연스레 처졌다가 끝이 살짝 들림
+            z = -droop * (t ** 1.35) + tip_lift * (t ** 3.0)
+            return o + fwd * (length * t) + up * z
+
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+
+        # 5개 단면(뿌리~끝)으로 들쭉날쭉한 별/깃털형 바늘잎 뭉치 구성
+        # 각 중간 단면은 등(top), 좌-위/우-위, 좌-끝/우-끝(뾰족한 잎 갈래), 아래(bot) 6점
+        ts = [0.06, 0.30, 0.56, 0.80, 1.0]
+        ws = [0.28, 0.88, 1.0, 0.68, 0.0]
+        hs = [0.55, 0.95, 1.0, 0.65, 0.0]
+        rings = []
+        top_pts = []
+
+        # 뿌리 끝 점
+        p0 = spine(0.0)
+        v_root = bm.verts.new(p0 + up * (thickness * 0.1))
+        v_root[kl] = 0.08
+        top_pts.append(p0 + up * (thickness * 0.25))
+
+        for i in range(4):
+            t = ts[i]
+            c = spine(t)
+            w = width * ws[i] * r.uniform(0.88, 1.14)
+            th = thickness * hs[i] * r.uniform(0.88, 1.12)
+            # 좌우 갈래를 앞뒤·위아래로 살짝 어긋나게 해 톱니/바늘잎 뭉치 윤곽 형성
+            jl = r.uniform(-0.07, 0.09) * length
+            jr = r.uniform(-0.07, 0.09) * length
+            zl = r.uniform(-0.05, 0.04) * th
+            zr = r.uniform(-0.05, 0.04) * th
+            # 6점 고리(시계/반시계 일관): 등, 우상, 우끝, 아래, 좌끝, 좌상
+            pts_k = [
+                (c + up * (th * 0.68), 0.78 + 0.12 * t),
+                (c + side * (w * 0.52) + fwd * (jr * 0.5) + up * (th * 0.36 + zr), 0.72 + 0.14 * t),
+                (c + side * (w * 1.05) + fwd * jr + up * (-th * 0.06 + zr), 0.92),
+                (c - up * (th * 0.42), 0.05),
+                (c - side * (w * 1.05) + fwd * jl + up * (-th * 0.06 + zl), 0.92),
+                (c - side * (w * 0.52) + fwd * (jl * 0.5) + up * (th * 0.36 + zl), 0.72 + 0.14 * t),
+            ]
+            ring = []
+            for pt, kv in pts_k:
+                v = bm.verts.new(pt)
+                v[kl] = kv
+                ring.append(v)
+            rings.append(ring)
+            top_pts.append(c + up * (th * 0.68))
+
+        # 앞끝 뾰족한 솔잎 끝
+        p_tip = spine(1.0) + up * r.uniform(-0.03, 0.05)
+        v_tip = bm.verts.new(p_tip)
+        v_tip[kl] = 1.0
+        top_pts.append(p_tip)
+
+        n = 6
+        for k in range(n):
+            bm.faces.new((v_root, rings[0][(k + 1) % n], rings[0][k]))
+        for i in range(len(rings) - 1):
+            A, B = rings[i], rings[i + 1]
+            for k in range(n):
+                bm.faces.new((A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]))
+        for k in range(n):
+            bm.faces.new((rings[-1][k], rings[-1][(k + 1) % n], v_tip))
+
+        # 옆으로 삐죽 뻗는 보조 바늘잎 갈래 둘(들쭉날쭉한 침엽수 실루엣의 핵심)
+        for sgn, t_at, ang_off, l_k in ((-1, 0.36, 0.58, 0.52), (1, 0.48, -0.55, 0.48)):
+            if length < 0.42:
+                continue
+            sc = spine(t_at) + side * (sgn * width * 0.25)
+            sa = yaw + ang_off + r.uniform(-0.14, 0.14)
+            sf = Vector((math.cos(sa), math.sin(sa), 0.0))
+            ss = Vector((-math.sin(sa), math.cos(sa), 0.0))
+            sl = length * l_k * r.uniform(0.85, 1.15)
+            sw = width * 0.36 * r.uniform(0.85, 1.15)
+            sth = thickness * 0.55
+            va = bm.verts.new(sc)
+            va[kl] = 0.25
+            mid = sc + sf * (sl * 0.52) - up * (droop * 0.25)
+            mring = []
+            for pt, kv in (
+                (mid + up * (sth * 0.58), 0.80),
+                (mid + ss * sw - up * (sth * 0.05), 0.94),
+                (mid - up * (sth * 0.35), 0.10),
+                (mid - ss * sw - up * (sth * 0.05), 0.94),
+            ):
+                vv = bm.verts.new(pt)
+                vv[kl] = kv
+                mring.append(vv)
+            vb = bm.verts.new(sc + sf * sl - up * (droop * 0.42 - tip_lift * 0.4))
+            vb[kl] = 1.0
+            for k in range(4):
+                bm.faces.new((va, mring[(k + 1) % 4], mring[k]))
+                bm.faces.new((mring[k], mring[(k + 1) % 4], vb))
+
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, shade=0.35, grad=0.08, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return top_pts
+
+    def snow_cushion(self, pts, width, thickness=0.11, color='#F2EDE4', shade_col='#C3BBD5', rng=None, **kw):
+        """가지 등(pts)을 따라 포슬포슬 얹힌 불규칙한 눈 패치. 바늘잎 끝보다 좁게 얹어 잎이 사방으로 드러나게 한다."""
+        r = rng or self.rng
+        pts = [Vector(p) for p in pts]
+        if len(pts) < 3:
+            return None
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        up = Vector((0.0, 0.0, 1.0))
+
+        fwd = (pts[-1] - pts[0])
+        fwd.z = 0.0
+        if fwd.length < 1e-4:
+            fwd = Vector((1.0, 0.0, 0.0))
+        else:
+            fwd.normalize()
+        side = Vector((-fwd.y, fwd.x, 0.0))
+
+        # 앞뒤 끝점 + 중간 3개 단면(4각 둥근 쿠션)
+        p_start = pts[0] + fwd * 0.04 + up * (thickness * 0.15)
+        p_end = pts[-1] - fwd * 0.04 + up * (thickness * 0.08)
+        v_s = bm.verts.new(p_start)
+        v_s[kl] = 0.65
+        v_e = bm.verts.new(p_end)
+        v_e[kl] = 0.70
+
+        mids = pts[1:-1]
+        rings = []
+        nm = len(mids)
+        for i, p in enumerate(mids):
+            u = (i + 1) / (nm + 1)
+            arch = math.sin(u * math.pi) ** 0.7
+            w = width * arch * r.uniform(0.82, 1.15)
+            th = thickness * arch * r.uniform(0.85, 1.18)
+            off_s = r.uniform(-0.12, 0.12) * width
+            c = p + side * off_s
+            # 등, 우, 바닥(잎 속에 살짝 파묻힘), 좌
+            ring = []
+            for pt, kv in (
+                (c + up * (th * 0.95), 1.0),
+                (c + side * w + up * (th * 0.15 + r.uniform(-0.02, 0.02)), 0.72),
+                (c - up * (th * 0.45), 0.20),
+                (c - side * w + up * (th * 0.15 + r.uniform(-0.02, 0.02)), 0.72),
+            ):
+                v = bm.verts.new(pt)
+                v[kl] = kv
+                ring.append(v)
+            rings.append(ring)
+
+        for k in range(4):
+            bm.faces.new((v_s, rings[0][(k + 1) % 4], rings[0][k]))
+        for i in range(len(rings) - 1):
+            A, B = rings[i], rings[i + 1]
+            for k in range(4):
+                bm.faces.new((A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]))
+        for k in range(4):
+            bm.faces.new((rings[-1][k], rings[-1][(k + 1) % 4], v_e))
+
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, ao=False, grad=0.03, shade=0.14, **kw)
+        self.parts[-1]['dark'] = mix(color, shade_col, 0.45)
+        return bm_
+
+    def star_tier(self, z_top, h, r_outer, r_inner, points=6, droop=0.18, rot_z=0.0, loc=(0, 0, 0),
+                  color='#4D6E5B', color_dark='#2A4038', rng=None, **kw):
+        """먼 소나무(pine_far)용 들쭉날쭉한 별 모양 처진 가지 층. 원뿔 대신 가지 끝과 골짜기가 교대한다."""
+        r = rng or self.rng
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        v_top = bm.verts.new((0.0, 0.0, z_top))
+        v_top[kl] = 0.85
+        v_bot = bm.verts.new((0.0, 0.0, z_top - h * 0.78))
+        v_bot[kl] = 0.05
+        n = points * 2
+        ring = []
+        for k in range(n):
+            a = rot_z + k / n * math.tau
+            is_tip = (k % 2 == 0)
+            rad = (r_outer * r.uniform(0.84, 1.14)) if is_tip else (r_inner * r.uniform(0.85, 1.10))
+            dz = (-h - droop * r.uniform(0.7, 1.25)) if is_tip else (-h * 0.76)
+            v = bm.verts.new((math.cos(a) * rad, math.sin(a) * rad, z_top + dz))
+            v[kl] = 0.95 if is_tip else 0.30
+            ring.append(v)
+        for k in range(n):
+            bm.faces.new((v_top, ring[k], ring[(k + 1) % n]))
+            bm.faces.new((ring[(k + 1) % n], ring[k], v_bot))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, mat=_mat(loc, (0, 0, 0)), grad=0.12, shade=0.25, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
+    def _needle_tuft_bm(self, bm, kl, origin, fwd, side, up, length, width, thickness, droop,
+                        k_root=0.18, k_mid=0.72, k_tip=0.98):
+        """하나의 뾰족한 침엽수 바늘잎 다발(8 세모)을 기존 bmesh 에 더한다. Decimate 없이 깨끗하고 뾰족한 실루엣을 유지한다."""
+        p0 = origin
+        p1 = origin + fwd * (length * 0.46) - up * (droop * 0.34)
+        p2 = origin + fwd * length - up * droop
+
+        v0 = bm.verts.new(p0)
+        v0[kl] = k_root
+        v2 = bm.verts.new(p2)
+        v2[kl] = k_tip
+
+        # 중간 4점(등, 우끝, 아래, 좌끝) -> 가볍고 선명한 침엽수 바늘 뭉치
+        r1 = []
+        for pt, kv in (
+            (p1 + up * (thickness * 0.62), k_mid),
+            (p1 + side * width - up * (thickness * 0.06), k_tip * 0.94),
+            (p1 - up * (thickness * 0.34), 0.06),
+            (p1 - side * width - up * (thickness * 0.06), k_tip * 0.94),
+        ):
+            v = bm.verts.new(pt)
+            v[kl] = kv
+            r1.append(v)
+
+        for k in range(4):
+            bm.faces.new((v0, r1[(k + 1) % 4], r1[k]))
+            bm.faces.new((r1[k], r1[(k + 1) % 4], v2))
+
+    def pine_spray(self, origin, yaw, length, width, thickness=0.22, droop=0.26, tip_lift=0.06,
+                   snow=0.0, color='#4D6E5B', color_tip='#64866A', color_dark='#2A4038',
+                   snow_color='#F2EDE4', snow_shade='#C3BBD5', rng=None, **kw):
+        """소나무 가지 하나의 복합 바늘잎 뭉치(spray): 여러 개의 뾰족한 침엽수 잎 다발이 부채꼴·층으로 얽히고,
+        snow > 0 이면 각 다발의 윗면에 얇고 들쭉날쭉한 눈 조각을 소복이 얹는다."""
+        r = rng or self.rng
+        o = Vector(origin)
+        fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        up = Vector((0.0, 0.0, 1.0))
+
+        def spine(t):
+            z = -droop * (t ** 1.35) + tip_lift * (t ** 2.8)
+            return o + fwd * (length * t) + up * z
+
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+
+        # 5개의 어긋난 바늘잎 다발(앞 중심 + 좌우 안쪽/바깥쪽 깃털 갈래)
+        # (축 위치 t, 각도 어긋남, 길이 배율, 폭 배율, 두께 배율, 위 어긋남)
+        if length >= 0.65:
+            specs = [
+                (0.05,  0.00, 0.62, 0.54, 0.92,  0.02),
+                (0.16,  0.62, 0.56, 0.44, 0.78, -0.02),
+                (0.24, -0.60, 0.54, 0.44, 0.78, -0.02),
+                (0.46,  0.42, 0.52, 0.40, 0.72,  0.01),
+                (0.52, -0.44, 0.50, 0.40, 0.72,  0.01),
+                (0.48,  0.02, 0.56, 0.42, 0.76,  0.03),
+            ]
+        elif length >= 0.35:
+            specs = [
+                (0.05,  0.00, 0.68, 0.55, 0.90,  0.02),
+                (0.22,  0.56, 0.56, 0.44, 0.76, -0.01),
+                (0.28, -0.54, 0.56, 0.44, 0.76, -0.01),
+                (0.48,  0.00, 0.56, 0.44, 0.72,  0.02),
+            ]
+        else:
+            specs = [
+                (0.00,  0.00, 1.00, 0.62, 0.90,  0.00),
+                (0.18,  0.55, 0.72, 0.46, 0.72, -0.01),
+                (0.18, -0.55, 0.72, 0.46, 0.72, -0.01),
+            ]
+
+        snow_anchors = []
+        for idx, (t0, a_off, lk, wk, thk, z_off) in enumerate(specs):
+            sa = yaw + a_off + r.uniform(-0.14, 0.14)
+            sf = Vector((math.cos(sa), math.sin(sa), 0.0))
+            ss = Vector((-math.sin(sa), math.cos(sa), 0.0))
+            orig = spine(t0) + up * (z_off + r.uniform(-0.02, 0.02))
+            tl = length * lk * r.uniform(0.86, 1.14)
+            tw = width * wk * r.uniform(0.84, 1.16)
+            tth = thickness * thk * r.uniform(0.86, 1.14)
+            tdr = droop * (0.38 + 0.25 * lk) * r.uniform(0.80, 1.25)
+            # 안쪽 다발은 더 어둡고 바깥 끝 다발은 더 밝게(입체감)
+            kr = 0.08 + 0.15 * t0
+            km = 0.55 + 0.28 * t0
+            kt = 0.85 + 0.15 * t0
+            self._needle_tuft_bm(bm, kl, orig, sf, ss, up, tl, tw, tth, tdr, k_root=kr, k_mid=km, k_tip=kt)
+            if snow > 0.0 and (idx in (0, 3, 4, 5) or (len(specs) <= 4 and idx in (0, 3))):
+                snow_anchors.append((orig, sf, ss, tl, tw, tth, tdr))
+
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, shade=0.38, grad=0.06, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+
+        # 잎 다발 윗면에 얇고 불규칙하게 내려앉은 포슬한 눈(초록 바늘잎 끝은 사방으로 삐죽 드러남)
+        if snow > 0.0 and snow_anchors:
+            sbm = bmesh.new()
+            skl = sbm.verts.layers.float.new('gd_k')
+            added = 0
+            for (orig, sf, ss, tl, tw, tth, tdr) in snow_anchors:
+                if r.random() > snow:
+                    continue
+                so = orig + sf * (tl * 0.08) + up * (tth * 0.46)
+                sl = tl * r.uniform(0.56, 0.72)
+                sw = tw * r.uniform(0.54, 0.72)
+                sth = (0.065 + 0.045 * snow) * r.uniform(0.82, 1.18)
+                sdr = tdr * 0.62
+                self._needle_tuft_bm(sbm, skl, so, sf, ss, up, sl, sw, sth, sdr, k_root=0.72, k_mid=0.95, k_tip=0.82)
+                added += 1
+            if added > 0:
+                bmesh.ops.recalc_face_normals(sbm, faces=sbm.faces[:])
+                s_part = self.add(sbm, snow_color, ao=False, grad=0.02, shade=0.14)
+                self.parts[-1]['dark'] = mix(snow_color, snow_shade, 0.42)
+            else:
+                sbm.free()
+        return bm_
+
     # ---- 마무리: 칠하고 잇고 뽑기 ----
     def finish(self, budget=None):
         objs = []
