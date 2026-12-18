@@ -111,6 +111,7 @@ func _mesh(parent: Node3D, mesh: Mesh, col: Color, at: Vector3, basis := Basis.I
 	else:
 		mat.albedo_color = col
 	if _merge != null:
+		_lean(mesh)
 		_merge_add(group, mesh, col, Transform3D(basis, at), mat, layers)
 		return
 	var mi := MeshInstance3D.new()
@@ -119,6 +120,20 @@ func _mesh(parent: Node3D, mesh: Mesh, col: Color, at: Vector3, basis := Basis.I
 	mi.transform = Transform3D(basis, at)
 	mi.layers = layers
 	parent.add_child(mi)
+
+
+## 폰: 몇 cm 짜리 둥근 조각의 쪼갬을 줄임(기본 공은 세모 4천 개. 지름 2.4cm 불빛 점과 7cm 렌즈에는 16쪽이면 테두리가 화소 하나 안에서 같음).
+## 두 카메라의 세모가 보이는 것과 그림자에서 5만 2천에서 6천쯤으로 줆
+func _lean(mesh: Mesh) -> void:
+	if mesh is SphereMesh:
+		(mesh as SphereMesh).radial_segments = 16
+		(mesh as SphereMesh).rings = 8
+	elif mesh is CapsuleMesh:
+		(mesh as CapsuleMesh).radial_segments = 16
+		(mesh as CapsuleMesh).rings = 2
+	elif mesh is CylinderMesh:
+		(mesh as CylinderMesh).radial_segments = mini((mesh as CylinderMesh).radial_segments, 16)
+		(mesh as CylinderMesh).rings = 0
 
 
 func _merge_add(group: String, mesh: Mesh, col: Color, t: Transform3D, mat: StandardMaterial3D, layers: int) -> void:
