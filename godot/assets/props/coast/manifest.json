@@ -5,12 +5,12 @@
    "id": "sea_rock",
    "name": "갯바위",
    "use": "바닷가 가장자리와 둑 아래. 걸어서 막힘",
-   "tris": 240,
-   "verts": 126,
-   "glbKB": 7.7,
+   "tris": 500,
+   "verts": 258,
+   "glbKB": 52.2,
    "size": [
-    2.14,
-    1.21,
+    1.98,
+    1.17,
     0.87
    ],
    "colliders": [
@@ -26,13 +26,13 @@
    "id": "saltwort",
    "name": "칠면초 포기",
    "use": "펄과 섞인 바닥에 많이 흩뿌림. 가을 갯벌의 붉은빛",
-   "tris": 302,
-   "verts": 215,
-   "glbKB": 9.6,
+   "tris": 274,
+   "verts": 193,
+   "glbKB": 8.8,
    "size": [
-    0.21,
-    0.22,
-    0.17
+    0.19,
+    0.19,
+    0.18
    ],
    "colliders": [],
    "perches": [],
@@ -45,13 +45,13 @@
    "id": "saltwort_b",
    "name": "칠면초 포기 (어린 꼴)",
    "use": "칠면초와 섞어 흩뿌림. 풀빛이 많아 무더기에 빛깔 차이를 줌",
-   "tris": 302,
-   "verts": 215,
-   "glbKB": 9.6,
+   "tris": 274,
+   "verts": 193,
+   "glbKB": 8.8,
    "size": [
     0.18,
-    0.21,
-    0.13
+    0.19,
+    0.15
    ],
    "colliders": [],
    "perches": [],
@@ -64,12 +64,12 @@
    "id": "saltwort_c",
    "name": "칠면초 포기 (짙은 꼴)",
    "use": "칠면초와 섞어 흩뿌림. 짙은 자줏빛으로 넓게 누움",
-   "tris": 302,
-   "verts": 221,
-   "glbKB": 9.8,
+   "tris": 274,
+   "verts": 197,
+   "glbKB": 8.9,
    "size": [
-    0.25,
     0.23,
+    0.26,
     0.15
    ],
    "colliders": [],
@@ -83,12 +83,12 @@
    "id": "saltwort_mat",
    "name": "칠면초 무더기",
    "use": "갯벌을 넓게 덮을 때. 여러 포기가 뭉친 낮은 무더기",
-   "tris": 302,
-   "verts": 211,
-   "glbKB": 9.5,
+   "tris": 274,
+   "verts": 187,
+   "glbKB": 8.6,
    "size": [
     0.38,
-    0.35,
+    0.32,
     0.09
    ],
    "colliders": [],
@@ -102,12 +102,12 @@
    "id": "glasswort",
    "name": "퉁퉁마디 포기",
    "use": "칠면초 사이에 섞어 흩뿌림",
-   "tris": 282,
-   "verts": 155,
-   "glbKB": 7.6,
+   "tris": 274,
+   "verts": 151,
+   "glbKB": 7.5,
    "size": [
-    0.13,
     0.12,
+    0.11,
     0.24
    ],
    "colliders": [],
@@ -121,12 +121,12 @@
    "id": "glasswort_b",
    "name": "퉁퉁마디 포기 (붉은 꼴)",
    "use": "퉁퉁마디와 섞어 흩뿌림",
-   "tris": 228,
-   "verts": 126,
-   "glbKB": 6.4,
+   "tris": 214,
+   "verts": 119,
+   "glbKB": 6.1,
    "size": [
-    0.12,
-    0.13,
+    0.11,
+    0.11,
     0.2
    ],
    "colliders": [],
@@ -140,13 +140,13 @@
    "id": "sea_aster",
    "name": "해국 포기",
    "use": "바위틈과 모래 언덕에 조금씩",
-   "tris": 193,
-   "verts": 124,
-   "glbKB": 6.1,
+   "tris": 294,
+   "verts": 175,
+   "glbKB": 14.6,
    "size": [
-    0.33,
-    0.32,
-    0.34
+    0.3,
+    0.28,
+    0.33
    ],
    "colliders": [],
    "perches": [],
@@ -159,13 +159,13 @@
    "id": "coast_reed",
    "name": "갈대 포기",
    "use": "둑과 간척지(reclaim)",
-   "tris": 320,
-   "verts": 192,
-   "glbKB": 9.0,
+   "tris": 490,
+   "verts": 324,
+   "glbKB": 17.0,
    "size": [
-    1.06,
-    1.03,
-    2.19
+    1.15,
+    1.24,
+    2.15
    ],
    "colliders": [],
    "perches": [],
@@ -178,13 +178,13 @@
    "id": "dune_grass",
    "name": "통보리사초 포기",
    "use": "모래와 모래 언덕(dune)에 흩뿌림",
-   "tris": 154,
-   "verts": 91,
-   "glbKB": 4.9,
+   "tris": 120,
+   "verts": 80,
+   "glbKB": 10.1,
    "size": [
-    0.53,
-    0.52,
-    0.43
+    0.58,
+    0.65,
+    0.38
    ],
    "colliders": [],
    "perches": [],
@@ -197,13 +197,13 @@
    "id": "black_pine",
    "name": "해송",
    "use": "둑 너머 방풍림",
-   "tris": 452,
-   "verts": 244,
-   "glbKB": 12.7,
+   "tris": 1344,
+   "verts": 948,
+   "glbKB": 39.9,
    "size": [
-    3.52,
-    2.96,
-    6.69
+    3.74,
+    3.53,
+    6.76
    ],
    "colliders": [
     "black_pine_1-colonly"
@@ -213,20 +213,62 @@
    "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
    "technical_checks_passed": false,
    "problems": [
-    "바닥 가운데가 원점에서 벗어났다 (1.41, -0.06)"
+    "바닥 가운데가 원점에서 벗어났다 (0.78, -0.05)"
    ]
+  },
+  {
+   "id": "black_pine_b",
+   "name": "해송 (둘째 꼴)",
+   "use": "해송과 섞어 놓을 거센 바람 맞은 늙은 곰솔",
+   "tris": 1344,
+   "verts": 948,
+   "glbKB": 39.9,
+   "size": [
+    3.31,
+    3.57,
+    6.51
+   ],
+   "colliders": [
+    "black_pine_b_1-colonly"
+   ],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": false,
+   "problems": [
+    "바닥 가운데가 원점에서 벗어났다 (0.96, 0.38)"
+   ]
+  },
+  {
+   "id": "black_pine_far",
+   "name": "먼 해송 (낮은 판)",
+   "use": "동쪽 먼 방풍림용 가벼운 꼴",
+   "tris": 102,
+   "verts": 59,
+   "glbKB": 3.6,
+   "size": [
+    3.8,
+    2.86,
+    6.74
+   ],
+   "colliders": [],
+   "perches": [],
+   "source": "깃들 팀이 블렌더 스크립트로 만듦 (game/demo/tools/blender/props_coast.py)",
+   "license": "팀 저작물. 바깥 그림이나 모형을 쓰지 않음",
+   "technical_checks_passed": true,
+   "problems": []
   },
   {
    "id": "mud_stakes",
    "name": "갯벌 말뚝",
    "use": "펄 가장자리에 드문드문",
-   "tris": 276,
-   "verts": 146,
-   "glbKB": 8.6,
+   "tris": 626,
+   "verts": 333,
+   "glbKB": 16.5,
    "size": [
-    1.55,
-    0.34,
-    1.2
+    1.63,
+    0.33,
+    1.21
    ],
    "colliders": [
     "mud_stakes_1-colonly"
@@ -241,13 +283,13 @@
    "id": "net_floats",
    "name": "어구 더미",
    "use": "양식장과 갯벌 체험장 둘레",
-   "tris": 400,
-   "verts": 210,
-   "glbKB": 10.0,
+   "tris": 802,
+   "verts": 419,
+   "glbKB": 18.9,
    "size": [
-    1.29,
-    1.02,
-    0.41
+    1.38,
+    1.19,
+    0.35
    ],
    "colliders": [],
    "perches": [],
@@ -260,13 +302,13 @@
    "id": "farm_frame",
    "name": "양식장 틀",
    "use": "양식장 칸(farmflat). 큰 벌이 \"양식장\"",
-   "tris": 490,
-   "verts": 265,
-   "glbKB": 13.5,
+   "tris": 900,
+   "verts": 500,
+   "glbKB": 23.3,
    "size": [
-    2.4,
-    1.1,
-    0.9
+    2.42,
+    1.15,
+    1.0
    ],
    "colliders": [
     "farm_frame_1-colonly"
@@ -281,12 +323,12 @@
    "id": "salt_pile",
    "name": "소금 더미",
    "use": "염전 칸(saltpan). 큰 벌이 \"염전\"",
-   "tris": 156,
-   "verts": 84,
-   "glbKB": 4.7,
+   "tris": 302,
+   "verts": 163,
+   "glbKB": 9.5,
    "size": [
-    1.62,
-    1.46,
+    1.86,
+    1.55,
     0.63
    ],
    "colliders": [],
@@ -300,13 +342,13 @@
    "id": "sand_fence",
    "name": "모래 울타리",
    "use": "아이템 \"모래 울타리\"",
-   "tris": 490,
-   "verts": 287,
-   "glbKB": 14.2,
+   "tris": 744,
+   "verts": 416,
+   "glbKB": 19.8,
    "size": [
-    1.77,
-    0.13,
-    0.85
+    1.84,
+    0.36,
+    0.86
    ],
    "colliders": [
     "sand_fence_1-colonly"
@@ -321,13 +363,13 @@
    "id": "mud_sled",
    "name": "뻘배",
    "use": "펄 가장자리의 소품. 손님(갯벌 체험객) 둘레",
-   "tris": 254,
-   "verts": 135,
-   "glbKB": 6.8,
+   "tris": 626,
+   "verts": 347,
+   "glbKB": 15.7,
    "size": [
-    0.53,
-    2.0,
-    0.24
+    0.47,
+    1.99,
+    0.26
    ],
    "colliders": [],
    "perches": [],
@@ -340,13 +382,13 @@
    "id": "crab_hole",
    "name": "게 구멍",
    "use": "펄과 모래에 흩뿌림. 게가 드나드는 자리, 흔적",
-   "tris": 294,
-   "verts": 163,
-   "glbKB": 8.0,
+   "tris": 274,
+   "verts": 153,
+   "glbKB": 16.5,
    "size": [
-    0.28,
-    0.24,
-    0.04
+    0.29,
+    0.31,
+    0.03
    ],
    "colliders": [],
    "perches": [],
@@ -359,13 +401,13 @@
    "id": "crab_hole_b",
    "name": "게 구멍 (작은 꼴)",
    "use": "게 구멍과 섞어 흩뿌림",
-   "tris": 234,
-   "verts": 129,
-   "glbKB": 6.5,
+   "tris": 214,
+   "verts": 119,
+   "glbKB": 12.1,
    "size": [
-    0.16,
     0.17,
-    0.03
+    0.17,
+    0.02
    ],
    "colliders": [],
    "perches": [],
@@ -378,12 +420,12 @@
    "id": "crab_hole_c",
    "name": "게 구멍 (경단 많은 꼴)",
    "use": "게 구멍과 섞어 흩뿌림",
-   "tris": 292,
-   "verts": 175,
-   "glbKB": 8.3,
+   "tris": 284,
+   "verts": 162,
+   "glbKB": 19.9,
    "size": [
-    0.25,
-    0.21,
+    0.24,
+    0.24,
     0.03
    ],
    "colliders": [],
@@ -399,10 +441,10 @@
    "use": "바다 가장자리. 점박이물범이 누워 쉬는 자리(perches)",
    "tris": 480,
    "verts": 246,
-   "glbKB": 12.9,
+   "glbKB": 50.2,
    "size": [
-    2.97,
-    1.32,
+    2.92,
+    1.34,
     0.59
    ],
    "colliders": [
