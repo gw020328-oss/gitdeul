@@ -250,12 +250,25 @@ class _Overlay:
 			else:
 				draw_arc(o2, r2, 0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
 		var k := float(w.obs) if float(w.obs) > 0.0 else float(w.look_k)
-		if k > 0.0:
-			var c2 := sz * 0.5
+		var c2 := _ring_at(w, sz)
+		if k > 0.0 and c2.x != INF:
 			draw_arc(c2, 34.0, 0, TAU, 40, Color(0.1, 0.09, 0.08, 0.35), 8.0, true)
 			draw_arc(c2, 34.0, 0, TAU, 40, Color(1, 1, 1, 0.3), 5.0, true)
 			draw_arc(c2, 34.0, -PI / 2, -PI / 2 + TAU * k, 40, Color(1, 0.95, 0.8, 0.95), 6.0, true)
 		_draw_target(w)
+
+	## 바라보기 고리의 자리. 1인칭(쌍안경, 사진기를 든 3인칭도)은 화면 가운데. 3인칭은 가운데가 사람이라 바라보는 이웃의 몸 가운데(없거나 카메라 뒤면 INF)
+	func _ring_at(w, sz: Vector2) -> Vector2:
+		if str(w.third) == "" or w.third_rig.fp_k() > 0.5:
+			return sz * 0.5
+		var n = w.look_node
+		if n == null or not is_instance_valid(n) or not (n is Node3D):
+			return Vector2(INF, INF)
+		var top := maxf(float(n.get("h")) if n.get("h") != null else 0.0, float(n.get("size")) if n.get("size") != null else 0.0)
+		var p3: Vector3 = (n as Node3D).global_position + Vector3(0.0, maxf(top, 0.3) * 0.5, 0.0)
+		if w.cam.is_position_behind(p3):
+			return Vector2(INF, INF)
+		return w.cam.unproject_position(p3)
 
 	## 바라보는 이웃의 머리 위(키 h 또는 몸 크기 size 위 0.25m)에 아래를 가리키는 세모
 	func _draw_target(w) -> void:

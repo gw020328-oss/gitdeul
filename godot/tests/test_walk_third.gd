@@ -505,3 +505,37 @@ func test_바라보기와_놀람은_1인칭과_같은_값() -> bool:
 	ok((runs[false].cam as Vector3).distance_to(runs[true].cam) > 4.0, "카메라 자리는 다름(그래도 값은 같음)")
 	_done(w)
 	return true
+
+
+## 바라보기 고리: 1인칭과 쌍안경은 화면 가운데, 3인칭은 가운데가 사람이라 바라보는 이웃 위
+func test_바라보기_고리는_3인칭에서_이웃_위() -> bool:
+	var w: WalkMode = await _rig()
+	var p := _open_spot(w, 7.0)
+	var parts: Array = Game.content.sp.crane.dayPart
+	Game.state.clock = Game.sim.phase_start(String(parts[0])) + 5.0
+	Game.sim.ensure_here("field", "crane")
+	var s := WalkStandIns.new()
+	s.top_level = true
+	w.add_child(s)
+	var cp := p + Vector2(0.0, -6.0)
+	var crane := s.add_one("crane", cp, w.body.ground(cp.x, cp.y), 0.0)
+	_stand(w, p, 0.0)
+	_run(w, 1.0)
+	ok(w.look_node == crane, "두루미를 바라봄")
+	var sz := w.get_viewport().get_visible_rect().size
+	var at: Vector2 = w.hud.overlay._ring_at(w, sz)
+	var cs := w.cam.unproject_position(crane.global_position)
+	ok(at.distance_to(cs) < sz.y * 0.15, "3인칭: 고리가 두루미 자리 (%.0f, %.0f)" % [at.x, at.y])
+	ok(at.distance_to(sz * 0.5) > sz.y * 0.05, "3인칭: 화면 가운데(사람)가 아님")
+	w.set_binoc(true)
+	_run(w, 0.5)
+	eq(w.hud.overlay._ring_at(w, sz), sz * 0.5, "쌍안경: 화면 가운데")
+	w.set_binoc(false)
+	w.set_first_person(true)
+	_run(w, 0.2)
+	eq(w.hud.overlay._ring_at(w, sz), sz * 0.5, "1인칭: 화면 가운데")
+	w.set_first_person(false)
+	w.remove_child(s)
+	s.free()
+	_done(w)
+	return true
