@@ -83,6 +83,20 @@ const PBR := {
 	"stone_cairn": [0.78, 0.32, 0.38, 3.2, 3.0, 0.0, 0.0, 0.18, 0.14, 0.56],
 	"nest_box": [0.80, 0.28, 0.34, 3.6, 1.0, 0.0, 0.0, 0.18, 0.14, 0.52],
 	"path_block": [0.82, 0.26, 0.36, 3.8, 1.0, 0.0, 0.0, 0.18, 0.12, 0.54],
+	# ---- 봄 냇가: 서리 0.0, 버드나무·벚꽃 역광 투과, 젖은 물돌·콘크리트·마을 집 ----
+	"willow": [0.72, 0.28, 0.22, 3.0, 2.6, 0.0, 0.34, 0.12, 0.22, 0.50],
+	"cherry_tree": [0.70, 0.26, 0.18, 2.8, 2.4, 0.0, 0.32, 0.10, 0.20, 0.48],
+	"spring_bush": [0.76, 0.26, 0.24, 3.0, 2.4, 0.0, 0.26, 0.13, 0.20, 0.52],
+	"river_grass": [0.66, 0.30, 0.16, 3.6, 1.2, 0.0, 0.24, 0.10, 0.16, 0.54],
+	"wildflower": [0.66, 0.28, 0.14, 3.0, 1.6, 0.0, 0.22, 0.08, 0.14, 0.50],
+	"bank_sedge": [0.64, 0.32, 0.18, 4.0, 1.0, 0.0, 0.26, 0.12, 0.18, 0.54],
+	"pebbles": [0.70, 0.40, 0.32, 3.4, 3.4, 0.0, 0.0, 0.16, 0.12, 0.54],
+	"river_rock": [0.72, 0.38, 0.36, 2.8, 2.8, 0.0, 0.0, 0.18, 0.16, 0.58],
+	"stepping_stone": [0.72, 0.38, 0.36, 3.0, 3.0, 0.0, 0.0, 0.18, 0.14, 0.56],
+	"weir": [0.80, 0.30, 0.34, 2.8, 2.0, 0.0, 0.0, 0.16, 0.12, 0.58],
+	"fishway": [0.74, 0.36, 0.36, 3.0, 2.8, 0.0, 0.0, 0.18, 0.14, 0.56],
+	"village_house": [0.80, 0.28, 0.30, 3.0, 1.2, 0.0, 0.0, 0.16, 0.14, 0.56],
+	"rest_post": [0.82, 0.26, 0.36, 3.8, 1.0, 0.0, 0.0, 0.18, 0.12, 0.54],
 }
 
 const DEFAULT_PBR := [0.76, 0.34, 0.24, 2.6, 1.6, 0.10, 0.08, 0.13, 0.15, 0.48]
@@ -123,10 +137,13 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: T
 	m.set_shader_parameter("ao", p[9])
 	m.set_shader_parameter("ao_len", minf(AO_LEN, aabb.size.y * 0.65))
 	if base in ["snow_pine", "pine_far", "bare_tree", "bush",
-			"oak_tree", "hornbeam_tree", "red_pine", "fir_tree", "oak_mid", "fir_mid", "forest_bush", "fern"]:
+			"oak_tree", "hornbeam_tree", "red_pine", "fir_tree", "oak_mid", "fir_mid", "forest_bush", "fern",
+			"willow", "spring_bush"]:
 		m.set_shader_parameter("foliage_mode", 1.0)
 	if base in ["bale_wrap",
 			"oak_tree", "hornbeam_tree", "red_pine", "fir_tree", "oak_mid", "fir_mid",
-			"dead_tree", "stump", "forest_bush", "fern", "mossy_rock", "stone_cairn", "nest_box", "path_block"]:
+			"dead_tree", "stump", "forest_bush", "fern", "mossy_rock", "stone_cairn", "nest_box", "path_block",
+			"willow", "cherry_tree", "spring_bush", "river_grass", "wildflower", "bank_sedge",
+			"pebbles", "river_rock", "stepping_stone", "weir", "fishway", "village_house", "rest_post"]:
 		m.set_shader_parameter("no_snow_auto", 1.0)
 	return m
