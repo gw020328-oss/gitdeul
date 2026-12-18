@@ -2,7 +2,9 @@ extends SceneTree
 ## 빠르기 손잡이 시험(GD-0 폰 단계 되돌리기). 장면을 차린 뒤 손잡이(그림자 갈래, 거리, 땅 셰이더 등)를 하나씩 바꿔 보고
 ## 한 장면 시간, 그리기, 세모를 잼. 바꾼 것은 잰 뒤 되돌림. perf_diag.gd 와 같은 숫자.
 ##   python3 godot/tools/run_window.py -- --path godot --resolution 1200x540 --script res://world/dev/perf_try.gd -- --scene=r_walk_field_phone_day --try=all
-## --try=이름(쉼표로 여럿, all)
+## --try=이름(쉼표로 여럿, all). 이름은 _tries() 의 열쇠
+## --shots=폴더  바꾸기 전(<장면>__base.png)과 바꾼 뒤(<장면>__<이름>.png)를 찍어 둠(그림으로 견줄 때)
+## --tier, --reps, --frames 는 perf_diag.gd 와 같음
 
 var stage := "시작"
 var main: Node
@@ -110,7 +112,7 @@ func _tries() -> Dictionary:
 		for u in lite.shader.get_shader_uniform_list():
 			lite.set_shader_parameter(u["name"], tm.get_shader_parameter(u["name"]))
 		return _set_prop(_geoms(func(g): return g is MeshInstance3D and g.material_override == tm), "material_override", lite)
-	for flags in ["PH_VERT_TINT", "PH_VERT_TINT PH_TEX_GRAIN", "PH_VERT_TINT PH_NO_GRAIN"]:
+	for flags in ["PH_VERT_TINT"]:
 		t["땅 " + flags] = func(): return _terrain_variant(flags.split(" "))
 	for lod in [0, 1, 2]:
 		t["그림자 대역 LOD%d" % lod] = func(): return _shadow_proxies(lod)
