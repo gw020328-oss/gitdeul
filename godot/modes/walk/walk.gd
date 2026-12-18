@@ -211,6 +211,7 @@ func _apply(mode_id: String) -> void:
 			watch.reset()
 			_sync_obs()
 	_on = on
+	third_rig.set_ears(on and third != "")
 	hud.set_on(on)
 	compass.set_on(on)
 

@@ -56,6 +56,8 @@ const THIN := 0.5  # 위에서 본 가로 세로가 모두 이보다 작은 상�
 
 var view := ""
 var avatar: WalkAvatar
+## 소리를 듣는 자리: 사람 머리(카메라가 아님). 이웃의 울음이 1인칭 때와 같은 크기로 들림
+var listener: AudioListener3D
 var dist := -1.0  # 지금의 카메라 거리(가림으로 당긴 것)
 var cam_pitch := 0.0  # 지금 내려다보는 각(가림을 피해 바꾼 것)
 var base_y := 0.0
@@ -90,6 +92,22 @@ func set_view(id: String, walk: Node3D) -> void:
 			avatar.set_look(walk.saved_look())
 	if avatar != null:
 		avatar.visible = view != ""
+	if view != "" and listener == null:
+		listener = AudioListener3D.new()
+		listener.name = "Ears"
+		walk.add_child(listener)
+		listener.top_level = true
+	set_ears(view != "" and walk.visible)
+
+
+## 소리를 사람 머리에서 들을지(3인칭이고 걷는 화면일 때). 아니면 카메라에서
+func set_ears(on: bool) -> void:
+	if listener == null or not listener.is_inside_tree():
+		return
+	if on:
+		listener.make_current()
+	elif listener.is_current():
+		listener.clear_current()
 
 
 ## 다음 장면에서 부드럽게 따라가지 않고 바로 섬(화면에 들어올 때, 처음 자리로 옮길 때)
@@ -169,6 +187,8 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	var k := smoothstep(0.0, 1.0, fp)
 	walk.cam.transform = tp.interpolate_with(eye, k) if k > 0.001 else tp
 	walk.cam.fov = lerpf(float(v.fov), float(walk.fov), k)
+	if listener != null:
+		listener.global_transform = Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)), Vector3(pos.x, base_y + 1.25, pos.y))
 	if avatar != null:
 		var head := Vector3(pos.x, base_y + 1.25, pos.y)
 		avatar.visible = k < HIDE_K and walk.cam.transform.origin.distance_to(head) > HEAD_CLEAR

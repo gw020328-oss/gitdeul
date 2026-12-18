@@ -61,8 +61,7 @@ func _stand(r: Rig, a: Actor, dist: float) -> void:
 	r.w.pitch = -0.04
 	r.w.step(DT)
 	var c := PhotoJudge.body_aabb(a).get_center()
-	var from := r.w.cam.global_position
-	r.w.pitch = atan2(c.y - from.y, dist)
+	r.w.pitch = atan2(c.y - r.w.eye_y, dist)  # 눈자리에서(3인칭이면 사진기를 막 든 카메라는 아직 사람 뒤에 있음)
 	r.w.step(DT)
 
 
@@ -86,7 +85,8 @@ func test_켜지면_시야와_빠르기가_바뀜() -> bool:
 	for i in 40:
 		r.w.step(DT)
 		r.rig._process(DT)
-	near(r.w.cam.fov, WalkCfg.FOV, 0.5, "내리면 시야가 돌아옴")
+	var walk_fov := WalkCfg.FOV if r.w.third == "" else float(WalkThird.VIEWS[r.w.third].fov)  # 3인칭(기본)은 그 시점의 시야
+	near(r.w.cam.fov, walk_fov, 0.5, "내리면 걷는 시야가 돌아옴")
 	ok(not r.rig.root.visible, "내리면 틀이 사라짐")
 	_done(r)
 	return true

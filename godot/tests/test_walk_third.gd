@@ -539,3 +539,26 @@ func test_바라보기_고리는_3인칭에서_이웃_위() -> bool:
 	s.free()
 	_done(w)
 	return true
+
+
+## 3인칭에서 소리는 사람 머리에서 들음(카메라가 아님). 1인칭과 가꾸는 화면에서는 카메라
+func test_소리는_사람_머리에서_들음() -> bool:
+	var w: WalkMode = await _rig()
+	var p := _open_spot(w, 7.0)
+	_stand(w, p, 0.3)
+	var ears := w.third_rig.listener
+	ok(ears != null and ears.is_current(), "3인칭: 사람의 귀가 듣는 자리")
+	near(ears.global_position.distance_to(Vector3(p.x, w.stand_y() + 1.25, p.y)), 0.0, 0.05, "귀는 사람 머리")
+	w.set_first_person(true)
+	ok(not ears.is_current(), "1인칭: 카메라가 들음")
+	w.set_first_person(false)
+	ok(ears.is_current(), "3인칭으로 돌아오면 다시 귀")
+	Game.set_mode(Game.MODE_TEND)
+	await frames(1)
+	ok(not ears.is_current(), "가꾸는 화면: 카메라가 들음")
+	Game.set_mode(Game.MODE_WALK)
+	await frames(1)
+	w.set_process(false)
+	ok(ears.is_current(), "걷는 화면으로 오면 다시 귀")
+	_done(w)
+	return true

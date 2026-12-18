@@ -88,7 +88,7 @@ func test_걷기에서_벽까지_손가락으로() -> bool:
 	ok(not ui.walkbar.buttons.visible, "든 동안 걷는 단추는 감춤(셔터와 겹치지 않게)")
 	# 이웃을 틀 가운데로
 	var c := PhotoJudge.body_aabb(a).get_center()
-	w.pitch = atan2(c.y - w.cam.global_position.y, 3.2 * U)
+	w.pitch = atan2(c.y - w.eye_y, 3.2 * U)  # 눈자리에서(3인칭이면 사진기를 막 든 카메라는 아직 사람 뒤에 있음)
 	for i in 120:
 		await frames(1)
 		if rig.can_shoot():
