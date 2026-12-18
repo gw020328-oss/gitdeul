@@ -255,8 +255,9 @@ func _apply(world: Node3D, force: bool) -> void:
 		t.material.set_shader_parameter("water_level", lv * U)
 	var walk: bool = world.mode == "walk"
 	if _far != null and (force or walk != _last_walk):
-		_far.visible = walk
-		(_tide.material_override as ShaderMaterial).set_shader_parameter("cut_on", 0.0 if walk else 1.0)
+		# 먼 바다와 갯벌은 두 화면 모두 보임(GD-0 가꾸는 화면도 넓은 땅 위의 가꿀 구역). 판 밖 바다를 잘라 내던 cut_on 은 끔
+		_far.visible = true
+		(_tide.material_override as ShaderMaterial).set_shader_parameter("cut_on", 0.0)
 	_last_walk = walk
 
 

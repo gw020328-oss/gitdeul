@@ -134,6 +134,8 @@ python3 godot/tools/shots/run.py --set=tend --out=/절대/자리
 
 - `sets.json`의 `tend_pc_1_start` ~ `tend_phone_4_fixed` 여덟 장면. 차리는 것은 `dev/tend_shot_setup.gd`(`args.step` 1 처음, 2 물을 고르고 칸에 닿음, 3 끌어 칠하는 중, 4 집 칸과 풀이)
 - `dev/tend_shots.gd`는 앞서 쓰던 직접 띄우는 도구라 쓰지 않음
+- `tend_land` 묶음(GD-0 넓은 땅 위의 가꿀 구역): `dev/tend_land_shots.gd`가 카메라를 사람이 갈 수 있는 끝에 둠(`args.zoom` 0.45~1.5, `az` 처음 방위에 더하는 도, `el` 높이각, `edge` 당긴 만큼 판 가장자리로, `step` 2 고름 3 칠함). 네 구역과 폰 크기를 갖춤
+- 카메라를 옮길 때마다(`_place_cam`) 땅에 보는 곳까지의 거리를 알림(`World.set_tend_view`). 땅의 깊이 안개가 판 너머부터 차게 함
 
 - 찍기 도구가 넣는 마우스 사건은 device 7이고, 그동안 가꾸는 화면은 그것만 받음(`only_mouse_device`). 창 위의 진짜 마우스가 끼어들지 않게
 

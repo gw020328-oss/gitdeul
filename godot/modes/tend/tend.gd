@@ -215,6 +215,9 @@ func _place_cam() -> void:
 	var target := Vector3(pan.x, CAM_LOOK_Y, pan.y)
 	cam.position = target + Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el)) * d
 	cam.look_at(target, Vector3.UP)
+	# 땅의 안개가 판 너머부터 차게(GD-0 넓은 땅 위의 가꿀 구역)
+	if world != null and world.has_method("set_tend_view"):
+		world.set_tend_view(d)
 	# 칸 꼬리표가 판을 따라가게
 	if overlay != null and overlay.tag != null and overlay.tag.visible and marks != null:
 		_refresh_cursor()

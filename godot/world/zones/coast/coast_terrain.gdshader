@@ -17,6 +17,7 @@ uniform vec3 fade_color : source_color = vec3(0.95, 0.86, 0.76);
 varying vec3 wpos;
 
 #include "res://world/ground_detail.gdshaderinc"
+#include "res://world/tend_land.gdshaderinc"
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -54,8 +55,11 @@ void fragment() {
 	c = mix(c, c * wet_color * 1.5, wet * 0.85);
 	// 물가 바로 위는 물이 고여 더 짙음
 	c *= 1.0 - (1.0 - smoothstep(0.0, 0.06, above)) * 0.15;
+	// 가꾸는 화면: 구역의 테두리와 칸의 금, 구역 밖을 조금 가라앉힘(world/tend_land.gdshaderinc)
+	c = tend_land(c, wpos.xz, 2.7);
 	float f = fade_on * smoothstep(fade_r0, fade_r1, length(wpos.xz));
-	ALBEDO = c * (1.0 - f);
-	EMISSION = fade_color * f;
+	float hz = tend_haze(wpos.xz);
+	ALBEDO = c * (1.0 - f) * (1.0 - hz);
+	EMISSION = (fade_color * f) * (1.0 - hz) + tl_haze_color * hz;
 	ROUGHNESS = mix(1.0, 0.6, wet);
 }

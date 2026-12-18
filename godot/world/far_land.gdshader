@@ -14,6 +14,8 @@ uniform float rim = 0.55;
 uniform sampler2D detail_nm : hint_normal, filter_linear_mipmap, repeat_enable;
 
 varying vec3 wpos;
+
+#include "res://world/tend_land.gdshaderinc"
 varying vec3 wn;
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -95,8 +97,10 @@ void fragment() {
 	float edge = pow(1.0 - clamp(abs(dot(wnorm, V)), 0.0, 1.0), 2.2);
 	vec3 rimc = sun_color * edge * facing * (0.28 + 0.72 * pow(sun_align, 2.0)) * rim * is_mtn;
 
-	ALBEDO = base * (1.0 - a);
-	EMISSION = haze_col * a + rimc * (1.0 - a * 0.6);
+	// 가꾸는 화면: 판에서 멀어질수록 옅은 안개 빛으로(땅 셰이더와 같은 셈, tend_land.gdshaderinc)
+	float hz = tend_haze(wpos.xz);
+	ALBEDO = base * (1.0 - a) * (1.0 - hz);
+	EMISSION = (haze_col * a + rimc * (1.0 - a * 0.6)) * (1.0 - hz) + tl_haze_color * hz;
 	ROUGHNESS = mix(0.92, 0.82, is_mtn);
 	SPECULAR = 0.16;
 }
