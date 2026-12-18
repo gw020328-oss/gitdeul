@@ -468,6 +468,19 @@ func lit_part(id: String, n: Dictionary) -> float:
 	return cl(s)
 
 
+## 문헌 규칙 몫(lit_part)에 실제로 드는 칸과 아이템의 id(근거 글에 씀)
+func lit_keys(id: String) -> Array:
+	var sp := _lit_sp(id)
+	var out := []
+	for l in like_list(sp):
+		if not l.tile in out:
+			out.append(l.tile)
+	for d in sp.dislikes:
+		if not d.tile in out:
+			out.append(d.tile)
+	return out
+
+
 func _dislike_only(sp: Dictionary, n: Dictionary) -> float:
 	var s := 1.0
 	for d in sp.dislikes:

@@ -1068,20 +1068,27 @@ static func model_basis_text(zid: String) -> String:
 	var land: Dictionary = Game.rules.model(zid).M.tile2land
 	var mo := PackedStringArray()
 	var ru := PackedStringArray()
+	var lit := {}  # 모델 종의 문헌 규칙 몫에 드는 칸과 아이템(Rules.lit_keys). 둔치, 꾸밈, 쉴 자리처럼 셈에 없는 것은 적지 않음
 	for sp in z.species:
 		if not sp.stub:
 			(mo if Game.rules.is_m(sp.id) else ru).append(sp.name)
+			if Game.rules.is_m(sp.id):
+				for k in Game.rules.lit_keys(sp.id):
+					lit[k] = true
 	var on := PackedStringArray()
 	var off := PackedStringArray()
 	for t in z.tiles:
-		if not t.money or land.has(t.id):
-			(on if land.has(t.id) else off).append(t.name)
+		if land.has(t.id):
+			on.append(t.name)
+		elif lit.has(t.id):
+			off.append(t.name)
 	for it in z.items:
-		if it.id != "sign":
+		if lit.has(it.id):
 			off.append(it.name)
 	var s := ""
 	if mo.size() > 0:
-		s = Text.josa(", ".join(mo), "은/는") + " 올 가능성을 모델이 둘레의 땅(" + ", ".join(on) + ")으로 판단하고, " + Text.josa(", ".join(off), "은/는") + " 문헌 규칙으로 더해요."
+		s = Text.josa(", ".join(mo), "은/는") + " 올 가능성을 모델이 둘레의 땅(" + ", ".join(on) + ")으로 판단"
+		s += ("하고, " + Text.josa(", ".join(off), "은/는") + " 문헌 규칙으로 더해요.") if off.size() > 0 else "해요."
 	if ru.size() > 0:
 		s += (" " if s != "" else "") + Text.josa(", ".join(ru), "은/는") + " 문헌 규칙이 판단해요."
 	return s + " 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요."

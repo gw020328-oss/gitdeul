@@ -121,3 +121,21 @@ func test_여울과_깊은_물이_듣는다() -> bool:
 	wf["@fishway"] = 1
 	ok(rl.lit_part("ayu", wf) > rl.lit_part("ayu", w), "은어: 보에 물고기 길을 놓으면 문헌 몫이 오름")
 	return true
+
+
+func test_근거_글은_셈에_드는_칸만() -> bool:
+	var c := Content.new()
+	var st := Store.new(c, "user://test_stream_model.json")
+	var rl := Rules.new(c, st, FieldModel.shared())
+	rl.set_model("stream", FieldModel.shared_at(FieldModel.STREAM_PATH))
+	eq(rl.lit_keys("ayu"), ["riffle", "fishway"], "은어의 문헌 몫: 여울과 물고기 길(보 꺼림은 땅이라 모델 몫)")
+	eq(rl.lit_keys("beodeulchi"), ["pool"], "버들치의 문헌 몫: 깊은 물")
+	if Game.rules == null or Game.rules.model("stream") == null:
+		print("  게임의 냇가 모델이 없어 글은 건너뜀")
+		return true
+	var s := UiAiPanel.model_basis_text("stream")
+	ok(s.contains("모델이 둘레의 땅(물가 숲, 논밭, 마을, 보)으로 판단하고, 여울, 깊은 물, 물고기 길은 문헌 규칙으로 더해요."), "모델 땅과 문헌 몫 (%s)" % s)
+	for w in ["둔치", "정자", "쉴 자리", "물가 풀숲"]:
+		ok(not s.contains(w), w + "는 셈에 없어 적지 않음")
+	ok(s.contains("어름치, 감돌고기, 수달, 원앙은 문헌 규칙이 판단해요."), "규칙 종")
+	return true
