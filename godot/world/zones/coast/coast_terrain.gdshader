@@ -12,15 +12,17 @@ render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 
 uniform float water_level = -0.135;       // 미터. 물때가 바꿈
 uniform float wet_band = 0.45;            // 미터. 물높이 위로 이만큼까지 젖음
-uniform vec3 wet_color : source_color = vec3(0.46, 0.44, 0.46);
-uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.86);
-uniform vec3 cool_tint : source_color = vec3(0.94, 0.92, 0.99);
+// GD-0 look-soft: 젖은 빛을 보랏빛(0.46, 0.44, 0.46)에서 따뜻한 회색으로, 넓은 얼룩의 서늘한 쪽을 보랏빛(0.94, 0.92, 0.99)에서 어두운 회색으로.
+// 모래, 섞인 바닥, 펄이 한 분홍빛 갈색으로 모이던 것을 풀고, 넓은 갯벌에 마른 곳과 젖은 곳의 큰 얼룩이 보이게
+uniform vec3 wet_color : source_color = vec3(0.45, 0.43, 0.42);
+uniform vec3 warm_tint : source_color = vec3(1.05, 0.99, 0.87);
+uniform vec3 cool_tint : source_color = vec3(0.9, 0.89, 0.89);
 uniform float fade_on = 0.0;
 uniform float fade_r0 = 11.7;
 uniform float fade_r1 = 19.3;
 uniform vec3 fade_color : source_color = vec3(0.95, 0.86, 0.76);
 uniform sampler2D ground_det : filter_linear_mipmap, repeat_enable;   // world_tex.gd 의 땅 무늬(terrain.gd 가 넣음)
-uniform float sheen = 0.5;                // 젖은 갯벌의 윤기(반사 세기). 0 이면 예전처럼 반사 없음
+uniform float sheen = 0.8;                // 젖은 갯벌의 윤기(반사 세기). 0 이면 예전처럼 반사 없음. GD-0 look-soft 에서 0.5 에서 올림
 uniform float shells = 1.0;               // 조개껍데기 부스러기와 펄의 구멍(0 이면 끔)
 
 varying vec3 wpos;
@@ -63,9 +65,9 @@ void fragment() {
 	c *= mix(cool_tint, warm_tint, smoothstep(0.25, 0.75, big));
 	c = ground_detail(c, wpos.xz);
 	vec2 tilt = vec2(0.0);
-	// 섞인 바닥: 밝은 모래 조각과 어두운 뻘 조각이 얼룩덜룩(0.5~2m)
+	// 섞인 바닥: 밝은 모래 조각과 어두운 뻘 조각이 얼룩덜룩(0.5~2m). 판의 대부분이 이 칸이라 조각의 밝기 차를 키움(GD-0 look-soft, 0.88~1.07 에서 0.78~1.1)
 	float mosaic = smoothstep(0.36, 0.66, det_far.a * 0.8 + det_near.r * 0.35 - 0.07);
-	c *= mix(vec3(1.0), mix(vec3(0.88, 0.85, 0.86), vec3(1.07, 1.05, 1.0), mosaic), w_mix);
+	c *= mix(vec3(1.0), mix(vec3(0.78, 0.76, 0.75), vec3(1.1, 1.07, 1.0), mosaic), w_mix);
 	// 모래: 모래알의 굵은 얼룩과 고운 결(마를수록 또렷)
 	c *= 1.0 + (det_near.b - 0.5) * 0.07 * w_sand;
 	if (near > 0.001) {

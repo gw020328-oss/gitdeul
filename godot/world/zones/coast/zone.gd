@@ -24,13 +24,15 @@ const KEYS := [
 ]
 
 ## 칸 생김새(규칙에 없는 것). 높이는 Content.vis_h. veg 는 board_cell 이 읽는 이름. 빛깔은 빛깔표 안으로
+## 땅 셰이더가 꼭짓점 빛깔의 밝기로 칸 종류를 가르니(모래 0.78 위, 섞인 바닥 0.6~0.68, 펄 0.5 아래) 빛깔을 바꿀 때 이 띠를 지킴.
+## GD-0 look-soft: 펄은 붉은 갈색(7e6b5c)에서 서늘하고 어두운 회갈색으로, 모래와 언덕은 조금 더 노랗고 밝게. 칸끼리 더 갈리게
 const LOOKS := {
-	"mud": {"c": "7e6b5c", "veg": "mud", "snow": -1.0},
+	"mud": {"c": "6f6659", "veg": "mud", "snow": -1.0},
 	"mixed": {"c": "b5a184", "veg": "mixed", "snow": -1.0},
-	"sand": {"c": "e5cd9e", "veg": "sand", "snow": -1.0},
+	"sand": {"c": "e8d2a0", "veg": "sand", "snow": -1.0},
 	"channel": {"c": "5f7476", "veg": "", "snow": -1.0},
 	"creek": {"c": "5f7476", "veg": "", "snow": -1.0},
-	"dune": {"c": "ebd9a8", "veg": "dune", "snow": -1.0, "rough": 0.1},
+	"dune": {"c": "efdfae", "veg": "dune", "snow": -1.0, "rough": 0.1},
 	"farmflat": {"c": "7a8584", "veg": "farmflat", "snow": -1.0},
 	"saltpan": {"c": "dcdedb", "veg": "", "snow": -1.0},
 }
@@ -65,7 +67,8 @@ const PROPS := {
 	"farm_hut": {"vis": "big", "shadow": true, "path": FIELD_DIR + "farm_hut.glb"},
 }
 
-const C_DEEP := Color("6c97a2")
+## 갯골과 바다의 물빛. GD-0 look-soft: 하늘빛 청록(6c97a2)에서 탁한 갯물의 청록으로(더 회색이면 가꾸는 화면에서 갯골 칸이 덜 읽힘)
+const C_DEEP := Color("4c787a")
 
 var _p := {}                  # 둘레 셈에 넘기는 판(CoastField)
 var _tide: TideWater
@@ -88,7 +91,9 @@ func light_keys() -> Array:
 
 
 func env_values() -> Dictionary:
-	return {"walk_fog": 0.0028, "tend_fog": 0.0012, "exposure": 1.0}
+	# GD-0 look-soft: 가을 낮은 해의 따뜻한 빛과 젖은 펄의 윤기가 살게 부드러운 빛을 6할만, 빛깔 곡선 0.3(공통 0.2)으로 대비를 조금 세움.
+	# 땅 빛깔을 서로 더 갈라 채도가 오른 만큼 화면 채도 0.92배, 그만큼 어두워진 것을 노출 1.05배로
+	return {"walk_fog": 0.0028, "tend_fog": 0.0012, "exposure": 1.05, "soft": 0.6, "curve": 0.3, "sat": 0.92}
 
 
 func looks() -> Dictionary:

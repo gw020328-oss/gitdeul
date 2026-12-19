@@ -11,10 +11,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert_wrap, specu
 #include "res://world/water_common.gdshaderinc"
 
 uniform vec3 deep_color : source_color = vec3(0.30, 0.54, 0.62);     // 물 6C97A2 둘레보다 조금 짙고 푸르게(안개 속에서도 바다로 읽히게)
-uniform vec3 shallow_color : source_color = vec3(0.46, 0.66, 0.66);  // 얕은 곳: 옅은 청록(밀물에 잠긴 갯벌이 물로 읽히게)
+uniform vec3 shallow_color : source_color = vec3(0.48, 0.59, 0.56);  // 얕은 곳: 탁한 갯물(GD-0 look-soft. 옅은 청록 0.46, 0.66, 0.66 에서)
 uniform vec3 sky_color : source_color = vec3(0.80, 0.84, 0.90);      // 예전 값(쓰지 않음. 하늘빛은 sky_top, sky_hor)
 uniform vec3 foam_color : source_color = vec3(0.97, 0.95, 0.90);
-uniform float sky_mix = 1.0;
+// 너울과 잔물결의 세기, 하늘 비침의 몫. GD-0 look-soft: 갯물이 밝은 하늘빛에 무늬가 그려진 꼴이라 1 과 1 에서 줄임
+uniform float wave_amt = 0.7;
+uniform float sky_mix = 0.6;
 uniform float shallow_depth = 0.32;   // 미터. 이보다 얕으면 모래 빛이 섞임
 uniform float edge_width = 0.05;      // 물가 거품 띠의 폭(미터)
 uniform vec2 shore_dir = vec2(1.0, 0.0);   // 물결이 밀려가는 쪽(뭍 쪽, 월드 xz)
@@ -46,8 +48,8 @@ void fragment() {
 	// 너울: 7m 무늬가 뭍 쪽으로 0.6m/초. 잔물결: 2m 무늬가 비스듬히. 얕은 곳은 너울이 눌려 잔잔함
 	float open_sea = smoothstep(0.02, 0.5, depth);
 	float calm = water_far_calm(wpos, CAMERA_POSITION_WORLD);
-	vec3 n1 = water_normal(wpos.xz, 7.0, sd * 0.6, 0.5 * open_sea * (0.5 + 0.5 * calm), t);
-	vec3 n2 = water_normal(wpos.xz + 13.0, 1.9, vec2(sd.y, -sd.x) * 0.15 + sd * 0.1, 0.28 * calm, t);
+	vec3 n1 = water_normal(wpos.xz, 7.0, sd * 0.6, 0.5 * wave_amt * open_sea * (0.5 + 0.5 * calm), t);
+	vec3 n2 = water_normal(wpos.xz + 13.0, 1.9, vec2(sd.y, -sd.x) * 0.15 + sd * 0.1, 0.28 * wave_amt * calm, t);
 	vec3 n = normalize(vec3(n1.x + n2.x, 1.0, n1.z + n2.z));
 	NORMAL = world_to_view_normal(VIEW_MATRIX, n);
 	float k = smoothstep(0.0, shallow_depth, depth);
