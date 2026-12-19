@@ -29,6 +29,8 @@ var news: UiNewsBox
 var ai: UiAiPanel
 var tools: UiToolBar
 var walkbar: UiWalkBar
+## 흔적 조사의 수첩, 돋보기, 조사함 단추(GD-46, ui/hud/survey_hud.gd)
+var survey_hud: UiSurveyHud
 var toasts: UiToasts
 var settlement: UiSettlement
 var tutorial: UiTutorial
@@ -253,6 +255,9 @@ func relayout() -> void:
 	walkbar = UiWalkBar.new()
 	root.add_child(walkbar)
 	walkbar.setup(self, m, mg)
+	survey_hud = UiSurveyHud.new()
+	root.add_child(survey_hud)
+	survey_hud.setup(self, m, mg)
 
 	tutorial = UiTutorial.new()
 	root.add_child(tutorial)
