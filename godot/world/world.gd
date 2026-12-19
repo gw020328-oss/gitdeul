@@ -194,7 +194,9 @@ func set_time(t: float) -> void:
 	keys_now = k
 	var sd: Vector3 = k["sun_dir"]
 	sun.transform = Transform3D(Basis.looking_at(-sd, Vector3.UP if absf(sd.y) < 0.99 else Vector3.FORWARD), Vector3.ZERO)
-	var soft := soft_weight(k)
+	var zev: Dictionary = zone.env_values() if zone != null else {}
+	# 구역이 부드러운 빛을 덜 걸 수 있음(env_values 의 soft. 들녘은 맑은 겨울의 또렷한 그림자를 조금 남김)
+	var soft := soft_weight(k) * float(zev.get("soft", 1.0))
 	sun.light_color = k["sun"]
 	sun.light_energy = float(k["sun_energy"]) * lerpf(1.0, GRADE["sun"], soft)
 	var amb: Color = k["amb"]
@@ -206,7 +208,6 @@ func set_time(t: float) -> void:
 	# 아래(땅에서 되비친 빛)는 낮에 덩이의 밑이 검게 죽지 않을 만큼(0.42 에서)
 	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("6e563e"), 0.55) * lerpf(0.42, 0.55, soft))
 	env.ambient_light_energy = k["ae"] * GRADE["amb"]
-	var zev: Dictionary = zone.env_values() if zone != null else {}
 	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zev.get("exposure", 1.0))
 	# 구역마다 화면의 채도(env_values 의 sat. GD-0 look-soft. 화면 다듬기가 이미 켜져 있어 그리는 몫은 그대로)
 	env.adjustment_saturation = GRADE["sat"] * float(zev.get("sat", 1.0))
