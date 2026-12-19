@@ -82,7 +82,7 @@ func terrain_params(_t: Terrain) -> Dictionary:
 	# 짙은 풀밭이 한 빛깔로 보이지 않게 얼룩을 조금 더(그래픽 올리기 8).
 	# GD-0 세 구역의 땅: 풀밭은 들녘의 풀 깔개를 새 풀빛으로(thatch), 숲 바닥은 낙엽과 이끼와 흙(zone_floor 1, 꼭짓점 알파가 풀이 덮는 정도).
 	# 너른 들은 먼 들 셰이더 그대로(plain_ground. 폰 걷는 화면의 값을 늘리지 않게)
-	return {"ruts": 0.0, "warm_tint": WARM, "cool_tint": COOL, "detail": 1.5, "thatch": 1.0, "plain_ground": false, "zone_floor": 1.0,
+	return {"ruts": 0.0, "warm_tint": WARM, "cool_tint": COOL, "detail": 1.5, "thatch": 1.0, "plain_ground": false, "straw_lite": 0.0, "zone_floor": 1.0,
 		"thatch_tone0": Vector3(0.84, 0.96, 0.82), "thatch_tone1": Vector3(1.08, 1.04, 0.74), "thatch_lo": 0.6, "thatch_hi": 1.28}
 
 

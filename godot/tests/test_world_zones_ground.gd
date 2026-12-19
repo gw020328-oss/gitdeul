@@ -194,3 +194,15 @@ func test_바닷가_물_면의_금() -> bool:
 	await frames(2)
 	eq(float(tm.get_shader_parameter("tend_on")), 0.0, "걷는 화면에서는 금 없음")
 	return true
+
+
+func test_폰은_풀_깔개를_덜_읽음() -> bool:
+	# 숲과 냇가는 폰의 가벼운 길에서 풀 깔개 무늬를 덜 읽음(straw_lite 0). 들녘은 예전대로(값을 넣지 않아 기본 1)
+	for zid in ["forest", "stream"]:
+		var w := _world(zid, Quality.PHONE_MID)
+		await frames(1)
+		eq(float(w.terrain.material.get_shader_parameter("straw_lite")), 0.0, "%s 의 straw_lite" % zid)
+	var wf := _world("field", Quality.PHONE_MID)
+	await frames(1)
+	ok(wf.terrain.material.get_shader_parameter("straw_lite") == null, "들녘은 straw_lite 를 넣지 않음")
+	return true

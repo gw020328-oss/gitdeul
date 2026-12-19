@@ -37,6 +37,8 @@ uniform float zone_floor = 0.0;
 uniform float floor_shade = 0.22;         // 숲 바닥의 넓은 그늘(나무 갓 아래 어두운 땅) 세기
 uniform float floor_tend_shade = 0.18;    // 가꾸는 화면에서 둘레 숲 바닥에 더하는 그늘(둘레 나무를 숨기므로)
 uniform float bloom = 0.0;                // 냇가 풀밭의 들꽃 점 세기
+// 폰의 가벼운 길에서 풀 깔개 무늬를 읽는 수. 1 이면 들녘처럼(폰 판 두 장, 가꾸는 화면 둘레 한 장). 0 이면 폰 판 한 장, 둘레는 읽지 않음(숲과 냇가. 폰을 무겁게 하지 않게)
+uniform float straw_lite = 1.0;
 
 varying vec3 wpos;
 varying vec3 wn_v;
@@ -114,13 +116,23 @@ void fragment() {
 	// 마른 풀 깔개: 두 방향으로 놓은 두 장을 넓은 얼룩으로 섞어 되풀이가 보이지 않게 함(R 밝기, G 덮음, B 빛깔 갈래)
 	vec4 st = vec4(0.55, 0.8, 0.6, 1.0);
 	if (thatch + snow_soft > 0.0) {
-		vec4 s1 = texture(straw_tex, wpos.xz / straw_tile);
 #ifdef TEND_LITE
-		st = s1;
+		if (straw_lite > 0.5) {
+			st = texture(straw_tex, wpos.xz / straw_tile);
+		}
 #else
+		vec4 s1 = texture(straw_tex, wpos.xz / straw_tile);
+#ifdef PH_VERT_TINT
+		if (straw_lite < 0.5) {
+			st = s1;
+		} else {
+#endif
 		vec2 q2 = vec2(wpos.x * 0.47 - wpos.z * 0.88, wpos.x * 0.88 + wpos.z * 0.47) / (straw_tile * 1.63) + vec2(0.37, 0.71);
 		vec4 s2 = texture(straw_tex, q2);
 		st = mix(s1, s2, smoothstep(0.32, 0.68, det_far.a));
+#ifdef PH_VERT_TINT
+		}
+#endif
 #endif
 	}
 
