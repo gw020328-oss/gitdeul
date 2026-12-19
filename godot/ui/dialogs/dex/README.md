@@ -36,6 +36,16 @@ python3 godot/tools/shots/run.py shoot --set dexcard --idle=0 --out ~/gitdeul_wt
 godot/tools/check.sh --only=dex_invite
 ```
 
+## 자료를 뽑는 스크립트
+
+`godot/tools/invite_cards/pick.gd`가 `invite_cards.json`을 다시 씀. 지금은 예시 세 종(`SPECIES`)을 `content/species.json`의 `likes`, `dislikes`에서 읽어 센 것부터 줄 세우고, 예보의 출처(`model` 또는 `rule`)를 붙이는 데까지. 학생 모델에서 뽑는 곳은 `# 나영:` 주석 자리. 화면 없이 돎(몇 초):
+
+```
+godot --headless --path godot --script res://tools/invite_cards/pick.gd
+```
+
+`씀: res://data/invite_cards.json (3종)`이 나오면 됨. 같은 자료로 다시 돌리면 파일이 바뀌지 않음(`git diff`가 빔). 손으로 고친 줄은 다음에 돌릴 때 덮이니, 뽑기로 정한 뒤에는 스크립트만 고침.
+
 ## 채울 차례
 
 하나 할 때마다 그림을 찍어 보고, 시험을 돌림. 시험에 확인을 더해도 됨(지금은 "뼈대는 기호 하나만"을 보는 줄이 있어서 1번을 하면 그 줄을 고쳐야 함).
@@ -45,7 +55,7 @@ godot/tools/check.sh --only=dex_invite
 3. 위와 아래 세모: 좋아하는 줄 끝에 위 세모, 꺼리는 줄 끝에 아래 세모
 4. 길게 누르면 문장 하나: 카드에 늘 떠 있는 글자는 두지 않음. 문장은 새로 짓지 말고 자료에서
 5. 못 만난 이웃일 때의 꼴: 흐리게 하는 식. 만났는지는 `invite_card.gd`의 주석에 적은 한 줄로 앎
-6. 나머지 종의 자료: `godot/data/content/species.json`의 `likes`, `dislikes`에서 옮김(꼴의 표에 옮기는 법)
+6. 나머지 종의 자료: `pick.gd`의 `SPECIES`에 종을 더하고 돌림. 학생 모델에서 뽑는 것은 그 스크립트의 `# 나영:` 자리
 
 ## 자주 나는 오류 셋
 

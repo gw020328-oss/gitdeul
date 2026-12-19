@@ -16,7 +16,7 @@
 
 ## invite_cards.json
 
-도감의 "이렇게 하면 찾아와요" 카드가 읽는 자료(GD-46). 웹 판에 원본이 없고 고도에서 처음 만든 파일이라 이 파일을 직접 고침. 카드는 `ui/dialogs/dex/invite_card.gd`, 길잡이는 `ui/dialogs/dex/README.md`.
+도감의 "이렇게 하면 찾아와요" 카드가 읽는 자료(GD-46). 웹 판에 원본이 없고 고도에서 처음 만든 파일임. `godot --headless --path godot --script res://tools/invite_cards/pick.gd`가 species.json에서 뽑아 다시 씀. 카드는 `ui/dialogs/dex/invite_card.gd`, 길잡이는 `ui/dialogs/dex/README.md`.
 
 맨 위는 `species` 하나이고, 그 안에 종 id마다 한 줄씩 둠(`_안내`는 풀이라 읽지 않음).
 
