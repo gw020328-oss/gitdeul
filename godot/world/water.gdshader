@@ -16,6 +16,12 @@ uniform float sky_mix = 1.0;          // 하늘 비침의 곱(구역이 줄일 �
 uniform float wind = 1.0;             // 물결의 세기(구역이 줄일 수 있음)
 uniform vec4 reflect_tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);   // 비친 하늘에 섞을 빛깔과 양(숲: 우거진 잎이 비침)
 uniform float shore_ice = 0.0;        // 물가의 살얼음(들녘 1, GD-0). 0 이면 예전 그대로
+// 촘촘한 질감(GD-0 rich 둘째 판): 물 댄 논의 얼음. ice_reach 는 살얼음 폭의 곱, ice_plates 는 가운데에 뜬 얼음판의 양.
+// rich_ice 가 1 이면 재질 그림 묶음의 살얼음 층(10)에서 금, 기포, 서리 꽃을 읽음
+uniform float ice_reach = 1.0;
+uniform float ice_plates = 0.0;
+uniform float rich_ice = 0.0;
+uniform sampler2DArray rich_alb : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 wpos;
 varying float depth_v;
@@ -85,10 +91,23 @@ void fragment() {
 			// 물가의 살얼음: 얕은 곳부터 굽이진 띠로 얼고, 끝은 얇아 비침. 금 간 하얀 결과 기포
 			float n1 = vn(wpos.xz * 1.6 + 3.7);
 			float n2 = vn(wpos.xz * 5.2 + 1.1);
-			float reach = 0.05 + 0.26 * n1 + 0.06 * n2;
+			float reach = (0.05 + 0.26 * n1 + 0.06 * n2) * ice_reach;
 			float ik = (1.0 - smoothstep(reach * 0.55, reach, d)) * shore_ice;
+			// 가운데에 뜬 얼음판(굽이진 가장자리)
+			if (ice_plates > 0.0) {
+				float pl = vn(wpos.xz * 0.75 + 11.3) * 0.7 + n2 * 0.3;
+				ik = max(ik, smoothstep(0.6 - ice_plates * 0.25, 0.64 - ice_plates * 0.25, pl) * shore_ice);
+			}
+			ik = min(ik, 1.0);
 			float crack = (1.0 - smoothstep(0.0, 0.025, abs(vn(wpos.xz * 3.1) - 0.5))) * 0.3;
 			vec3 ice_c = mix(ice_color * vec3(0.82, 0.86, 0.92), vec3(0.92, 0.94, 0.97), smoothstep(0.35, 0.85, n2 * 0.6 + n1 * 0.4) * 0.8);
+			if (rich_ice > 0.5) {
+				vec4 ia = texture(rich_alb, vec3(wpos.xz / 1.6, 10.0));
+				// 얇은 곳은 짙은 물이 비치는 검은 얼음, 두꺼운 곳과 기포는 희게. 금은 희고 가늘게
+				ice_c = mix(ice_color * vec3(0.55, 0.62, 0.7), ice_c, smoothstep(0.25, 0.75, ia.r));
+				ice_c = mix(ice_c, vec3(0.93, 0.95, 0.98), ia.g * 0.8 + ia.b * 0.6);
+				crack = 0.0;
+			}
 			ice_c *= 1.0 - crack;
 			float edge_thin = smoothstep(reach * 0.55, reach * 0.9, d);
 			ALBEDO = mix(ALBEDO, ice_c, ik * (0.9 - edge_thin * 0.45));

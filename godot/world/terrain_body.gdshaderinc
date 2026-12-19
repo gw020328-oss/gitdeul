@@ -206,11 +206,15 @@ void fragment() {
 	c = mix(c, c * vec3(0.84, 0.86, 0.90) + vec3(0.03), pebble * (0.28 + 0.42 * path) * detail_fade);
 	// 언 흙: 흙덩이, 잔돌, 금, 짚 부스러기(가까운 곳만. 1.4m 에 한 장)
 	float rich_k = 0.0;
+	float rich_far = 0.0;
 	vec4 rs_a = vec4(0.5);
 	vec4 rs_n = vec4(0.5, 0.5, 0.5, 1.0);
 #ifndef TEND_LITE
 	if (rich_ground > 0.0) {
 		rich_k = rich_ground * (1.0 - smoothstep(16.0, 36.0, cam_dist));
+		// 가꾸는 화면은 위에서 멀리 보므로, 평균 빛깔을 지키는 가벼운 무늬(풀 포기, 논의 줄, 눈 더미 그늘)만 더 멀리까지(rich_far)
+		float rk_far = mix(36.0, 110.0, tend_on);
+		rich_far = rich_ground * (1.0 - smoothstep(rk_far * 0.45, rk_far, cam_dist));
 		if (rich_k > 0.001) {
 			rs_a = texture(rich_alb, vec3(wpos.xz / 1.4, 7.0));
 			rs_n = texture(rich_nrm, vec3(wpos.xz / 1.4, 7.0));
@@ -219,6 +223,14 @@ void fragment() {
 	}
 #endif
 
+#ifdef TEND_LITE
+	// 가꾸는 화면 둘레(폰, 둘째 판): 풀 포기 층을 한 번 읽어 흐린 둘레에 포기와 흙의 결
+	if (rich_ground > 0.0 && thatch > 0.0) {
+		vec4 tl = texture(rich_alb, vec3(wpos.xz / 2.4, 9.0));
+		float cl = smoothstep(0.12, 0.5, tl.r);
+		c *= mix(0.9, mix(0.92, 1.25, tl.g), cl) * (1.0 - tl.b * 0.18 * (1.0 - cl)) * 1.02;
+	}
+#endif
 	// 숲 바닥(GD-0 세 구역의 땅): 풀이 덮지 않은 곳(1 - 꼭짓점 알파)에 낙엽, 이끼, 드러난 흙이 1.5~7m 덩이로 섞이고,
 	// 가까이는 낙엽 한 장 한 장(세포 무늬)이 밝고 어둡게 갈림. 넓은 그늘 얼룩은 나무 갓 아래 어두운 땅
 	if (zone_floor > 0.5 && zone_floor < 1.5) {
@@ -278,7 +290,9 @@ void fragment() {
 		blade_ao = mix(1.0, mix(0.78, 1.0, st.g), thatch_w);
 #ifndef TEND_LITE
 		// 촘촘한 질감(둘째 판): 가까운 땅은 깔개 대신 마른 풀 포기. 포기 사이로 언 흙과 누운 검불이 드러나고 포기 발치는 짙음
-		if (rich_k > 0.001) {
+		if (rich_far > 0.001) {
+			float far_only = max(rich_far - rich_k, 0.0);
+			vec3 c_th = c;
 			vec2 tq = wpos.xz / 2.4 + (det_far.rg - 0.5) * 0.35;
 			vec4 tf_a = texture(rich_alb, vec3(tq, 9.0));
 			tf_n = texture(rich_nrm, vec3(tq, 9.0));
@@ -297,8 +311,35 @@ void fragment() {
 			vec3 rc = mix(soil_c, g_pick * 0.85, lit * 0.75);
 			rc = mix(rc, blade, clump);
 			rc *= 1.0 - tf_a.b * 0.55 * (1.0 - clump * 0.5);
+			// 논(덮음 0.8): 벼를 벤 자리. 그루터기 줄(0.3m, field/zone.gd 의 _stub_rows 와 같은 쪽)과 나란히 1.5m 마다 누운 볏짚 줄(_windrows)
+			float paddy_k = 1.0 - smoothstep(0.015, 0.04, abs(COLOR.a - 0.8));
+			float c_th_paddy = 0.0;
+			float c_th_mul = 1.0;
+			if (paddy_k > 0.001) {
+				float um = u_ax * unit;
+				float vm = v_ax * unit;
+				float wr_d = abs(fract(vm / 1.5) - 0.5) * 1.5 + (det_near.r - 0.5) * 0.07 + (tf_a.r - 0.5) * 0.05;
+				float windrow = 1.0 - smoothstep(0.14, 0.24, wr_d);
+				float row = abs(fract(vm / 0.3 + 0.5) - 0.5);
+				float plant = abs(fract(um / 0.22 + floor(vm / 0.3) * 0.37) - 0.5);
+				float r_aa = 1.0 - smoothstep(0.03, 0.09, fwidth(vm));
+				float stub = (1.0 - smoothstep(0.08, 0.2, row)) * (1.0 - smoothstep(0.18, 0.34, plant)) * r_aa;
+				vec3 rp = soil_c * mix(0.72, 0.9, det_near.r);
+				rp = mix(rp, gc * mix(0.7, 1.05, tf_a.g), stub * 0.8 + (1.0 - r_aa) * 0.25);
+				rp = mix(rp, gc * vec3(1.08, 1.02, 0.9) * mix(1.05, 1.5, tf_a.g), windrow);
+				rp *= 1.0 - (1.0 - smoothstep(0.17, 0.26, wr_d)) * (1.0 - windrow) * 0.25;
+				rc = mix(rc, rp, paddy_k);
+				clump = mix(clump, windrow, paddy_k);
+				// 먼 곳: 깔개 빛깔 그대로에 짚 줄은 밝게, 그 사이는 짙게
+				float far_p = far_only * paddy_k;
+				c_th_paddy = far_p;
+				c_th_mul = mix(0.78, 1.32, windrow) * (1.0 + (stub - 0.3) * 0.12);
+			}
 			tuft_k = rich_k * smoothstep(0.02, 0.2, cov);
 			c = mix(c, rc, tuft_k);
+			c *= mix(1.0, c_th_mul, c_th_paddy);
+			// 먼 곳(가꾸는 화면): 깔개 빛깔에 포기의 밝고 어두움만(평균은 그대로)
+			c *= 1.0 + ((clump - 0.35) * 0.4 - tf_a.b * 0.12) * far_only * smoothstep(0.02, 0.2, cov);
 			thatch_w = mix(thatch_w, clump, tuft_k);
 			blade_ao = mix(blade_ao, tf_n.a, tuft_k);
 		}
@@ -369,13 +410,15 @@ void fragment() {
 	float ice_rough = 0.1;
 	vec2 ice_tilt = vec2(0.0);
 #ifndef TEND_LITE
-	if (rich_k > 0.001 && snow_soft > 0.0) {
+	// 위에서 멀리 보는 가꾸는 화면에서는 녹은 자리가 눈 둘레의 잿빛 띠로 보이므로 걷는 화면에서만
+	float rich_melt = rich_far * (1.0 - tend_on);
+	if (rich_melt > 0.001 && snow_soft > 0.0) {
 		float melt_w = smoothstep(0.34, 0.50, sv_k) * (1.0 - sn);
 		if (melt_w > 0.001) {
 			vec4 ia = texture(rich_alb, vec3(wpos.xz / 1.6, 10.0));
 			vec4 inr = texture(rich_nrm, vec3(wpos.xz / 1.6, 10.0));
-			c *= 1.0 - melt_w * 0.3 * rich_k;
-			ice_k = smoothstep(0.42, 0.62, ia.r * 0.7 + det_near.g * 0.3 + melt_w * 0.35) * melt_w * rich_k;
+			c *= 1.0 - melt_w * 0.3 * rich_melt;
+			ice_k = smoothstep(0.42, 0.62, ia.r * 0.7 + det_near.g * 0.3 + melt_w * 0.35) * melt_w * rich_melt;
 			vec3 under = c * 0.55;
 			vec3 ice_c = mix(under, vec3(0.62, 0.68, 0.76) * (0.5 + 0.5 * ia.r), 0.32);
 			ice_c = mix(ice_c, vec3(0.9, 0.93, 0.97), ia.g * 0.75 + ia.b * 0.55);
@@ -428,6 +471,25 @@ void fragment() {
 #endif
 	tilt = mix(tilt, snow_tilt, sn);
 	tilt = mix(tilt, ice_tilt, ice_k);
+#ifndef TEND_LITE
+	// 눈 더미의 두께(둘째 판): 눈 값(sv_k)의 땅 위 기울기를 화면 미분으로 구해 가장자리를 비탈로 휘고, 해 반대쪽 발치에 그늘
+	{
+		vec2 dxw = dFdx(wpos.xz);
+		vec2 dyw = dFdy(wpos.xz);
+		float dxs = dFdx(sv_k);
+		float dys = dFdy(sv_k);
+		float det = dxw.x * dyw.y - dxw.y * dyw.x;
+		vec2 g = abs(det) > 1e-9 ? vec2(dxs * dyw.y - dys * dxw.y, dxw.x * dys - dyw.x * dxs) / det : vec2(0.0);
+		g = g / max(1.0, length(g) * 0.35);
+		float bank = rich_far * step(0.001, sv_k);
+		float slope_w = smoothstep(0.47, 0.53, sv_k) * (1.0 - smoothstep(0.56, 0.66, sv_k));
+		tilt -= g * 0.55 * slope_w * bank;
+		vec2 sxz = normalize(sun_dir.xz + vec2(1e-5));
+		float toward = clamp(dot(normalize(g + vec2(1e-6)), sxz), 0.0, 1.0);
+		float foot = smoothstep(0.38, 0.5, sv_k) * (1.0 - sn) * toward * (1.0 - smoothstep(0.2, 0.6, normalize(sun_dir).y));
+		c *= 1.0 - foot * 0.3 * bank;
+	}
+#endif
 	// 젖은 진흙은 수막 때문에 미세 요철이 살짝 매끈해짐
 	tilt *= mix(1.0, 0.45, soak);
 #ifdef TEND_LITE

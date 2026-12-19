@@ -237,7 +237,8 @@ func terrain_params(t: Terrain) -> Dictionary:
 
 ## 물: 둘레는 얼음(바탕 값). 판의 물은 가장자리에 살얼음(water.gdshader 의 shore_ice)
 func water(t: Terrain) -> Dictionary:
-	return {"ring_ice": t.snowy, "shore_ice": 1.0}
+	# 촘촘한 질감(GD-0 rich 둘째 판): 물 댄 논이 가장자리부터 넓게 얼고 가운데에 얼음판이 뜸. 살얼음 층의 금과 기포
+	return {"ring_ice": t.snowy, "shore_ice": 1.0, "ice_reach": 2.2, "ice_plates": 0.6, "rich_ice": 1.0, "rich_alb": PropLook.RICH_ALB}
 
 
 # ---------------------------------------------------------------- 판 꼭짓점 다듬기 (위에서 본 땅, GD-0)
@@ -564,6 +565,38 @@ func _stub_rows(list: Array, s: Scatter, key: String, d: float) -> void:
 			_blade(list, "paddy_stub", s, p, rr, 1.05 * (1.0 - sn * 0.5), 1.45 * (1.0 - sn * 0.5), Color(g, g * 0.93, g * 0.7))
 
 
+## 누운 볏짚 줄(GD-0 rich 둘째 판): 그루터기 줄과 나란히 1.5m 마다. 땅 셰이더(terrain_body 의 논)가 같은 자리에 짚 줄을 그림.
+## 따로 둔 난수(rw)라 다른 물건의 자리는 그대로
+func _windrows(list: Array, s: Scatter, key: String, d: float) -> void:
+	var rw := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 89 + 7)
+	var c := WorldHex.center_k(key)
+	var t := s.terrain
+	var ru := Vector2(t.ca, t.sa)
+	var rv := Vector2(-t.sa, t.ca)
+	var gap := 1.5 / U
+	var step := 0.2 / U
+	var ext := WorldHex.R * 1.05
+	var v0 := c.dot(rv)
+	var k0 := ceili((v0 - ext) / gap - 0.5)
+	var k1 := floori((v0 + ext) / gap - 0.5)
+	for k in range(k0, k1 + 1):
+		var vline := (k + 0.5) * gap
+		var ns := int(ext / step)
+		for i in range(-ns, ns + 1):
+			var keep := rw.next()
+			var jx := rw.next()
+			var ju := rw.next()
+			if keep > 0.85 * d:
+				continue
+			var p := c + ru * (i * step + (ju - 0.5) * step * 0.5) + rv * (vline - v0 + (jx - 0.5) * 0.12 / U)
+			if WorldHex.at_k(p.x, p.y) != key:
+				continue
+			if t.snow_at_u(p.x, p.y) > 0.55:
+				continue
+			var g := 1.04 + keep * 0.12
+			_blade(list, "grass_mat", s, p, rw, 0.75, 1.1, Color(g, g * 0.95, g * 0.76))
+
+
 ## 땅 위의 잔것(GD-0 rich): 눈 가장자리의 작은 눈 덩이, 흙 위의 잔돌. 칸마다 몇 개. 물 칸은 없음. 따로 둔 난수(rc)
 func _crumbs(list: Array, s: Scatter, key: String, tile: String, d: float) -> void:
 	if tile == "water" or tile == "greenhouse":
@@ -609,13 +642,15 @@ func board_cell(s: Scatter, key: String) -> Array:
 					continue
 				s.tuft(list, p, r, "stub")
 			# 빽빽한 수확 논 그루터기(별도 난수 rg 로 기존 물건 자리는 그대로 유지)
-			for i in roundi(48 * d):
+			# 둘째 판: 흩뿌린 그루터기는 줄여 줄이 드러나게(48 에서 18. 볏단과 다른 물건은 다른 난수 r 이라 자리 그대로)
+			for i in roundi(18 * d):
 				var p := s.rnd_in(key, rg, 0.02)
 				if s.terrain.snow_at_u(p.x, p.y) > 0.65:
 					continue
 				_blade(list, "paddy_stub", s, p, rg, 0.90, 1.45, Color(0.96 + rg.next() * 0.12, 0.92 + rg.next() * 0.08, 0.80))
 			# 그루터기 줄(GD-0 rich): 모를 줄지어 심었던 자리가 그대로 남은 수확 논. 따로 둔 난수(rr)라 다른 물건 자리는 그대로
 			_stub_rows(list, s, key, d)
+			_windrows(list, s, key, d)
 			# 볏단 세움: 웹 판의 작은 볏짚 더미 넷을 두 무더기로
 			var si := int(r.next() * SHEAVES.size())
 			for i in 2:
@@ -686,7 +721,7 @@ func board_cell(s: Scatter, key: String) -> Array:
 		"grass":
 			_mats(list, s, key, roundi(78 * d), Color(0.97, 0.92, 0.80))
 		"stubble":
-			_mats(list, s, key, roundi(40 * d), Color(1.0, 0.95, 0.82), 0.7, 1.2)
+			_mats(list, s, key, roundi(14 * d), Color(1.0, 0.95, 0.82), 0.7, 1.2)
 		"yard":
 			_mats(list, s, key, roundi(30 * d), Color(0.95, 0.90, 0.80), 0.7, 1.2)
 		"marsh":

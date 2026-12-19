@@ -79,8 +79,10 @@ void fragment() {
 		vec3 pick = mix(umber, c, smoothstep(0.15, 0.4, v2));
 		pick = mix(pick, pale, smoothstep(0.5, 0.68, v2));
 		pick = mix(pick, silver, smoothstep(0.84, 0.97, v2));
-		c = mix(c, pick, root_dark * 0.9);
-		float rd = (1.0 - smoothstep(0.0, 0.5, hn)) * root_dark;
+		// 위에서 내려다보면(가꾸는 화면) 밑동과 짙은 무리가 흙 얼룩처럼 보이므로 덜(걷는 눈높이는 그대로)
+		float top_v = smoothstep(0.5, 0.85, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y);
+		c = mix(c, pick, root_dark * 0.9 * (1.0 - top_v * 0.85));
+		float rd = (1.0 - smoothstep(0.0, 0.5, hn)) * root_dark * (1.0 - top_v * 0.75);
 		c = mix(c, c * vec3(0.55, 0.47, 0.4), rd);
 		root_ao *= 1.0 - rd * 0.4;
 	}
