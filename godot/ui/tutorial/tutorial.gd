@@ -802,10 +802,10 @@ func _learn(key: String) -> void:
 	Game.store.save()
 
 
-## 기호를 짚을 곳: "띠/노드/노드". 띠는 top, tools, walkbar, ai(예보 판)
+## 기호를 짚을 곳: "띠/노드/노드". 띠는 top, tools, walkbar, ai(예보 판), survey(흔적 조사의 수첩과 단추)
 func _at(spec: String) -> Control:
 	var parts := spec.split("/")
-	var roots := {"top": ui.top, "tools": ui.tools, "walkbar": ui.walkbar, "ai": ui.ai.sheet if ui.ai != null else null}
+	var roots := {"top": ui.top, "tools": ui.tools, "walkbar": ui.walkbar, "ai": ui.ai.sheet if ui.ai != null else null, "survey": ui.survey_hud}
 	var n: Node = roots.get(parts[0])
 	for i in range(1, parts.size()):
 		n = _find(n, parts[i])
@@ -949,7 +949,7 @@ func _tip_list() -> Array:
 		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and _zone_intro("coast") != "" and not _at_watch_spot(), _zone_intro("coast")],
 		["news", func(s, _Z): return (s.today.get("news", []) as Array).size() > 0 and (s.day > 1 or s.year > 1), "왼쪽 위 소식은 할 거리예요. 안 해도 돼요."],
 		["trash", func(_s, Z): return _near(Z.get("trash", []), "got", 2.6), "검은 것은 폐비닐이에요. 가까이 가면 주워요."],
-		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 것은 흔적이에요. 가까이 가면 찾아요."],
+		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 흔적은 살펴 기록하고, 탐조대에 내요."],
 		["guest", func(_s, Z): return Z.get("guest") is Dictionary and Z.guest.get("state") == "waiting", "손님이 왔어요. 왼쪽 위에서 받을지 골라요."],
 		# 영국갯끈풀은 무엇인지 한 줄 더(3차 회의 준형 3번). 규칙에서는 번지지 않고, 두는 동안 날마다 편안함이 깎임(Sim 의 intruderLeft)
 		["intruder_spartina", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) == "spartina", "불청객 영국갯끈풀이 왔어요. 밖에서 들어온 풀이에요. 두면 날마다 이웃의 편안함이 깎여요. 왼쪽 위에서 걷어 내요."],

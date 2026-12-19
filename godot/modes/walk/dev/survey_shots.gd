@@ -34,6 +34,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	if game.state.get("seen") is Dictionary:
 		for k in ["coast_intro", "news", "trash", "trace", "guest", "intruder", "intruder_spartina", "care", "watergate", "stay", "settled"]:
 			game.state.seen[k] = 1
+		# tip: 흔적에 처음 가까이 간 때의 튜토리얼 한 줄(ui/tutorial/tutorial.gd 의 TIPS "trace")을 찍음
+		if bool(a.get("tip", false)):
+			game.state.seen.erase("trace")
 	var ui: GameUi = main.get_node("UI")
 	ui.tutorial.say("")
 	var zid := str(scene.get("zone", a.get("zone", "field")))

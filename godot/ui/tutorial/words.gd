@@ -49,6 +49,9 @@ const LINE_ICONS := {
 const GLYPHS := [
 	{"key": "mode", "ch": 1, "step": 1, "show": ["walk", "hex"], "at": ["top/ModeButton"],
 		"say": ["왼쪽 위 단추로 화면을 바꿔요. 신발 자국은 걷기, 육각형은 가꾸기예요."]},
+	# 흔적 조사(1.1): 위 띠의 수첩을 짚고 돋보기와 조사함을 보임. 흔적은 날마다 있지 않아 첫 아침에 살피기를 시키지는 않음
+	{"key": "survey", "ch": 2, "step": 4, "show": ["magnifier", "survey_box"], "at": ["survey/Notebook"],
+		"say": ["흔적은 돋보기(G)로 살펴 수첩에 적고, 탐조대에서 조사함으로 내요.", "흔적은 돋보기를 눌러 살펴 수첩에 적고, 탐조대에서 조사함으로 내요."]},
 	{"key": "binoc", "ch": 2, "step": 4, "show": [], "at": ["walkbar/Keys", "walkbar/Binoc"],
 		"say": ["쌍안경(F)으로 보면 멀리서도 바라볼 수 있어요. 가까이 가면 이웃이 놀라요.", "'쌍안경'으로 보면 멀리서도 바라볼 수 있어요. 가까이 가면 이웃이 놀라요."]},
 	{"key": "tile_kind", "ch": 3, "step": 6, "fc": -1, "show": ["hex", "coin"], "at": ["tools/Chips"],
