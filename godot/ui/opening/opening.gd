@@ -75,6 +75,8 @@ var _built_other := ""
 var _prev := {}
 var lite := false
 var _world_back := false
+## 미리 읽어 둔 이웃 모형(끝나면 놓음)
+var _models: Array = []
 
 var bar_top: ColorRect
 var bar_bot: ColorRect
@@ -292,6 +294,7 @@ func _restore_world() -> void:
 ## 오프닝이 바꾼 것을 모두 되돌림
 func _restore() -> void:
 	_restore_world()
+	_models.clear()
 	if is_instance_valid(stage):
 		stage.queue_free()
 	stage = null
@@ -347,6 +350,11 @@ func _build_stage() -> void:
 	if Game.store != null:
 		avatar.set_look(Game.store.avatar_look())
 	walker = Walker.new()
+	# 기러기와 두루미 모형을 처음 검은 화면 동안 미리 읽어 둠(내려앉는 순간 멈칫하지 않게)
+	for sp in ["wfgoose", "crane"]:
+		var mp := ActorModels.path_for(sp, false)
+		if mp != "" and ResourceLoader.exists(mp):
+			_models.append(load(mp))
 	# 가꾸는 화면의 카메라 자리(끝 컷이 닿는 곳)
 	var tend = ui.tend_node()
 	if tend != null:
