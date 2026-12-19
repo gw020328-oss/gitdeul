@@ -17,10 +17,11 @@ const U := 2.7
 const SQ3 := 1.7320508075688772
 ## 숲이 바라보는 쪽(웹 판 layoutField 의 A.forest = 0.9)
 const VIEW_A := 0.9
-## 빛깔표(docs/그림_방향.md 여름 숲)와 웹 판의 값을 맞춘 것(sRGB)
-const C_MEADOW := Color("6c9a4c")
-const C_FLOOR_MOSS := Color("5a7a3c")
-const C_FLOOR_LITTER := Color("77603a")
+## 빛깔표(docs/그림_방향.md 여름 숲)와 웹 판의 값을 맞춘 것(sRGB).
+## GD-0 look-soft: 풀밭과 숲 바닥을 조금 밝고 연두 쪽으로(풀밭 6c9a4c, 이끼 5a7a3c, 낙엽 77603a 에서). Bellwater 의 옅은 연두 풀밭 쪽
+const C_MEADOW := Color("80a45a")
+const C_FLOOR_MOSS := Color("6a8646")
+const C_FLOOR_LITTER := Color("846e46")
 const C_TRAIL := Color("8a7650")
 const C_FAR := Color("7d9a5e")
 

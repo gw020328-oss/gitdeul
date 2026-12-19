@@ -7,7 +7,7 @@
 - `zone.gd`: 약속을 채우는 얇은 겉(`ForestZone`). 셈은 아래 클래스가 함
 - `forest_land.gd`: 판 둘레의 땅(고리 길, 바라보는 쪽 샛길, 숲 밀도). 웹 판 `fieldAt` 의 숲 갈래와 같은 값
 - `forest_looks.gd`: 칸 생김새(활엽, 침엽, 계곡, 바위, 벤 자리, 길, 정자)
-- `forest_light.gd`: 하루 빛 여덟 마디(해 질 녘 끝 0.78 포함), 안개, 먼 산 네 겹
+- `forest_light.gd`: 하루 빛 여덟 마디(해 질 녘 끝 0.78 포함), 안개, 먼 산 네 겹. 12월 19일(GD-0 look-soft): 화면 채도 0.82배(`ENV`의 `sat`. 걷는 화면 채도 0.46이 Bellwater 0.31~0.35보다 높았음), 가꾸는 화면의 바탕을 낮에 연한 연두 아이보리(e3e6c8)로 6할. 풀밭(`ForestLand.C_MEADOW` 80a45a)과 숲 바닥(`ForestLooks.FLOOR`)을 조금 밝고 연두 쪽으로
 - `forest_trees.gd`: 판 칸과 둘레의 나무 놓기, 앉을 자리와 막힘, 먼 숲, 탐조대
 - `forest_shafts.gd`: 걷는 화면의 빛줄기
 - `forest_traces.gd`: 와 있는 이웃의 흔적(들름 발자국이나 떨어진 잎, 머묾 다져진 자리, 깃듦 종마다의 표식). 종마다의 표식은 도감의 확인된 이야기에 있는 것만
