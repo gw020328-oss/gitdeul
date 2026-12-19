@@ -13,7 +13,7 @@ extends RefCounted
 
 const C_SAND := Color("e5cd9e")
 const C_GREEN := Color("9a9a66")      # 갯벌 둑 앞 풀 덮인 모래
-const C_FLAT := Color("6a5f54")       # 젖은 갯벌(8B7768을 젖은 만큼 어둡게)
+const C_FLAT := Color("675e54")       # 젖은 갯벌(8B7768을 젖은 만큼 어둡게)
 const C_SALT := Color("a8644f")       # 칠면초 띠(B4544A를 땅빛으로 낮춤)
 const C_CREEK := Color("5f6f72")      # 갯골 바닥
 const C_RECLAIM := Color("c9ae8a")    # 둑 뒤 간척지
