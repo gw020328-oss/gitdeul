@@ -138,7 +138,7 @@ func test_안내가_띠를_가리키면_저절로_폄() -> bool:
 	ui.tutorial.t = 0.0
 	ui.tutorial.frame(0.1)
 	await frames(2)
-	ok(ui.tutorial.visible and ui.tutorial.line.text.contains("칸"), "칸을 고르라는 줄 " + ui.tutorial.line.text)
+	ok(ui.tutorial.visible and ui.tutorial.said().contains("칸"), "칸을 고르라는 줄 " + ui.tutorial.said())
 	eq(Game.settings.get_value("hud/bars_folded"), false, "띠의 칩을 가리키면 저절로 폄")
 	ok(ui.tools.find_children("Chip_*", "Button", true, false).size() > 0, "칩이 보임")
 	ok(ui.tutorial.get_global_rect().end.y <= ui.tools.get_global_rect().position.y + 1.0, "안내 줄이 띠 위에 놓임")

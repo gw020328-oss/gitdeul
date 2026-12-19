@@ -381,8 +381,10 @@ func refresh() -> void:
 	var walk := Game.mode == Game.MODE_WALK
 	top.visible = true
 	top.refresh()
-	news.visible = true
-	news.refresh()
+	# 첫 아침 동안은 소식(손님, 불청객의 종이도 여기에 듦)을 숨김. 그 자리에 안내 종이가 뜸(GD-46)
+	news.visible = not (tutorial != null and tutorial.active())
+	if news.visible:
+		news.refresh()
 	ai.visible = not walk
 	if ai.visible:
 		ai.refresh()

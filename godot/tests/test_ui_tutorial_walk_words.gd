@@ -45,7 +45,7 @@ func _line(step: int, t: float) -> String:
 		ui.tutorial._set_step(step)
 	ui.tutorial.t = t
 	ui.tutorial.frame(0.0)
-	return UiKit.plain(ui.tutorial.line.text).replace(UiKit.WJ, "")
+	return UiKit.plain(ui.tutorial.said()).replace(UiKit.WJ, "")
 
 
 func test_막대로_걸으면_막대의_말() -> bool:

@@ -1,6 +1,7 @@
 extends RefCounted
 ## 화면 틀(G7)의 그림 찍기 차림. tools/shots/sets.json 의 ui 묶음이 "setup"으로 부름.
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
+## tut(첫 아침의 차례), tut_fc, tut_done6, tut_t, tut_band, tut_recap(장 꼴의 튜토리얼, ui/tutorial)
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
 ## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
 ## paints(여러 칸을 칠함), more(AI 창의 자세히를 엶), long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
@@ -140,9 +141,29 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	var scr := str(a.get("screen", ""))
 	UiTutorial.test_walk_mode = str(a.get("walk_mode", ""))
 	if int(a.get("tut", 0)) > 0:
-		game.state.tut = {"done": false, "step": int(a.tut), "day0": game.state.day, "year0": game.state.year, "t0": 0.0, "straw": "", "ai": false}
+		# tut_fc: 예보 장의 걸음(0~3. 칸 둘과 볏짚을 마친 판으로). tut_done6: 칸 둘을 바꾼 판(볏짚 차례). tut_t: 차례에 든 뒤의 초(귀띔)
+		# tut_band: 장 제목 띠를 띄움. tut_recap: 정리 한 장을 엶
+		var fc := int(a.get("tut_fc", -1))
+		var tiles := float(game.state.get("tally", {}).get("tiles", 0))
+		var painted := fc >= 0 or bool(a.get("tut_done6", false))
+		game.state.tut = {"done": false, "step": int(a.tut), "day0": game.state.day, "year0": game.state.year, "t0": tiles - 2.0 if painted else tiles, "straw": "left" if fc >= 0 else "", "ai": false, "fc": fc, "dex": 0}
 		ui.tutorial._enter(int(a.tut))
+		ui.tutorial.t = float(a.get("tut_t", 0.0))
+		# tut_face: 지킴이가 쇠기러기 논(땅 위의 고리) 쪽을 봄
+		var tw = ui.walk_node()
+		if bool(a.get("tut_face", false)) and tw != null:
+			var tv: Vector2 = ui.tutorial._goose_spot() - tw.pos
+			# tut_near: 논 가까이(땅 단위 둘 반)에 세움
+			if bool(a.get("tut_near", false)):
+				tw.pos = ui.tutorial._goose_spot() - tv.normalized() * 2.5 * UiTutorial.U
+				tv = ui.tutorial._goose_spot() - tw.pos
+			tw.yaw = atan2(-tv.x, -tv.y)
+		ui.state.tut_band = 0 if bool(a.get("tut_band", false)) else ui.tutorial.chapter()
 		ui.tutorial.frame(0.1)
+		if bool(a.get("tut_band", false)):
+			ui.tutorial._band_t = 1.0e6   # 찍는 동안 띠가 걷히지 않게
+		if bool(a.get("tut_recap", false)):
+			ui.tutorial.recap.open()
 	else:
 		game.state.tut.done = true
 		ui.tutorial.say("")
