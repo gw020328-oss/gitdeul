@@ -1,0 +1,20 @@
+{
+  "_안내": "도감의 '이렇게 하면 찾아와요' 카드 자료(GD-46). 꼴은 godot/data/README.md의 표. likes와 dislikes는 content/species.json의 같은 종의 likes, dislikes에서 칸 id만 센 것(strong)부터 옮김. source는 그 종의 예보를 무엇이 내는가(model 또는 rule). 지금은 세 종만 있고 나머지는 나영이 채움",
+  "species": {
+    "wfgoose": {
+      "likes": ["paddy", "water"],
+      "dislikes": ["greenhouse"],
+      "source": "model"
+    },
+    "swan": {
+      "likes": ["water", "marsh"],
+      "dislikes": ["wood", "greenhouse"],
+      "source": "model"
+    },
+    "eoreumchi": {
+      "likes": ["riffle", "pool", "bankwood"],
+      "dislikes": ["weir", "village", "farm"],
+      "source": "rule"
+    }
+  }
+}

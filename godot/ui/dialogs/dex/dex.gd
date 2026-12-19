@@ -181,6 +181,8 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 	# 그림(3차 회의 나영 "실루엣이 채워지는 도감"): 못 본 이웃은 검은 실루엣, 들르면 흐린 윤곽, 머물면 빛깔, 깃들면 테두리.
 	# 내가 찍은 사진이 있으면 그 사진(사진첩의 표지)
 	det.add_child(_picture(sp, k))
+	# 이렇게 하면 찾아와요 카드(GD-46, invite_card.gd): 좋아하는 땅과 꺼리는 것을 칸 기호로. 자료에 없는 종이면 숨음
+	det.add_child(UiInviteCard.new(m).setup(str(sp.id)))
 	# 표지
 	var hd := UiKit.hbox(m.gap)
 	det.add_child(hd)
