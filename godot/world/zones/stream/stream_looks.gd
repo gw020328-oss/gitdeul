@@ -5,17 +5,18 @@ extends RefCounted
 ##
 ## - 칸의 높이는 규칙과 겹치므로 여기 두지 않고 Content.vis_h 에서 읽음(들녘의 TileLooks 와 같은 약속)
 ## - veg 는 그 칸에 무엇이 자라는가(stream_scatter.gd 가 읽음)
+## - grass 는 풀이 땅을 덮는 정도(꼭짓점 알파. 땅 셰이더의 풀 깔개와 물가 자갈이 읽음, GD-0 세 구역의 땅)
 
 const LOOKS := {
-	"riffle": {"c": "bfae8a", "veg": "pebble"},  # 여울: 자갈빛 바닥(물에 잠겨 젖은 빛은 stream_land 가 입힘)
-	"pool": {"c": "6f7462", "veg": ""},  # 깊은 물: 어두운 바닥
-	"bankwood": {"c": "8fae5a", "veg": "willow", "rough": 0.08},  # 물가 숲: 버드나무
-	"riparian": {"c": "8fae5a", "veg": "willow", "rough": 0.08},
-	"bank": {"c": "a7c06e", "veg": "meadow"},  # 둔치: 새 풀빛(봄 냇가의 땅 빛)
-	"farm": {"c": "b7a777", "veg": "crop"},  # 논밭: 갈아 놓은 흙에 봄 작물 줄
-	"farmland": {"c": "b7a777", "veg": "crop"},
-	"village": {"c": "c4b9a4", "veg": "hut"},  # 마을: 작은 집 둘
-	"weir": {"c": "b1aca2", "veg": "weir"},  # 보: 돌을 쌓은 낮은 둑
+	"riffle": {"c": "bfae8a", "veg": "pebble", "grass": 0.0},  # 여울: 자갈빛 바닥(물에 잠겨 젖은 빛은 stream_land 가 입힘)
+	"pool": {"c": "6f7462", "veg": "", "grass": 0.0},  # 깊은 물: 어두운 바닥
+	"bankwood": {"c": "8fae5a", "veg": "willow", "rough": 0.08, "grass": 0.8},  # 물가 숲: 버드나무
+	"riparian": {"c": "8fae5a", "veg": "willow", "rough": 0.08, "grass": 0.8},
+	"bank": {"c": "a7c06e", "veg": "meadow", "grass": 0.92},  # 둔치: 새 풀빛(봄 냇가의 땅 빛)
+	"farm": {"c": "b7a777", "veg": "crop", "grass": 0.15},  # 논밭: 갈아 놓은 흙에 봄 작물 줄
+	"farmland": {"c": "b7a777", "veg": "crop", "grass": 0.15},
+	"village": {"c": "c4b9a4", "veg": "hut", "grass": 0.35},  # 마을: 작은 집 둘
+	"weir": {"c": "b1aca2", "veg": "weir", "grass": 0.0},  # 보: 돌을 쌓은 낮은 둑
 }
 
 # 땅의 빛깔

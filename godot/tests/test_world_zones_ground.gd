@@ -113,3 +113,65 @@ func test_숲_가꾸는_화면의_둘레_나무() -> bool:
 	await frames(1)
 	eq(wp.scatter.tend_root.get_child_count(), 0, "폰은 둘레 나무 없음(그리기를 늘리지 않음)")
 	return true
+
+
+func test_냇가_풀과_물가() -> bool:
+	var w := _world("stream", Quality.PC_MID)
+	await frames(1)
+	var t := w.terrain
+	ok(t.zone.keep_alpha(), "냇가는 풀이 덮는 정도를 넘김")
+	# 둔치는 풀이 덮고 여울과 깊은 물(물에 잠긴 바닥)은 풀이 없음
+	var bank := ""
+	for k in t.tiles:
+		if t.tiles[k] == "bank" and WorldHex.dist_k(k) == 2:
+			bank = k
+			break
+	var a_bank := _vertex_at(t, bank).a
+	ok(a_bank > 0.5, "둔치 %s 풀 %.2f" % [bank, a_bank])
+	eq(_vertex_at(t, "0,0").a, 0.0, "깊은 물 바닥은 풀 없음")
+	# 물가: 물줄기 가장자리 바로 바깥은 안쪽 들보다 풀이 적음(자갈과 젖은 흙)
+	var z: StreamZone = t.zone
+	var land := z.land
+	var x0 := land.zone_r + 3.0
+	var b := land.brook.at(x0, land.brook.z_at(x0))
+	var zc := land.brook.z_at(x0)
+	var n_edge := 0.0
+	var n_far := 0.0
+	for i in 12:
+		var x := x0 + i * 0.17
+		var bb := land.brook.at(x, land.brook.z_at(x))
+		t.field_at(x, land.brook.z_at(x) + float(bb.hw) + 0.06)
+		n_edge += t.fo_c.a
+		t.field_at(x, land.brook.z_at(x) + float(bb.hw) + 0.9)
+		n_far += t.fo_c.a
+	ok(n_edge < n_far, "물가 풀 %.2f < 들 풀 %.2f" % [n_edge / 12.0, n_far / 12.0])
+	ok(b != null and zc == zc, "냇물 자리")
+	return true
+
+
+func test_냇가_폰은_흩뿌림이_그대로() -> bool:
+	var w := _world("stream", Quality.PC_MID)
+	await frames(1)
+	var t := w.terrain
+	var land: StreamLand = (t.zone as StreamZone).land
+	var with_c := StreamScatter.new(land, t.sample_u, 0.6)
+	with_c.cover = 1.0
+	var no_c := StreamScatter.new(land, t.sample_u, 0.6)
+	no_c.cover = 0.0
+	var more := 0
+	for k in t.tiles:
+		var a: Array = no_c.board_cell(k, t.tiles[k])
+		var b: Array = with_c.board_cell(k, t.tiles[k])
+		more += b.size() - a.size()
+		# 더하지 않은 것(폰)의 목록은 모두 더한 목록에 같은 자리로 있음(예전 것의 자리가 바뀌지 않음)
+		var seen := {}
+		for it in b:
+			seen["%s|%s" % [it[0], str((it[1] as Transform3D).origin)]] = true
+		var all_in := true
+		for it in a:
+			if not seen.has("%s|%s" % [it[0], str((it[1] as Transform3D).origin)]):
+				all_in = false
+		ok(all_in, "칸 %s 의 예전 것은 그대로" % k)
+	ok(more > 100, "PC 는 풀과 들꽃과 물가 자갈을 더함 %d" % more)
+	eq(float(WorldTier.values(Quality.PHONE_MID)["cover"]), 0.0, "폰 보통은 더하지 않음")
+	return true

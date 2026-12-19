@@ -208,6 +208,19 @@ void fragment() {
 		}
 	}
 
+	// 냇가(zone_floor 2): 풀이 하나도 없는 곳(꼭짓점 알파 0.1 아래. 물가의 자갈밭과 냇바닥)은 자갈(세포 무늬 한 칸이 자갈 한 알. 잿빛, 누런빛, 붉은 밤빛이 섞임).
+	// 갈아 놓은 밭과 물 댄 논은 알파를 0.14 쯤으로 두어 자갈이 되지 않음
+	if (zone_floor > 1.5) {
+		float gz = (1.0 - smoothstep(0.0, 0.1, COLOR.a)) * (1.0 - smoothstep(0.3, 0.7, wpos.y - water_level));
+		if (gz > 0.002) {
+			float pb = det_near.b;
+			vec3 peb = c * mix(vec3(0.78, 0.77, 0.76), vec3(1.22, 1.16, 1.06), pb);
+			peb = mix(peb, peb * vec3(1.12, 0.9, 0.76), smoothstep(0.72, 0.9, det_far.b) * 0.7);
+			peb *= 1.0 - (1.0 - smoothstep(0.0, 0.12, abs(fract(pb * 7.0) - 0.5))) * 0.12 * detail_fade;
+			c = mix(c, peb, gz * (0.55 + 0.45 * detail_fade));
+		}
+	}
+
 	// 논바닥 수확 뒤 얕은 고랑결(길 밖의 들판에 은은하게). 세 구역의 땅(zone_floor)에는 없음
 	float furrow_mask = (1.0 - smoothstep(0.1, 0.45, path)) * (1.0 - sn) * detail_fade * step(zone_floor, 0.5);
 	float furrow_phase = u_ax * 11.5 + (det_far.r - 0.5) * 1.4;
@@ -227,6 +240,18 @@ void fragment() {
 		vec3 straw_c = c * mix(thatch_lo, thatch_hi, st.r) * tone;
 		c = mix(c, straw_c, thatch_w);
 		blade_ao = mix(1.0, mix(0.78, 1.0, st.g), thatch_w);
+	}
+	// 냇가 풀밭의 들꽃(bloom): 꽃이 모인 무리(3~7m 얼룩)에서만 노랑(민들레), 하양(냉이), 보라(제비꽃) 점이 풀 위에 핌.
+	// 멀리서는 점이 사라지는 대신 무리 자리가 조금 노랗고 밝게 보임
+	if (bloom > 0.0) {
+		float grove_f = smoothstep(0.56, 0.74, det_far.a * 0.65 + det_far.r * 0.35) * thatch_w;
+		if (grove_f > 0.002) {
+			float pick = det_far.b;
+			vec3 fcol = pick < 0.45 ? vec3(0.95, 0.72, 0.12) : (pick < 0.8 ? vec3(0.93, 0.92, 0.86) : vec3(0.55, 0.45, 0.85));
+			float spot = smoothstep(0.9, 0.96, det_near.b) * (0.35 + 0.65 * detail_fade);
+			c = mix(c, c * mix(vec3(1.0), vec3(1.12, 1.08, 0.86), 0.5), grove_f * 0.35 * bloom);
+			c = mix(c, fcol, spot * grove_f * bloom);
+		}
 	}
 
 	// 미세 노멀 누적(월드 xz 기울기): 3단계 흙덩이·잔자갈 요철

@@ -25,9 +25,9 @@ func test_들녘만_켬() -> bool:
 	for z in ["forest", "stream", "coast"]:
 		w.build(z)
 		await frames(1)
-		# GD-0 세 구역의 땅: 숲은 풀 깔개를 새 풀빛으로 씀(들녘의 마른 풀빛이 아님)
+		# GD-0 세 구역의 땅: 숲과 냇가는 풀 깔개를 새 풀빛으로 씀(들녘의 마른 풀빛이 아님). 바닷가는 제 땅 셰이더라 끔
 		var tm := w.terrain.material
-		if z != "forest":
+		if z == "coast":
 			eq(float(tm.get_shader_parameter("thatch")), 0.0, z + ": 풀 깔개 끔")
 		else:
 			eq(float(tm.get_shader_parameter("thatch")), 1.0, z + ": 새 풀빛 풀 깔개")

@@ -65,7 +65,8 @@ func layout(t: Terrain) -> void:
 func field_at(t: Terrain, x: float, z: float) -> void:
 	land.field_at(x, z)
 	t.fo_h = land.fo_h
-	t.fo_c = land.fo_c
+	var g: float = FIELD_GRASS.get(land.fo_kind, 0.9) * (1.0 - 0.75 * land.fo_path)
+	t.fo_c = _dress(land.fo_c, g, x, z)
 	t.fo_snow = -1.0
 	t.fo_path = land.fo_path
 	t.fo_kind = land.fo_kind
@@ -83,12 +84,90 @@ func has_board_hook() -> bool:
 func board_vertex(_t2: Terrain, x: float, z: float, v: Dictionary) -> void:
 	var r := land.shape_vertex(x, z, v.h, v.c)
 	v.h = r[0]
-	v.c = r[1]
 	v.sb = -1.0
+	# 풀이 덮는 정도는 칸마다(이웃 칸과 둥글게 섞음). 판 밖과 닿는 곳은 둘레의 셈
+	var rr := WorldHex.R * 0.42
+	var g := 0.0
+	var have_out := false
+	var out_g := 0.0
+	for d in _disc:
+		var cell = _grass.get(WorldHex.at(x + d.x * rr, z + d.y * rr))
+		if cell == null:
+			if not have_out:
+				land.field_at(x, z)
+				out_g = FIELD_GRASS.get(land.fo_kind, 0.9) * (1.0 - 0.75 * land.fo_path)
+				have_out = true
+			g += out_g
+		else:
+			g += float(cell)
+	v.c = _dress(r[1], g / float(_disc.size()), x, z)
 
 
+func board_hook_wide() -> bool:
+	return true
+
+
+var _grass := {}
+var _disc: Array[Vector2] = []
+
+
+func board_begin(t: Terrain) -> void:
+	_grass.clear()
+	for k in t.tiles:
+		_grass[WorldHex.parse(k)] = float(StreamLooks.LOOKS.get(t.tiles[k], StreamLooks.LOOKS["bank"]).get("grass", 0.9))
+	if _disc.is_empty():
+		_disc.append(Vector2.ZERO)
+		for i in 6:
+			_disc.append(Vector2.from_angle(TAU * i / 6.0) * 0.5)
+		for i in 6:
+			_disc.append(Vector2.from_angle(TAU * (i + 0.5) / 6.0))
+
+
+# ---------------------------------------------------------------- 땅의 바닥 (GD-0 세 구역의 땅)
+
+## 둘레의 한 자리가 무엇이냐(StreamLand.fo_kind)에 따라 풀이 덮는 정도(꼭짓점 알파). 길(fo_path)은 덜 덮음
+const FIELD_GRASS := {"meadow": 0.92, "levee": 0.86, "gravel": 0.04, "river": 0.0, "barley": 0.5, "tilled": 0.14, "flood": 0.14}
+## 물가의 젖은 흙과 자갈(sRGB)
+const WET_SOIL := Color("5e5140")
+const SHORE_GRAVEL := Color("b4a68e")
+
+
+func keep_alpha() -> bool:
+	return true
+
+
+## 물가를 풀어 줌: 물줄기 가장자리에서 0.3 땅 단위(0.8m) 안쪽은 젖은 흙, 군데군데 자갈밭, 그 사이 물가 풀.
+## 가장자리의 폭을 잡음으로 흔들어 곧은 띠가 아니게 함. 높이와 물(걷는 규칙)은 그대로이고 빛깔과 풀이 덮는 정도만 바꿈.
+## 들의 풀밭에는 군데군데 풀이 성긴 자리(흙이 비침)를 둠
+func _dress(c: Color, grass: float, x: float, z: float) -> Color:
+	var b := land.brook.at(x, z)
+	var e: float = float(b.ad) - float(b.hw)
+	var out := c
+	var g := grass
+	if e < 0.6:
+		var wob := (WorldNoise.vnoise(x * 3.3 + 1.0, z * 3.3) - 0.5) * 0.3 + (WorldNoise.vnoise(x * 9.0, z * 9.0 + 4.0) - 0.5) * 0.08
+		var band := 1.0 - WorldNoise.sstep(0.02, 0.42, e + wob)
+		var stones := StreamLand.shore_stones(x, z)
+		var wet := 1.0 - WorldNoise.sstep(-0.03, 0.16, e + wob * 0.6)
+		if e >= 0.0:
+			out = out.lerp(SHORE_GRAVEL, band * stones * 0.8)
+			out = out.lerp(WET_SOIL, wet * (1.0 - stones) * 0.6)
+			g *= 1.0 - band * (0.4 + 0.6 * stones)
+		else:
+			# 물에 잠긴 물가: 자갈밭이 얕은 물 속으로 이어져 물가의 선이 굽이지게 보임
+			var shallow := 1.0 - WorldNoise.sstep(0.0, 0.14, -e - wob * 0.4)
+			out = out.lerp(SHORE_GRAVEL * 0.82, stones * shallow * 0.7)
+			g = 0.0
+	var bald := WorldNoise.sstep(0.58, 0.78, WorldNoise.fbm(x * 1.1 + 9.0, z * 1.1 + 2.0))
+	g *= 1.0 - 0.35 * bald * WorldNoise.sstep(0.3, 0.6, grass)
+	out.a = clampf(g, 0.0, 1.0)
+	return out
+
+
+## 풀밭은 들녘의 풀 깔개를 봄 풀빛으로(thatch), 물가의 자갈과 들꽃 무리(zone_floor 2, bloom). 너른 들은 먼 들 셰이더 그대로
 func terrain_params(_t2: Terrain) -> Dictionary:
-	return {"ruts": 0.0}
+	return {"ruts": 0.0, "thatch": 1.0, "plain_ground": false, "zone_floor": 2.0, "bloom": 1.0,
+		"thatch_tone0": Vector3(0.86, 0.97, 0.8), "thatch_tone1": Vector3(1.1, 1.06, 0.72), "thatch_lo": 0.62, "thatch_hi": 1.26}
 
 
 # ---------------------------------------------------------------- 물
@@ -217,6 +296,7 @@ func _sc(s: Scatter) -> StreamScatter:
 		# 땅의 메서드를 바로 넘김(람다는 이 구역을 쥐어 구역과 흩뿌림이 서로 붙드는 고리가 됨)
 		_scatter = StreamScatter.new(land, _t.sample_u, s.density)
 	_scatter.density = s.density
+	_scatter.cover = s.cover
 	return _scatter
 
 
