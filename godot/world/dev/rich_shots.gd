@@ -2,13 +2,16 @@ extends RefCounted
 ## 촘촘한 질감 시안(GD-0 rich, 12월 20일)의 그림 장면 차림. tools/shots/sets.json 의 rich 묶음이 "setup"으로 부름.
 ## 화면 틀은 zone_view.gd(G8) 그대로 차리고, 화면 글(UI)은 숨김(땅과 물건만 보려고). 진짜 이웃은 숨김.
 ## args: zone_view.gd 의 것 + view
-##   걷는 화면(3인칭): hut(판의 농막 곁), wide(처음 자리에서 높이 본 들), sky(눈높이에서 하늘이 반)
+##   걷는 화면(3인칭): hut(판의 농막 곁), wide(처음 자리에서 높이 본 들), sky(눈높이에서 하늘이 반),
+##     ground, ground2(눈높이에서 5~15m 앞의 땅. 농막 곁과 처음 자리의 뒤쪽)
 ##   가까이: c_roof(농막 지붕), c_wall(농막 벽), c_stack(낟가리), c_sheaves(볏단), c_edge(눈과 흙의 경계), c_hide(탐조대)
 ##   가꾸는 화면: tend(처음 판, 카메라 그대로), tend_mix(칸 종류를 섞어 칠한 판)
 ## ui(참이면 화면 글을 남김)
 
 const ZONE_VIEW := "res://tools/shots/zone_view.gd"
 const DT := 1.0 / 30.0
+## 찍기 도구는 한 프로세스에서 여러 장면을 이어 찍음. 섞은 판(tend_mix)의 칠이 뒤 장면에 남지 않게 처음 판을 기억해 두고 장면마다 되돌림
+static var _first_tiles: Dictionary = {}
 ## 칸 종류를 섞은 판(처음 판에 칠함)
 const MIX := {
 	"-1,2": "water", "-2,2": "water", "-1,1": "marsh", "-2,3": "marsh",
@@ -25,6 +28,19 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	var bus: Node = tree.root.get_node("Bus")
 	var view := str(a.get("view", "wide"))
 	var world: Node = main.get_node("World")
+	var Zf: Dictionary = game.state.z.field
+	if _first_tiles.is_empty():
+		_first_tiles = Zf.tiles.duplicate()
+	else:
+		var back := PackedStringArray()
+		for k in _first_tiles:
+			if Zf.tiles.get(k) != _first_tiles[k]:
+				Zf.tiles[k] = _first_tiles[k]
+				back.append(k)
+		if not back.is_empty():
+			bus.land.emit("field", back, true)
+			for i in 6:
+				await tree.process_frame
 	if view == "tend_mix":
 		var Z: Dictionary = game.state.z.field
 		var keys := PackedStringArray()
@@ -68,6 +84,18 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			var f2 := Vector2(-sin(w.yaw), -cos(w.yaw))
 			_stand(w, w.pos, w.pos + f2 * 5.0, "near")
 			w.pitch = 0.36
+		"ground":
+			# 걷는 사람 눈높이에서 5~15m 앞의 땅(둘째 판)
+			var c2 := Vector2(hut.origin.x, hut.origin.z)
+			var away2 := c2.normalized()
+			var p2 := c2 + away2.rotated(2.2) * 4.0
+			_stand(w, p2, p2 + away2.rotated(2.2) * 6.0, "near")
+			w.pitch = -0.22
+		"ground2":
+			w.to_spawn()
+			var f3 := Vector2(-sin(w.yaw), -cos(w.yaw))
+			_stand(w, w.pos, w.pos - f3 * 5.0, "near")
+			w.pitch = -0.22
 		_:
 			_stand(w, Vector2(hut.origin.x, hut.origin.z) + Vector2(6, 6), Vector2(hut.origin.x, hut.origin.z), "mid")
 	var was := w.is_processing()
