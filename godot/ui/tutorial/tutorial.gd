@@ -306,6 +306,8 @@ func _fill_steps(on: bool) -> void:
 	var l := UiKit.label(str(CHAPTERS[cur - 1]), "Small", NotebookTheme.C.accent)
 	l.name = "StepWord"
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# 장 제목 띠가 떠 있는 동안은 종이의 제목을 숨김(같은 말을 두 번 보이지 않게)
+	l.visible = not band.visible
 	steps_box.add_child(l)
 	var pips := UiKit.hbox(float(m.gap) * 0.25)
 	pips.name = "Pips"
@@ -409,7 +411,7 @@ func _show_band(ch: int) -> void:
 	if ch <= 0:
 		band.visible = false
 		return
-	band_lbl.text = "%d/%d  %s" % [ch, CHAPTERS.size(), CHAPTERS[ch - 1]]
+	band_lbl.text = str(CHAPTERS[ch - 1])
 	_band_t = 2.6
 	band.visible = true
 	band.reset_size()
@@ -417,6 +419,7 @@ func _show_band(ch: int) -> void:
 	var vp := get_viewport_rect().size
 	band.global_position = Vector2((vp.x - band.size.x) * 0.5, vp.y * 0.3)
 	band.modulate.a = 1.0
+	_step_word_shown(false)
 
 
 func _tick_band(dt: float) -> void:
@@ -426,6 +429,13 @@ func _tick_band(dt: float) -> void:
 	band.modulate.a = clampf(_band_t / 0.5, 0.0, 1.0)
 	if _band_t <= 0.0:
 		band.visible = false
+		_step_word_shown(true)
+
+
+func _step_word_shown(on: bool) -> void:
+	var l: Label = steps_box.get_node_or_null("StepWord")
+	if l != null:
+		l.visible = on
 
 
 # ---------------------------------------------------------------- 차례
@@ -505,6 +515,7 @@ func finish(skipped: bool) -> void:
 	say("")
 	aim(null)
 	band.visible = false
+	_step_word_shown(true)
 	_show_mark(false)
 	if recap != null and recap.visible:
 		recap.close()
