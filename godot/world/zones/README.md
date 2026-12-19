@@ -22,7 +22,7 @@
 | 함수 | 돌려주는 것 | 웹 판에서 가져올 곳 |
 |---|---|---|
 | `light_keys() -> Array` | 하루의 빛 마디들. 꼴은 들녘의 `KEYS` | `world3d.js`의 `KEYS`, `docs/그림_방향.md`의 구역 빛깔표(하늘 위와 아래, 안개, 그늘) |
-| `env_values() -> Dictionary` | `walk_fog`, `tend_fog`, `exposure` | `content.js` ZCFG의 `exposure`(숲 1.3) |
+| `env_values() -> Dictionary` | `walk_fog`, `tend_fog`, `exposure`, `sat`(화면 채도에 곱함, 없으면 1. GD-0 look-soft), `tend_bg`와 `tend_bg_amt`(가꾸는 화면의 바탕) | `content.js` ZCFG의 `exposure`(숲 1.3) |
 | `looks() -> Dictionary` | 칸 id -> `{c, veg, snow, rough}`. 높이 `h`는 두지 않음 | `visuals.js`의 칸 표(빛깔은 그림 방향 빛깔표로) |
 | `fallback_look() -> String` | 표에 없는 칸이 쓸 칸 id | |
 | `colors() -> Dictionary` | `snow`, `bund`(이웃이 논일 때의 둑), `far`(들의 끝) | `world3d.js`의 `farCol`, ZCFG `farColor` |

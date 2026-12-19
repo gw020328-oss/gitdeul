@@ -206,7 +206,10 @@ func set_time(t: float) -> void:
 	# 아래(땅에서 되비친 빛)는 낮에 덩이의 밑이 검게 죽지 않을 만큼(0.42 에서)
 	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("6e563e"), 0.55) * lerpf(0.42, 0.55, soft))
 	env.ambient_light_energy = k["ae"] * GRADE["amb"]
-	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zone.env_values().get("exposure", 1.0) if zone != null else 1.0)
+	var zev: Dictionary = zone.env_values() if zone != null else {}
+	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zev.get("exposure", 1.0))
+	# 구역마다 화면의 채도(env_values 의 sat. GD-0 look-soft. 화면 다듬기가 이미 켜져 있어 그리는 몫은 그대로)
+	env.adjustment_saturation = GRADE["sat"] * float(zev.get("sat", 1.0))
 	var fog := _fog_now(k)
 	env.fog_light_color = fog
 	env.fog_sun_scatter = 0.32 * k["glow"]
