@@ -10,6 +10,10 @@ extends RefCounted
 
 
 
+## 낮의 해를 더 올리는 몫(라디안). 0 이면 표 그대로(한낮 0.46, 약 26도)
+const SUN_LIFT := 0.0
+
+
 static func _ss(a: float, b: float, x: float) -> float:
 	return WorldNoise.sstep(a, b, x)
 
@@ -34,6 +38,9 @@ static func at(t: float, keys: Array = []) -> Dictionary:
 		el = lerpf(a["el"], b["el"], f)
 		az = lerpf(a["az"], b["az"], f)
 	var out := {}
+	# 낮의 해를 올리는 몫(SUN_LIFT). 새벽과 해 질 녘(el 0.13 아래)은 그대로, 한낮(0.46)에 다 더함. 밤(달)은 건드리지 않음
+	if not jump and float(a["stars"]) + float(b["stars"]) < 0.5:
+		el += SUN_LIFT * _ss(0.13, 0.46, el)
 	out["sun_dir"] = Vector3(cos(az) * cos(el), sin(el) + 0.02, sin(az) * cos(el)).normalized()
 	out["el"] = el
 	var si := lerpf(a["si"], b["si"], f)

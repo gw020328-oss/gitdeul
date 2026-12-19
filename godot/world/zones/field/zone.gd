@@ -102,6 +102,8 @@ func env_values() -> Dictionary:
 	# 가꾸는 화면의 바탕(안개 빛)을 낮에는 따뜻한 아이보리 쪽으로(GD-0. 실사 시안에서 잿빛이 되었던 것을 되돌림). world.gd 가 읽음
 	e["tend_bg"] = Color("eee0c8")
 	e["tend_bg_amt"] = 0.8
+	# 부드러운 빛을 7.5할만(GD-0 look-soft). 맑은 겨울 낮은 해의 또렷한 그림자가 눈 위에서 들녘다움이라 조금 남김
+	e["soft"] = 0.75
 	return e
 
 

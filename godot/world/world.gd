@@ -35,7 +35,14 @@ var tier := "pc_mid"
 ## 화면 다듬기의 값(실사적인 대비, 자연스러운 그늘 깊이, 맑은 겨울 빛깔)
 ## amb: 하루 빛 표의 바닥 빛(ae)에 곱함(그늘이 들뜨지 않게). ex: 노출에 곱함. curve: 빛깔 곡선의 S 정도(0 직선). warm_r, warm_b: 붉은빛, 푸른빛의 곱
 ## glow: 번짐 세기, glow_from: 번지기 시작하는 밝기. vignette: 네 귀퉁이의 어둡기(0~1). fog: 구역의 안개 짙기에 곱함(멀리까지 또렷하게)
-const GRADE := {"white": 2.8, "sat": 0.98, "amb": 0.48, "ex": 1.05, "curve": 0.34, "warm_r": 1.015, "warm_b": 0.975, "glow": 0.28, "glow_from": 1.15, "vignette": 0.18, "fog": 0.52}
+## 부드러운 빛(GD-0 look-soft, 참고 Bellwater): 그늘 안의 땅이 해 든 땅의 0.22배(선형)라 화면이 어둡고 거칠었음.
+## 그 전에는 바닥 빛을 하늘에서만 받아서(ambient_light_sky_contribution 1) 고도가 ambient_light_energy(amb)를 쓰지 않았음(0 과 3 이 같은 그림).
+## 이제 바닥 빛의 sky 몫(amb_sky)만 하늘 돔에서(위와 아래가 갈려 덩이의 꼴이 읽힘), 나머지는 표의 바닥 빛(amb) 한 빛깔 x 세기(ae x amb)에서 받음.
+## 한 빛깔 몫은 반사에 들지 않아, 하늘 돔을 키울 때처럼 모든 면에 흰 막이 끼지 않음. amb_hor: 그 빛깔에 지평선 빛(hor)을 섞는 몫, amb_sat: 그 빛깔의 채도(1 이면 그대로. 세지면 그늘이 물들어 줄임)
+## sun: 햇빛 세기에 곱함. 바닥 빛과 함께 그늘이 해 든 곳의 절반쯤이 되게 함.
+## 이 셋(amb_sky, amb, sun)은 한낮에 다 걸리고 아침과 해 질 녘에는 soft_warm 만큼 덜, 밤에는 걸리지 않음(soft_weight. 때마다 달라 보이게)
+## shadow_blur: 그림자 가장자리 흐림(탭 수는 그대로라 값이 커도 무거워지지 않음)
+const GRADE := {"white": 2.8, "sat": 1.0, "amb": 4.5, "amb_sky": 0.5, "amb_sat": 0.6, "amb_hor": 0.5, "sun": 0.82, "soft_warm": 0.6, "ex": 0.86, "curve": 0.2, "warm_r": 1.015, "warm_b": 0.975, "glow": 0.28, "glow_from": 1.15, "vignette": 0.12, "fog": 0.52, "shadow_blur": 2.6}
 var q: Dictionary = {}
 ## 품질 단계의 땅 쪽 값(world_tier.gd. 땅 그물의 촘촘함, 폰 땅 셰이더, 번짐, LOD 문턱, 가꾸는 화면을 가볍게)
 var wt: Dictionary = {}
@@ -100,7 +107,7 @@ func _setup_env() -> void:
 	# 바닥 빛과 PBR 반사를 sky.gdshader 의 AT_CUBEMAP_PASS(방향성 하늘·지평선·해·대지 돔)에서 함께 받음.
 	# 때에 따라 갱신되어 낮·해 질 녘·밤마다 젖은 땅·눈·얼음·물건 표면의 반사가 자연스럽게 바뀜
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_sky_contribution = GRADE["amb_sky"]
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# AgX 톤매핑: 밝은 겨울 눈과 햇빛이 누렇게 뜨지 않고 사진처럼 부드럽게 눌리며 깊은 대비를 냄
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -130,7 +137,7 @@ func _setup_env() -> void:
 	sun.light_specular = 1.0
 	sun.shadow_enabled = bool(q.get("shadows", true))
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if int(q.get("shadow_splits", 2)) >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.shadow_blur = 1.45
+	sun.shadow_blur = GRADE["shadow_blur"]
 	sun.shadow_bias = 0.028
 	sun.shadow_normal_bias = 0.92
 	sun.directional_shadow_blend_splits = true
@@ -187,15 +194,23 @@ func set_time(t: float) -> void:
 	keys_now = k
 	var sd: Vector3 = k["sun_dir"]
 	sun.transform = Transform3D(Basis.looking_at(-sd, Vector3.UP if absf(sd.y) < 0.99 else Vector3.FORWARD), Vector3.ZERO)
+	var zev: Dictionary = zone.env_values() if zone != null else {}
+	# 구역이 부드러운 빛을 덜 걸 수 있음(env_values 의 soft. 들녘은 맑은 겨울의 또렷한 그림자를 조금 남김)
+	var soft := soft_weight(k) * float(zev.get("soft", 1.0))
 	sun.light_color = k["sun"]
-	sun.light_energy = k["sun_energy"]
+	sun.light_energy = float(k["sun_energy"]) * lerpf(1.0, GRADE["sun"], soft)
 	var amb: Color = k["amb"]
-	env.ambient_light_color = amb
+	# 한 빛깔 몫은 지평선 빛(구역마다 따뜻한 크림, 숲은 연두 크림)을 반쯤 섞음. 표의 푸른 보랏빛 그대로면 해 든 마른 풀과 흙까지 잿빛이 됨
+	env.ambient_light_color = _desat(amb.lerp(k["hor"], GRADE["amb_hor"]), GRADE["amb_sat"])
+	env.ambient_light_sky_contribution = lerpf(1.0, GRADE["amb_sky"], soft)
 	sky_mat.set_shader_parameter("amb_top", amb.lerp(k["top"], 0.35) * 1.15)
 	sky_mat.set_shader_parameter("amb_side", amb.lerp(k["hor"], 0.2) * 0.85)
-	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("6e563e"), 0.55) * 0.42)
+	# 아래(땅에서 되비친 빛)는 낮에 덩이의 밑이 검게 죽지 않을 만큼(0.42 에서)
+	sky_mat.set_shader_parameter("amb_bottom", amb.lerp(Color("6e563e"), 0.55) * lerpf(0.42, 0.55, soft))
 	env.ambient_light_energy = k["ae"] * GRADE["amb"]
-	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zone.env_values().get("exposure", 1.0) if zone != null else 1.0)
+	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zev.get("exposure", 1.0))
+	# 구역마다 화면의 채도(env_values 의 sat. GD-0 look-soft. 화면 다듬기가 이미 켜져 있어 그리는 몫은 그대로)
+	env.adjustment_saturation = GRADE["sat"] * float(zev.get("sat", 1.0))
 	var fog := _fog_now(k)
 	env.fog_light_color = fog
 	env.fog_sun_scatter = 0.32 * k["glow"]
@@ -231,6 +246,18 @@ func set_time(t: float) -> void:
 		snowfall.set_light(k)
 	if zone != null and zone_extra != null:
 		zone.time_changed(self, zone_extra, t)
+
+
+## 부드러운 빛(GRADE 의 amb_sky, amb, sun)이 걸리는 몫. 한낮 1, 아침과 해 질 녘은 1 - soft_warm 쯤, 밤 0
+static func soft_weight(k: Dictionary) -> float:
+	var day := clampf(float(k["sun_energy"]) / 1.8, 0.0, 1.0) * (1.0 - clampf(float(k["stars"]) * 2.0, 0.0, 1.0))
+	return day * (1.0 - GRADE["soft_warm"] * clampf(float(k.get("warm", 0.0)), 0.0, 1.0))
+
+
+## 빛깔의 채도를 amt 만큼만 남김(밝기는 그대로)
+static func _desat(c: Color, amt: float) -> Color:
+	var l := c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+	return Color(lerpf(l, c.r, amt), lerpf(l, c.g, amt), lerpf(l, c.b, amt), c.a)
 
 
 ## 안개 빛. 가꾸는 화면에서는 안개 빛이 곧 바탕이라, 구역이 tend_bg 를 주면 낮일수록 그 빛으로 기움(들녘: 따뜻한 아이보리, GD-0)

@@ -28,6 +28,10 @@ uniform float grain_tint = 0.12;  // 표면 미세 명암 변화
 uniform float crown_grad = 0.16;  // 아래쪽은 그늘지고 위쪽은 밝은 입체감
 uniform float foliage_mode = 0.0; // 1.0 이면 겨울 나무·덤불(바늘잎 역광 투과 + 포슬한 눈)
 uniform float no_snow_auto = 0.0; // 1.0 이면 밝은 흰 물건(곤포 비닐 등)을 눈 재질로 바꾸지 않음
+// 부드러운 빛(GD-0 look-soft. 값은 prop_look.gd 의 GROUND, SOFT)
+uniform float ground_n = 0.0;     // 풀: 법선을 위로 기울여 땅과 같은 빛을 받음(바닥보다 짙은 점으로 찍히지 않게)
+uniform float soft_n = 0.0;       // 잎 덩이: 법선을 덩이 가운데에서 바깥쪽으로 기울여 각진 면이 한 덩이로 빛을 받음
+uniform float soft_c = 0.65;      // 덩이 가운데의 높이(그물 높이의 몫)
 
 varying float hn;
 varying float dy;
@@ -69,6 +73,17 @@ void vertex() {
 	}
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn_v = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// 법선 휘기는 꼭짓점에서 함(꼭짓점 빛깔과 albedo만 보니 조각마다 셀 까닭이 없음. 조각에서 하면 폰 보통의 가꾸는 화면이 4~5% 무거워졌음)
+	if (soft_n > 0.0) {
+		// 초록 잎만(줄기의 갈색, 벚꽃, 눈은 그대로)
+		vec3 c = COLOR.rgb * albedo.rgb;
+		float leafy = smoothstep(-0.01, 0.03, c.g - c.r) * (1.0 - smoothstep(0.55, 0.75, dot(c, vec3(0.333))));
+		vec3 sph = normalize(mat3(MODEL_MATRIX) * (lpos - vec3(0.0, h0 + h1 * soft_c, 0.0)));
+		wn_v = normalize(mix(wn_v, sph, soft_n * leafy));
+	}
+	if (ground_n > 0.0) {
+		wn_v = normalize(mix(wn_v, vec3(0.0, 1.0, 0.0), ground_n));
+	}
 }
 
 void fragment() {

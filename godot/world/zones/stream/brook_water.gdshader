@@ -46,8 +46,9 @@ void fragment() {
 	vec2 n = mix(a, b, w) * (0.22 + 0.55 * sp) + c * 0.18;
 	// 잔물결 한 겹을 더함(다른 구역의 물과 같은 무늬). 흐르는 쪽으로 같이 떠내려감
 	float calm = water_far_calm(wpos, CAMERA_POSITION_WORLD);
-	vec3 nw0 = water_normal(wpos.xz, 1.6, fl * (0.15 + 0.9 * sp), 0.18, TIME);
-	vec3 nw = normalize(vec3((n.x * 0.6 + nw0.x) * calm, 1.0, (n.y * 0.6 + nw0.z) * calm));
+	// 물결의 세기(GD-0 look-soft: 0.18, 0.6 에서. 물결 무늬가 그려진 듯 또렷했음)
+	vec3 nw0 = water_normal(wpos.xz, 1.6, fl * (0.15 + 0.9 * sp), 0.13, TIME);
+	vec3 nw = normalize(vec3((n.x * 0.45 + nw0.x) * calm, 1.0, (n.y * 0.45 + nw0.z) * calm));
 	NORMAL = world_to_view_normal(VIEW_MATRIX, nw);
 	float k = 1.0 - exp(-dep * 6.5);
 	float caust = 0.0;
@@ -63,8 +64,9 @@ void fragment() {
 	vec3 V = normalize(CAMERA_POSITION_WORLD - wpos);
 	float F = water_fresnel(nw, V, 0.04);
 	vec3 r = reflect(-V, nw);
-	ALBEDO = col * (1.0 - F * 0.7 * (1.0 - fo));
-	EMISSION = (water_sky(r) * F * 0.7 + water_glint(r, 1.0)) * (1.0 - fo);
+	// 하늘 비침 0.5(GD-0 look-soft: 0.7 에서. 물빛이 하늘빛으로 뜨지 않고 해 반짝임은 그대로)
+	ALBEDO = col * (1.0 - F * 0.5 * (1.0 - fo));
+	EMISSION = (water_sky(r) * F * 0.5 + water_glint(r, 1.0)) * (1.0 - fo);
 	ALPHA = clamp((mix(0.2, 0.8, k) + F * 0.5 + fo * 0.5 + caust * 0.2) * smoothstep(0.0, 0.035, dep), 0.0, 0.97);
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.4;

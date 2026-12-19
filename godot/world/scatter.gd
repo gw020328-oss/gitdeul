@@ -380,6 +380,7 @@ func _new_mmi(nm: String, node_name: String, use_range: bool) -> MultiMeshInstan
 
 
 ## [이름, Transform3D, Color] 목록을 MultiMesh 버퍼 하나로 씀 (하나씩 넣는 것보다 훨씬 빠름)
+## 풀 포기(PropLook.GROUND_TINT)는 놓인 자리의 땅 빛깔 쪽으로 빛깔을 기울임(GD-0 look-soft). 짓는 때 한 번 셈하므로 그리는 몫은 그대로
 func _write(mm: MultiMesh, list: Array) -> void:
 	var buf := PackedFloat32Array()
 	buf.resize(list.size() * 16)
@@ -387,6 +388,9 @@ func _write(mm: MultiMesh, list: Array) -> void:
 	for it in list:
 		var t: Transform3D = it[1]
 		var c: Color = it[2]
+		var gk: float = PropLook.ground_tint(it[0])
+		if gk > 0.0 and terrain != null:
+			c = _ground_tinted(it[0], c, t.origin, gk)
 		var b := t.basis
 		buf[o] = b.x.x; buf[o + 1] = b.y.x; buf[o + 2] = b.z.x; buf[o + 3] = t.origin.x
 		buf[o + 4] = b.x.y; buf[o + 5] = b.y.y; buf[o + 6] = b.z.y; buf[o + 7] = t.origin.y
@@ -396,6 +400,42 @@ func _write(mm: MultiMesh, list: Array) -> void:
 	mm.instance_count = list.size()
 	if list.size() > 0:
 		mm.buffer = buf
+
+
+## 그물의 고른 빛깔(sRGB, 꼭짓점 빛깔 x 재질 빛깔). 풀 포기가 땅 빛깔을 이어받을 때의 바탕
+var _mesh_avg := {}
+
+
+func _avg_color(nm: String) -> Color:
+	if _mesh_avg.has(nm):
+		return _mesh_avg[nm]
+	var sum := Vector3.ZERO
+	var cnt := 0
+	var m: Mesh = meshes.get(nm)
+	if m != null:
+		for si in m.get_surface_count():
+			var arr := m.surface_get_arrays(si)
+			var cols = arr[Mesh.ARRAY_COLOR]
+			var mat := m.surface_get_material(si)
+			var alb := Color(1, 1, 1)
+			if mat is ShaderMaterial:
+				alb = (mat as ShaderMaterial).get_shader_parameter("albedo")
+			if cols is PackedColorArray:
+				for cc in cols:
+					sum += Vector3(cc.r * alb.r, cc.g * alb.g, cc.b * alb.b)
+					cnt += 1
+	var a := Color(sum.x / cnt, sum.y / cnt, sum.z / cnt) if cnt > 0 else Color(0.5, 0.5, 0.5)
+	_mesh_avg[nm] = a
+	return a
+
+
+## c 를 (땅 빛깔 / 그물의 고른 빛깔) 쪽으로 k 만큼. 그물 안의 밝고 어두운 결(밑동, 끝)은 남고 빛깔의 결이 땅을 따름
+func _ground_tinted(nm: String, c: Color, origin: Vector3, k: float) -> Color:
+	var g := terrain.color_at_u(origin.x / U, origin.z / U)
+	var a := _avg_color(nm)
+	var r := Vector3(g.r / maxf(a.r, 0.02), g.g / maxf(a.g, 0.02), g.b / maxf(a.b, 0.02))
+	r = r.clamp(Vector3.ONE * 0.4, Vector3.ONE * 2.6)
+	return Color(c.r * lerpf(1.0, r.x, k), c.g * lerpf(1.0, r.y, k), c.b * lerpf(1.0, r.z, k), c.a)
 
 
 ## bag: "이름|조각x|조각z" -> 목록. 조각마다 MultiMesh 하나

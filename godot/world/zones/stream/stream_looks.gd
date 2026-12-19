@@ -32,9 +32,10 @@ const FIELD_BUND := Color("a3bb67")  # 논밭 사이 둑
 const TRAIL := Color("c9b48e")  # 오솔길
 const FAR := Color("adc07c")  # 들의 끝(멀리 보이는 너른 들)
 
-# 물 (빛깔표의 물 5FA2A3 이 얕은 물과 깊은 물 사이에 오게)
-const WATER_SHALLOW := Color("6fb0a2")
-const WATER_DEEP := Color("1f5a63")
+# 물 (빛깔표의 물 5FA2A3 이 얕은 물과 깊은 물 사이에 오게).
+# GD-0 look-soft: 밝은 하늘빛 물이 땅과 따로 놀아 탁한 풀빛 쪽으로(6fb0a2, 1f5a63 에서. 참고 Bellwater)
+const WATER_SHALLOW := Color("80a690")
+const WATER_DEEP := Color("2c5a54")
 const WATER_FOAM := Color("f4f1ea")
 
 # 물건의 빛깔 (웹 판 PAL 을 빛깔표로)
