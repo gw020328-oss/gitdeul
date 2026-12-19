@@ -955,6 +955,38 @@ class Prop:
         self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
         return bm_
 
+    def flower_head(self, r_outer, r_inner, petals=5, cup=0.012, thickness=0.010, rot_z=0.0,
+                    loc=(0, 0, 0), color='#F1C3CB', color_tip='#FBE4E8', color_dark='#C4778B',
+                    rng=None, **kw):
+        """둥근 접시형 꽃송이(들꽃·해국). 표창 같은 뾰족한 별 대신 완만한 꽃잎 굴곡과 위쪽 돔 법선으로 부드럽게 빛을 받는다."""
+        r = rng or self.rng
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        v_top = bm.verts.new((0.0, 0.0, thickness * 0.45))
+        v_top[kl] = 0.65
+        v_bot = bm.verts.new((0.0, 0.0, -thickness * 0.55))
+        v_bot[kl] = 0.30
+        n = petals * 2
+        ring = []
+        for k in range(n):
+            a = rot_z + k / n * math.tau
+            is_tip = (k % 2 == 0)
+            rad = (r_outer * r.uniform(0.92, 1.08)) if is_tip else (r_inner * r.uniform(0.92, 1.08))
+            dz = cup if is_tip else (cup * 0.35)
+            v = bm.verts.new((math.cos(a) * rad, math.sin(a) * rad, dz))
+            v[kl] = 0.96 if is_tip else 0.72
+            ring.append(v)
+        for k in range(n):
+            kn = (k + 1) % n
+            bm.faces.new((v_top, ring[k], ring[kn]))
+            bm.faces.new((ring[kn], ring[k], v_bot))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        dome = dict(center=(loc[0], loc[1], loc[2] - 0.08), blend=0.88, up=0.45, z_scale=0.6)
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=True, mat=_mat(loc, (0, 0, 0)),
+                       grad=0.06, shade=0.14, dome=dome, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
     def fern_frond(self, origin, yaw, length, width, arch=0.18, droop=0.14, segs=5,
                    color='#6FA04E', color_tip='#9EC868', color_dark='#2F5E3F',
                    notch_min=0.58, smooth_shade=True, dome=None, rng=None, **kw):
