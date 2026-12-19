@@ -9,7 +9,8 @@ extends RefCounted
 ##   둘이 TIE(4도) 안으로 겹쳐 보이면 나와 가까운 쪽. 예전에는 폭 안에서 가장 가까운 이웃이라 가운데의 이웃 대신 옆의 가까운 이웃이 잡혔음.
 ## 바라보는 대상(look_sp)은 적을 수 있든 없든 늘 정함. 걷는 띠(ui/hud/walk_bar.gd)가 이름 카드를, WalkHud 가 머리 위 표시를 그림.
 ##   look_mode: record(도감에 적을 수 있음, 진행 obs), watch(오늘 아직 안 지켜봄, 진행 look_k), done(오늘 적었거나 지켜봄), calm(적을 것이 없고 편안함도 가득 참. 고리 없음)
-## 줍기: 흔적과 폐비닐에 0.45 땅 단위(1.2m)까지 다가가면 주움. 손가락이면 눌러서도 주움(pick_at).
+## 줍기: 폐비닐에 0.45 땅 단위(1.2m)까지 다가가면 주움. 손가락이면 눌러서도 주움(pick_at).
+##   흔적은 다가가기만 해서는 찾아지지 않음(GD-46, 1.1). 살피기는 walk_survey.gd
 ##
 ## 이웃은 그룹 "actors" 의 노드. 바라는 꼴(G6): sp, move, state, gone, intruder, guest 와 global_position. modes/walk/README.md
 
@@ -152,28 +153,21 @@ func pick_near(pos: Vector2, zone_id: String, reach: float = -1.0) -> bool:
 				got = true
 				var inc = Game.cfg.get("income", {}).get("trash", 1)
 				Bus.toast.emit("폐비닐을 주웠어요 · 돈 +" + Num.js_str(float(inc)), "들판이 깨끗해졌어요. 와 있는 이웃이 조금 더 편안해해요.", 0)
-	var traces: Array = Z.get("traces", [])
-	for i in traces.size():
-		var t: Dictionary = traces[i]
-		if not Num.truthy(t.get("found")) and (Vector2(float(t.x), float(t.z)) * Terrain.U).distance_to(pos) < r:
-			if Game.sim.find_trace(zone_id, i) != null:
-				got = true
 	return got
 
 
-## 손가락으로 누른 땅의 자리(hit) 가까이에 흔적이나 폐비닐이 있고 사람이 reach 안에 있으면 주움
+## 손가락으로 누른 땅의 자리(hit) 가까이에 폐비닐이 있고 사람이 reach 안에 있으면 주움
 func pick_at(hit: Vector2, pos: Vector2, zone_id: String, reach: float) -> bool:
 	var Z = _zone_state(zone_id)
 	if Z == null:
 		return false
 	var near_hit := false
-	for arr_name in ["trash", "traces"]:
-		for t: Dictionary in Z.get(arr_name, []):
-			if Num.truthy(t.get("got")) or Num.truthy(t.get("found")):
-				continue
-			var p := Vector2(float(t.x), float(t.z)) * Terrain.U
-			if p.distance_to(hit) < 0.9 and p.distance_to(pos) < reach:
-				near_hit = true
+	for t: Dictionary in Z.get("trash", []):
+		if Num.truthy(t.get("got")):
+			continue
+		var p := Vector2(float(t.x), float(t.z)) * Terrain.U
+		if p.distance_to(hit) < 0.9 and p.distance_to(pos) < reach:
+			near_hit = true
 	if not near_hit:
 		return false
 	return pick_near(hit, zone_id, 0.9)

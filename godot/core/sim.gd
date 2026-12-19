@@ -689,6 +689,9 @@ func settlement() -> Dictionary:
 		rows.append(["꾸밈 " + Num.js_str(T.decor) + "개", "보호구역의 모습이 달라짐"])
 	if Num.truthy(T.get("journal")):
 		rows.append(["관찰 일지를 씀", "돈 +" + Num.js_str(T.journal)])
+	# 흔적 조사(core/survey.gd): 탐조대나 집에서 낸 날에만 생김(금본의 사람은 내지 않으므로 줄이 같음)
+	if Num.truthy(T.get("surveyN")):
+		rows.append(["조사 기록 " + Num.js_str(T.surveyN) + "장을 냄", "돈 +" + Num.js_str(T.get("survey", 0))])
 	# 내일의 가능성
 	var tomorrow := []
 	for z in open_zones():

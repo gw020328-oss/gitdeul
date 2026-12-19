@@ -65,6 +65,13 @@ func _fill(b: VBoxContainer) -> void:
 	var foot := UiKit.hbox(float(m.gap) * 1.5)
 	b.add_child(foot)
 	foot.add_child(_coin(float(pg.m)))
+	# 안 낸 흔적 조사 기록은 일지와 함께 나감(GD-46, core/survey.gd): 조사함 기호와 장 수
+	if _is_draft() and Survey.pending(Game.state) > 0:
+		var sv := UiKit.hbox(float(m.gap) * 0.3)
+		sv.name = "Survey"
+		sv.add_child(UiKit.icon("survey_box", float(m.icon), NotebookTheme.C.ink))
+		sv.add_child(UiKit.label(str(Survey.pending(Game.state)), "Title"))
+		foot.add_child(sv)
 	foot.add_child(_spacer())
 	var every := int(Journal.cfg().every)
 	var n := at if _is_draft() else at + 1
@@ -164,13 +171,14 @@ func write() -> void:
 	var pg := Journal.write(Game.state)
 	if pg.is_empty():
 		return
+	var sv := Survey.submit(Game.state)  # 들녘의 집에서는 흔적 조사 기록도 함께 냄
 	Game.store.save_now()
 	Bus.ui.emit()
 	if pg.has("g"):
 		grant = pg
 		rebuild()
 		return
-	Bus.toast.emit("일지를 썼어요", "돈 +" + Num.js_str(pg.m), 0)
+	Bus.toast.emit("일지를 썼어요", "돈 +" + Num.js_str(float(pg.m) + float(sv.get("m", 0)) + float(sv.get("g", 0))), 0)
 	_finish()
 
 

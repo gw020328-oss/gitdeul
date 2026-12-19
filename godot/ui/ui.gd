@@ -29,6 +29,8 @@ var news: UiNewsBox
 var ai: UiAiPanel
 var tools: UiToolBar
 var walkbar: UiWalkBar
+## 흔적 조사의 수첩, 돋보기, 조사함 단추(GD-46, ui/hud/survey_hud.gd)
+var survey_hud: UiSurveyHud
 var toasts: UiToasts
 var settlement: UiSettlement
 var tutorial: UiTutorial
@@ -270,6 +272,9 @@ func relayout() -> void:
 	walkbar = UiWalkBar.new()
 	root.add_child(walkbar)
 	walkbar.setup(self, m, mg)
+	survey_hud = UiSurveyHud.new()
+	root.add_child(survey_hud)
+	survey_hud.setup(self, m, mg)
 
 	tutorial = UiTutorial.new()
 	root.add_child(tutorial)
@@ -670,21 +675,9 @@ func _on_spooked(sp: String) -> void:
 	Bus.toast.emit("너무 가까이 갔어요", Text.josa(Game.content.sp[sp].name, "이/가") + " 놀라 물러났어요. 오늘은 편안함이 깎여요. 천천히 다가가세요.", 0)
 
 
+## 흔적을 살핌: 글 알림 대신 기록 카드 한 장(GD-46, ui/hud/trace_card.gd). 카드는 수첩 기호로 날아감
 func _on_trace(o: Dictionary) -> void:
-	var sp: Dictionary = Game.content.sp[o.sp]
-	var tr: Dictionary = o.get("trace", {})
-	var what: String = str(Game.content.words.TRACE.get(tr.get("what", ""), "흔적"))
-	var head: String = sp.name + "의 " + Text.josa(what, "을/를") + " 찾았어요"
-	if str(tr.get("type", "")) == "passed":
-		Bus.toast.emit(head, "다녀간 흔적이에요. 가까워지고 있어요. 예보가 " + sp.name + "에 대해 더 자세히 말해 줘요.", 7000)
-	else:
-		var parts := PackedStringArray()
-		if sp.dayPart.size() < 4:
-			for p in sp.dayPart:
-				for x in Game.cfg.phases:
-					if x.id == p:
-						parts.append(x.name)
-		Bus.toast.emit(head, "숨은 이웃의 흔적이에요. 지금 어딘가에 있어요. " + ("나오는 때: " + ", ".join(parts) + "." if parts.size() > 0 else ""), 7000)
+	UiTraceCard.pop(self, o)
 
 
 func _on_record(o: Dictionary) -> void:
