@@ -5,6 +5,34 @@ extends RefCounted
 ## PBR: 이름 -> [rough, spec, norm_amt, norm_sx, norm_sy, frost, backlight, grain_tint, crown_grad, ao]
 
 const PROP_SHADER := preload("res://world/prop.gdshader")
+## 촘촘한 질감(GD-0 rich): 코드로 구운 재질 그림 묶음(tools/bake_tex/rich_tex.py)
+const RICH_ALB := preload("res://assets/textures/rich/rich_alb.png")
+const RICH_NRM := preload("res://assets/textures/rich/rich_nrm.png")
+## 겨울 들녘의 물건마다 재질 갈래(prop.gdshader 의 rich_kind): 1 집(지붕 있음), 2 볏짚, 3 돌, 4 나무, 5 콘크리트 기둥, 6 나무로 짠 것(지붕 없음), 7 비닐.
+## [갈래, 그림 크기 배율, 지붕 빛깔]. 다른 구역의 물건은 넣지 않음(예전 그대로)
+const RICH := {
+	"farm_hut": [1, 1.0, Color("8e3a26")],
+	"bird_hide": [1, 1.0, Color("4a4f5c")],
+	"pavilion": [1, 1.0, Color("55555c")],
+	"straw_stack": [2, 1.0, Color()],
+	"straw_sheaves": [2, 1.0, Color()],
+	"bale_wrap": [7, 1.0, Color()],
+	"greenhouse": [7, 1.0, Color()],
+	"reed_blind": [6, 0.8, Color()],
+	"stone_small": [3, 0.6, Color()],
+	"stone_big": [3, 1.0, Color()],
+	"stone_wall": [3, 0.8, Color()],
+	"bare_tree": [4, 1.0, Color()],
+	"snow_pine": [4, 1.0, Color()],
+	"bush": [4, 0.7, Color()],
+	"power_pole": [5, 1.0, Color()],
+	"fence": [6, 0.8, Color()],
+	"sign_post": [6, 0.6, Color()],
+	"sotdae": [6, 0.7, Color()],
+	"water_gate": [6, 1.0, Color()],
+}
+## 볏짚 원통 펴기: 한 바퀴에 그림 몇 장(정수)
+const STRAW_K := {"straw_stack": 7.0, "straw_sheaves": 4.0}
 
 const SWAY := {
 	# 풀: 가볍게 자주
@@ -211,6 +239,15 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: T
 		m.set_shader_parameter("soft_n", sf[0])
 		m.set_shader_parameter("soft_c", sf[1])
 	m.set_shader_parameter("ao_len", minf(AO_LEN, aabb.size.y * 0.65))
+	var rk: Array = RICH.get(nm, RICH.get(base, []))
+	if not rk.is_empty():
+		m.set_shader_parameter("rich_kind", int(rk[0]))
+		m.set_shader_parameter("rich_tile", float(rk[1]))
+		if int(rk[0]) == 1:
+			m.set_shader_parameter("roof_color", rk[2])
+		m.set_shader_parameter("straw_k", float(STRAW_K.get(base, 6.0)))
+		m.set_shader_parameter("rich_alb", RICH_ALB)
+		m.set_shader_parameter("rich_nrm", RICH_NRM)
 	if base in ["snow_pine", "pine_far", "bare_tree", "bush",
 			"oak_tree", "hornbeam_tree", "red_pine", "fir_tree", "oak_mid", "fir_mid", "forest_bush", "fern",
 			"willow", "spring_bush",
@@ -226,3 +263,13 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: T
 			"farm_frame", "net_floats", "mud_sled", "salt_pile", "crab_hole"]:
 		m.set_shader_parameter("no_snow_auto", 1.0)
 	return m
+
+
+## 품질 단계가 촘촘한 질감을 켜고 끔(WorldTier 의 rich. 폰 낮음은 끔). 그물의 재질에 씀
+static func set_rich(mesh: Mesh, on: bool) -> void:
+	if mesh == null:
+		return
+	for i in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(i) as ShaderMaterial
+		if mat != null and mat.shader == PROP_SHADER:
+			mat.set_shader_parameter("rich_on", 1.0 if on else 0.0)

@@ -1,0 +1,553 @@
+#!/usr/bin/env python3
+"""촘촘한 질감 시안(GD-0 rich)의 재질 그림을 코드로 구움. 바깥 그림을 쓰지 않음.
+
+한 장 한 장이 이음매 없이 되풀이되는 512x512 그림이고, 층(slice)으로 세로로 이어 붙여 두 장의 PNG로 냄.
+고도는 이것을 Texture2DArray(층 묶음)로 들임(`.import`의 slices/vertical).
+
+  rich_alb.png  RGB: 빛깔 곱(0.5가 1배. 셰이더가 2를 곱해 꼭짓점 빛깔에 곱함), A: 거칠기
+  rich_nrm.png  RG: 법선(접선 공간, 위가 +), B: 높이(0~1), A: 틈새 그늘(AO)
+
+층 차례(셰이더의 L_* 상수와 같아야 함)
+  0 기와 지붕   1 나뭇결 판자   2 회벽   3 볏짚 결   4 돌(화강암)   5 나무껍질   6 눈   7 언 흙   8 솔잎 덩이
+
+쓰는 법(저장소 맨 위에서. numpy, Pillow가 있어야 함. 같은 씨앗이라 늘 같은 그림)
+  python3 godot/tools/bake_tex/rich_tex.py
+  godot --headless --path godot --import
+"""
+import os
+import sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+N = 512
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
+LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle"]
+
+
+# ---------------------------------------------------------------- 바탕 셈
+
+def rng(seed):
+    return np.random.default_rng(seed)
+
+
+def fft_noise(seed, beta=2.0, lo=1.0, hi=256.0, aniso=(1.0, 1.0)):
+    """이음매 없는 잡음(주파수 1/f^beta). aniso로 한 방향으로 늘임(결). 0~1"""
+    r = rng(seed)
+    w = r.standard_normal((N, N))
+    F = np.fft.fft2(w)
+    fy = np.fft.fftfreq(N) * N
+    fx = np.fft.fftfreq(N) * N
+    FX, FY = np.meshgrid(fx * aniso[0], fy * aniso[1])
+    f = np.sqrt(FX * FX + FY * FY)
+    amp = np.where((f >= lo) & (f <= hi), 1.0 / np.maximum(f, 1e-6) ** (beta / 2.0), 0.0)
+    out = np.real(np.fft.ifft2(F * amp))
+    out -= out.min()
+    return out / max(out.max(), 1e-9)
+
+
+def voronoi(seed, count, jitter=1.0):
+    """이음매 없는 세포 무늬. (가까운 거리 F1, 둘째 F2, 세포 번호) 거리는 그림 한 변이 1"""
+    r = rng(seed)
+    pts = r.random((count, 2))
+    ys, xs = np.mgrid[0:N, 0:N] / N
+    f1 = np.full((N, N), 9.0)
+    f2 = np.full((N, N), 9.0)
+    idx = np.zeros((N, N), dtype=np.int32)
+    for i, (px, py) in enumerate(pts):
+        dx = np.abs(xs - px)
+        dx = np.minimum(dx, 1.0 - dx)
+        dy = np.abs(ys - py)
+        dy = np.minimum(dy, 1.0 - dy)
+        d = np.sqrt(dx * dx + dy * dy)
+        closer = d < f1
+        f2 = np.where(closer, f1, np.minimum(f2, d))
+        idx = np.where(closer, i, idx)
+        f1 = np.where(closer, d, f1)
+    return f1, f2, idx
+
+
+def cell_rand(idx, seed, count):
+    return rng(seed).random(count)[idx]
+
+
+def normal_from_height(h, strength):
+    dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5 * strength
+    dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * strength
+    # 그림의 아래쪽(+y 화소)이 접선의 -v 이므로 dy 부호를 뒤집어 위가 +가 되게
+    nx = -dx
+    ny = dy
+    nz = np.ones_like(h)
+    l = np.sqrt(nx * nx + ny * ny + nz * nz)
+    return nx / l, ny / l, nz / l
+
+
+def ao_from_height(h, radius=6, k=2.2):
+    """높이를 흐린 것보다 낮은 곳을 어둡게(틈새 그늘)"""
+    im = Image.fromarray((h * 255).astype(np.uint8))
+    big = Image.new("L", (N * 3, N * 3))
+    for i in range(3):
+        for j in range(3):
+            big.paste(im, (i * N, j * N))
+    bl = np.asarray(big.filter(ImageFilter.GaussianBlur(radius)), dtype=np.float32)[N:2 * N, N:2 * N] / 255.0
+    return np.clip(1.0 - np.maximum(bl - h, 0.0) * k, 0.0, 1.0)
+
+
+def lines_layer(segs, width_px, supersample=2):
+    """이음매 없이 선분을 그림. segs: [(x0,y0,x1,y1,value), ...] 좌표 0~1. 겹치면 뒤의 것이 덮음"""
+    S = N * supersample
+    im = Image.new("F", (S, S), 0.0)
+    mk = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(im)
+    dm = ImageDraw.Draw(mk)
+    for (x0, y0, x1, y1, v, w) in segs:
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                a = ((x0 + ox) * S, (y0 + oy) * S, (x1 + ox) * S, (y1 + oy) * S)
+                d.line(a, fill=float(v), width=max(1, int(w * supersample)))
+                dm.line(a, fill=255, width=max(1, int(w * supersample)))
+    im = im.resize((N, N), Image.BILINEAR)
+    mk = mk.resize((N, N), Image.BILINEAR)
+    return np.asarray(im, dtype=np.float32), np.asarray(mk, dtype=np.float32) / 255.0
+
+
+def grid():
+    ys, xs = np.mgrid[0:N, 0:N] / N
+    return xs, ys
+
+
+def pack(col, rough, h, nstrength, ao=None):
+    """col: (N,N,3) 빛깔 곱(1이 그대로). rough 0~1. h 높이 0~1"""
+    # 빛깔 곱의 평균을 1로(꼭짓점 빛깔의 밝기가 그대로 남게)
+    col = col / max(float(col.mean()), 1e-3)
+    alb = np.clip(col * 0.5, 0, 1)
+    nx, ny, _ = normal_from_height(h, nstrength)
+    if ao is None:
+        ao = ao_from_height(h)
+    a = np.dstack([alb, np.clip(rough, 0, 1)])
+    n = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, np.clip(h, 0, 1), np.clip(ao, 0, 1)])
+    return a, n
+
+
+def tint(base, *mods):
+    out = np.ones((N, N, 3), dtype=np.float32) * np.array(base, dtype=np.float32)
+    for m in mods:
+        out = out * m
+    return out
+
+
+# ---------------------------------------------------------------- 층마다
+
+def roof():
+    """기와: 수키와(볼록한 덮개)와 암키와(오목한 바닥)가 세로 줄로 번갈아 놓이고, 한 장씩 아래로 겹침.
+    한 장의 그림이 가로 네 줄, 세로 네 장(셰이더가 1.2m에 한 장으로 씀)"""
+    xs, ys = grid()
+    cols, rows = 4, 4
+    u = xs * cols
+    v = ys * rows
+    cu = np.floor(u)
+    fu = u - cu  # 0~1 한 줄 안
+    # 줄마다 세로로 조금 어긋나게
+    off = (np.sin(cu * 2.3) * 0.5 + 0.5) * 0.35
+    vv = v + off
+    rv = np.floor(vv)
+    fv = vv - rv  # 0~1 한 장 안(0이 위쪽 = 용마루 쪽)
+    # 가로 단면: 가운데 0.36 폭이 수키와(반원), 나머지가 암키와(얕은 오목)
+    x = (fu - 0.5) / 0.19
+    cover = np.where(np.abs(x) < 1.0, np.sqrt(np.clip(1.0 - x * x, 0, 1)), 0.0)
+    xt = (np.mod(fu + 0.5, 1.0) - 0.5) / 0.5
+    trough = 0.18 + 0.22 * (xt * xt)
+    h = np.maximum(cover * 0.62 + 0.22, trough)
+    is_cover = (np.abs(x) < 1.0).astype(np.float32)
+    # 한 장의 아래 끝이 다음 장 위에 얹힘(아래로 갈수록 조금 올라오고, 끝에 그늘 띠)
+    lap = fv * 0.16
+    h = h + lap
+    edge = np.clip((fv - 0.9) / 0.1, 0, 1)
+    h = h - edge * 0.12
+    shade_line = 1.0 - np.clip((fv - 0.94) / 0.06, 0, 1) * 0.0 - np.clip((0.06 - fv) / 0.06, 0, 1) * 0.45
+    # 한 장마다 빛깔이 조금 다름(구운 정도)
+    tile_id = (cu * 7 + rv * 13 + is_cover * 3).astype(np.int64) % 97
+    tr = rng(11).random(97)[tile_id]
+    grain = fft_noise(12, beta=1.2, lo=8, hi=200)
+    blot = fft_noise(13, beta=2.6, lo=1, hi=24)
+    val = 0.78 + tr * 0.36 + (grain - 0.5) * 0.18
+    # 골(암키와 사이)에 이끼와 때
+    dirt = np.clip(1.0 - h * 1.6, 0, 1) * (0.5 + blot * 0.8)
+    col = tint((1.0, 1.0, 1.0)) * (val * shade_line)[..., None]
+    col = col * (1.0 - dirt[..., None] * np.array([0.35, 0.28, 0.32]))
+    # 수키와 볼록한 꼭대기에 밝은 결
+    col = col * (1.0 + (cover * 0.22)[..., None])
+    h = h + (grain - 0.5) * 0.03
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.55 + grain * 0.2 + dirt * 0.2
+    return pack(col, rough, h, 9.0)
+
+
+def wood():
+    """세로 나뭇결의 판자. 판자 폭 0.16m 쯤(셰이더가 1m에 한 장), 판자 사이 홈, 옹이 몇 개"""
+    xs, ys = grid()
+    boards = 6
+    u = xs * boards
+    bi = np.floor(u)
+    fu = u - bi
+    br = rng(21).random(boards + 1)[bi.astype(int)]
+    # 나뭇결: 세로로 길게 늘인 잡음 + 굽이진 나이테 줄
+    gn = fft_noise(22, beta=1.6, lo=2, hi=220, aniso=(1.0, 14.0))
+    warp = fft_noise(23, beta=2.8, lo=1, hi=12)
+    ring = np.sin((xs * 90.0 + warp * 7.0 + bi * 3.1) * np.pi)
+    ring = np.abs(ring) ** 0.35
+    grainv = gn * 0.6 + ring * 0.4
+    # 옹이
+    knot = np.zeros((N, N), dtype=np.float32)
+    r = rng(24)
+    for _ in range(5):
+        kx, ky = r.random(), r.random()
+        dx = np.minimum(np.abs(xs - kx), 1 - np.abs(xs - kx)) * 9.0
+        dy = np.minimum(np.abs(ys - ky), 1 - np.abs(ys - ky)) * 3.2
+        d = np.sqrt(dx * dx + dy * dy)
+        knot = np.maximum(knot, np.clip(1.0 - d * 9.0, 0, 1))
+    seam = np.clip(1.0 - np.minimum(fu, 1 - fu) / 0.035, 0, 1)
+    val = 0.8 + br * 0.3 + (grainv - 0.5) * 0.5
+    val = val * (1.0 - knot * 0.45) * (1.0 - seam * 0.55)
+    weather = fft_noise(25, beta=2.2, lo=2, hi=60)
+    col = tint((1.0, 1.0, 1.0)) * val[..., None]
+    # 비바람에 바랜 잿빛 몫
+    col = col * (1.0 + (weather[..., None] - 0.5) * np.array([0.1, 0.06, 0.0]))
+    h = 0.55 + (grainv - 0.5) * 0.35 - seam * 0.5 - knot * 0.1
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.7 + (1 - grainv) * 0.2
+    return pack(col, rough, h, 7.0)
+
+
+def plaster():
+    """회벽: 흙손 자국, 고운 모래알, 가는 금, 얼룩"""
+    xs, ys = grid()
+    trowel = fft_noise(31, beta=2.4, lo=2, hi=40, aniso=(1.0, 0.6))
+    sand = fft_noise(32, beta=0.4, lo=60, hi=256)
+    stain = fft_noise(33, beta=3.0, lo=1, hi=10)
+    f1, f2, idx = voronoi(34, 22)
+    crack = np.clip(1.0 - (f2 - f1) / 0.004, 0, 1)
+    keep = cell_rand(idx, 35, 22) < 0.35
+    wig = fft_noise(36, beta=1.8, lo=4, hi=80)
+    crack = crack * keep * (wig > 0.45)
+    val = 0.95 + (trowel - 0.5) * 0.16 + (sand - 0.5) * 0.16 - crack * 0.35
+    col = tint((1.0, 1.0, 1.0)) * val[..., None]
+    col = col * (1.0 - (stain[..., None] - 0.5) * np.array([0.05, 0.08, 0.14]))
+    h = 0.5 + (trowel - 0.5) * 0.5 + (sand - 0.5) * 0.35 - crack * 0.5
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.85 + sand * 0.1
+    return pack(col, rough, h, 5.0)
+
+
+def straw():
+    """볏짚: 세로로 선 지푸라기 수천 가닥(조금씩 기울고, 밝고 어두운 금빛이 섞임). 셰이더가 0.6m에 한 장"""
+    r = rng(41)
+    segs = []
+    # 바탕의 그늘진 짚
+    for _ in range(2600):
+        x = r.random()
+        y = r.random()
+        L = 0.08 + r.random() * 0.22
+        a = (r.random() - 0.5) * 0.28
+        w = 1.0 + r.random() * 1.6
+        v = 0.25 + r.random() * 0.25
+        segs.append((x, y, x + np.sin(a) * L, y + np.cos(a) * L, v, w))
+    # 위의 밝은 짚
+    for _ in range(3800):
+        x = r.random()
+        y = r.random()
+        L = 0.06 + r.random() * 0.2
+        a = (r.random() - 0.5) * 0.36
+        w = 1.0 + r.random() * 1.4
+        v = 0.55 + r.random() * 0.45
+        segs.append((x, y, x + np.sin(a) * L, y + np.cos(a) * L, v, w))
+    val, mk = lines_layer(segs, 1.5)
+    base = 0.18
+    val = np.where(mk > 0.01, val / np.maximum(mk, 1e-3), base) * np.clip(mk * 1.4, 0, 1) + base * (1 - np.clip(mk * 1.4, 0, 1))
+    # 짚 가닥 위아래 그늘(가닥 하나가 둥근 줄기)
+    tone = fft_noise(42, beta=1.0, lo=6, hi=200, aniso=(1.0, 8.0))
+    h = np.clip(val, 0, 1) * 0.85 + tone * 0.15
+    # 빛깔: 밝은 짚은 연한 금빛, 어두운 바탕은 갈색
+    gold = np.array([1.08, 1.0, 0.78])
+    brown = np.array([0.62, 0.5, 0.36])
+    m = np.clip((val - 0.2) / 0.8, 0, 1)[..., None]
+    col = (brown * (1 - m) + gold * m) * (0.55 + 0.75 * val[..., None])
+    col = col * (0.92 + tone[..., None] * 0.16)
+    rough = 0.7 - m[..., 0] * 0.15
+    return pack(col, rough, h, 10.0, ao=ao_from_height(h, 3, 2.6))
+
+
+def stone():
+    """화강암: 넓은 면의 굴곡, 검고 흰 알갱이, 금, 군데군데 지의류"""
+    xs, ys = grid()
+    f1, f2, idx = voronoi(51, 14)
+    facet = f1 * 3.0
+    lump = fft_noise(52, beta=2.6, lo=1, hi=30)
+    speck = fft_noise(53, beta=0.0, lo=90, hi=256)
+    speck_d = (speck > 0.72).astype(np.float32)
+    speck_l = (speck < 0.2).astype(np.float32)
+    crack = np.clip(1.0 - (f2 - f1) / 0.006, 0, 1) * (cell_rand(idx, 54, 14) < 0.6)
+    lich = fft_noise(55, beta=2.0, lo=3, hi=60)
+    lichen = np.clip((lich - 0.68) / 0.08, 0, 1)
+    val = 0.95 + (lump - 0.5) * 0.3 - speck_d * 0.28 + speck_l * 0.18 - crack * 0.5
+    col = tint((1.0, 1.0, 1.0)) * val[..., None]
+    col = col * (1 - lichen[..., None]) + lichen[..., None] * np.array([1.18, 1.22, 0.92]) * (0.95 + speck[..., None] * 0.2)
+    h = 0.6 + (lump - 0.5) * 0.7 - facet * 0.2 - crack * 0.4 + (speck - 0.5) * 0.08 + lichen * 0.05
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.75 + speck * 0.15 - lichen * 0.05
+    return pack(col, rough, h, 8.0)
+
+
+def bark():
+    """나무껍질: 세로 골이 깊고, 판처럼 갈라진 겉"""
+    xs, ys = grid()
+    warp = fft_noise(61, beta=2.4, lo=1, hi=16)
+    ridge = fft_noise(62, beta=1.8, lo=2, hi=60, aniso=(1.0, 6.0))
+    f1, f2, idx = voronoi(63, 40)
+    # 세로로 길쭉한 판(세포를 세로로 늘인 셈 대신 골과 섞음)
+    plates = np.clip((f2 - f1) / 0.05, 0, 1)
+    furrow = np.abs(np.sin((xs * 9.0 + warp * 1.4) * np.pi))
+    h = furrow ** 0.6 * 0.55 + ridge * 0.35 + plates * 0.15
+    h = (h - h.min()) / (h.max() - h.min())
+    val = 0.55 + h * 0.75
+    moss = np.clip((fft_noise(64, beta=2.2, lo=2, hi=40) - 0.66) / 0.1, 0, 1) * (1 - h)
+    col = tint((1.0, 1.0, 1.0)) * val[..., None]
+    col = col * (1 - moss[..., None] * 0.5) + moss[..., None] * np.array([0.7, 0.85, 0.55])
+    rough = 0.8 + (1 - h) * 0.15
+    return pack(col, rough, h, 9.0)
+
+
+def snow():
+    """눈: 바람에 다져진 너울, 고운 알갱이, 결정 반짝임 자리(높이 위쪽의 작은 점)"""
+    drift = fft_noise(71, beta=3.0, lo=1, hi=14, aniso=(1.0, 1.8))
+    lumps = fft_noise(72, beta=2.2, lo=6, hi=70)
+    grain = fft_noise(73, beta=0.3, lo=100, hi=256)
+    h = drift * 0.55 + lumps * 0.35 + grain * 0.1
+    h = (h - h.min()) / (h.max() - h.min())
+    # 오목한 곳은 푸른빛, 볼록한 곳은 희고 따뜻하게
+    hollow = np.clip(0.55 - h, 0, 1)[..., None]
+    col = np.ones((N, N, 3)) * (1.0 + (grain[..., None] - 0.5) * 0.06)
+    col = col * (1 - hollow * np.array([0.22, 0.14, 0.02]))
+    rough = 0.55 + lumps * 0.2
+    return pack(col, rough, h, 3.2, ao=ao_from_height(h, 10, 1.2))
+
+
+def soil():
+    """언 흙: 흙덩이, 잔돌, 금, 짚 부스러기"""
+    r = rng(81)
+    f1, f2, idx = voronoi(82, 70)
+    clod = np.clip(1.0 - f1 * 13.0, 0, 1) ** 0.7
+    crn = cell_rand(idx, 83, 70)
+    fine = fft_noise(84, beta=0.8, lo=40, hi=256)
+    big = fft_noise(85, beta=2.6, lo=1, hi=16)
+    # 잔돌
+    xs, ys = grid()
+    peb = np.zeros((N, N), dtype=np.float32)
+    pcol = np.zeros((N, N), dtype=np.float32)
+    for _ in range(90):
+        px, py = r.random(), r.random()
+        rad = 0.006 + r.random() ** 2 * 0.02
+        dx = np.minimum(np.abs(xs - px), 1 - np.abs(xs - px))
+        dy = np.minimum(np.abs(ys - py), 1 - np.abs(ys - py))
+        d = np.sqrt(dx * dx + dy * dy * 1.3) / rad
+        bump = np.sqrt(np.clip(1 - d * d, 0, 1))
+        sel = bump > peb
+        pcol = np.where(sel, 0.75 + r.random() * 0.6, pcol)
+        peb = np.maximum(peb, bump)
+    # 짚 부스러기
+    segs = []
+    for _ in range(420):
+        x, y = r.random(), r.random()
+        a = r.random() * np.pi
+        L = 0.01 + r.random() * 0.035
+        segs.append((x, y, x + np.cos(a) * L, y + np.sin(a) * L, 0.6 + r.random() * 0.4, 1.2))
+    bits, bm = lines_layer(segs, 1.2)
+    crack = np.clip(1.0 - (f2 - f1) / 0.003, 0, 1) * (cell_rand(idx, 86, 70) < 0.25)
+    h = clod * (0.5 + crn * 0.5) * 0.5 + fine * 0.2 + big * 0.2 + peb * 0.45 + bm * 0.08 - crack * 0.3
+    h = (h - h.min()) / (h.max() - h.min())
+    val = 0.8 + (crn - 0.5) * 0.25 + (fine - 0.5) * 0.25 + clod * 0.12 - crack * 0.4
+    col = tint((1.0, 1.0, 1.0)) * val[..., None]
+    pm = (peb > 0.05)[..., None]
+    col = np.where(pm, np.array([0.95, 0.96, 1.02]) * pcol[..., None] * (0.7 + 0.3 * peb[..., None]), col)
+    strawc = np.array([1.5, 1.3, 0.85]) * bits[..., None]
+    col = col * (1 - bm[..., None] * 0.85) + strawc * bm[..., None] * 0.85
+    rough = 0.9 - peb * 0.2
+    return pack(col, rough, h, 7.0)
+
+
+def needle():
+    """솔잎 덩이: 짧은 바늘잎이 가지에서 사방으로 뻗은 다발이 겹침"""
+    r = rng(91)
+    segs = []
+    for _ in range(320):
+        cx, cy = r.random(), r.random()
+        base_a = r.random() * np.pi * 2
+        for k in range(16):
+            a = base_a + (r.random() - 0.5) * 2.4
+            L = 0.02 + r.random() * 0.03
+            segs.append((cx, cy, cx + np.cos(a) * L, cy + np.sin(a) * L, 0.35 + r.random() * 0.65, 1.0))
+    val, mk = lines_layer(segs, 1.0)
+    m = np.clip(mk * 1.3, 0, 1)
+    v = np.where(mk > 0.01, val / np.maximum(mk, 1e-3), 0.0) * m
+    h = v * 0.8 + fft_noise(92, beta=2.4, lo=2, hi=40) * 0.2
+    col = tint((1.0, 1.0, 1.0)) * (0.35 + v[..., None] * 1.05)
+    col = col * np.array([0.95, 1.04, 0.96])
+    rough = 0.7 + (1 - v) * 0.2
+    return pack(col, rough, h, 8.0, ao=ao_from_height(h, 4, 2.4))
+
+
+# ---------------------------------------------------------------- 뭉게구름 띠
+
+CW, CH = 2048, 256
+E_MAX_DEG = 30.0  # 그림 맨 위가 지평선에서 몇 도(셰이더의 cloud_top 과 같게)
+
+
+def _blur_wrap_u(a, radius):
+    """가로로만 이어지는 그림을 흐림(가로는 감고, 세로는 가장자리 그대로). 가우스 흐림을 가로, 세로로 나눠 셈"""
+    k = int(radius * 3) + 1
+    xs = np.arange(-k, k + 1)
+    g = np.exp(-(xs * xs) / (2 * radius * radius))
+    g /= g.sum()
+    out = np.zeros_like(a, dtype=np.float32)
+    for i, w in zip(xs, g):
+        out += np.roll(a, i, axis=1) * w
+    pad = np.pad(out, ((k, k), (0, 0)), mode="edge")
+    res = np.zeros_like(a, dtype=np.float32)
+    for i, w in zip(xs, g):
+        res += pad[k + i:k + i + a.shape[0]] * w
+    return res
+
+
+def cloud_bank(seed=7):
+    """지평선 둘레를 한 바퀴 도는 뭉게구름 띠(가로 360도가 이음매 없이 이어짐, 세로는 지평선 0도에서 위 30도).
+    구름 한 덩이는 둥근 덩이 수백 개(위로 갈수록 작고, 가장자리에 잔 덩이)를 겹친 것이고 밑은 평평함.
+    R: 덮음(가장자리 부드럽게), G: 두께(덩이가 겹친 깊이, 그늘에 씀), B, A: 법선(가로, 세로. 0.5가 0)"""
+    r = rng(seed)
+    pu = CW / 360.0  # 가로 1도의 화소
+    pv = CH / E_MAX_DEG
+    height = np.full((CH, CW), -1.0, dtype=np.float32)
+    cover = np.zeros((CH, CW), dtype=np.float32)
+    thick = np.zeros((CH, CW), dtype=np.float32)
+    ys, xs = np.mgrid[0:CH, 0:CW]
+    vdeg_all = (CH - 1 - ys) / pv  # 위가 높은 각
+
+    def puff(cx_deg, cy_deg, rad_deg, z):
+        x0 = int((cx_deg - rad_deg) * pu) - 2
+        x1 = int((cx_deg + rad_deg) * pu) + 3
+        y_top = CH - 1 - int((cy_deg + rad_deg) * pv) - 2
+        y_bot = CH - 1 - int((cy_deg - rad_deg) * pv) + 3
+        y0, y1 = max(0, y_top), min(CH, y_bot)
+        if y1 <= y0:
+            return
+        xi = np.arange(x0, x1)
+        xw = np.mod(xi, CW)
+        yy = np.arange(y0, y1)
+        X, Y = np.meshgrid(xi, yy)
+        dx = (X / pu - cx_deg) / rad_deg
+        dy = ((CH - 1 - Y) / pv - cy_deg) / rad_deg
+        d2 = dx * dx + dy * dy
+        inside = d2 < 1.0
+        h = np.sqrt(np.clip(1.0 - d2, 0, 1)) * rad_deg + z
+        sub_h = height[y0:y1][:, xw]
+        sub_c = cover[y0:y1][:, xw]
+        sub_t = thick[y0:y1][:, xw]
+        edge = np.clip((1.0 - np.sqrt(np.clip(d2, 0, 1))) * rad_deg * 3.0, 0, 1)
+        newh = np.where(inside, np.maximum(sub_h, h), sub_h)
+        newc = np.maximum(sub_c, edge * inside)
+        newt = sub_t + np.where(inside, np.sqrt(np.clip(1 - d2, 0, 1)) * rad_deg, 0)
+        height[y0:y1, xw] = newh
+        cover[y0:y1, xw] = newc
+        thick[y0:y1, xw] = newt
+
+    # 구름 덩이들: 가로 자리, 폭(도), 높이(도), 밑(도)
+    clusters = []
+    a = 0.0
+    while a < 360.0:
+        w = 12 + r.random() * 44
+        hgt = 3.5 + r.random() ** 1.6 * 21
+        base = 0.4 + r.random() * 3.0
+        clusters.append((a + w * 0.5, w, hgt, base))
+        a += w * (0.8 + r.random() * 1.1)
+    for (cx, w, hgt, base) in clusters:
+        n = int(60 + w * hgt * 0.55)
+        for _ in range(n):
+            t = r.standard_normal() * 0.36
+            t = np.clip(t, -0.98, 0.98)
+            env = hgt * np.sqrt(max(1 - t * t, 0)) ** 0.8
+            x = cx + t * w * 0.5
+            yfrac = r.random() ** 0.8
+            y = base + env * yfrac
+            rad = (0.18 + 0.32 * (1 - yfrac * 0.6)) * max(env, 2.0) * (0.45 + r.random() * 0.5)
+            rad = max(rad, 0.9)
+            puff(x, y, rad, r.random() * rad * 0.4)
+        # 윤곽의 잔 덩이(꽃양배추 같은 가장자리)
+        for _ in range(int(n * 0.9)):
+            t = np.clip(r.standard_normal() * 0.4, -0.99, 0.99)
+            env = hgt * np.sqrt(max(1 - t * t, 0)) ** 0.8
+            x = cx + t * w * 0.5
+            y = base + env * (0.85 + r.random() * 0.2)
+            rad = 0.7 + r.random() * 1.8
+            puff(x, y, rad, env * 0.2)
+    # 밑은 평평하게(밑에서 0.6도 위까지 사라짐)
+    # 밑의 높이는 덩이마다 다르지만 띠 전체로는 0.4~3.6도. 가장 아래 덮음을 잘라 냄
+    base_cut = np.clip((vdeg_all - 0.35) / 0.9, 0, 1)
+    cover = cover * base_cut
+    # 가장자리를 잡음으로 갉음
+    nz = np.zeros((CH, CW), dtype=np.float32)
+    for k, (f, amp) in enumerate([(24, 0.5), (60, 0.3), (140, 0.2)]):
+        g = rng(seed + 10 + k).standard_normal((CH, CW))
+        F = np.fft.fft2(g)
+        fy = np.fft.fftfreq(CH) * CH
+        fx = np.fft.fftfreq(CW) * CW / 8.0
+        FX, FY = np.meshgrid(fx, fy)
+        ff = np.sqrt(FX * FX + FY * FY)
+        band = np.exp(-((ff - f) ** 2) / (2 * (f * 0.5) ** 2))
+        o = np.real(np.fft.ifft2(F * band))
+        nz += o / (np.abs(o).max() + 1e-9) * amp
+    # 가장자리만 잡음으로 갉고 안쪽은 꽉 참
+    cb = _blur_wrap_u(cover, 1.5)
+    cover = np.clip((cb - 0.5 + nz * 0.16) * 6.0 + 0.5, 0, 1)
+    height = np.where(height < 0, 0, height)
+    height = _blur_wrap_u(height, 0.8)
+    # 법선(도 단위로 셈)
+    hx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * pu
+    hy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * pv
+    hy[0, :] = 0
+    hy[-1, :] = 0
+    nx = -hx
+    ny = hy  # 그림의 아래가 낮은 각
+    nzz = np.ones_like(nx) * 1.0
+    ln = np.sqrt(nx * nx + ny * ny + nzz * nzz)
+    nx, ny = nx / ln, ny / ln
+    # 밑동은 법선을 아래로(그늘)
+    thick = thick / max(thick.max(), 1e-6)
+    thick = np.clip(thick * 2.2, 0, 1)
+    img = np.dstack([cover, thick, nx * 0.5 + 0.5, ny * 0.5 + 0.5])
+    return (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    makers = {"roof": roof, "wood": wood, "plaster": plaster, "straw": straw, "stone": stone,
+              "bark": bark, "snow": snow, "soil": soil, "needle": needle}
+    albs, nrms = [], []
+    for nm in LAYERS:
+        a, n = makers[nm]()
+        albs.append((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
+        nrms.append((np.clip(n, 0, 1) * 255 + 0.5).astype(np.uint8))
+        print("구움", nm, "빛깔 곱 평균 %.3f" % (a[..., :3].mean() * 2.0))
+    Image.fromarray(np.concatenate(albs, axis=0), "RGBA").save(os.path.join(OUT, "rich_alb.png"), optimize=True)
+    Image.fromarray(np.concatenate(nrms, axis=0), "RGBA").save(os.path.join(OUT, "rich_nrm.png"), optimize=True)
+    if "--preview" in sys.argv:
+        prev = [Image.fromarray(x[..., :3]) for x in albs]
+        sheet = Image.new("RGB", (N * len(prev), N * 2))
+        for i, p in enumerate(prev):
+            sheet.paste(p, (i * N, 0))
+            sheet.paste(Image.fromarray(nrms[i][..., :3]), (i * N, N))
+        sheet.save(sys.argv[sys.argv.index("--preview") + 1])
+    Image.fromarray(cloud_bank(), "RGBA").save(os.path.join(OUT, "rich_cloud.png"), optimize=True)
+    print("구움 뭉게구름 띠", CW, CH)
+    print("냄", OUT)
+
+
+if __name__ == "__main__":
+    main()

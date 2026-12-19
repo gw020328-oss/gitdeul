@@ -32,6 +32,16 @@ uniform float no_snow_auto = 0.0; // 1.0 이면 밝은 흰 물건(곤포 비닐 
 uniform float ground_n = 0.0;     // 풀: 법선을 위로 기울여 땅과 같은 빛을 받음(바닥보다 짙은 점으로 찍히지 않게)
 uniform float soft_n = 0.0;       // 잎 덩이: 법선을 덩이 가운데에서 바깥쪽으로 기울여 각진 면이 한 덩이로 빛을 받음
 uniform float soft_c = 0.65;      // 덩이 가운데의 높이(그물 높이의 몫)
+// 촘촘한 질감(GD-0 rich). 갈래: 0 없음(예전 그대로), 1 집(지붕, 회벽, 판자, 유리, 주춧돌), 2 볏짚, 3 돌, 4 나무(껍질, 솔잎), 5 콘크리트 기둥,
+// 6 나무로 짠 것(지붕 없음. 판자, 눈, 쇠붙이), 7 비닐(곤포 랩, 비닐하우스)
+uniform int rich_kind = 0;
+uniform float rich_on = 1.0;      // 품질 단계가 끔(폰 낮음 0)
+uniform float rich_tile = 1.0;    // 그림 한 장의 크기 배율(물건 공간 m)
+uniform vec3 roof_color : source_color = vec3(0.46, 0.17, 0.11);
+uniform float roof_snow = 0.55;   // 지붕 눈이 덮는 정도(0~1, 기왓골부터 쌓임)
+uniform float straw_k = 6.0;      // 볏짚 원통 펴기: 한 바퀴에 그림 몇 장
+
+#include "res://world/rich_surface.gdshaderinc"
 
 varying float hn;
 varying float dy;
@@ -106,13 +116,128 @@ void fragment() {
 	vec3 nm_s = texture(prop_nm, uv_a).rgb;
 	vec2 nm_xy = (nm_s.xy * 2.0 - 1.0) * norm_amt * detail_fade;
 	float micro_g = nm_s.x - 0.5;
-	c *= 1.0 + micro_g * grain_tint * 2.0 * (1.0 - is_snow_v * 0.65);
-
-	// 접선 공간 근사로 월드 노멀 흔듦
-	vec3 up_ref = abs(wn.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-	vec3 tang = normalize(cross(up_ref, wn));
-	vec3 bitang = cross(wn, tang);
-	vec3 wnorm = normalize(wn + tang * nm_xy.x + bitang * nm_xy.y);
+	vec3 wnorm;
+	// 촘촘한 질감: 재질 그림의 빛깔 곱, 거칠기, 틈새 그늘. 쓰지 않으면 -1
+	float r_rough = -1.0;
+	float r_ao = 1.0;
+	float r_spec = -1.0;
+	if (rich_on > 0.5 && rich_kind > 0) {
+		mat3 m3 = mat3(MODEL_MATRIX);
+		vec3 n_obj = normalize(transpose(m3) * wn);
+		RichFrame fr = rich_frame(lpos, n_obj);
+		vec2 uv = rich_uv(lpos, fr) / rich_tile;
+		float layer = L_WOOD;
+		float bump = 0.9;
+		float tex_k = 1.0;   // 빛깔 곱의 세기
+		vec3 tint = vec3(1.0);
+		bool use_tex = true;
+		float sat0 = sat;
+		if (rich_kind == 1 || rich_kind == 6) {
+			// 집: 기운 윗면은 지붕, 희고 밝은 면은 회벽, 푸르고 짙은 면은 지붕 끝, 잿빛은 주춧돌, 푸르고 밝으면 유리, 나머지는 판자
+			bool house = rich_kind == 1;
+			bool is_glass = house && c.b > c.r + 0.05 && lum > 0.1 && lum < 0.75;
+			bool is_roof = house && fr.n.y > 0.28 && fr.n.y < 0.985 && hn > 0.42 && !is_glass;
+			bool is_trim = house && c.b > c.r * 1.04 && lum < 0.1;
+			if (is_glass) {
+				use_tex = false;
+				r_rough = 0.06;
+				r_spec = 0.75;
+			} else if (is_roof || is_trim) {
+				layer = L_ROOF;
+				uv = uv / 1.2;
+				bump = 1.25;
+				tint = roof_color / max(c, vec3(0.02));
+			} else if (is_snow_v > 0.5) {
+				layer = L_SNOW;
+				uv = uv / 1.6;
+				bump = 0.8;
+			} else if (lum > 0.36 && sat0 < 0.5) {
+				layer = L_PLASTER;
+				uv = uv / 1.3;
+				bump = 0.9;
+			} else if (sat0 < 0.16) {
+				layer = L_STONE;
+				uv = uv / 0.9;
+				bump = 1.1;
+			} else {
+				layer = L_WOOD;
+				uv = vec2(uv.x / 0.85, uv.y / 1.6);
+				bump = 1.0;
+			}
+		} else if (rich_kind == 2) {
+			// 볏짚: 세로축을 감아 붙임. 꼭대기의 눈은 눈
+			if (is_snow_v > 0.5) {
+				layer = L_SNOW;
+				uv = lpos.xz / 0.9;
+				bump = 0.8;
+			} else {
+				layer = L_STRAW;
+				uv = rich_uv_cyl(lpos, straw_k, 0.55 * rich_tile);
+				// 짚 결이 원통의 겉을 따라 서도록 틀을 원통의 가로와 세로로
+				vec3 radial = normalize(vec3(lpos.x, 0.0, lpos.z) + vec3(1e-4));
+				fr.t = normalize(cross(vec3(0.0, 1.0, 0.0), radial));
+				fr.b = normalize(cross(fr.n, fr.t));
+				bump = 1.5;
+				tex_k = 1.15;
+			}
+		} else if (rich_kind == 3) {
+			layer = is_snow_v > 0.5 ? L_SNOW : L_STONE;
+			uv = uv / 0.75;
+			bump = 1.2;
+		} else if (rich_kind == 4) {
+			bool green = c.g > c.r * 1.02;
+			layer = is_snow_v > 0.5 ? L_SNOW : (green ? L_NEEDLE : L_BARK);
+			uv = layer == L_BARK ? vec2(uv.x / 0.55, uv.y / 1.1) : uv / 0.8;
+			bump = layer == L_NEEDLE ? 1.1 : 1.3;
+		} else if (rich_kind == 7) {
+			// 비닐(곤포 랩, 비닐하우스): 감긴 주름. 빛깔은 거의 그대로, 매끈하게 번들거림
+			layer = L_SNOW;
+			uv = vec2(uv.x / 0.9, uv.y / 0.12);
+			bump = 0.55;
+			tex_k = 0.35;
+		} else if (rich_kind == 5) {
+			layer = L_PLASTER;
+			uv = vec2(uv.x / 0.8, uv.y / 2.4);
+			bump = 0.9;
+			tex_k = 1.3;
+		}
+		if (use_tex) {
+			vec4 ta = texture(rich_alb, vec3(uv, layer));
+			vec4 tn = texture(rich_nrm, vec3(uv, layer));
+			vec3 mulc = ta.rgb * 2.0;
+			c = c * tint * mix(vec3(1.0), mulc, tex_k);
+			r_rough = rich_kind == 7 ? 0.22 + ta.a * 0.2 : ta.a;
+			r_ao = tn.a;
+			vec2 n_t = (tn.rg * 2.0 - 1.0);
+			vec3 nb = rich_bend(n_obj, fr, n_t, bump);
+			// 지붕의 눈: 기왓골(낮은 곳)부터 쌓이고, 처마 쪽으로 갈수록 녹아 기와가 드러남
+			if (rich_kind == 1 && layer == L_ROOF && is_snow_v > 0.5) {
+				vec4 sa = texture(rich_alb, vec3(uv * 0.7, L_SNOW));
+				vec4 sn = texture(rich_nrm, vec3(uv * 0.7, L_SNOW));
+				float ridge = smoothstep(0.5, 0.97, hn);
+				float blot = texture(rich_nrm, vec3(uv * 0.21 + vec2(0.37, 0.11), L_SNOW)).b;
+				float lvl = roof_snow + (ridge - 0.5) * 0.7 + (blot - 0.5) * 1.3 + (sn.b - 0.5) * 0.25 - tn.b * 0.32;
+				float cover = smoothstep(0.30, 0.40, lvl);
+				vec3 snow_c = vec3(0.93, 0.95, 0.99) * sa.rgb * 2.0;
+				c = mix(c, snow_c, cover);
+				nb = normalize(mix(nb, rich_bend(n_obj, fr, sn.rg * 2.0 - 1.0, 0.7), cover));
+				r_rough = mix(r_rough, 0.6, cover);
+				r_ao = mix(r_ao, sn.a, cover);
+				is_snow_v = cover;
+			}
+			wnorm = normalize(m3 * nb);
+		} else {
+			wnorm = wn;
+		}
+		nm_xy = vec2(0.0);
+	} else {
+		c *= 1.0 + micro_g * grain_tint * 2.0 * (1.0 - is_snow_v * 0.65);
+		// 접선 공간 근사로 월드 노멀 흔듦
+		vec3 up_ref = abs(wn.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+		vec3 tang = normalize(cross(up_ref, wn));
+		vec3 bitang = cross(wn, tang);
+		wnorm = normalize(wn + tang * nm_xy.x + bitang * nm_xy.y);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);
 
 	// 윗면에 살짝 앉은 겨울 서리(하얀 눈이 아닌 물건의 위쪽 면)
@@ -135,10 +260,16 @@ void fragment() {
 	float r = mix(rough_val + micro_g * 0.14, snow_rough + micro_g * 0.08 * foliage_mode, is_snow_v);
 	float sp = mix(spec_val, snow_spec, is_snow_v);
 
+	if (r_rough >= 0.0) {
+		r = mix(r, r_rough, 0.75);
+	}
+	if (r_spec >= 0.0) {
+		sp = r_spec;
+	}
 	ALBEDO = c;
-	ROUGHNESS = clamp(r, 0.12, 0.98);
+	ROUGHNESS = clamp(r, 0.08, 0.98);
 	SPECULAR = sp;
-	AO = mix(base_ao, 1.0, 0.15) * mix(0.84, 1.0, nm_s.x);
+	AO = mix(base_ao, 1.0, 0.15) * (r_rough >= 0.0 ? r_ao : mix(0.84, 1.0, nm_s.x));
 	// 식생 역광 투과(갈대·풀·덤불·소나무 잎) 및 눈의 은은한 푸른 산란
 	vec3 bl = mix(c * backlight_amt * 1.4, vec3(0.14, 0.18, 0.25), is_snow_v * 0.7);
 	if (foliage_mode > 0.5) {
