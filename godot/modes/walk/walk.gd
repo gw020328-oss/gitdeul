@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## 조작
 ##   PC: W A S D 와 화살표로 걷기, Shift 뛰기, Q E 와 왼오른 화살표로 돌기, 누르면 마우스를 붙잡아 둘러보기(Esc 로 풂),
-##       붙잡지 않았으면 누른 채 끌어 둘러보기. C 앉기, F 쌍안경, V 사진기(G10 이 채울 자리)
+##       붙잡지 않았으면 누른 채 끌어 둘러보기. C 앉기, F 쌍안경, V 사진기(G10 이 채울 자리), G 흔적 살피기와 탐조대에서 내기(walk_survey.gd)
 ##   손가락: walk_touch.gd (누른 곳으로 걷기, 또는 왼손 막대와 오른손 끌기. 기기 설정 controls/walk_mode)
 ## 밖에서 읽는 것(G6, G7, G10): observer(), pos, yaw, pitch, sit, binoc, cam_on, hide, on_path, obs, obs_sp, look_sp, look_mode, look_k, look_node, moving, fast
 ## 자리는 미터. 숫자는 WalkCfg(웹 판 config.js 의 walk x 2.7)
@@ -22,6 +22,8 @@ var cfg: WalkCfg
 var body: WalkBody
 var nav: WalkNav
 var watch: WalkWatch
+## 흔적 살피기와 조사함에 내기(GD-46, walk_survey.gd)
+var survey: WalkSurvey
 var touch: WalkTouch
 var hud: WalkHud
 ## 도감에 적은 이웃이 화면 밖에 있는 쪽 표시(GD-64)
@@ -186,6 +188,7 @@ func _bind_world() -> void:
 		body.walls = WalkWalls.new(world)
 		nav = WalkNav.new(body)
 		watch = WalkWatch.new(cfg)
+		survey = WalkSurvey.new(self)
 
 
 func _apply(mode_id: String) -> void:
@@ -274,6 +277,8 @@ func _on_room(on: bool) -> void:
 
 
 func _on_morning() -> void:
+	if survey:
+		survey.reset()
 	if watch:
 		watch.reset()
 		_sync_obs()
@@ -284,6 +289,8 @@ func _on_morning() -> void:
 
 func _on_zone(zid: String) -> void:
 	zone_id = zid
+	if survey:
+		survey.reset()
 	if watch:
 		watch.reset()
 		_sync_obs()
@@ -421,6 +428,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_binoc(not binoc)
 	elif event.is_action_pressed("camera"):
 		set_cam(not cam_on)
+	elif event.is_action_pressed("survey") and survey != null and active():
+		survey.key()
 
 
 func _mouse(event: InputEventMouse) -> void:
@@ -509,6 +518,8 @@ func ground_hit(screen: Vector2) -> Vector2:
 func tap_at(screen: Vector2, run: bool) -> void:
 	if not active() or cam_on:
 		return
+	if survey.tap(screen):
+		return
 	var hit := ground_hit(screen)
 	if hit.x == INF:
 		return
@@ -519,7 +530,7 @@ func tap_at(screen: Vector2, run: bool) -> void:
 
 ## 막대 방식에서 오른쪽을 짧게 누름: 그 자리의 흔적이나 폐비닐만 주움
 func pick_tap(screen: Vector2) -> void:
-	if not active() or cam_on:
+	if not active() or cam_on or survey.tap(screen):
 		return
 	var hit := ground_hit(screen)
 	if hit.x != INF:
@@ -632,7 +643,7 @@ func step(dt: float) -> void:
 	if third == "":
 		cam.fov = fov
 	_walk_state(act)
-	sit_k += ((1.0 if sit else 0.0) - sit_k) * minf(1.0, dt * 4.0)
+	sit_k += ((1.0 if sit or (survey != null and survey.surveying()) else 0.0) - sit_k) * minf(1.0, dt * 4.0)
 	var target := stand_y() + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
 	eye_y += (target - eye_y) * minf(1.0, dt * 8.0)
 	var eye := Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
@@ -738,6 +749,7 @@ func _tip_once(id: String, msg: String, sub: String) -> void:
 func _interact(dt: float, act: bool) -> void:
 	if watch == null:
 		return
+	survey.step(dt, act)
 	if not act:
 		if watch.obs > 0.0 or watch.obs_sp != "" or watch.look_sp != "":
 			watch.reset()

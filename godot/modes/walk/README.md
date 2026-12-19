@@ -14,7 +14,8 @@
 | `walk_walls.gd` | `WalkWalls`. 땅이 막힘을 두지 않은 구조물의 벽과 기둥(탐조대, 정자, 울타리, 볏단, 솟대, 푯말, 소금 더미). 깔린 모형의 자리와 방향을 읽어 선분으로 놓음 |
 | `walk_nav.gd` | `WalkNav`. 누른 곳으로 걷기의 길 찾기. 둘레의 들 전체를 0.5m 격자로, 고도의 `AStarGrid2D` |
 | `walk_touch.gd` | `WalkTouch`. 손가락 두 방식. 몸짓 읽개(`input/gestures.gd`, G3)를 자식으로 둠 |
-| `walk_watch.gd` | `WalkWatch`. 바라보기(3.5초)와 도감 적기, 흔적과 폐비닐 줍기. 바라보는 대상 고르기(`pick`: 화면 가운데에 가장 가까운 이웃, 4도 안으로 겹치면 나와 가까운 쪽)와 그 상태(`look_sp`, `look_mode` record/watch/done, `look_k`). 이름은 `display_name`(지은 이름이 생기면 여기서 붙임). 이름 카드는 `ui/hud/walk_bar.gd`, 머리 위 세모와 가운데 고리는 `walk_hud.gd` |
+| `walk_watch.gd` | `WalkWatch`. 바라보기(3.5초)와 도감 적기, 폐비닐 줍기. 바라보는 대상 고르기(`pick`: 화면 가운데에 가장 가까운 이웃, 4도 안으로 겹치면 나와 가까운 쪽)와 그 상태(`look_sp`, `look_mode` record/watch/done, `look_k`). 이름은 `display_name`(지은 이름이 생기면 여기서 붙임). 이름 카드는 `ui/hud/walk_bar.gd`, 머리 위 세모와 가운데 고리는 `walk_hud.gd` |
+| `walk_survey.gd` | `WalkSurvey`(GD-46). 흔적 살피기(손이 닿는 3m 안, 1.5초)와 탐조대에서 조사 기록 내기. 신호 `done`, `submitted`. 화면(수첩의 점, 돋보기, 조사함 단추)은 `ui/hud/survey_hud.gd`, 땅의 흔적은 `world/trace_marks.gd` |
 | `walk_switch.gd` | `WalkSwitch`. 걷기와 가꾸기 오가기(M, 왼쪽 위 단추), 1.4초 카메라 옮김. 늘 돎 |
 | `walk_hud.gd` | `WalkHud`. 막대, 바라보기 고리, 쌍안경 테, 가려는 곳 표시. 개발용 단추와 키 안내(처음에는 꺼짐) |
 | `walk_stand_ins.gd` | `WalkStandIns`. 대역 이웃(G6이 서기 전까지 가만히 선 모형) |
@@ -33,7 +34,9 @@
 | 둘러보기 | 한 손가락 끌기(걷는 중에도) | 오른쪽 반 끌기 | 누르면 마우스를 붙잡음(Esc로 풂), 붙잡지 않았으면 누른 채 끌기 |
 | 3인칭에서 둘러보기 | 끌면 카메라가 사람 둘레를 돎. 위아래는 좁게 | 같음 | 같음 |
 | 돌기 | | | Q E, 왼오른 화살표 |
-| 줍기 | 흔적이나 폐비닐 가까이를 누름(3m 안) | 오른쪽을 짧게 누름 | 다가감(1.2m) |
+| 폐비닐 줍기 | 폐비닐 가까이를 누름(3m 안) | 오른쪽을 짧게 누름 | 다가감(1.2m) |
+| 흔적 살피기(1.5초) | 흔적이나 그 위 돋보기를 누름(멀면 걸어가서), 또는 돋보기 단추 | 같음 | 3m 안에서 G |
+| 조사 기록 내기 | 탐조대 안에서 조사함 단추 | 같음 | 탐조대 안에서 G 또는 단추 |
 | 앉기, 쌍안경 | 오른쪽 아래 단추(G7 `ui/hud/walk_bar.gd`) | 같음 | C, F |
 | 화면 바꾸기 | 위 띠의 단추(G7) | 같음 | M |
 
@@ -126,7 +129,8 @@ dlg.picked.connect(w.set_look)    # 견본을 누를 때마다 바뀐 값 전체
 - 길 위(판의 길 칸, 둘레의 둑길): `observer().k`가 0.6. 탐조대 안(가운데에서 0.81m의 0.85배): `observer().hide`가 참이고 바라보기 거리 3배. 바뀌면 `Bus.walk_state`와 처음 한 번 안내(`Bus.toast`)
 - 바라보기: 0.4초 넘게 가만히 서서, 화면 가운데에서 코사인 0.86(쌍안경 0.975) 안, 7.56m(떠 있는 새와 떠서 사냥하는 새 1.25배, 쌍안경 3.5배, 탐조대 3배) 안의 이웃을 3.5초 보면 `Game.sim.record`. 적을 수 없는 이웃을 3초 보면 `Game.sim.watched`와 "조용히 지켜봤어요"
 - 쌍안경: 시야 52도에서 14도로 천천히(초당 7배 빠르기의 따라가기), 걷기 0.15배. 앉기, 사진기와 함께 들 수 없음
-- 줍기: 1.215m 안이면 주움(`Game.sim.pick_trash`, `find_trace`)
+- 줍기: 폐비닐은 1.215m 안이면 주움(`Game.sim.pick_trash`)
+- 흔적 살피기(GD-46, `walk_survey.gd`): 다가가기만 해서는 찾아지지 않음. 3m(`config.json`의 `survey.reach`) 안의 흔적을 1.5초(`survey.time`) 살피면 `Game.sim.find_trace`를 그대로 부르고 수첩에 적음(`core/survey.gd`). 살피는 동안 앉는 몸짓(`sit_k`)과 땅의 고리가 참. 걷거나 멀어지면 그만둠. 탐조대(`world.hide_at`이 잡는 자리 모두)에서 G나 조사함 단추로 냄
 - 숫자는 `tests/test_walk_cfg.gd`가 웹 판 `config.js`를 직접 읽어 견줌
 
 ## 화면 오가기
