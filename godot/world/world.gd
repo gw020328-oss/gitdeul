@@ -231,6 +231,10 @@ func set_time(t: float) -> void:
 	sky_mat.set_shader_parameter("cloud_lit", k["cl"])
 	sky_mat.set_shader_parameter("cloud_shade", k["cs"])
 	sky_mat.set_shader_parameter("stars", k["stars"])
+	# 지평선의 뭉게구름 띠(GD-0 rich). 구역이 env_values 에 cloud_bank(0~1)를 주면 그 세기로(들녘만)
+	sky_mat.set_shader_parameter("bank_amt", float(zev.get("cloud_bank", 0.0)))
+	if float(zev.get("cloud_bank", 0.0)) > 0.0 and sky_mat.get_shader_parameter("cloud_bank") == null:
+		sky_mat.set_shader_parameter("cloud_bank", load("res://assets/textures/rich/rich_cloud.png"))
 	if far != null and far.mat != null:
 		far.mat.set_shader_parameter("tl_haze_color", fog)
 	if terrain:
@@ -248,6 +252,11 @@ func set_time(t: float) -> void:
 		far.mat.set_shader_parameter("sun_dir", sd)
 		far.mat.set_shader_parameter("sun_color", k["sun"])
 		far.mat.set_shader_parameter("rim", 0.62 * clampf(float(k["sun_energy"]) / 1.8, 0.0, 1.0) * (1.0 - float(k["stars"])))
+		# 먼 산이 푸르게 흐려지는 몫(GD-0 rich. 구역의 env_values 의 air_blue, air_boost. 없으면 예전 그대로)
+		far.mat.set_shader_parameter("air_blue", float(zev.get("air_blue", 0.0)) * (1.0 - float(k["stars"])))
+		far.mat.set_shader_parameter("air_boost", float(zev.get("air_boost", 0.0)))
+		far.mat.set_shader_parameter("air_near", float(zev.get("air_near", 42.0)))
+		far.mat.set_shader_parameter("mtn_snow_k", float(zev.get("mtn_snow_k", 1.0)))
 	_water_light(k)
 	if snowfall != null:
 		snowfall.set_light(k)

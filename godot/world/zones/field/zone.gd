@@ -20,10 +20,10 @@ const C_FAR := Color("b09c72")
 
 ## 하루의 빛. 맑고 서늘한 겨울 하늘빛과 선명한 낮은 햇빛, 자연스러운 푸른 그늘
 const KEYS := [
-	{"t": 0.00, "el": 0.13, "az": -2.5, "sun": "ffcba4", "si": 1.65, "amb": "7b80ae", "ae": 0.56, "top": "6880b8", "hor": "ecc2ad", "fog": "d6c0bc", "glow": 0.72, "cl": "ffe3ce", "cs": "8f8eb0", "stars": 0.15, "ex": 1.0},
-	{"t": 0.15, "el": 0.30, "az": -2.9, "sun": "ffe4c6", "si": 2.15, "amb": "7a87b4", "ae": 0.62, "top": "7498c8", "hor": "ebd5be", "fog": "ddd2c7", "glow": 0.52, "cl": "fff7ee", "cs": "aeb6cb", "stars": 0.0, "ex": 1.0},
-	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "ffeed8", "si": 2.32, "amb": "7c8ab4", "ae": 0.64, "top": "6c94c6", "hor": "eae0d2", "fog": "dad6d0", "glow": 0.42, "cl": "fffaf4", "cs": "b0bad0", "stars": 0.0, "ex": 1.0},
-	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffdfb8", "si": 2.18, "amb": "7c84b0", "ae": 0.62, "top": "7090c2", "hor": "ecd0b4", "fog": "dfcec0", "glow": 0.58, "cl": "fff0de", "cs": "aeb0c8", "stars": 0.0, "ex": 1.0},
+	{"t": 0.00, "el": 0.13, "az": -2.5, "sun": "ffcba4", "si": 1.65, "amb": "7b80ae", "ae": 0.56, "top": "6880b8", "hor": "ecc2ad", "fog": "cbbfc8", "glow": 0.72, "cl": "ffe3ce", "cs": "8f8eb0", "stars": 0.15, "ex": 1.0},
+	{"t": 0.15, "el": 0.30, "az": -2.9, "sun": "ffe4c6", "si": 2.15, "amb": "7a87b4", "ae": 0.62, "top": "7498c8", "hor": "ebd5be", "fog": "cdd2dc", "glow": 0.52, "cl": "fff7ee", "cs": "aeb6cb", "stars": 0.0, "ex": 1.0},
+	{"t": 0.40, "el": 0.46, "az": -3.5, "sun": "ffeed8", "si": 2.32, "amb": "7c8ab4", "ae": 0.64, "top": "6c94c6", "hor": "eae0d2", "fog": "c2cddf", "glow": 0.42, "cl": "fffaf4", "cs": "b0bad0", "stars": 0.0, "ex": 1.0},
+	{"t": 0.62, "el": 0.28, "az": -4.2, "sun": "ffdfb8", "si": 2.18, "amb": "7c84b0", "ae": 0.62, "top": "7090c2", "hor": "ecd0b4", "fog": "d2cfd6", "glow": 0.58, "cl": "fff0de", "cs": "aeb0c8", "stars": 0.0, "ex": 1.0},
 	{"t": 0.74, "el": 0.12, "az": -4.6, "sun": "ffc498", "si": 2.25, "amb": "827ba8", "ae": 0.62, "top": "6c7bb4", "hor": "e9ba9a", "fog": "d8ae98", "glow": 0.88, "cl": "ffd6b4", "cs": "8e82a8", "stars": 0.0, "ex": 1.0},
 	# 해 질 녘 끝(0.78): 해가 지평선에 닿는 때
 	{"t": 0.78, "el": 0.0, "az": -4.6, "sun": "deb4be", "si": 0.36, "amb": "6c709e", "ae": 0.58, "top": "465288", "hor": "9c8aa6", "fog": "8c86a2", "glow": 0.50, "cl": "baa8c2", "cs": "585c84", "stars": 0.2, "ex": 1.06, "acc_warm": 0.5},
@@ -47,11 +47,12 @@ const LOOKS := {
 }
 
 ## 먼 산: 안쪽 반지름, 바깥 반지름, 가장 높은 곳(땅 단위), 씨앗, 아래 빛(소나무·바위), 위 빛(능선), 꼭대기 눈
+## 촘촘한 질감 시안(GD-0 rich): 가까운 겹은 짙은 솔숲빛, 멀수록 푸르고 옅게(겹마다 한 단씩). 꼭대기 눈은 먼 겹일수록 많이
 const RIDGES := [
-	[12.5, 20.5, 2.1, 3, "565b52", "7b7c74", 0.06],
-	[21.0, 32.0, 5.4, 1, "545e6a", "7d8492", 0.28],
-	[34.0, 51.0, 11.2, 2, "606c84", "929cb0", 0.48],
-	[54.0, 77.0, 18.8, 5, "7684a0", "bac4d6", 0.70],
+	[12.5, 20.5, 2.1, 3, "3d473c", "5d6552", 0.04],
+	[21.0, 32.0, 5.4, 1, "3b4846", "5c6866", 0.12],
+	[34.0, 51.0, 11.2, 2, "4b5a74", "71809c", 0.3],
+	[54.0, 77.0, 18.8, 5, "6d7fa2", "9aabc8", 0.5],
 ]
 
 const PROPS := {  # 이름 -> 멀리서 끄는 거리의 갈래(vis), 그림자. 자리는 DIR + 이름 + ".glb" (wire 는 가는 상자)
@@ -108,6 +109,13 @@ func env_values() -> Dictionary:
 	e["soft"] = 0.25
 	e["exposure"] = 1.04
 	e["curve"] = 0.34
+	# 지평선의 큰 뭉게구름 띠(GD-0 rich, sky.gdshader 의 bank_amt)
+	e["cloud_bank"] = 1.0
+	# 먼 산이 겹마다 푸르게 흐려짐(far_land.gdshader 의 air_blue, air_boost)
+	e["air_blue"] = 1.0
+	e["air_boost"] = 0.6
+	e["air_near"] = 24.0
+	e["mtn_snow_k"] = 0.4
 	return e
 
 
