@@ -109,6 +109,10 @@ func env_values() -> Dictionary:
 	e["soft"] = 0.25
 	e["exposure"] = 1.04
 	e["curve"] = 0.34
+	# 촘촘한 질감 시안(GD-0 rich): 겨울 빛깔 안에서 더 짙고 또렷하게(눈의 흰빛, 볏짚의 금빛, 지붕의 빛깔이 갈리게)
+	e["sat"] = 1.14
+	e["curve"] = 0.42
+	e["exposure"] = 1.0
 	# 지평선의 큰 뭉게구름 띠(GD-0 rich, sky.gdshader 의 bank_amt)
 	e["cloud_bank"] = 1.0
 	# 먼 산이 겹마다 푸르게 흐려짐(far_land.gdshader 의 air_blue, air_boost)
