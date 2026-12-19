@@ -18,6 +18,7 @@ import os
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage  # 구름 띠의 거리장
 
 N = 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
@@ -503,7 +504,7 @@ def ice():
 
 # ---------------------------------------------------------------- 뭉게구름 띠
 
-CW, CH = 2048, 256
+CW, CH = 4096, 384
 E_MAX_DEG = 30.0  # 그림 맨 위가 지평선에서 몇 도(셰이더의 cloud_top 과 같게)
 
 
@@ -525,24 +526,23 @@ def _blur_wrap_u(a, radius):
 
 def cloud_bank(seed=7):
     """지평선 둘레를 한 바퀴 도는 뭉게구름 띠(가로 360도가 이음매 없이 이어짐, 세로는 지평선 0도에서 위 30도).
-    구름 한 덩이는 둥근 덩이 수백 개(위로 갈수록 작고, 가장자리에 잔 덩이)를 겹친 것이고 밑은 평평함.
-    R: 덮음(가장자리 부드럽게), G: 두께(덩이가 겹친 깊이, 그늘에 씀), B, A: 법선(가로, 세로. 0.5가 0)"""
+    구름 한 덩이는 덩이를 세 층으로 쌓음: 큰 덩이(봉우리) 위에 중간 덩이, 그 위에 잔 덩이가 윗면을 따라 얹힘(꽃양배추).
+    덩이끼리는 거의 딱딱하게 합쳐 골이 또렷하고, 밑은 평평함.
+    R: 덮음의 거리장(0.5 가 가장자리, 안쪽으로 커짐. 셰이더가 화면 해상도로 또렷하게 자름)
+    G: 골의 틈새 그늘(1 이 밝음), B, A: 법선(가로, 세로. 0.5가 0)"""
     r = rng(seed)
-    pu = CW / 360.0  # 가로 1도의 화소
+    pu = CW / 360.0
     pv = CH / E_MAX_DEG
-    height = np.full((CH, CW), -1.0, dtype=np.float32)
-    esum = np.zeros((CH, CW), dtype=np.float64)  # 부드러운 최댓값(덩이 사이의 골이 칼금이 되지 않게)
-    SK = 1.8
-    cover = np.zeros((CH, CW), dtype=np.float32)
-    thick = np.zeros((CH, CW), dtype=np.float32)
-    ys, xs = np.mgrid[0:CH, 0:CW]
-    vdeg_all = (CH - 1 - ys) / pv  # 위가 높은 각
+    SK = 3.0  # 부드러운 최댓값의 날카로움(1/도). 클수록 덩이 사이 골이 또렷함
+    esum = np.zeros((CH, CW), dtype=np.float64)
+    hmax = np.full((CH, CW), -1e3, dtype=np.float64)
+    above = np.full((CH, CW), 99.0, dtype=np.float32)  # 그 구름의 밑에서 몇 도 위인가(밑동 그늘)
 
-    def puff(cx_deg, cy_deg, rad_deg, z):
-        x0 = int((cx_deg - rad_deg) * pu) - 2
-        x1 = int((cx_deg + rad_deg) * pu) + 3
-        y_top = CH - 1 - int((cy_deg + rad_deg) * pv) - 2
-        y_bot = CH - 1 - int((cy_deg - rad_deg) * pv) + 3
+    def puff(cx, cy, rad, z, base):
+        x0 = int((cx - rad) * pu) - 2
+        x1 = int((cx + rad) * pu) + 3
+        y_top = CH - 1 - int((cy + rad) * pv) - 2
+        y_bot = CH - 1 - int((cy - rad) * pv) + 3
         y0, y1 = max(0, y_top), min(CH, y_bot)
         if y1 <= y0:
             return
@@ -550,102 +550,122 @@ def cloud_bank(seed=7):
         xw = np.mod(xi, CW)
         yy = np.arange(y0, y1)
         X, Y = np.meshgrid(xi, yy)
-        dx = (X / pu - cx_deg) / rad_deg
-        dy = ((CH - 1 - Y) / pv - cy_deg) / rad_deg
+        dx = (X / pu - cx) / rad
+        dy = ((CH - 1 - Y) / pv - cy) / rad
         d2 = dx * dx + dy * dy
-        inside = d2 < 1.0
-        h = np.sqrt(np.clip(1.0 - d2, 0, 1)) * rad_deg + z
-        sub_e = esum[y0:y1][:, xw]
-        esum[y0:y1, xw] = sub_e + np.where(inside, np.exp(np.clip(h * SK, -50, 50)), 0.0)
-        sub_h = height[y0:y1][:, xw]
-        sub_c = cover[y0:y1][:, xw]
-        sub_t = thick[y0:y1][:, xw]
-        edge = np.clip((1.0 - np.sqrt(np.clip(d2, 0, 1))) * rad_deg * 3.0, 0, 1)
-        newh = np.where(inside, np.maximum(sub_h, h), sub_h)
-        newc = np.maximum(sub_c, edge * inside)
-        newt = sub_t + np.where(inside, np.sqrt(np.clip(1 - d2, 0, 1)) * rad_deg, 0)
-        height[y0:y1, xw] = newh
-        cover[y0:y1, xw] = newc
-        thick[y0:y1, xw] = newt
+        vd = (CH - 1 - Y) / pv
+        inside = (d2 < 1.0) & (vd >= base)
+        h = np.sqrt(np.clip(1.0 - d2, 0, 1)) * rad + z
+        sa = above[y0:y1][:, xw]
+        above[y0:y1, xw] = np.where(inside, np.minimum(sa, vd - base), sa)
+        sub = esum[y0:y1][:, xw]
+        esum[y0:y1, xw] = sub + np.where(inside, np.exp(np.clip(h * SK, -60, 60)), 0.0)
+        sh = hmax[y0:y1][:, xw]
+        hmax[y0:y1, xw] = np.where(inside, np.maximum(sh, h), sh)
 
-    # 구름 덩이들: 가로 자리, 폭(도), 높이(도), 밑(도)
-    clusters = []
+    spheres = []
+
+    def grow(cx, cy, rad, z, depth, base):
+        spheres.append((cx, cy, rad, z, base))
+        if depth == 0:
+            return
+        n = int((7 if depth == 2 else 6) + r.random() * 6)
+        for _ in range(n):
+            # 윗면을 따라(옆으로 -95~95도), 위쪽에 더 많이
+            ang = (r.random() * 2 - 1) * np.radians(98)
+            ang = ang * (0.55 + 0.45 * r.random())
+            kr = (0.34 + r.random() * 0.24) if depth == 2 else (0.3 + r.random() * 0.22)
+            cr = rad * kr
+            dist = rad * (0.78 + r.random() * 0.18)
+            ccx = cx + np.sin(ang) * dist
+            ccy = cy + np.cos(ang) * dist
+            if ccy < base + cr * 0.2 or cr < 0.32:
+                continue
+            grow(ccx, ccy, cr, z + (rad - cr) * 0.35 + r.random() * cr * 0.3, depth - 1, base)
+        # 앞면에도 덩이를 얹음(큰 덩이의 매끈한 앞면이 드러나지 않게)
+        for _ in range(int((5 if depth == 2 else 3) + r.random() * 4)):
+            fr_ = np.sqrt(r.random()) * 0.72
+            fa = r.random() * np.pi * 2
+            fx, fy = cx + np.cos(fa) * fr_ * rad, cy + np.sin(fa) * fr_ * rad * 0.9 + rad * 0.08
+            cr = rad * (0.26 + r.random() * 0.16)
+            if fy < base + cr * 0.4 or cr < 0.32:
+                continue
+            fz = z + np.sqrt(max(1 - fr_ * fr_, 0)) * rad * 0.82 - cr * 0.55
+            grow(fx, fy, cr, fz, depth - 1, base)
+
     a = 0.0
     while a < 360.0:
-        w = 12 + r.random() * 44
-        hgt = 3.5 + r.random() ** 1.6 * 21
-        base = 0.4 + r.random() * 3.0
-        clusters.append((a + w * 0.5, w, hgt, base))
-        a += w * (0.8 + r.random() * 1.1)
-    for (cx, w, hgt, base) in clusters:
-        n = int(60 + w * hgt * 0.55)
-        for _ in range(n):
-            t = r.standard_normal() * 0.36
-            t = np.clip(t, -0.98, 0.98)
-            env = hgt * np.sqrt(max(1 - t * t, 0)) ** 0.8
-            x = cx + t * w * 0.5
-            yfrac = r.random() ** 0.8
-            y = base + env * yfrac
-            rad = (0.18 + 0.32 * (1 - yfrac * 0.6)) * max(env, 2.0) * (0.45 + r.random() * 0.5)
-            rad = max(rad, 0.9)
-            puff(x, y, rad, r.random() * rad * 0.4)
-        # 윤곽의 잔 덩이(꽃양배추 같은 가장자리)
-        for _ in range(int(n * 0.9)):
-            t = np.clip(r.standard_normal() * 0.4, -0.99, 0.99)
-            env = hgt * np.sqrt(max(1 - t * t, 0)) ** 0.8
-            x = cx + t * w * 0.5
-            y = base + env * (0.85 + r.random() * 0.2)
-            rad = 0.7 + r.random() * 1.8
-            puff(x, y, rad, env * 0.2)
-    # 밑은 평평하게(밑에서 0.6도 위까지 사라짐)
-    # 밑의 높이는 덩이마다 다르지만 띠 전체로는 0.4~3.6도. 가장 아래 덮음을 잘라 냄
-    base_cut = np.clip((vdeg_all - 0.35) / 0.9, 0, 1)
-    cover = cover * base_cut
-    # 가장자리를 잡음으로 갉음
+        w = 10 + r.random() * 26
+        hgt = 4.5 + r.random() ** 1.2 * 15
+        base = 0.5 + r.random() * 2.6
+        cx0 = a + w * 0.5
+        # 큰 덩이: 밑을 따라 나란히, 가운데가 높게(둔덕 꼴)
+        nl = max(2, int(w / (hgt * 0.55)) + 1)
+        for i in range(nl):
+            t = (i + 0.5) / nl * 2 - 1 + (r.random() - 0.5) * 0.25
+            env = np.sqrt(max(1 - t * t, 0.05))
+            rad = hgt * (0.3 + 0.18 * env) * (0.8 + r.random() * 0.35)
+            cy = base + rad * 0.25 + hgt * 0.3 * env * r.random()
+            grow(cx0 + t * w * 0.42, cy, rad, r.random() * rad * 0.3, 2, base)
+        a += w * (0.62 + r.random() * 0.75)
+    for (cx, cy, rad, z, base) in spheres:
+        puff(cx, cy, rad, z, base)
+    inside = esum > 0
+    height = np.where(inside, np.log(np.maximum(esum, 1e-30)) / SK, 0.0)
+    ys = np.arange(CH)[:, None]
+    vdeg = (CH - 1 - ys) / pv
+    # 밑을 평평하게: 구름마다 다른 밑을 정하기 어려워, 띠 전체에서 아래 0.5도 안은 자름(밑이 낮은 구름은 지평선이 자름)
+    # 덩이 사이의 작은 틈과 구멍을 메움(속에 생긴 가장자리가 빛 테로 초승달처럼 보이지 않게)
+    padw = CW // 8
+    cl = np.pad(inside, ((6, 6), (padw, padw)), mode="wrap")
+    yy, xx = np.mgrid[-4:5, -4:5]
+    disk = (xx * xx + yy * yy) <= 16
+    cl = ndimage.binary_closing(cl, structure=disk, iterations=2)
+    cl = ndimage.binary_fill_holes(cl)
+    inside_f = cl[6:-6, padw:padw + CW]
+    cover = inside_f.astype(np.float32)
+    # 거리장: 가장자리에서 안팎으로 몇 화소(가로 세로 같은 도 단위로)
+    din = ndimage.distance_transform_edt(np.pad(cover, ((0, 0), (CW // 4, CW // 4)), mode="wrap"))[:, CW // 4:CW // 4 + CW]
+    dout = ndimage.distance_transform_edt(np.pad(1 - cover, ((0, 0), (CW // 4, CW // 4)), mode="wrap"))[:, CW // 4:CW // 4 + CW]
+    sd = np.where(cover > 0.5, din - 0.5, -(dout - 0.5))
+    # 가장자리를 잔 잡음으로 갉음(화소 단위 거리에 더함)
     nz = np.zeros((CH, CW), dtype=np.float32)
-    for k, (f, amp) in enumerate([(24, 0.5), (60, 0.3), (140, 0.2)]):
+    for k, (f, amp) in enumerate([(50, 1.4), (120, 0.8)]):
         g = rng(seed + 10 + k).standard_normal((CH, CW))
         F = np.fft.fft2(g)
         fy = np.fft.fftfreq(CH) * CH
-        fx = np.fft.fftfreq(CW) * CW / 8.0
+        fx = np.fft.fftfreq(CW) * CW / (CW / CH)
         FX, FY = np.meshgrid(fx, fy)
         ff = np.sqrt(FX * FX + FY * FY)
         band = np.exp(-((ff - f) ** 2) / (2 * (f * 0.5) ** 2))
         o = np.real(np.fft.ifft2(F * band))
-        nz += o / (np.abs(o).max() + 1e-9) * amp
-    # 가장자리만 잡음으로 갉고 안쪽은 꽉 참
-    cb = _blur_wrap_u(cover, 1.5)
-    cover = np.clip((cb - 0.5 + nz * 0.16) * 6.0 + 0.5, 0, 1)
-    height = np.where(esum > 0, np.log(np.maximum(esum, 1e-30)) / SK, 0.0).astype(np.float32)
-    height = np.where(cover > 0.001, height, 0.0)
-    # 잔 요철(덩이 겉의 작은 뭉게)
-    bump = np.zeros((CH, CW), dtype=np.float32)
-    for k, (f, amp) in enumerate([(36, 0.6), (80, 0.3)]):
-        g = rng(seed + 30 + k).standard_normal((CH, CW))
-        F = np.fft.fft2(g)
-        fy = np.fft.fftfreq(CH) * CH
-        fx = np.fft.fftfreq(CW) * CW / 8.0
-        FX, FY = np.meshgrid(fx, fy)
-        ff = np.sqrt(FX * FX + FY * FY)
-        band = np.exp(-((ff - f) ** 2) / (2 * (f * 0.45) ** 2))
-        o = np.real(np.fft.ifft2(F * band))
-        bump += (o / (np.abs(o).max() + 1e-9) * amp).astype(np.float32)
-    height = height + bump * 0.15
-    height = _blur_wrap_u(height, 0.7)
-    # 법선(도 단위로 셈)
-    hx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * pu
-    hy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * pv
+        nz += (o / (np.abs(o).max() + 1e-9) * amp).astype(np.float32)
+    sd = sd + nz
+    R = np.clip(0.5 + sd / 24.0, 0, 1)  # 안쪽 12 화소에서 1(셰이더가 가장자리의 얇은 곳을 이 폭으로 앎)
+    # 밑동: 지평선 가까이 덮음을 줄임
+    R = R * np.clip((vdeg - 0.2) / 0.5, 0, 1)
+    height = np.where(inside, height, 0.0).astype(np.float32)
+    filled = inside_f & ~inside
+    if filled.any():
+        hb0 = _blur_wrap_u(height, 3.0)
+        wb0 = _blur_wrap_u(inside.astype(np.float32), 3.0)
+        height = np.where(filled, hb0 / np.maximum(wb0, 1e-3), height).astype(np.float32)
+    # 틈새 그늘: 둘레를 흐린 높이보다 낮은 골
+    hb = _blur_wrap_u(height, 6.0)
+    crease = np.clip(1.0 - np.maximum(hb - height, 0) * 0.55, 0.35, 1.0)
+    # 밑동(밑에서 3도 안)은 짙음
+    crease = crease * (0.55 + 0.45 * np.clip(above / 3.0, 0, 1))
+    hs = _blur_wrap_u(height, 0.9)
+    hx = (np.roll(hs, -1, axis=1) - np.roll(hs, 1, axis=1)) * 0.5 * pu
+    hy = (np.roll(hs, -1, axis=0) - np.roll(hs, 1, axis=0)) * 0.5 * pv
     hy[0, :] = 0
     hy[-1, :] = 0
     nx = -hx
-    ny = hy  # 그림의 아래가 낮은 각
-    nzz = np.ones_like(nx) * 1.0
-    ln = np.sqrt(nx * nx + ny * ny + nzz * nzz)
+    ny = hy
+    ln = np.sqrt(nx * nx + ny * ny + 1.0)
     nx, ny = nx / ln, ny / ln
-    # 밑동은 법선을 아래로(그늘)
-    thick = thick / max(thick.max(), 1e-6)
-    thick = np.clip(thick * 2.2, 0, 1)
-    img = np.dstack([cover, thick, nx * 0.5 + 0.5, ny * 0.5 + 0.5])
+    # 가장자리 밖(덮음 0)은 법선을 바깥으로 이어 줌(거른 그림에서 테두리가 까맣게 되지 않게)
+    img = np.dstack([R, crease, nx * 0.5 + 0.5, ny * 0.5 + 0.5])
     return (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
