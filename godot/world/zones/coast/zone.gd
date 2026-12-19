@@ -74,6 +74,7 @@ var _cam: MudCam
 var _traces: CrabTraces
 var _last_level := 1e9
 var _last_walk := false
+var _tend_rings: Variant = null   # 물 면에 옮겨 넣은 칸 겹 수(가꾸는 화면의 금)
 ## 시험과 그림 찍기가 물높이를 붙박는 값(땅 단위). NAN 이면 Tide.level_now()
 var fixed_level := NAN
 ## G6이 읽는 자리(미터): 칸 열쇠 -> 게 구멍 자리 목록. board_cell 이 채움
@@ -258,7 +259,26 @@ func _apply(world: Node3D, force: bool) -> void:
 		# 먼 바다와 갯벌은 두 화면 모두 보임(GD-0 가꾸는 화면도 넓은 땅 위의 가꿀 구역). 판 밖 바다를 잘라 내던 cut_on 은 끔
 		_far.visible = true
 		(_tide.material_override as ShaderMaterial).set_shader_parameter("cut_on", 0.0)
+	# 가꾸는 화면의 값은 world.gd 가 땅 재질에 넣은 뒤에 옮김(처음 지을 때는 아직 없음. 칸 겹 수가 바뀌어도 다시)
+	var zr: Variant = t.material.get_shader_parameter("zone_rings")
+	if force or walk != _last_walk or zr != _tend_rings:
+		_tend_rings = zr
+		_tend_lines(t)
 	_last_walk = walk
+
+
+## 가꾸는 화면의 칸 금과 테두리 값을 땅 재질에서 물 면 재질로 옮김. 물에 잠긴 칸의 금은 물 면이 그음(GD-0)
+func _tend_lines(t: Terrain) -> void:
+	var tm := _tide.material_override as ShaderMaterial
+	tm.set_shader_parameter("tend_lines", 1.0)
+	for k in TEND_KEYS:
+		var v: Variant = t.material.get_shader_parameter(k)
+		if v != null:
+			tm.set_shader_parameter(k, v)
+
+
+const TEND_KEYS := ["zone_rings", "hex_r", "tl_line", "tl_rim", "tl_line_w", "tl_rim_w", "tl_out_dim", "tl_out_desat",
+	"tl_out_ramp", "tl_glow", "tl_glow_w"]
 
 
 # ---------------------------------------------------------------- 흩뿌림

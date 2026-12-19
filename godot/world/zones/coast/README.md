@@ -9,8 +9,8 @@
 | `zone.gd` (`CoastZone`) | 이음매의 땅 몫. 빛, 갯벌 칸 모양, 흩뿌림, 걷기 속도, 물 면과 먼 풍경 달기 | `tests/test_world_zone_coast.gd` |
 | `tide.gd` (`Tide`) | 물때 셈. 날과 때로 물높이를 셈 | `tests/test_world_coast_tide.gd` |
 | `coast_field.gd` (`CoastField`) | 둘레의 한 자리(웹 판 `fieldAt`의 coast 몫), 갯벌 둑의 자리, 탐조대 자리, 먼 마을 | `tests/test_world_coast_field.gd` |
-| `tide_water.gd`, `tide_water.gdshader` | 오르내리는 물 면. 땅의 기본 물 대신(`replaces_water()`가 참) | `tests/test_world_coast_water.gd` |
-| `coast_terrain.gdshader` | 젖은 갯벌과 마른 모래의 땅 셰이더(눈, 바퀴 자국 없음) | 그림으로 확인 |
+| `tide_water.gd`, `tide_water.gdshader` | 오르내리는 물 면. 땅의 기본 물 대신(`replaces_water()`가 참). 가꾸는 화면에서는 물에 잠긴 칸의 금과 구역 테두리를 물 면이 긋고, 구역 안 물을 조금 맑게 함(`tend_lines`, `tend_clear`. 값은 `zone.gd`가 땅 재질에서 옮김) | `tests/test_world_coast_water.gd`, `tests/test_world_zones_ground.gd` |
+| `coast_terrain.gdshader` | 젖은 갯벌과 마른 모래의 땅 셰이더(눈, 바퀴 자국 없음). 칸 종류를 꼭짓점 빛깔로 갈라 모래(모래알 결, 높은 곳의 바람 물결), 섞인 바닥(모래와 뻘 조각, 조개 부스러기), 펄과 갯골(젖은 윤기, 웅덩이, 작은 구멍)을 다르게 그림. 물에 잠긴 땅에는 가꾸는 화면의 금을 긋지 않음 | 그림으로 확인 |
 | `coast_far.gd` (`CoastFar`) | 뭍 쪽 먼 산 세 겹과 바다의 먼 섬 일곱. 걷는 화면에서만 보임 | `tests/test_world_zone_coast.gd` |
 | `dev/coast_shot_setup.gd` | 그림 찍는 도구용 설정. UI를 숨기고 `args.tide`(low, high, mid)로 물높이를 붙박음 | `tools/shots/sets.json`의 `coast_*` |
 

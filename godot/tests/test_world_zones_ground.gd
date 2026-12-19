@@ -175,3 +175,22 @@ func test_냇가_폰은_흩뿌림이_그대로() -> bool:
 	ok(more > 100, "PC 는 풀과 들꽃과 물가 자갈을 더함 %d" % more)
 	eq(float(WorldTier.values(Quality.PHONE_MID)["cover"]), 0.0, "폰 보통은 더하지 않음")
 	return true
+
+
+func test_바닷가_물_면의_금() -> bool:
+	var w := _world("coast", Quality.PHONE_MID)
+	await frames(1)
+	var cz := w.terrain.zone as CoastZone
+	var tm := cz._tide.material_override as ShaderMaterial
+	# 땅 무늬는 terrain.gd 가 넣은 것을 바닷가 셰이더도 씀(새 무늬를 만들지 않음)
+	ok(w.terrain.material.get_shader_parameter("ground_det") is Texture2D, "바닷가 땅에 땅 무늬")
+	w.set_mode("tend")
+	await frames(2)
+	eq(float(tm.get_shader_parameter("tend_lines")), 1.0, "물 면이 칸의 금을 그음")
+	eq(float(tm.get_shader_parameter("tend_on")), 1.0, "가꾸는 화면")
+	for k in CoastZone.TEND_KEYS:
+		eq(tm.get_shader_parameter(k), w.terrain.material.get_shader_parameter(k), "물 면의 %s 가 땅과 같음" % k)
+	w.set_mode("walk")
+	await frames(2)
+	eq(float(tm.get_shader_parameter("tend_on")), 0.0, "걷는 화면에서는 금 없음")
+	return true
