@@ -153,10 +153,15 @@ func build(c: Content, zid: String, t: Dictionary, it: Dictionary, sub_k: int, z
 	# 위에서 본 땅(풀 깔개, 부드러운 눈)은 구역이 줄 때만 켬. 구역을 바꿔도 앞 구역의 값이 남지 않게 먼저 끔
 	material.set_shader_parameter("thatch", 0.0)
 	material.set_shader_parameter("snow_soft", 0.0)
+	material.set_shader_parameter("rich_ground", 0.0)
 	for k in tp:
 		material.set_shader_parameter(k, tp[k])
 	if float(tp.get("thatch", 0.0)) > 0.0 or float(tp.get("snow_soft", 0.0)) > 0.0:
 		material.set_shader_parameter("straw_tex", WorldTex.straw())
+	# 촘촘한 질감(GD-0 rich): 구역이 rich_ground 를 주면 물건과 같은 재질 그림 묶음을 땅에도
+	if float(tp.get("rich_ground", 0.0)) > 0.0:
+		material.set_shader_parameter("rich_alb", PropLook.RICH_ALB)
+		material.set_shader_parameter("rich_nrm", PropLook.RICH_NRM)
 	material.set_shader_parameter("water_level", wl * U)
 	if snowy:
 		material.set_shader_parameter("hash_lut", WorldNoise.hash_lut())

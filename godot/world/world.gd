@@ -359,6 +359,9 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	add_child(terrain)
 	var ti := _tiles_from_state()
 	terrain.build(content(), zid, ti[0], ti[1], int(wt["sub"]), zone)
+	# 촘촘한 질감(GD-0 rich)은 품질 단계가 끌 수 있음(폰 낮음)
+	if not bool(wt.get("rich", true)):
+		terrain.material.set_shader_parameter("rich_ground", 0.0)
 	# 폰 단계는 같은 재질에 셰이더만 폰 땅으로(넓은 빛깔 변화와 얼룩을 꼭짓점에서 셈. GD-0 폰 단계 되돌리기). 구역이 제 땅 셰이더를 쓰면(바닷가) 그대로
 	if wt["ground"] == "phone" and terrain.material.shader == TERRAIN_SHADER:
 		terrain.material.shader = TERRAIN_PHONE_SHADER

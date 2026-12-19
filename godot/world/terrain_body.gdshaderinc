@@ -40,6 +40,11 @@ uniform float bloom = 0.0;                // 냇가 풀밭의 들꽃 점 세기
 // 폰의 가벼운 길에서 풀 깔개 무늬를 읽는 수. 1 이면 들녘처럼(폰 판 두 장, 가꾸는 화면 둘레 한 장). 0 이면 폰 판 한 장, 둘레는 읽지 않음(숲과 냇가. 폰을 무겁게 하지 않게)
 uniform float straw_lite = 1.0;
 
+// 촘촘한 질감(GD-0 rich): 물건과 같은 재질 그림 묶음(assets/textures/rich)의 언 흙(7)과 눈(6)을 가까운 땅에 입힘. 0 이면 예전 그대로(들녘만 켬, 폰 낮음은 끔)
+uniform float rich_ground = 0.0;
+uniform sampler2DArray rich_alb : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray rich_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+
 varying vec3 wpos;
 varying vec3 wn_v;
 
@@ -197,6 +202,20 @@ void fragment() {
 	float soil_grain = (det_near.r - 0.5) * 0.28 + (det_fine.r - 0.5) * 0.22;
 	c *= 1.0 + soil_grain * (0.45 + 0.55 * detail_fade);
 	c = mix(c, c * vec3(0.84, 0.86, 0.90) + vec3(0.03), pebble * (0.28 + 0.42 * path) * detail_fade);
+	// 언 흙: 흙덩이, 잔돌, 금, 짚 부스러기(가까운 곳만. 1.4m 에 한 장)
+	float rich_k = 0.0;
+	vec4 rs_a = vec4(0.5);
+	vec4 rs_n = vec4(0.5, 0.5, 0.5, 1.0);
+#ifndef TEND_LITE
+	if (rich_ground > 0.0) {
+		rich_k = rich_ground * (1.0 - smoothstep(16.0, 36.0, cam_dist));
+		if (rich_k > 0.001) {
+			rs_a = texture(rich_alb, vec3(wpos.xz / 1.4, 7.0));
+			rs_n = texture(rich_nrm, vec3(wpos.xz / 1.4, 7.0));
+			c = mix(c, c * pow(rs_a.rgb * 2.0, vec3(1.7)), rich_k);
+		}
+	}
+#endif
 
 	// 숲 바닥(GD-0 세 구역의 땅): 풀이 덮지 않은 곳(1 - 꼭짓점 알파)에 낙엽, 이끼, 드러난 흙이 1.5~7m 덩이로 섞이고,
 	// 가까이는 낙엽 한 장 한 장(세포 무늬)이 밝고 어둡게 갈림. 넓은 그늘 얼룩은 나무 갓 아래 어두운 땅
@@ -268,6 +287,8 @@ void fragment() {
 
 	// 미세 노멀 누적(월드 xz 기울기): 3단계 흙덩이·잔자갈 요철
 	vec2 tilt = (nm_far * 0.20 + nm_near * 0.32 * detail_fade + nm_fine * 0.24 * detail_fade) * (0.65 + 0.35 * detail);
+	// 언 흙의 요철(풀 깔개가 덮은 곳은 덜)
+	tilt += (rs_n.xy * 2.0 - 1.0) * 1.0 * rich_k * (1.0 - thatch_w * 0.6);
 	// 논고랑 법선 미세 기울기
 	vec2 u_dir = vec2(view_ca, view_sa);
 	tilt += u_dir * cos(furrow_phase) * 0.09 * furrow_mask;
@@ -337,6 +358,14 @@ void fragment() {
 
 	// 눈과 흙의 노멀 합성(눈이 쌓인 곳은 또렷한 바람결 노멀과 고운 눈결 요철)
 	vec2 snow_tilt = snow_nm * 0.34 + nm_near * 0.12 * detail_fade + nm_fine * 0.14 * detail_fade;
+#ifndef TEND_LITE
+	// 눈 너울(바람에 다져진 덩이와 고운 알갱이)
+	if (rich_k > 0.001 && sn > 0.01) {
+		vec4 sw_n = texture(rich_nrm, vec3(wpos.xz / 2.2, 6.0));
+		snow_tilt += (sw_n.xy * 2.0 - 1.0) * 0.5 * rich_k;
+		c *= mix(1.0, mix(0.9, 1.04, sw_n.b), sn * rich_k);
+	}
+#endif
 	tilt = mix(tilt, snow_tilt, sn);
 	// 젖은 진흙은 수막 때문에 미세 요철이 살짝 매끈해짐
 	tilt *= mix(1.0, 0.45, soak);
@@ -380,6 +409,7 @@ void fragment() {
 	float micro_ao = mix(0.84, 1.0, det_near.r * 0.65 + 0.35);
 	micro_ao *= 1.0 - snow_edge * 0.14;
 	micro_ao *= mix(blade_ao, 1.0, sn);
+	micro_ao *= mix(1.0, rs_n.a, rich_k * (1.0 - sn));
 
 	// 가꾸는 화면: 구역의 테두리와 칸의 금, 구역 밖을 조금 가라앉힘, 판에서 멀어질수록 안개 빛(tend_land.gdshaderinc)
 #ifdef TEND_LITE

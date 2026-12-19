@@ -227,7 +227,7 @@ static func _grass_mesh(blades: int, height: float, width: float, radius: float,
 
 func terrain_params(t: Terrain) -> Dictionary:
 	# plain_snow, plain_cover: 너른 들(far_land.gd)이 땅 셰이더로 그릴 때의 눈 치우침과 풀이 덮는 정도(들의 끝과 같게)
-	return {"ruts": 1.0, "road_u": ub, "view_ca": t.ca, "view_sa": t.sa, "thatch": 1.0, "snow_soft": 1.0, "plain_snow": -0.06, "plain_cover": 0.85}
+	return {"ruts": 1.0, "road_u": ub, "view_ca": t.ca, "view_sa": t.sa, "thatch": 1.0, "snow_soft": 1.0, "plain_snow": -0.06, "plain_cover": 0.85, "rich_ground": 1.0}
 
 
 ## 물: 둘레는 얼음(바탕 값). 판의 물은 가장자리에 살얼음(water.gdshader 의 shore_ice)
