@@ -59,17 +59,22 @@ vec3 to_linear(vec3 c) {
 #ifdef TEND_LITE
 // 가벼운 판: 눈 잡음(해시 표 열두 번 읽기)을 꼭짓점에서 셈해 넘김. 둘레 그물의 꼭짓점 사이(0.4m 남짓)는 곧게 이어짐
 varying float v_snow_fbm;
-// 넓은 빛깔 변화와 얼룩(ground_detail 의 얼룩 몫)도 꼭짓점에서. 둘 다 2m 넘는 크기라 꼭짓점 사이가 곧아도 티가 나지 않음
+#endif
+#if defined(TEND_LITE) || defined(PH_VERT_TINT)
+// 넓은 빛깔 변화와 얼룩(ground_detail 의 얼룩 몫)도 꼭짓점에서. 둘 다 2m 넘는 크기라 꼭짓점 사이가 곧아도 티가 나지 않음.
+// 폰 땅(PH_VERT_TINT, terrain_phone.gdshader)도 이것만 꼭짓점으로 옮기고 나머지는 판과 같이 화소마다 셈함. 화소마다의 해시 잡음(sin 여덟 번과 해시 스무 번)이 폰 걷는 화면 땅 셈의 가장 큰 몫이었음(GD-0 폰 단계 되돌리기)
 varying vec3 v_tint;
 #endif
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn_v = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-#ifdef TEND_LITE
-	vec2 su = wpos.xz / unit * 0.9 + vec2(3.0, 7.0);
+#if defined(TEND_LITE) || defined(PH_VERT_TINT)
 	float big = vn(wpos.xz / 26.0) * 0.65 + vn(wpos.xz / 11.0 + 7.0) * 0.35;
 	v_tint = mix(cool_tint, warm_tint, smoothstep(0.22, 0.78, big)) * ground_blotch(wpos.xz);
+#endif
+#ifdef TEND_LITE
+	vec2 su = wpos.xz / unit * 0.9 + vec2(3.0, 7.0);
 	v_snow_fbm = UV.y > -0.6 ? vn_lut(su) * 0.5 + vn_lut(su * 2.1 + vec2(7.0, 3.0)) * 0.3 + vn_lut(su * 4.3 + vec2(1.0, 5.0)) * 0.2 : 0.0;
 #endif
 }
@@ -141,6 +146,13 @@ void fragment() {
 	// 넓고 자연스러운 대지 색 변화 + ground_detail 얼룩
 #ifdef TEND_LITE
 	c *= v_tint;
+#elif defined(PH_VERT_TINT)
+	// 잔결(가까운 곳만)은 해시 잡음 대신 이미 읽은 땅 무늬(0.6m 결 + 0.3m 결)로. 세기와 사라지는 거리는 ground_detail 과 같음
+	c *= v_tint;
+	if (detail > 0.0) {
+		float near_k = grain * (1.0 - smoothstep(0.08, 0.22, length(fwidth(wpos.xz))));
+		c *= 1.0 + (det_far.r * 0.6 + det_near.a * 0.4 - 0.5) * 0.13 * detail * near_k;
+	}
 #else
 	float big = vn(wpos.xz / 26.0) * 0.65 + vn(wpos.xz / 11.0 + 7.0) * 0.35;
 	c *= mix(cool_tint, warm_tint, smoothstep(0.22, 0.78, big));

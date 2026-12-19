@@ -89,6 +89,9 @@ var ice_material: ShaderMaterial
 var board_mi: MeshInstance3D
 var board_water: MeshInstance3D
 var ring_water: MeshInstance3D
+## 둘레를 몇 방향으로 나누나, 방향마다 가까움과 멂으로 또 나누나(world_tier.gd 의 ring_sectors, ring_split). build 앞에 정함
+var ring_sectors := RING_SECTORS
+var ring_split := true
 var ring_chunks: Array[MeshInstance3D] = []
 var ring_near: Array[MeshInstance3D] = []
 var stats := {}
@@ -489,18 +492,18 @@ func _build_meshes() -> void:
 	board_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 땅은 거의 평평해서 그림자를 드리우지 않아도 됨(자기 그림자 줄무늬도 없어짐)
 	add_child(board_mi)
 	_upload_board()
-	# 둘레를 방향(여덟)과 거리(가까움, 멂)로 나눔. 가꾸는 화면은 가까운 것만 그림
+	# 둘레를 방향(PC 여덟, 폰 여섯)과 거리(가까움, 멂. 폰은 나누지 않음)로 나눔. 화면 밖의 조각은 그리지 않음
 	var lim := pow(fade1 + 0.25, 2)
 	var parts: Array[PackedInt32Array] = []
-	parts.resize(RING_SECTORS * 2)
+	parts.resize(ring_sectors * 2)
 	for i in range(0, out_idx.size(), 3):
 		var a := out_idx[i]
 		var b := out_idx[i + 1]
 		var c := out_idx[i + 2]
 		var x := (vx[a] + vx[b] + vx[c]) / 3.0
 		var z := (vz[a] + vz[b] + vz[c]) / 3.0
-		var sec := int(floorf((atan2(z, x) + PI) / TAU * RING_SECTORS)) % RING_SECTORS
-		var far := 0 if x * x + z * z < lim else 1
+		var sec := int(floorf((atan2(z, x) + PI) / TAU * ring_sectors)) % ring_sectors
+		var far := 0 if (x * x + z * z < lim or not ring_split) else 1
 		parts[sec * 2 + far].append_array([a, b, c])
 	for p in parts.size():
 		if parts[p].is_empty():

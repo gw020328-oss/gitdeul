@@ -13,9 +13,6 @@ extends Node3D
 ## 알림: 다 지으면 Bus.built(zone_id). Bus.land 를 받아 칸을 다시 그리고, Bus.zone 을 받아 구역을 바꿔 다시 지음.
 
 
-## 품질 단계마다 칸 반지름을 몇 조각으로 나누나(땅 그물의 촘촘함)
-const SUB := {"phone_low": 3, "phone_mid": 4, "pc_low": 4, "pc_mid": 5, "pc_high": 6}
-
 @export var zone_id := "field"
 ## 참이면 Game.state 의 clock 을 따라 하루의 빛을 바꿈. 찍기 도구는 끄고 set_time 을 직접 부름
 @export var follow_clock := true
@@ -40,6 +37,8 @@ var tier := "pc_mid"
 ## glow: 번짐 세기, glow_from: 번지기 시작하는 밝기. vignette: 네 귀퉁이의 어둡기(0~1). fog: 구역의 안개 짙기에 곱함(멀리까지 또렷하게)
 const GRADE := {"white": 2.8, "sat": 0.98, "amb": 0.48, "ex": 1.05, "curve": 0.34, "warm_r": 1.015, "warm_b": 0.975, "glow": 0.28, "glow_from": 1.15, "vignette": 0.18, "fog": 0.52}
 var q: Dictionary = {}
+## 품질 단계의 땅 쪽 값(world_tier.gd. 땅 그물의 촘촘함, 폰 땅 셰이더, 번짐, LOD 문턱, 가꾸는 화면을 가볍게)
+var wt: Dictionary = {}
 var mode := "tend"
 var time_of_day := 0.36
 var keys_now: Dictionary = {}
@@ -49,6 +48,7 @@ var built_ms := 0.0
 func _ready() -> void:
 	tier = Game.quality_tier()
 	q = Quality.values(tier)
+	wt = WorldTier.values(tier)
 	_setup_env()
 	var sz: String = str(Game.state.get("zone", "")) if Game.state.has("zone") else ""
 	build(sz if sz != "" else zone_id)
@@ -175,9 +175,9 @@ func _add_vignette() -> void:
 	add_child(layer)
 
 
-## 번짐은 폰 낮음에서 끔(화면을 몇 번 줄여 다시 그려서)
+## 번짐은 폰에서 끔(world_tier.gd 의 glow. 화면을 몇 번 줄여 다시 그려서)
 func _apply_grade_tier() -> void:
-	env.glow_enabled = tier != Quality.PHONE_LOW
+	env.glow_enabled = bool(wt.get("glow", true))
 
 
 ## 하루의 빛을 t(0~1)에 맞춤
@@ -302,6 +302,8 @@ func _tiles_from_state() -> Array:
 func build(zid: String, zn: WorldZone = null) -> void:
 	var t0 := Time.get_ticks_usec()
 	zone_id = zid
+	if wt.is_empty():
+		wt = WorldTier.values(tier)
 	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall", "DecorProps"]:
 		var old := get_node_or_null(nm)
 		if old:
@@ -309,19 +311,26 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	zone = zn if zn != null else WorldZone.load_zone(zid)
 	terrain = Terrain.new()
 	terrain.name = "Terrain"
+	terrain.ring_sectors = int(wt["ring_sectors"])
+	terrain.ring_split = bool(wt["ring_split"])
 	add_child(terrain)
 	var ti := _tiles_from_state()
-	terrain.build(content(), zid, ti[0], ti[1], int(SUB.get(tier, 5)), zone)
+	terrain.build(content(), zid, ti[0], ti[1], int(wt["sub"]), zone)
+	# 폰 단계는 같은 재질에 셰이더만 폰 땅으로(넓은 빛깔 변화와 얼룩을 꼭짓점에서 셈. GD-0 폰 단계 되돌리기). 구역이 제 땅 셰이더를 쓰면(바닷가) 그대로
+	if wt["ground"] == "phone" and terrain.material.shader == TERRAIN_SHADER:
+		terrain.material.shader = TERRAIN_PHONE_SHADER
 	# 땅의 잔결(그래픽 올리기 8): 폰 낮음은 가까운 결을 끔. 얼룩은 모든 단계
 	terrain.material.set_shader_parameter("grain", 0.0 if tier == Quality.PHONE_LOW else 1.0)
+	_apply_lod_threshold()
 	scatter = Scatter.new()
 	scatter.name = "Scatter"
 	add_child(scatter)
-	scatter.setup(terrain, q)
+	scatter.setup(terrain, q.merged(wt))
 	scatter.clearings = DecorProps.clearings(content(), zid, DecorProps.forest_sotdae(self))
 	scatter.build_all()
 	far = FarLand.new()
 	far.name = "Far"
+	far.merge_ridges = bool(wt["merge_static"])
 	add_child(far)
 	far.build(terrain)
 	zone_extra = Node3D.new()
@@ -395,6 +404,7 @@ func _on_settings(key: String, _v: Variant) -> void:
 func apply_quality(t: String) -> void:
 	tier = t
 	q = Quality.values(t)
+	wt = WorldTier.values(t)
 	sun.shadow_enabled = bool(q.get("shadows", true))
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if int(q.get("shadow_splits", 2)) >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	_apply_grade_tier()
@@ -416,20 +426,25 @@ var tend_view_dist := 60.0
 ## 가꾸는 화면에서 둘레의 땅 조각(과 들녘의 너른 들)이 쓰는 가벼운 땅 재질(tend_ring.gdshader). 구역이 제 땅 셰이더를 쓰면(바닷가) 없음
 var ring_material: ShaderMaterial = null
 const TERRAIN_SHADER := preload("res://world/terrain.gdshader")
+## 폰 단계의 땅(world_tier.gd 의 ground "phone"). 재질과 값은 판의 것 그대로이고 셰이더만 다름
+const TERRAIN_PHONE_SHADER := preload("res://world/terrain_phone.gdshader")
 const RING_SHADER := preload("res://world/tend_ring.gdshader")
 
 
+## 가꾸는 화면을 가볍게 그리는 단계인가(world_tier.gd 의 tend_lite: 폰과 PC 낮음. 둘레의 가벼운 땅, 먼 들 안 그림, 둘레의 그림자 없음).
 ## 가꾸는 화면은 둘레를 가벼운 재질로, 걷는 화면은 예전대로 판과 같은 재질로 그림. PC 보통과 높음은 가꾸는 화면도 판과 같은 재질(잔결과 요철이 보임)
-const RING_LITE_TIERS := [Quality.PHONE_LOW, Quality.PHONE_MID, Quality.PC_LOW]
-
-
-## 가꾸는 화면을 가볍게 그리는 단계인가(폰. 둘레의 가벼운 땅, 먼 들 안 그림, 둘레의 그림자 없음)
 func _tend_lite() -> bool:
-	return mode != "walk" and tier in RING_LITE_TIERS
+	return mode != "walk" and bool(wt.get("tend_lite", false))
+
+
+## 모형 LOD 를 고르는 문턱(world_tier.gd 의 lod_px). 창(Viewport) 하나에 걸리므로 단계를 바꿀 때마다 다시 씀
+func _apply_lod_threshold() -> void:
+	if is_inside_tree():
+		get_viewport().mesh_lod_threshold = float(wt.get("lod_px", 1.0))
 
 
 func _ring_material(walk: bool) -> void:
-	var lite := not walk and terrain.material.shader == TERRAIN_SHADER and tier in RING_LITE_TIERS
+	var lite := not walk and terrain.material.shader in [TERRAIN_SHADER, TERRAIN_PHONE_SHADER] and bool(wt.get("tend_lite", false))
 	if lite and ring_material == null:
 		ring_material = ShaderMaterial.new()
 		ring_material.shader = RING_SHADER
@@ -511,7 +526,7 @@ func set_mode(m: String) -> void:
 	# 폰(가벼운 단계)의 가꾸는 화면: 먼 들과 산, 먼 숲은 그리지 않고 둘레가 들의 끝에서 안개 빛에 다 잠김(그리기 횟수를 줄임)
 	scatter.far_root.visible = walk or not _tend_lite()
 	scatter.set_walk(walk)
-	scatter.set_ring_big(walk, tier in RING_LITE_TIERS)
+	scatter.set_ring_big(walk, bool(wt.get("tend_lite", false)))
 	far.visible = walk or not _tend_lite()
 	# 걷는 화면은 공기 원근과 들판 낮은 안개. 가꾸는 화면은 카메라에서 판 너머로 갈수록 짙어지는 안개(깊이 안개, set_tend_view)
 	var ev := zone.env_values()

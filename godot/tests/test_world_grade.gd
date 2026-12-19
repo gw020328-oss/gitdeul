@@ -34,7 +34,9 @@ func test_번짐과_바닥_빛() -> bool:
 	w.apply_quality(Quality.PHONE_LOW)
 	ok(not w.env.glow_enabled, "폰 낮음은 번짐 끔")
 	w.apply_quality(Quality.PHONE_MID)
-	ok(w.env.glow_enabled, "폰 보통은 번짐 켬")
+	ok(not w.env.glow_enabled, "폰 보통도 번짐 끔(GD-0 폰 단계 되돌리기. 걷는 화면의 낮, 저녁, 밤 모두 화소 차가 2 아래)")
+	w.apply_quality(Quality.PC_MID)
+	ok(w.env.glow_enabled, "PC 보통은 번짐 켬")
 	var v := w.get_node_or_null("Vignette") as CanvasLayer
 	ok(v != null, "가장자리 어둡게 층이 있음")
 	if v != null:
