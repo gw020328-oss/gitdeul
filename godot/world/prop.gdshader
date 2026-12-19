@@ -39,7 +39,6 @@ varying vec3 wpos;
 varying vec3 wn_v;
 varying vec3 lpos;
 varying float inst_hash;
-varying vec3 sph_v;
 
 vec3 to_linear(vec3 c) {
 	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
@@ -74,23 +73,22 @@ void vertex() {
 	}
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn_v = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	sph_v = wn_v;
+	// 법선 휘기는 꼭짓점에서 함(꼭짓점 빛깔과 albedo만 보니 조각마다 셀 까닭이 없음. 조각에서 하면 폰 보통의 가꾸는 화면이 4~5% 무거워졌음)
 	if (soft_n > 0.0) {
-		sph_v = mat3(MODEL_MATRIX) * (lpos - vec3(0.0, h0 + h1 * soft_c, 0.0));
+		// 초록 잎만(줄기의 갈색, 벚꽃, 눈은 그대로)
+		vec3 c = COLOR.rgb * albedo.rgb;
+		float leafy = smoothstep(-0.01, 0.03, c.g - c.r) * (1.0 - smoothstep(0.55, 0.75, dot(c, vec3(0.333))));
+		vec3 sph = normalize(mat3(MODEL_MATRIX) * (lpos - vec3(0.0, h0 + h1 * soft_c, 0.0)));
+		wn_v = normalize(mix(wn_v, sph, soft_n * leafy));
+	}
+	if (ground_n > 0.0) {
+		wn_v = normalize(mix(wn_v, vec3(0.0, 1.0, 0.0), ground_n));
 	}
 }
 
 void fragment() {
 	vec3 c = COLOR.rgb * albedo.rgb;
 	vec3 wn = normalize(wn_v);
-	if (soft_n > 0.0) {
-		// 초록 잎만(줄기의 갈색, 벚꽃, 눈은 그대로)
-		float leafy = smoothstep(-0.01, 0.03, c.g - c.r) * (1.0 - smoothstep(0.55, 0.75, dot(c, vec3(0.333))));
-		wn = normalize(mix(wn, normalize(sph_v), soft_n * leafy));
-	}
-	if (ground_n > 0.0) {
-		wn = normalize(mix(wn, vec3(0.0, 1.0, 0.0), ground_n));
-	}
 	float cam_dist = length(CAMERA_POSITION_WORLD - wpos);
 	float detail_fade = 1.0 - smoothstep(22.0, 68.0, cam_dist);
 
