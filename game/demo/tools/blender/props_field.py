@@ -268,6 +268,9 @@ def _bush(name, seed, height=1.02, spread=1.0, n_stems=13, has_snow=True, budget
     p = Prop(name, seed=seed, ao=(0, 0.36, 0.68))
     rng = p.rng
 
+    bush_dome = dict(center=(0.0, 0.0, 0.28 * height), blend=0.36, up=0.14, z_scale=0.90)
+    leaf_dome = dict(center=(0.0, 0.0, 0.28 * height), blend=0.84, up=0.35, z_scale=0.85)
+
     # 1차 줄기: 밑동에서 바깥으로 아치를 그리며 휘어 끝이 부드럽게 처짐(가시 느낌 제거)
     for i in range(n_stems):
         a = i / n_stems * math.tau + rng.uniform(-0.25, 0.25)
@@ -281,7 +284,7 @@ def _bush(name, seed, height=1.02, spread=1.0, n_stems=13, has_snow=True, budget
         m2 = b0 + d * (reach * 0.68) + side * rng.uniform(-0.09, 0.09) + Vector((0, 0, h * 0.92))
         t = b0 + d * (reach * 1.02) + side * rng.uniform(-0.10, 0.10) + Vector((0, 0, h * (0.86 if not is_inner else 0.98)))
         p.tube([b0, m1, m2, t], [0.026, 0.019, 0.013, 0.007], sides=4, tip=True,
-               color=P['bark_dark'] if i % 2 == 0 else P['shrub_dark'], color2=P['shrub'], grad=0.18)
+               color=P['bark_dark'] if i % 2 == 0 else P['shrub_dark'], color2=P['shrub'], grad=0.18, dome=bush_dome)
 
         # 2차 곁가지(줄기마다 2~3개, 옆과 안팎으로 구불구불 얽힘)
         for j, sgn in enumerate((-1, 1, -1 if i % 2 == 0 else 1)):
@@ -294,21 +297,21 @@ def _bush(name, seed, height=1.02, spread=1.0, n_stems=13, has_snow=True, budget
             sh = rng.uniform(0.16, 0.30) * height
             sm = s0 + dd * (sl * 0.55) + Vector((0, 0, sh * 0.72))
             st = s0 + dd * sl + Vector((0, 0, sh * 0.82))
-            p.tube([s0, sm, st], [0.012, 0.009, 0.006], sides=3, tip=True, color=P['shrub'], color2=P['twig'], grad=0.12)
+            p.tube([s0, sm, st], [0.012, 0.009, 0.006], sides=3, tip=True, color=P['shrub'], color2=P['twig'], grad=0.12, dome=bush_dome)
 
             # 3차 잔가지 끝(얽힘과 둥근 떨기 윤곽을 채움)
             if (i + j) % 2 == 0:
                 b3 = b2 - sgn * rng.uniform(0.45, 0.95)
                 d3 = Vector((math.cos(b3), math.sin(b3), 0.0))
                 p.tube([sm, sm + d3 * 0.12 + Vector((0, 0, 0.10)), sm + d3 * 0.22 + Vector((0, 0, 0.12))],
-                       [0.008, 0.006, 0.004], sides=3, tip=True, color=P['twig'], grad=0.08)
+                       [0.008, 0.006, 0.004], sides=3, tip=True, color=P['twig'], grad=0.08, dome=bush_dome)
 
-        # 가지 끝에 남은 마른 겨울 잎(작고 납작하게)
+        # 가지 끝에 남은 마른 겨울 잎(작고 납작하게, 부드러운 돔 법선)
         if i % 2 == 0:
             lf_loc = m2.lerp(t, rng.uniform(0.25, 0.75))
             p.blob(0.030, loc=lf_loc, scale=(1.5, 0.85, 0.22),
                    rot=(rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), a),
-                   subdiv=1, wobble=0.18, color=P['dry_leaf'], grad=0.0, ao=False)
+                   subdiv=1, wobble=0.14, color=P['dry_leaf'], grad=0.0, ao=False, dome=leaf_dome)
 
     # 밑동 한가운데 줄기 사이에 아주 낮고 얇게 쌓인 눈(공중 뜬 버섯 덩어리 제거)
     if has_snow:
@@ -330,9 +333,10 @@ def bush_b():
 
 
 def reed_clump():
-    """갈대 포기. 물길 가의 마른 갈대 아홉 줄기와 둥근 이삭. 높이 1.9m."""
+    """갈대 포기. 물길 가의 마른 갈대 아홉 줄기와 둥근 깃털 이삭, 부드러운 곡면 잎. 높이 1.9m."""
     p = Prop('reed_clump', seed=41, ao=(0, 0.6, 0.72))
     rng = p.rng
+    leaf_dome = dict(center=(0.0, 0.0, 0.15), blend=0.84, up=0.50, z_scale=0.65)
     for i in range(9):
         a = i / 9 * math.tau + rng.uniform(-0.3, 0.3)
         lean = rng.uniform(0.12, 0.32)
@@ -341,29 +345,42 @@ def reed_clump():
         d = Vector((math.cos(a), math.sin(a), 0))
         mid = base + d * lean * 0.4 + Vector((0, 0, h * 0.55))
         top = base + d * lean + Vector((0, 0, h))
-        p.tube([base, mid, top], [0.03, 0.024, 0.018], sides=5, tip=False, color=P['reed'], grad=0.15)
+        p.tube([base, mid, top], [0.028, 0.022, 0.015], sides=5, tip=False, color=P['reed'], grad=0.15)
         nod = (top - mid).normalized()
-        p.blob(0.08, loc=top + nod * 0.16 + d * 0.06, scale=(0.85, 0.85, 2.4), rot=(0, lean * 1.6 + 0.35, a), subdiv=1, wobble=0.15, color=P['plume'], grad=0.1, ao=False)
-        if i % 2 == 0:              # 잎 하나: 줄기에서 휘어 처진다
-            s = base.lerp(mid, 0.6)
-            p.tube([s, s + d * 0.25 + Vector((0, 0, 0.18)), s + d * 0.5 + Vector((0, 0, 0.05))], [0.04, 0.03, 0.012], sides=4, flat=0.25, color=P['straw_dark'], grad=0.1)
-    return p.finish(budget=1000)
+        pl_loc = top + nod * 0.16 + d * 0.06
+        pl_dome = dict(center=(pl_loc.x, pl_loc.y, pl_loc.z - 0.12), blend=0.82, up=0.18, z_scale=0.65)
+        p.round_tuft(0.08, loc=pl_loc, scale=(0.85, 0.85, 2.3), rot=(0, lean * 1.6 + 0.35, a),
+                     sides=6, rings=2, wobble=0.12,
+                     color=P['plume'], color_tip=P['snow'], color_dark=P['reed'],
+                     shade=0.16, ao=False, dome=pl_dome)
+        if i % 2 == 0:              # 잎 하나: 줄기에서 부드럽게 휘어 처진다
+            s = base.lerp(mid, 0.55)
+            p.reed_blade(s, a, 0.36, width=0.028, lean=0.46, droop=0.22, segs=3,
+                         smooth_shade=True, dome=leaf_dome, thin=0.14,
+                         color=P['straw_dark'], color_tip=P['reed'], color_dark=P['straw_deep'], rng=rng)
+    return p.finish(budget=570)
 
 
 def grass_tuft():
-    """마른 풀 포기. 땅에 흩뿌리는 작은 것. 넓은 잎 일곱 장이 둥글게 휘어 처진다. 높이 0.36m. 수천 개를 놓으므로 세모를 아낀다.
-    첫 판은 잎이 곧고 끝이 뾰족해 눈높이에서 가시처럼 보였다."""
-    p = Prop('grass_tuft', seed=51, ao=(0, 0.3, 0.75), tint_noise=0.0)
+    """마른 풀 포기. 땅에 흩뿌리는 작은 것. 부드러운 4단 곡면 잎 일곱 가닥이 아치를 그리며 퍼진다. 높이 0.36m."""
+    p = Prop('grass_tuft', seed=51, ao=(0, 0.28, 0.74), tint_noise=0.0)
     rng = p.rng
-    cols = [P['reed'], P['straw'], P['straw_dark']]
+    grass_dome = dict(center=(0.0, 0.0, -0.06), blend=0.86, up=0.58, z_scale=0.65)
+    cols = [
+        (P['reed'], P['straw_light']),
+        (P['straw'], P['straw_light']),
+        (P['straw_dark'], P['reed']),
+    ]
     for i in range(7):
         a = i / 7 * math.tau + rng.uniform(-0.3, 0.3)
         d = Vector((math.cos(a), math.sin(a), 0))
-        h = rng.uniform(0.24, 0.36)
-        lean = rng.uniform(0.12, 0.22)
-        base = d * 0.03
-        p.tube([base, base + d * lean * 0.2 + Vector((0, 0, h * 0.5)), base + d * lean * 0.6 + Vector((0, 0, h * 0.88)), base + d * lean + Vector((0, 0, h))], [0.045, 0.038, 0.03, 0.016], sides=3, flat=0.4, tip=True,
-               color=cols[i % 3], grad=0.25)
+        h = rng.uniform(0.26, 0.38)
+        lean = rng.uniform(0.14, 0.24)
+        cm, ct = cols[i % 3]
+        p.reed_blade(d * rng.uniform(0.02, 0.05), a, h, width=rng.uniform(0.019, 0.026),
+                     lean=lean, droop=rng.uniform(0.04, 0.08), segs=4,
+                     smooth_shade=True, dome=grass_dome, thin=0.13,
+                     color=cm, color_tip=ct, color_dark=P['straw_deep'], rng=rng)
     return p.finish(budget=160)
 
 
