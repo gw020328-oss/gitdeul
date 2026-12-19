@@ -206,3 +206,17 @@ func test_폰은_풀_깔개를_덜_읽음() -> bool:
 	await frames(1)
 	ok(wf.terrain.material.get_shader_parameter("straw_lite") == null, "들녘은 straw_lite 를 넣지 않음")
 	return true
+
+
+func test_폰_둘레의_눈() -> bool:
+	# 눈이 없는 구역의 둘레는 예전 가벼운 셰이더 그대로(눈 요철 무늬를 읽지 않음). 들녘만 눈 요철 한 장을 더한 것
+	for zid in ["forest", "stream"]:
+		var w := _world(zid, Quality.PHONE_MID)
+		await frames(1)
+		w.set_mode("tend")
+		eq(w.ring_material.shader, WorldRoot.RING_SHADER, "%s 둘레는 tend_ring" % zid)
+	var wf := _world("field", Quality.PHONE_MID)
+	await frames(1)
+	wf.set_mode("tend")
+	eq(wf.ring_material.shader, WorldRoot.RING_SNOW_SHADER, "들녘 둘레는 tend_ring_snow")
+	return true

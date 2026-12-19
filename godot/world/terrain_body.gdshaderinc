@@ -313,13 +313,20 @@ void fragment() {
 	// 눈 표면: 바람결 사스트루기 굴곡 + 고운 눈 알갱이 결, 가장자리 그림자·푸른빛 깊이, 결정 미세 반짝임
 	vec2 snow_uv = vec2(wpos.x * 0.28 + wpos.z * 0.42, wpos.z * 0.16 - wpos.x * 0.12);
 #ifdef TEND_LITE
-	float sastrugi = 0.5;
+	// 둘레는 눈결 무늬를 따로 읽지 않고, 이미 읽은 땅 무늬의 능선 결(G)로 바람에 쌓인 높낮이를 대신함(폰의 둘레 눈이 오려 붙인 흰 조각으로 보이지 않게)
+	float sastrugi = clamp(det_far.g * 0.75 + det_near.g * 0.45 - 0.12, 0.0, 1.0);
 #else
 	float sastrugi = texture(ground_det, snow_uv).g;
 #endif
 	float snow_grain = (det_fine.r - 0.5) * 0.12 * detail_fade + (det_near.r - 0.5) * 0.08;
 #ifdef TEND_LITE
+	// 둘레의 눈은 요철 무늬를 한 번 읽어 빛이 눈더미에 걸리게 함(땅은 tilt 가 0 이고 눈에서만 snow_tilt 가 섞임)
+	// 눈이 있는 구역(들녘)의 둘레만(TEND_LITE_SNOW, tend_ring_snow.gdshader). 숲과 냇가의 둘레 셰이더에는 이 몫이 아예 없음
+#ifdef TEND_LITE_SNOW
+	vec2 snow_nm = texture(ground_nm, snow_uv * 1.45).xy * 2.0 - 1.0;
+#else
 	vec2 snow_nm = vec2(0.0);
+#endif
 #else
 	vec2 snow_nm = texture(ground_nm, snow_uv * 1.45).xy * 2.0 - 1.0;
 #endif
@@ -334,7 +341,12 @@ void fragment() {
 	// 젖은 진흙은 수막 때문에 미세 요철이 살짝 매끈해짐
 	tilt *= mix(1.0, 0.45, soak);
 #ifdef TEND_LITE
+#ifdef TEND_LITE_SNOW
+	vec3 wnorm = normalize(vec3(n_base.x + tilt.x, n_base.y, n_base.z + tilt.y));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);
+#else
 	vec3 wnorm = n_base;
+#endif
 #else
 	vec3 wnorm = normalize(vec3(n_base.x + tilt.x, n_base.y, n_base.z + tilt.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);
