@@ -6,7 +6,7 @@
 |---|---|
 | `ui/ui.tscn`, `ui.gd`, `layout.gd`, `ui_hit.gd`, `theme/`, `hud/`, `ai_panel/`, `dialogs/settlement/`, `dev/` | G7 |
 | `dialogs/album/` | G10 |
-| `dialogs/dex/`, `map/`, `settings/`, `intro/`, `year_end/`, `tutorial/` | G11 |
+| `dialogs/dex/`, `map/`, `settings/`, `intro/`, `year_end/`, `tutorial/`, `opening/` | G11 |
 
 ## 파일
 
@@ -26,9 +26,12 @@
 | `dialogs/settlement/settlement.gd` | 오늘의 결산 창 |
 | `dialogs/sheet.gd` (`UiSheet`) | 창 하나의 틀(뒤 흐림, 종이, 제목, 굴림 몸, 단추 줄). PC는 가운데, 폰은 화면을 덮는 한 장. 열린 동안 시간이 멈춤 |
 | `dialogs/intro/intro.gd` | 시작 화면과 이름 짓기. 앱을 켜면 뜸(시험과 도구에서는 안 뜸). 새 판이면 쇠기러기가 반드시 오고 첫 아침을 엶 |
-| `tutorial/tutorial.gd` | 첫 아침 여덟 차례(웹 판 tutorial.js)와 처음 한 번 뜨는 한 줄. 손가락이면 손가락의 말 |
+| `opening/opening.gd` (`UiOpening`) | 오프닝(38초, 컷 다섯). 처음 켤 때 한 번, 설정에서 다시. 끝 컷이 시작 화면으로 이어짐. 콘티와 저장을 건드리지 않는 법은 `opening/README.md` |
+| `tutorial/tutorial.gd` (`UiTutorial`) | 첫 아침 여덟 차례(웹 판 tutorial.js)에 입힌 장 다섯(왼쪽 위 안내 종이, 장 진행, 단추 고리, 땅 위의 고리)과 처음 한 번 뜨는 한 줄. 폰과 PC의 말을 따로. 장과 말의 표는 `tutorial/README.md` |
+| `tutorial/recap.gd` (`UiTutorialRecap`) | 첫 아침 끝의 정리 한 장(배운 것 셋, 다음에 해 볼 것 하나) |
+| `tutorial/words.gd` (`UiTutorialWords`) | 첫 아침의 말과 기호의 짝을 모은 표. 장마다 배우는 기호(GLYPHS) |
 | `dialogs/dex/dex.gd` | 도감. 첫 판은 들녘 일곱 종만, 구역 탭과 사진첩 탭 없음 |
-| `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 처음부터 다시 |
+| `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 오프닝 다시 보기, 처음부터 다시 |
 | `dialogs/year_end/year_end.gd` | 한 해의 끝(`Bus.year_end`가 오면 엶) |
 | `dialogs/credits/credits.gd`, `credits.json` | 만든 사람과 출처. 줄은 자료 파일에서(모형의 줄은 그 파일만 고침). 이웃 이야기의 출처는 `Game.visible_species()`에서 |
 | `dialogs/ending/ending.gd` | 구역 완성의 맺음(솟대, 맺는 글, 계속 가꾸기) |
@@ -82,8 +85,8 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 - 구역 넘어가기 `GameUi.go_zone(구역)`: 덮는 막(구역 기호와 이름), `Game.sim.set_zone`, World가 아직 그 구역이 아니면 `World.build`, "…에 왔어요" 알림, 막 걷기
 - AI 패널: "모름" 뒤 세 문장 자리(`Unknown`)와 절충 한 줄 자리(`Tradeoff`). 규칙에 `unknown_detail(구역, 이웃, 칸 수)`({similar, why, source}), `tradeoff(구역, 이웃, 칸 수)`가 서면 채워짐
 - 뺀 것: 사진첩, 안 열린 구역의 이름과 잠긴 칸, "준비 중". 웹 판의 설정에 있던 파일 내보내기와 "이 데모에 대하여"도 뺌
-- 첫 아침의 여덟째 차례는 웹 판이 지도(T)를 열게 했지만 지도가 없어 18초 뒤 끝남. 글은 "둘째 아침이에요. 이제 마음껏 가꿔요."
-- 첫 아침의 글은 PC면 웹 판 그대로, 손가락이면 같은 뜻의 손가락 말(끌어, 눌러, 왼쪽 위 '걷기'). AI 패널이 오른쪽이라 "왼쪽 AI"를 "오른쪽 AI"로, 소식이 왼쪽 위라 한 줄 알림의 자리 말을 바꿈
+- 첫 아침의 여덟째 차례는 웹 판이 지도(T)를 열게 했지만 지도가 없어, 세 단계(들름, 머묾, 깃듦)를 말하고 정리 한 장을 닫으면 끝남(GD-46)
+- 첫 아침의 글은 PC, 손가락(누른 곳으로 걷기), 막대 셋으로 나눠 둠(`UiTutorialWords.LINES`). 단추의 자리와 모양이 배치마다 다른 줄(벌이, 예보, 잠자리)은 화면 배치(폰, PC)로 고름. 걷는 화면이 3인칭이라 "가운데 점" 대신 "화면 가운데"
 - 글꼴은 `tools/fonts/README.md`. 파일이 없으면 시스템 글꼴
 
 ## 임시로 해 둔 것
@@ -103,6 +106,7 @@ python3 godot/tools/shots/run.py --set=ui --out=/절대/자리
 ```
 
 - `tests/test_ui_layout.gd`: 폰 1200x540, 1280x720(노치 흉내), PC 1920x1080, 1280x720에서 조각이 안전 영역 안이고 서로 겹치지 않음, 가장 작은 글자와 단추 높이, 잘린 글 없음, 손가락과 PC로 바꾸면 단추와 안내가 바뀜
+- `tests/test_ui_tutorial_steps.gd`: 첫 아침의 장 다섯(장 진행, 안내 종이의 자리와 두 줄, 고리, 예보 장, 정리 한 장), 건너뛰기 두 번, 옛 저장
 - `tests/test_ui_first_path.gd`: 처음 온 사람이 밟는 길 여덟 차례를 폰 배치(1200x540, 노치 흉내)에서. 건너뛰기, 처음 한 번 한 줄, 도감 일곱 종, 설정의 걷는 방식, 한 해의 끝, 다른 구역과 "준비 중"이 안 보임, 화면 글자 수(첫 아침 66, 결산 340, 도감 421 안)
 - `tests/test_ui_release_text.gd`: 스크립트의 글, 첫 판 구역의 내용 자료, 끝까지 놀며(어려운 발길 셋이 깃들어 구역 완성) 화면과 알림에 나온 글에서 다른 구역 이름과 "준비 중"이 0건. 맺음, 출처 화면, 처리방침 줄, 손님 안내
 - `tests/test_ui_map.gd`: 한 구역 설정이면 지도가 없음, 네 구역 설정이면 열림 창, 지도, 넘어가기, 구역마다 위 띠 기호와 도구 칸과 AI 패널과 도감이 바뀜, 네 크기에서 지도와 열림 창과 도감이 화면 안

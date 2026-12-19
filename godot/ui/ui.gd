@@ -33,6 +33,8 @@ var toasts: UiToasts
 var settlement: UiSettlement
 var tutorial: UiTutorial
 var intro: UiIntro
+## 오프닝(ui/opening). 다시 지어도 남게 root 밖(이 CanvasLayer 바로 아래)에 둠
+var opening: UiOpening
 var dex: UiDex
 var settings: UiSettings
 var year_end: UiYearEnd
@@ -97,9 +99,24 @@ func _ready() -> void:
 	Bus.year_end.connect(_on_year_end)
 	Game.zone_completed.connect(_on_zone_completed)
 	relayout()
-	# 앱을 켜면 시작 화면(웹 판 UI.intro). 시험과 도구(--script)에서는 띄우지 않음
+	opening = UiOpening.new()
+	add_child(opening)
+	opening.setup(self)
+	# 앱을 켜면 처음 한 번은 오프닝, 그 뒤로는 시작 화면(웹 판 UI.intro). 시험과 도구(--script)에서는 띄우지 않음
 	if Game.store != null and not Game.store.disabled:
-		intro.show_intro()
+		if UiOpening.due():
+			play_opening.call_deferred(false)
+		else:
+			intro.show_intro()
+
+
+## 오프닝을 틂. 끝나거나 건너뛰면 시작 화면(replay 면 설정에서 다시 보는 것)
+func play_opening(replay: bool = false) -> void:
+	if opening == null or opening.playing:
+		return
+	if intro != null and intro.visible:
+		intro.close()
+	opening.play(replay)
 
 
 func _on_settings(key: String, _v: Variant) -> void:
@@ -364,8 +381,10 @@ func refresh() -> void:
 	var walk := Game.mode == Game.MODE_WALK
 	top.visible = true
 	top.refresh()
-	news.visible = true
-	news.refresh()
+	# 첫 아침 동안은 소식(손님, 불청객의 종이도 여기에 듦)을 숨김. 그 자리에 안내 종이가 뜸(GD-46)
+	news.visible = not (tutorial != null and tutorial.active())
+	if news.visible:
+		news.refresh()
 	ai.visible = not walk
 	if ai.visible:
 		ai.refresh()

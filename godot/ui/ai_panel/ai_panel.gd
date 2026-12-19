@@ -273,7 +273,9 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	v.add_child(hd)
 	hd.add_child(UiKit.label("예보", "Title"))
 	for k in _zone_basis(zid):
-		hd.add_child(UiKit.stamp(k, m))
+		var stp := UiKit.stamp(k, m)
+		stp.name = "Stamp_" + str(k)
+		hd.add_child(stp)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -358,6 +360,7 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 		var here: bool = r.hw == "지금 와 있어요"
 		var eye := UiKit.icon("eye", float(m.icon) * 0.8, NotebookTheme.C.ink if here else NotebookTheme.C.stg_off)
 		eye.tooltip_text = r.hw
+		eye.name = "Here"
 		l1.add_child(eye)
 	var nm := UiKit.label(str(r.name), "")
 	nm.add_theme_font_override("font", NotebookTheme.font("title"))
@@ -367,6 +370,7 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 		l1.add_child(UiKit.Stage.new(int(r.st), UiKit.stage_state(id, int(r.st)), float(m.stg)))
 	if r.tier == "hard":
 		var pk := UiKit.icon("peak", float(m.icon) * 0.7, NotebookTheme.C.ink_2)
+		pk.name = "Hard"
 		pk.tooltip_text = str(Game.content.words.TIER.hard) + ": " + str(Game.content.words.TIER_LINE.hard)
 		l1.add_child(pk)
 	var sp := Control.new()
@@ -374,6 +378,7 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l1.add_child(sp)
 	var mt := UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter))
+	mt.name = "Meter"
 	mt.tooltip_text = "올 가능성: " + ("아직 모름" if r.silent else str(Game.content.words.LV[int(r.L)]))
 	l1.add_child(mt)
 	# 편안함 막대(GD-63): 만난 뒤부터 깃들기 전까지만 보임. 눈금이 머묾, 오른쪽 끝이 깃듦.

@@ -90,6 +90,24 @@ func _chars() -> int:
 	return _visible_text().replace(" ", "").replace("\n", "").length()
 
 
+## 이 차례에서 배우는 기호 카드(UiTutorialWords.GLYPHS)를 "다음"으로 넘김. 카드마다 짚는 곳에 고리, 두 줄 이하
+var taught: Array = []
+
+
+func _glyphs(where: String) -> void:
+	for i in 12:
+		tut.frame(0.1)
+		var k := tut.teaching()
+		if k == "":
+			return
+		await frames(2)
+		taught.append(k)
+		ok(tut.glyph_box.visible or tut.coach.target != null, where + ": 기호 " + k + "를 보이거나 짚음")
+		ok(tut.line.get_line_count() <= 2, where + ": 기호 " + k + " 말이 두 줄 이하")
+		ok(tut.act_btn.visible and tut.act_btn.text == UiTutorial.BTN_NEXT, where + ": 기호 " + k + "는 '다음'으로 넘김")
+		tut.act_btn.pressed.emit()
+
+
 func _step() -> int:
 	return int(game.state.tut.get("step", 0))
 
@@ -122,7 +140,10 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	eq(_step(), 1, "첫 아침 1 둘러보기")
 	eq(game.mode, Game.MODE_WALK, "걷는 화면에서 시작")
 	tut.frame(0.1)
-	ok(tut.visible and tut.line.text.contains("끌어"), "손가락 말로 안내: " + tut.line.text)
+	eq(tut.teaching(), "mode", "먼저 걷기와 가꾸기 단추의 기호를 짚음")
+	ok(tut.coach.target == ui.top.mode_btn, "왼쪽 위 단추에 고리")
+	await _glyphs("둘러보기")
+	ok(tut.visible and tut.said().contains("끌어"), "손가락 말로 안내: " + tut.said())
 	await _tut_fits("둘러보기")
 	var c1 := _chars()
 	ok(c1 <= 66, "첫날 아침 안내의 화면 글자 %d <= 66(웹 판 표)" % c1)
@@ -135,7 +156,7 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ok(game.sim.phase().id != "dawn", "걷기에서 날이 밝음")
 	# 걷기: 쇠기러기 논 가까이로
 	tut.frame(0.1)
-	ok(tut.line.text.contains("눌러"), "걷기 안내(손가락): " + tut.line.text)
+	ok(tut.said().contains("눌러"), "걷기 안내(손가락): " + tut.said())
 	var goose: Vector2 = tut._goose_spot()
 	game.state.tut.px = goose.x + 30.0
 	game.state.tut.pz = goose.y
@@ -143,21 +164,28 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	tut.frame(0.1)
 	eq(_step(), 3, "첫 아침 3 다가가기")
 	tut.frame(0.1)
-	ok(tut.line.text.contains("잦은 발길"), "잦은 발길을 처음 알림: " + tut.line.text)
+	ok(tut.said().contains("잦은 발길"), "잦은 발길을 처음 알림: " + tut.said())
 	tut.frame(5.0)
 	eq(_step(), 4, "첫 아침 4 바라보기")
-	tut.frame(0.1)
-	ok(tut.line.text.contains("바라보세요"), "바라보기 안내")
+	await _glyphs("바라보기")
+	ok(tut.said().contains("바라보세요"), "바라보기 안내")
 	game.sim.record(UiTutorial.SP)
 	await frames(1)
 	tut.frame(0.1)
 	eq(_step(), 5, "첫 아침 5 돌아오는 것")
 	ok(float(game.state.rec.get(UiTutorial.SP, 0)) >= 1, "도감에 들름이 적힘")
 	tut.frame(0.1)
-	tut.frame(7.5)
+	ok(tut.said().contains("도감"), "도감을 열어 보라는 안내: " + tut.said())
+	await _tut_fits("도감")
+	ok(_press(ui.top, "Screen_dex"), "위의 도감 단추")
+	await frames(1)
+	tut.frame(0.1)
+	ui.dex.close()
+	await frames(1)
+	tut.frame(0.1)
 	eq(_step(), 6, "첫 아침 6 가꾸기")
 	tut.frame(0.1)
-	ok(tut.line.text.contains("가꾸기"), "가꾸는 화면으로 가라는 안내: " + tut.line.text)
+	ok(tut.said().contains("가꾸기"), "가꾸는 화면으로 가라는 안내: " + tut.said())
 	# 걷는 화면으로 내려간 카메라 옮김(1.4초)이 끝나야 화면 바꾸기를 받음(WalkSwitch)
 	for i in 600:
 		if float(w.switch.tw) >= 1.0:
@@ -166,8 +194,11 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ok(_press(ui.top, "ModeButton"), "왼쪽 위 단추로 가꾸는 화면")
 	await frames(2)
 	eq(game.mode, Game.MODE_TEND, "가꾸는 화면")
-	tut.frame(0.1)
-	ok(tut.line.text.contains("칸 둘"), "칸 둘을 바꾸라는 안내")
+	await frames(2)
+	ok(UiToolBar.compact_on(), "첫 아침 동안은 글 줄인 칸 칩")
+	ok(ui.tools.find_child("Icons", true, false) != null, "칸 칩 아래 이웃 기호 줄")
+	await _glyphs("가꾸기")
+	ok(tut.said().contains("칸 둘"), "칸 둘을 바꾸라는 안내")
 	await _tut_fits("가꾸기")
 	var tend = ui.tend_node()
 	var keys: Array = game.state.z.field.tiles.keys()
@@ -180,20 +211,36 @@ func test_처음_온_사람이_밟는_길() -> bool:
 			if Num.truthy(game.sim.apply("field", k, {"t": "tile", "id": "marsh"}).get("ok")):
 				n += 1
 	eq(n, 2, "칸 둘을 바꿈")
-	tut.frame(0.1)
+	await _glyphs("돈")
 	ok(tut.act_btn.visible and tut.act_btn.text == "남겨 둘게요", "볏짚: 남겨 둘게요")
 	tut.act_btn.pressed.emit()
 	tut.frame(0.1)
-	ok(tut.line.text.contains("예보"), "예보를 눌러 보라는 안내")
+	ok(tut.said().contains("예보"), "예보를 눌러 보라는 안내")
 	ui.ai._set_open(true)
 	await frames(1)
+	await _glyphs("예보 줄")
+	ok(tut.said().contains("두루미"), "두루미를 눌러 보라는 안내")
+	await _tut_fits("예보")
 	ui.ai._pick("crane")
+	await frames(1)
+	await _glyphs("근거 도장")
+	ok(_press(ui.ai, "Basis"), "근거 보기")
+	await frames(1)
+	tut.frame(0.1)
+	ui.ai.basis.close()
+	await frames(1)
+	tut.frame(0.1)
+	ok(tut.said().contains("문헌 규칙"), "모델과 문헌 규칙: " + tut.said())
+	tut.act_btn.pressed.emit()
+	tut.frame(0.1)
+	ok(tut.said().contains("귀띔"), "귀띔 읽기")
+	tut.act_btn.pressed.emit()
 	tut.frame(0.1)
 	eq(_step(), 7, "첫 아침 7 하루의 끝")
 	# 7 하루의 끝: 해 질 녘, 결산, 잠
 	ok(game.sim.can_sleep(), "해 질 녘으로 넘어감")
 	tut.frame(0.1)
-	ok(tut.line.text.contains("잠자리"), "잠자리 안내")
+	ok(tut.said().contains("잠자리"), "잠자리 안내")
 	ui.refresh()
 	await frames(1)
 	ok(_press(ui.top, "SleepButton"), "위의 잠자리 단추")
@@ -209,9 +256,21 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	tut.frame(0.1)
 	eq(_step(), 8, "첫 아침 8 둘째 날 아침")
 	_no_banned("둘째 아침")
-	tut.frame(19.0)
+	await _glyphs("둘째 아침")
+	ok(tut.said().contains("머묾"), "세 단계 안내: " + tut.said())
+	for g in UiTutorialWords.GLYPHS:
+		ok(str(g.key) in taught, "기호를 한 번 배움: " + str(g.key))
+		ok(Num.truthy(game.state.tut.g.get(str(g.key))), "배운 기호를 저장: " + str(g.key))
+	tut.act_btn.pressed.emit()
+	await frames(2)
+	ok(ui.tutorial.recap.visible, "정리 한 장")
+	_no_banned("정리")
+	ok(_press(ui.tutorial.recap, "Done"), "정리를 닫음")
+	await frames(1)
 	ok(Num.truthy(game.state.tut.done), "안내가 끝남")
 	ok(not tut.visible or tut.skip_btn.visible == false, "안내 줄이 내려감")
+	tut.frame(0.1)
+	ok(not UiToolBar.compact_on(), "끝나면 칸 칩은 스위치의 기본값대로")
 	_done()
 	return true
 
@@ -223,7 +282,9 @@ func test_건너뛰기() -> bool:
 	tut.frame(0.1)
 	ok(tut.skip_btn.visible, "건너뛰기 단추")
 	tut.skip_btn.pressed.emit()
-	ok(Num.truthy(game.state.tut.done), "건너뛰면 끝")
+	ok(not Num.truthy(game.state.tut.done), "한 번 누르면 확인을 물음")
+	tut.skip_btn.pressed.emit()
+	ok(Num.truthy(game.state.tut.done), "두 번 누르면 끝")
 	eq(game.sim.clock_max, -1.0, "붙든 시간을 놓음")
 	_done()
 	return true
@@ -238,7 +299,7 @@ func test_처음_마주칠_때_한_줄() -> bool:
 	game.state.seen.erase("care")
 	game.state.flags.careOpen = true
 	tut.frame(0.6)
-	ok(tut.visible and tut.line.text.contains("돌봄"), "돌봄이 열린 것을 한 번 알림")
+	ok(tut.visible and tut.said().contains("돌봄"), "돌봄이 열린 것을 한 번 알림")
 	ok(Num.truthy(game.state.seen.get("care")), "본 것으로 적음")
 	tut.frame(11.0)
 	ok(not tut.visible, "열 초 뒤 내려감")

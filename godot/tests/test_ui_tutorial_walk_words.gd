@@ -24,6 +24,9 @@ func _boot(mode: String) -> void:
 	ui.relayout()
 	await frames(2)
 	ui.tutorial.start(false)
+	# 기호 카드는 test_ui_first_path 와 test_ui_tutorial_steps 가 봄. 여기서는 걷는 말만
+	for g in UiTutorialWords.GLYPHS:
+		Game.state.tut.g[str(g.key)] = 1
 	(main.get_node("Modes/Walk") as WalkMode).switch.finish()
 	await frames(2)
 
@@ -45,7 +48,7 @@ func _line(step: int, t: float) -> String:
 		ui.tutorial._set_step(step)
 	ui.tutorial.t = t
 	ui.tutorial.frame(0.0)
-	return UiKit.plain(ui.tutorial.line.text).replace(UiKit.WJ, "")
+	return UiKit.plain(ui.tutorial.said()).replace(UiKit.WJ, "")
 
 
 func test_막대로_걸으면_막대의_말() -> bool:

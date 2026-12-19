@@ -1,0 +1,135 @@
+extends TestCase
+## 오프닝(ui/opening, GD-46): 끝까지 돌고, 건너뛸 수 있고, 저장과 땅과 이웃과 카메라를 처음대로 되돌리는지
+
+
+func _main() -> Node:
+	var main = add_node((load("res://main.tscn") as PackedScene).instantiate())
+	await frames(2)
+	return main
+
+
+func _bye(main: Node) -> void:
+	UiOpening.test_hold = false
+	Game.sim.paused = false
+	main.queue_free()
+	await frames(2)
+
+
+func test_끝까지_돌고_시작_화면으로() -> bool:
+	var main = await _main()
+	var ui: GameUi = tree.get_first_node_in_group("game_ui")
+	var tend = ui.tend_node()
+	var world: WorldRoot = main.get_node("World")
+	var tiles: Dictionary = Game.state.z.field.tiles.duplicate()
+	var save_text: String = Game.store.to_text()
+	var started := Num.truthy(Game.state.get("started"))
+	UiOpening.test_hold = true
+	ui.play_opening(false)
+	await frames(1)
+	var op: UiOpening = ui.opening
+	ok(op.playing and op.visible, "틀고 있음")
+	ok(get_viewport_cam(ui) == op.cam, "오프닝의 카메라가 화면을 쥠")
+	ok(not ui.root.visible, "그동안 화면 글은 숨김")
+	eq(op.stills.size(), GameUi.shown_zone_ids().size() - 1, "들녘 밖 구역마다 그림 한 장")
+	op.seek(13.9)
+	ok(bool(world.terrain.items.get(UiOpening.Q_KEY, {}).get("watergate", false)), "물꼬를 튼 논으로 보임")
+	eq(Game.state.z.field.tiles, tiles, "저장의 칸은 그대로")
+	ok(not Game.state.z.field.items.has(UiOpening.Q_KEY), "저장의 놓은 것에는 물꼬가 없음")
+	op.seek(20.0)
+	ok(op.mine.size() >= UiOpening.GEESE_LITE, "기러기 무리가 섬")
+	op.seek(25.2)
+	var s0: TextureRect = op.stills[0][0]
+	ok(s0.visible and s0.modulate.a > 0.99 and s0.size.x > 100.0, "넷째 컷의 첫 그림이 화면을 덮음 %s %s" % [s0.size, s0.modulate.a])
+	ok(get_viewport_cam(ui) == op.cam, "그림 컷 동안에도 카메라는 오프닝 것")
+	eq(op.mine.size(), 0, "그림이 덮는 동안 오프닝의 이웃을 거둠")
+	ok(not world.terrain.items.has(UiOpening.Q_KEY), "그림이 덮는 동안 땅을 판대로 되돌림")
+	op.seek(UiOpening.TITLE_AT + 0.2)
+	ok(ui.intro.visible, "제목(시작 화면)이 떠오름")
+	op.seek(UiOpening.LEN + 0.1)
+	await frames(2)
+	ok(not op.playing, "끝남")
+	ok(get_viewport_cam(ui) == tend.cam, "가꾸는 카메라로 돌아옴")
+	ok(ui.root.visible and is_equal_approx(ui.root.modulate.a, 1.0), "화면 글이 돌아옴")
+	ok(ui.intro.visible, "시작 화면이 남음")
+	eq(world.terrain.tiles.get(UiOpening.Q_KEY), tiles.get(UiOpening.Q_KEY), "보이는 칸도 저장의 칸으로 되돌림")
+	ok(world.terrain.items == Game.state.z.field.items, "땅이 다시 저장의 놓은 것을 봄")
+	ok(not world.terrain.items.has(UiOpening.Q_KEY), "보이던 물꼬를 걷음")
+	ok(world.follow_clock, "하늘이 다시 판의 시계를 따름")
+	ok(not ui.get_viewport().disable_3d, "3D를 다시 그림")
+	eq(op.mine.size(), 0, "오프닝의 이웃은 지움")
+	ok(bool(Game.settings.get_value("intro/opening_seen")), "본 것으로 적음")
+	ok(not UiOpening.due(), "다음에 켤 때는 안 틂")
+	eq(Num.truthy(Game.state.get("started")), started, "판을 시작하거나 끝내지 않음")
+	await _bye(main)
+	return true
+
+
+func test_하던_판에서_건너뛰기() -> bool:
+	var main = await _main()
+	var ui: GameUi = tree.get_first_node_in_group("game_ui")
+	ui.intro.start_new("지킴이", "깃들 보호구역")
+	ui.tutorial.finish(true)
+	await frames(2)
+	var actors: ActorsRoot = main.get_node("Actors")
+	var before: Array = actors.list.map(func(a): return a.sp)
+	before.sort()
+	var tiles: Dictionary = Game.state.z.field.tiles.duplicate()
+	var clock = Game.state.clock
+	UiOpening.test_hold = true
+	ui.play_opening(true)
+	await frames(1)
+	var op: UiOpening = ui.opening
+	op.seek(17.0)
+	ok(actors.list.all(func(a): return a in op.mine), "원래 이웃은 그동안 떼어 둠")
+	op._input_after = 0.0
+	op.skip()
+	for i in 300:
+		if not op.playing:
+			break
+		await frames(1)
+	await frames(2)
+	ok(not op.playing, "건너뜀")
+	ok(ui.intro.visible, "시작 화면(이어서 하기)")
+	var after: Array = actors.list.map(func(a): return a.sp)
+	after.sort()
+	eq(after, before, "이웃이 규칙대로 다시 섬")
+	eq(Game.state.z.field.tiles, tiles, "판의 칸 그대로")
+	eq(Game.state.clock, clock, "판의 시계 그대로")
+	ok(Game.sim.paused, "시작 화면이 열린 동안 시간은 멈춤")
+	await _bye(main)
+	return true
+
+
+func get_viewport_cam(ui: GameUi) -> Camera3D:
+	return ui.get_viewport().get_camera_3d()
+
+
+## 자막은 컷마다 한 줄(규원 12월 12일 "글자를 줄이자"): 컷 다섯에 하나씩, 겹치지 않고, 폰과 PC의 화면 너비 안 한 줄
+func test_자막은_컷마다_한_줄() -> bool:
+	var cuts := [0.0, UiOpening.C2, UiOpening.C3, UiOpening.C4, UiOpening.C5, UiOpening.LEN]
+	var lines := UiOpening.script_lines()
+	eq(lines.size(), 5, "컷 다섯에 자막 다섯")
+	for i in lines.size():
+		var l: Array = lines[i]
+		ok(float(l[0]) >= cuts[i] and float(l[1]) <= cuts[i + 1], "자막 %d이 %d컷 안" % [i + 1, i + 1])
+		ok(not str(l[2]).contains("\n"), "줄바꿈 없음")
+	for kind in [UiLayout.PHONE, UiLayout.PC]:
+		UiLayout.override_kind = kind
+		var main = await _main()
+		var ui: GameUi = tree.get_first_node_in_group("game_ui")
+		UiOpening.test_hold = true
+		ui.play_opening(false)
+		await frames(1)
+		var op: UiOpening = ui.opening
+		var vw := ui.get_viewport().get_visible_rect().size.x
+		for l in lines:
+			op.sub.text = str(l[2])
+			ok(op.sub.get_minimum_size().x <= vw * 0.92, kind + ": 화면 너비 안 한 줄 " + str(l[2]))
+		op.skip()
+		for i in 120:
+			if not op.playing:
+				break
+			await frames(1)
+		UiLayout.override_kind = ""
+		await _bye(main)
+	return true
