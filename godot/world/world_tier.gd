@@ -14,12 +14,15 @@ extends RefCounted
 ##                0 이면 끔. 숲의 그림자 그리기가 30번쯤 줆. 덩이가 클수록 그리기는 줄고 그림자 그물을 셈하는 몫은 늚(셋이 알맞음)
 ##   lod_px       모형 LOD 를 고르는 문턱(화소. Viewport.mesh_lod_threshold). 고도의 기본은 1
 ##   tend_lite    가꾸는 화면을 가볍게(둘레의 가벼운 땅 셰이더, 먼 들 안 그림, 둘레의 작은 것과 그림자 없음)
+##   cover        세 구역의 땅(GD-0)이 더한 땅 위의 작은 것(냇가의 풀 융단과 들꽃 무리, 숲 바닥의 낙엽 더미, 바닷가의 조개껍데기)의 양(0~1).
+##                흩뿌림 양(scatter)에 또 곱함. 폰은 0(그리기와 세모를 늘리지 않음. 땅 셰이더의 무늬로만 올림)
+##   tend_trees   가꾸는 화면에서 둘레에 판과 같은 크기로 줄인 나무를 세우나(숲. WorldZone.tend_extras). 폰과 PC 낮음은 안 함
 const TIERS := {
-	Quality.PHONE_LOW: {"sub": 3, "ground": "phone", "glow": false, "ring_sectors": 6, "ring_split": false, "merge_static": true, "shadow_merge": 3, "lod_px": 2.0, "tend_lite": true},
-	Quality.PHONE_MID: {"sub": 4, "ground": "phone", "glow": false, "ring_sectors": 6, "ring_split": false, "merge_static": true, "shadow_merge": 3, "lod_px": 2.0, "tend_lite": true},
-	Quality.PC_LOW: {"sub": 4, "ground": "full", "glow": true, "ring_sectors": 8, "ring_split": true, "merge_static": false, "shadow_merge": 0, "lod_px": 1.0, "tend_lite": true},
-	Quality.PC_MID: {"sub": 5, "ground": "full", "glow": true, "ring_sectors": 8, "ring_split": true, "merge_static": false, "shadow_merge": 0, "lod_px": 1.0, "tend_lite": false},
-	Quality.PC_HIGH: {"sub": 6, "ground": "full", "glow": true, "ring_sectors": 8, "ring_split": true, "merge_static": false, "shadow_merge": 0, "lod_px": 1.0, "tend_lite": false},
+	Quality.PHONE_LOW: {"sub": 3, "ground": "phone", "glow": false, "ring_sectors": 6, "ring_split": false, "merge_static": true, "shadow_merge": 3, "lod_px": 2.0, "tend_lite": true, "cover": 0.0, "tend_trees": false},
+	Quality.PHONE_MID: {"sub": 4, "ground": "phone", "glow": false, "ring_sectors": 6, "ring_split": false, "merge_static": true, "shadow_merge": 3, "lod_px": 2.0, "tend_lite": true, "cover": 0.0, "tend_trees": false},
+	Quality.PC_LOW: {"sub": 4, "ground": "full", "glow": true, "ring_sectors": 8, "ring_split": true, "merge_static": false, "shadow_merge": 0, "lod_px": 1.0, "tend_lite": true, "cover": 0.5, "tend_trees": false},
+	Quality.PC_MID: {"sub": 5, "ground": "full", "glow": true, "ring_sectors": 8, "ring_split": true, "merge_static": false, "shadow_merge": 0, "lod_px": 1.0, "tend_lite": false, "cover": 1.0, "tend_trees": true},
+	Quality.PC_HIGH: {"sub": 6, "ground": "full", "glow": true, "ring_sectors": 8, "ring_split": true, "merge_static": false, "shadow_merge": 0, "lod_px": 1.0, "tend_lite": false, "cover": 1.0, "tend_trees": true},
 }
 
 

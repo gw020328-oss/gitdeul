@@ -26,6 +26,19 @@ uniform float thatch = 0.0;
 uniform float snow_soft = 0.0;
 uniform float straw_tile = 2.2;           // 깔개 한 장의 크기(m)
 uniform sampler2D straw_tex : filter_linear_mipmap, repeat_enable;
+// 풀 깔개의 빛깔(기본은 들녘의 마른 풀. 숲과 냇가는 새 풀빛): 풀잎 갈래 0과 1의 빛깔 곱, 풀잎 밝기의 아래와 위
+uniform vec3 thatch_tone0 = vec3(0.90, 0.93, 0.99);
+uniform vec3 thatch_tone1 = vec3(1.10, 1.00, 0.80);
+uniform float thatch_lo = 0.52;
+uniform float thatch_hi = 1.32;
+// 세 구역의 땅(GD-0). 0 이면 들녘(예전 그대로). 1 숲 바닥(꼭짓점 알파가 풀이 덮는 정도, 1 - 알파가 낙엽과 이끼와 흙),
+// 2 냇가(풀 깔개 사이의 들꽃 점, 물가의 자갈과 젖은 흙). 셈은 이미 읽은 땅 무늬(ground_det)와 꼭짓점 값뿐이라 폰에서도 거의 들지 않음
+uniform float zone_floor = 0.0;
+uniform float floor_shade = 0.22;         // 숲 바닥의 넓은 그늘(나무 갓 아래 어두운 땅) 세기
+uniform float floor_tend_shade = 0.18;    // 가꾸는 화면에서 둘레 숲 바닥에 더하는 그늘(둘레 나무를 숨기므로)
+uniform float bloom = 0.0;                // 냇가 풀밭의 들꽃 점 세기
+// 폰의 가벼운 길에서 풀 깔개 무늬를 읽는 수. 1 이면 들녘처럼(폰 판 두 장, 가꾸는 화면 둘레 한 장). 0 이면 폰 판 한 장, 둘레는 읽지 않음(숲과 냇가. 폰을 무겁게 하지 않게)
+uniform float straw_lite = 1.0;
 
 varying vec3 wpos;
 varying vec3 wn_v;
@@ -103,13 +116,23 @@ void fragment() {
 	// 마른 풀 깔개: 두 방향으로 놓은 두 장을 넓은 얼룩으로 섞어 되풀이가 보이지 않게 함(R 밝기, G 덮음, B 빛깔 갈래)
 	vec4 st = vec4(0.55, 0.8, 0.6, 1.0);
 	if (thatch + snow_soft > 0.0) {
-		vec4 s1 = texture(straw_tex, wpos.xz / straw_tile);
 #ifdef TEND_LITE
-		st = s1;
+		if (straw_lite > 0.5) {
+			st = texture(straw_tex, wpos.xz / straw_tile);
+		}
 #else
+		vec4 s1 = texture(straw_tex, wpos.xz / straw_tile);
+#ifdef PH_VERT_TINT
+		if (straw_lite < 0.5) {
+			st = s1;
+		} else {
+#endif
 		vec2 q2 = vec2(wpos.x * 0.47 - wpos.z * 0.88, wpos.x * 0.88 + wpos.z * 0.47) / (straw_tile * 1.63) + vec2(0.37, 0.71);
 		vec4 s2 = texture(straw_tex, q2);
 		st = mix(s1, s2, smoothstep(0.32, 0.68, det_far.a));
+#ifdef PH_VERT_TINT
+		}
+#endif
 #endif
 	}
 
@@ -175,8 +198,43 @@ void fragment() {
 	c *= 1.0 + soil_grain * (0.45 + 0.55 * detail_fade);
 	c = mix(c, c * vec3(0.84, 0.86, 0.90) + vec3(0.03), pebble * (0.28 + 0.42 * path) * detail_fade);
 
-	// 논바닥 수확 뒤 얕은 고랑결(길 밖의 들판에 은은하게)
-	float furrow_mask = (1.0 - smoothstep(0.1, 0.45, path)) * (1.0 - sn) * detail_fade;
+	// 숲 바닥(GD-0 세 구역의 땅): 풀이 덮지 않은 곳(1 - 꼭짓점 알파)에 낙엽, 이끼, 드러난 흙이 1.5~7m 덩이로 섞이고,
+	// 가까이는 낙엽 한 장 한 장(세포 무늬)이 밝고 어둡게 갈림. 넓은 그늘 얼룩은 나무 갓 아래 어두운 땅
+	if (zone_floor > 0.5 && zone_floor < 1.5) {
+		float lit = 1.0 - clamp(COLOR.a, 0.0, 1.0);
+		if (lit > 0.002) {
+			float pa = det_far.a * 0.55 + det_near.r * 0.3 + det_far.r * 0.15;
+			float moss = smoothstep(0.5, 0.64, det_far.g * 0.6 + det_near.a * 0.4);
+			float bare = 1.0 - smoothstep(0.33, 0.43, pa);
+			vec3 fl = c * mix(vec3(0.9, 0.9, 0.92), vec3(1.16, 1.02, 0.82), smoothstep(0.3, 0.7, det_near.r));
+			fl = mix(fl, c * vec3(0.8, 1.16, 0.66), moss * 0.8);
+			fl = mix(fl, c * vec3(0.62, 0.55, 0.5), bare * 0.75);
+			// 낙엽 한 장 한 장(가까운 곳만 또렷이)
+			float leaf = det_near.b;
+			fl *= 1.0 + (leaf - 0.5) * (0.22 + 0.3 * detail_fade) * (1.0 - moss * 0.6);
+			fl = mix(fl, fl * vec3(1.2, 0.92, 0.62), smoothstep(0.8, 0.95, leaf) * 0.5 * (1.0 - moss));
+			// 나무 갓 아래 그늘: 2~5m 얼룩. 가꾸는 화면에서는 둘레의 나무를 숨기므로 조금 더 짙게
+			float shade = smoothstep(0.36, 0.72, det_far.a * 0.6 + det_far.r * 0.4);
+			fl *= 1.0 - shade * (floor_shade + floor_tend_shade * tend_on) * lit;
+			c = mix(c, fl, lit);
+		}
+	}
+
+	// 냇가(zone_floor 2): 풀이 하나도 없는 곳(꼭짓점 알파 0.1 아래. 물가의 자갈밭과 냇바닥)은 자갈(세포 무늬 한 칸이 자갈 한 알. 잿빛, 누런빛, 붉은 밤빛이 섞임).
+	// 갈아 놓은 밭과 물 댄 논은 알파를 0.14 쯤으로 두어 자갈이 되지 않음
+	if (zone_floor > 1.5) {
+		float gz = (1.0 - smoothstep(0.0, 0.1, COLOR.a)) * (1.0 - smoothstep(0.3, 0.7, wpos.y - water_level));
+		if (gz > 0.002) {
+			float pb = det_near.b;
+			vec3 peb = c * mix(vec3(0.78, 0.77, 0.76), vec3(1.22, 1.16, 1.06), pb);
+			peb = mix(peb, peb * vec3(1.12, 0.9, 0.76), smoothstep(0.72, 0.9, det_far.b) * 0.7);
+			peb *= 1.0 - (1.0 - smoothstep(0.0, 0.12, abs(fract(pb * 7.0) - 0.5))) * 0.12 * detail_fade;
+			c = mix(c, peb, gz * (0.55 + 0.45 * detail_fade));
+		}
+	}
+
+	// 논바닥 수확 뒤 얕은 고랑결(길 밖의 들판에 은은하게). 세 구역의 땅(zone_floor)에는 없음
+	float furrow_mask = (1.0 - smoothstep(0.1, 0.45, path)) * (1.0 - sn) * detail_fade * step(zone_floor, 0.5);
 	float furrow_phase = u_ax * 11.5 + (det_far.r - 0.5) * 1.4;
 	float furrow = sin(furrow_phase);
 	c *= 1.0 + furrow * 0.055 * furrow_mask;
@@ -190,10 +248,22 @@ void fragment() {
 		float cov = clamp(COLOR.a, 0.0, 1.0) * (1.0 - smoothstep(0.25, 0.8, path)) * smoothstep(0.02, 0.2, wv0);
 		float dens = st.g * 0.55 + det_near.a * 0.45;
 		thatch_w = smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.30, dens + 0.15) * thatch;
-		vec3 tone = mix(vec3(0.90, 0.93, 0.99), vec3(1.10, 1.00, 0.80), st.b);
-		vec3 straw_c = c * mix(0.52, 1.32, st.r) * tone;
+		vec3 tone = mix(thatch_tone0, thatch_tone1, st.b);
+		vec3 straw_c = c * mix(thatch_lo, thatch_hi, st.r) * tone;
 		c = mix(c, straw_c, thatch_w);
 		blade_ao = mix(1.0, mix(0.78, 1.0, st.g), thatch_w);
+	}
+	// 냇가 풀밭의 들꽃(bloom): 꽃이 모인 무리(3~7m 얼룩)에서만 노랑(민들레), 하양(냉이), 보라(제비꽃) 점이 풀 위에 핌.
+	// 멀리서는 점이 사라지는 대신 무리 자리가 조금 노랗고 밝게 보임
+	if (bloom > 0.0) {
+		float grove_f = smoothstep(0.56, 0.74, det_far.a * 0.65 + det_far.r * 0.35) * thatch_w;
+		if (grove_f > 0.002) {
+			float pick = det_far.b;
+			vec3 fcol = pick < 0.45 ? vec3(0.95, 0.72, 0.12) : (pick < 0.8 ? vec3(0.93, 0.92, 0.86) : vec3(0.55, 0.45, 0.85));
+			float spot = smoothstep(0.9, 0.96, det_near.b) * (0.35 + 0.65 * detail_fade);
+			c = mix(c, c * mix(vec3(1.0), vec3(1.12, 1.08, 0.86), 0.5), grove_f * 0.35 * bloom);
+			c = mix(c, fcol, spot * grove_f * bloom);
+		}
 	}
 
 	// 미세 노멀 누적(월드 xz 기울기): 3단계 흙덩이·잔자갈 요철
@@ -243,13 +313,20 @@ void fragment() {
 	// 눈 표면: 바람결 사스트루기 굴곡 + 고운 눈 알갱이 결, 가장자리 그림자·푸른빛 깊이, 결정 미세 반짝임
 	vec2 snow_uv = vec2(wpos.x * 0.28 + wpos.z * 0.42, wpos.z * 0.16 - wpos.x * 0.12);
 #ifdef TEND_LITE
-	float sastrugi = 0.5;
+	// 둘레는 눈결 무늬를 따로 읽지 않고, 이미 읽은 땅 무늬의 능선 결(G)로 바람에 쌓인 높낮이를 대신함(폰의 둘레 눈이 오려 붙인 흰 조각으로 보이지 않게)
+	float sastrugi = clamp(det_far.g * 0.75 + det_near.g * 0.45 - 0.12, 0.0, 1.0);
 #else
 	float sastrugi = texture(ground_det, snow_uv).g;
 #endif
 	float snow_grain = (det_fine.r - 0.5) * 0.12 * detail_fade + (det_near.r - 0.5) * 0.08;
 #ifdef TEND_LITE
+	// 둘레의 눈은 요철 무늬를 한 번 읽어 빛이 눈더미에 걸리게 함(땅은 tilt 가 0 이고 눈에서만 snow_tilt 가 섞임)
+	// 눈이 있는 구역(들녘)의 둘레만(TEND_LITE_SNOW, tend_ring_snow.gdshader). 숲과 냇가의 둘레 셰이더에는 이 몫이 아예 없음
+#ifdef TEND_LITE_SNOW
+	vec2 snow_nm = texture(ground_nm, snow_uv * 1.45).xy * 2.0 - 1.0;
+#else
 	vec2 snow_nm = vec2(0.0);
+#endif
 #else
 	vec2 snow_nm = texture(ground_nm, snow_uv * 1.45).xy * 2.0 - 1.0;
 #endif
@@ -264,7 +341,12 @@ void fragment() {
 	// 젖은 진흙은 수막 때문에 미세 요철이 살짝 매끈해짐
 	tilt *= mix(1.0, 0.45, soak);
 #ifdef TEND_LITE
+#ifdef TEND_LITE_SNOW
+	vec3 wnorm = normalize(vec3(n_base.x + tilt.x, n_base.y, n_base.z + tilt.y));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);
+#else
 	vec3 wnorm = n_base;
+#endif
 #else
 	vec3 wnorm = normalize(vec3(n_base.x + tilt.x, n_base.y, n_base.z + tilt.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);

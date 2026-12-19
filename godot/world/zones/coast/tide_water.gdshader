@@ -21,6 +21,10 @@ uniform vec2 shore_dir = vec2(1.0, 0.0);   // 물결이 밀려가는 쪽(뭍 쪽
 uniform float cut_on = 0.0;      // 1 이면 판 밖을 잘라 냄(가꾸는 화면의 흙 덩어리, 그래픽 올리기 7)
 uniform float cut_rings = 4.0;
 uniform float cut_unit = 2.7;
+// 가꾸는 화면(GD-0): 물에 잠긴 칸의 금과 구역의 테두리는 땅이 아니라 물 면에 그음(땅 셰이더는 잠긴 곳의 금을 지움).
+// 값(zone_rings, hex_r, tl_*)은 바닷가 zone.gd 가 땅 재질의 것을 옮겨 넣음. tend_lines 가 0 이면 예전처럼 금이 없음
+uniform float tend_lines = 0.0;
+uniform float tend_clear = 0.55;  // 가꾸는 화면에서 구역 안의 물이 맑아지는 정도(곱하는 불투명도). 잠긴 칸의 바닥이 읽히게
 #include "res://world/board_cut.gdshaderinc"
 
 varying float ground;
@@ -68,6 +72,12 @@ void fragment() {
 	ALPHA = clamp(mix(0.70, 0.96, smoothstep(0.0, 0.2, depth)) + F * 0.3, 0.0, 0.98) * smoothstep(0.0, 0.012, depth);
 	ROUGHNESS = 0.3;
 	SPECULAR = 0.3;
+	if (tend_on > 0.5 && tend_lines > 0.5) {
+		vec2 tl_info;
+		ALBEDO = tend_land_k(ALBEDO, wpos.xz, cut_unit, 1.0, tl_info);
+		ALPHA = mix(ALPHA * mix(1.0, tend_clear, tl_info.y), 0.92, tl_info.x * smoothstep(0.0, 0.004, depth));
+		EMISSION *= 1.0 - tl_info.x;
+	}
 	// 가꾸는 화면: 판에서 멀어질수록 옅은 안개 빛으로(world/tend_land.gdshaderinc, 땅과 같은 셈)
 	float hz = tend_haze(wpos.xz);
 	ALBEDO *= 1.0 - hz;

@@ -364,6 +364,7 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 			var t: String = tiles.get(cell_keys[ci], "")
 			padd[ci] = 1 if t == "paddy" or t == "farmland" else 0
 	var hook := zone.has_board_hook()
+	var keep_a := zone.keep_alpha()  # 둘레의 알파를 땅 셰이더에 넘기는 구역(숲, 냇가)
 	if hook:
 		zone.board_begin(self)
 	var list: PackedInt32Array = only
@@ -402,7 +403,8 @@ func _compute_land(first: bool, only: PackedInt32Array) -> void:
 			kk += 1
 		h /= kk
 		c /= float(kk)
-		c.a = 1.0
+		if not keep_a:
+			c.a = 1.0
 		sb /= kk
 		pth /= kk
 		if bund and kk > 1:

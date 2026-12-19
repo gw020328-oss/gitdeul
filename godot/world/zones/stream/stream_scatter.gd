@@ -37,6 +37,8 @@ const PROPS := {
 var land: StreamLand
 var height_fn: Callable  # (x, z) 땅 단위 -> 높이(땅 단위)
 var density := 1.0
+## 세 구역의 땅(GD-0)이 더한 풀과 들꽃 무리의 양(world_tier.gd 의 cover. 폰 0이라 폰은 예전 그대로)
+var cover := 1.0
 ## 걸어서 못 지나가는 것: 칸 열쇠 -> [Vector3(x, z, 반지름) 미터]. 둘레의 큰 것(extras)은 "ring"
 var solids := {}
 ## 나무 위에 앉는 자리: 칸 열쇠 -> [Vector3 미터]
@@ -101,6 +103,31 @@ static func fit(nm: String, h_m: float) -> float:
 
 func _n(base: float) -> int:
 	return int(round(base * density))
+
+
+## 더한 것(cover)의 개수
+func _nc(base: float) -> int:
+	return int(round(base * density * cover))
+
+
+## 풀밭을 빽빽하게(GD-0 세 구역의 땅. PC 만): 풀 포기를 더하고, 들꽃은 고르게 흩지 않고 한두 무리로 모음.
+## 난수는 따로 뽑아(씨앗 k) 예전 것의 자리가 바뀌지 않음. ok 는 그 자리에 놓아도 되는지(둘레의 길, 물 따위를 거름)
+func _cover(list: Array, key: String, k: int, grass_n: float, bloom_p: float, s := 1.0, ok := Callable()) -> void:
+	if cover <= 0.0:
+		return
+	var r := _rng(key, k)
+	for a in _nc(grass_n):
+		var p := _rnd_in(key, r)
+		if ok.is_valid() and not ok.call(p):
+			continue
+		_grass(list, p, r, s * (0.8 + r.next() * 0.4))
+	if r.next() < bloom_p:
+		var c0 := _rnd_in(key, r, 0.2)
+		for a in _nc(4.0 + r.next() * 5.0):
+			var p := c0 + Vector2(r.next() - 0.5, r.next() - 0.5) * (0.12 + r.next() * 0.16)
+			if WorldHex.at_k(p.x, p.y) != key or (ok.is_valid() and not ok.call(p)):
+				continue
+			_bloom(list, p, r)
 
 
 # ---------------------------------------------------------------- 물건 하나씩
@@ -187,6 +214,7 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 					_bush(list, p, 0.045 + r.next() * 0.04, r)
 				else:
 					_rock(list, key, p, 0.025 + r.next() * 0.035, r)
+			_cover(list, key, 21, 10.0, 0.6)
 		"willow":
 			for a in 3:
 				_willow(list, key, _rnd_in(key, r, 0.28), 1.5 + r.next() * 0.6, r, false)
@@ -194,6 +222,7 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 				_grass(list, _rnd_in(key, r), r, 1.0, Color(0.85, 0.95, 0.8))
 			for a in _n(2):
 				_bloom(list, _rnd_in(key, r), r)
+			_cover(list, key, 21, 9.0, 0.3)
 			if items.get("bankgrass", false):
 				for a in 3:
 					var p := _rnd_in(key, r, 0.2)
@@ -234,9 +263,31 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 				var side := Vector2(-b.fz, b.fx) * 0.36
 				_put(list, "fishway", c + side, maxf(_h(c + side), land.wl - 0.05) - 0.01, yaw, Vector3.ONE)
 	list.append_array(_brook_cell(key, tile, r, c))
+	_shore_pebbles(list, key, 6.0)
 	if items.get("rest", false):
 		_rest_post(list, key, c)
 	return list
+
+
+## 물가의 자갈밭(PC 만, GD-0 세 구역의 땅): 땅이 자갈 빛인 자리(StreamLand.shore_stones)의 물가 띠에 잔자갈과 작은 돌을 둠. 물가의 선이 곧게 보이지 않게
+func _shore_pebbles(list: Array, key: String, n: float) -> void:
+	if cover <= 0.0:
+		return
+	var r := _rng(key, 27)
+	for a in _nc(n):
+		var p := _rnd_in(key, r, 0.02)
+		var sc := 0.55 + r.next() * 0.5
+		var yaw := r.next() * TAU
+		var q := r.next()
+		var b := land.brook.at(p.x, p.y)
+		var e: float = float(b.ad) - float(b.hw)
+		if e < -0.08 or e > 0.3 or StreamLand.shore_stones(p.x, p.y) < 0.5:
+			continue
+		var h := _h(p)
+		if q < 0.25 and e > 0.0:
+			_rock(list, key, p, 0.02 + r.next() * 0.025, r)
+		else:
+			_put(list, "pebbles", p, maxf(h, land.wl - 0.05) - 0.005, yaw, Vector3(sc, sc * 0.8, sc), StreamLooks.pebble(q, 0.42 + r.next() * 0.14).lerp(Color(1, 1, 1), 0.5))
 
 
 ## 쉴 자리 칸: 칸 가장자리 쪽에 낮은 막이 하나. 물 칸이면 물속에 박혀 섬. 다른 것의 난수를 바꾸지 않게 따로 뽑음
@@ -309,6 +360,11 @@ func field_cell(key: String, far := false) -> Array:
 				if r.next() < 0.6:
 					var sc := 0.8 + r.next() * 0.6
 					_put(list, "pebbles", p, _h(p) - 0.005, r.next() * TAU, Vector3(sc, sc, sc), StreamLooks.pebble(r.next(), 0.5 + r.next() * 0.1).lerp(Color(1, 1, 1), 0.55))
+	# 더한 풀과 들꽃 무리(PC 만): 풀밭과 둑 비탈에만, 길 위는 빼고
+	var meadow_ok := func(p: Vector2) -> bool:
+		land.field_at(p.x, p.y)
+		return land.fo_kind in ["meadow", "levee"] and land.fo_path < 0.4
+	_cover(list, key, 23, 8.0 * (0.5 if far else 1.0), 0.45, 1.2, meadow_ok)
 	# 물가의 새 풀(물줄기 바로 곁)
 	for a in int(round(3 * dens)):
 		var p := _rnd_in(key, r)
@@ -316,6 +372,22 @@ func field_cell(key: String, far := false) -> Array:
 		if b.ad > b.hw and b.ad < b.hw + 0.22 and _h(p) > land.wl + 0.01:
 			var sc := 0.9 + r.next() * 0.3
 			_put(list, "bank_sedge", p, _h(p) - 0.005, r.next() * TAU, Vector3(sc, sc, sc))
+	_shore_pebbles(list, key, 10.0 * (0.5 if far else 1.0))
+	# 물가 풀을 더(PC 만): 물가 띠를 따라 풀 포기와 물가 사초가 섞임. 자갈이 드러난 자리(땅의 _dress 와 같은 잡음)는 비움
+	if cover > 0.0:
+		var rs := _rng(key, 25)
+		for a in _nc(8.0 * (0.5 if far else 1.0)):
+			var p := _rnd_in(key, rs)
+			var bb := land.brook.at(p.x, p.y)
+			if bb.ad < bb.hw + 0.03 or bb.ad > bb.hw + 0.3 or _h(p) < land.wl + 0.01:
+				continue
+			if StreamLand.shore_stones(p.x, p.y) > 0.5:
+				continue
+			if rs.next() < 0.35:
+				var sc := 0.7 + rs.next() * 0.4
+				_put(list, "bank_sedge", p, _h(p) - 0.005, rs.next() * TAU, Vector3(sc, sc, sc))
+			else:
+				_grass(list, p, rs, 1.2)
 	land.field_at(c.x, c.y)
 	var kind := land.fo_kind
 	var path := land.fo_path

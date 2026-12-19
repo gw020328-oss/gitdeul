@@ -68,7 +68,7 @@ func test_폰은_가볍게() -> bool:
 	w.apply_quality(Quality.PHONE_MID)
 	w.set_mode("tend")
 	var t := w.terrain
-	ok(t.ring_chunks[0].material_override == w.ring_material and w.ring_material.shader == WorldRoot.RING_SHADER, "둘레는 가벼운 땅 셰이더")
+	ok(t.ring_chunks[0].material_override == w.ring_material and w.ring_material.shader == WorldRoot.RING_SNOW_SHADER, "둘레는 가벼운 땅 셰이더(들녘은 눈 요철 한 장을 더한 것)")
 	eq(float(w.ring_material.get_shader_parameter("tend_on")), 1.0, "가벼운 재질에도 가꾸는 화면의 값")
 	eq(int(w.ring_material.get_shader_parameter("zone_rings")), t.rings, "겹 수가 옮겨짐")
 	ok(not w.far.visible and not w.scatter.far_root.visible, "먼 들과 먼 숲은 그리지 않음")

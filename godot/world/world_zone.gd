@@ -108,6 +108,11 @@ func board_hook_wide() -> bool:
 	return false
 
 
+## 참이면 꼭짓점 빛깔의 알파(둘레 field_at 의 fo_c.a 와 판 꼭짓점 다듬기의 v.c.a)를 그대로 땅 셰이더에 넘김(GD-0 세 구역의 땅).
+## 거짓이면(들녘, 바닷가) 예전처럼 둘레의 알파는 1. 숲과 냇가는 풀이 덮는 정도(1 풀밭, 0 숲 바닥이나 자갈)로 씀
+func keep_alpha() -> bool:
+	return false
+
 ## 땅 셰이더. 들녘은 world/terrain.gdshader(둑길 바퀴 자국)
 func terrain_shader() -> Shader:
 	return preload("res://world/terrain.gdshader")
@@ -198,6 +203,12 @@ func field_cell(_s: Scatter, _key: String, _bag: Dictionary) -> void:
 
 ## 둘레의 큰 것(길가의 전봇대, 먼 마을, 탐조대 따위). 칸과 상관없이 한 번
 func extras(_s: Scatter, _bag: Dictionary) -> void:
+	pass
+
+
+## 가꾸는 화면에서만 보이는 둘레의 것(GD-0 세 구역의 땅. 숲: 판과 같은 크기로 줄인 나무가 판을 두름). 걷는 화면에서는 숨김.
+## 품질 단계의 tend_trees 가 참일 때만 땅이 부름(PC 보통과 높음. 폰은 그리기를 늘리지 않음)
+func tend_extras(_s: Scatter, _bag: Dictionary) -> void:
 	pass
 
 

@@ -2,7 +2,13 @@
 // 들녘은 물에서 위로 갈수록 마르지만, 바닷가는 방금 드러난 갯벌이 가장 젖고 물에서 멀어질수록 마름.
 // 물높이(water_level, 미터)는 물때마다 장면에서 넣음. 사진 같은 잔잡음 없음(그림 방향). 은은한 얼룩과 결, 갯벌의 물결 자국은 그래픽 올리기 8.
 shader_type spatial;
-render_mode diffuse_lambert_wrap, specular_disabled;
+// GD-0 바닷가의 땅: 칸 종류마다 다른 바닥. 종류는 꼭짓점 빛깔(칸의 looks 빛)로 가르므로 값을 따로 넘기지 않음
+// - 모래와 모래 언덕: 마른 모래알 결, 물에서 먼 높은 곳은 바람 물결(잘게 비스듬한 줄), 물가는 파도 물결 자국
+// - 섞인 바닥: 모래 조각과 뻘 조각이 얼룩덜룩, 조개껍데기 부스러기
+// - 펄: 젖은 윤기(하늘빛이 비침), 고인 물웅덩이, 작은 구멍. 갯골 바닥: 가장 젖고 매끈함
+// 땅 무늬(ground_det)는 terrain.gd 가 이미 넣는 것을 씀. 잔결(가까운 곳)은 grain 이 0 이면(폰 낮음) 끔
+// 가꾸는 화면: 물에 잠긴 땅에서는 칸의 금을 긋지 않고 물 면(tide_water.gdshader)이 그음
+render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 
 uniform float water_level = -0.135;       // 미터. 물때가 바꿈
 uniform float wet_band = 0.45;            // 미터. 물높이 위로 이만큼까지 젖음
@@ -13,8 +19,12 @@ uniform float fade_on = 0.0;
 uniform float fade_r0 = 11.7;
 uniform float fade_r1 = 19.3;
 uniform vec3 fade_color : source_color = vec3(0.95, 0.86, 0.76);
+uniform sampler2D ground_det : filter_linear_mipmap, repeat_enable;   // world_tex.gd 의 땅 무늬(terrain.gd 가 넣음)
+uniform float sheen = 0.5;                // 젖은 갯벌의 윤기(반사 세기). 0 이면 예전처럼 반사 없음
+uniform float shells = 1.0;               // 조개껍데기 부스러기와 펄의 구멍(0 이면 끔)
 
 varying vec3 wpos;
+varying vec3 wn_v;
 
 #include "res://world/ground_detail.gdshaderinc"
 #include "res://world/tend_land.gdshaderinc"
@@ -32,34 +42,90 @@ vec3 to_linear(vec3 c) {
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn_v = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
 
 void fragment() {
 	vec3 c = to_linear(COLOR.rgb);
+	// 칸 종류의 몫(0~1). 모래 e5cd9e, 모래 언덕 ebd9a8 은 밝고, 섞인 바닥 b5a184 는 가운데, 펄 7e6b5c 는 어둡고 붉으며 갯골 5f7476 은 푸름
+	float lum = dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722));
+	float w_sand = smoothstep(0.68, 0.78, lum);
+	float w_chan = smoothstep(0.01, 0.07, COLOR.b - COLOR.r) * (1.0 - w_sand);
+	float w_mud = (1.0 - smoothstep(0.5, 0.6, lum)) * (1.0 - w_chan);
+	float w_mix = clamp(1.0 - w_sand - w_chan - w_mud, 0.0, 1.0);
+	float above = wpos.y - water_level;
+	float dry = smoothstep(0.12, 0.5, above);
+	vec4 det_far = texture(ground_det, wpos.xz * 0.14);
+	vec4 det_near = texture(ground_det, wpos.xz * 0.68);
+	float fw = length(fwidth(wpos.xz));
+	float near = grain * (1.0 - smoothstep(0.05, 0.14, fw));
 	float big = vn(wpos.xz / 26.0) * 0.65 + vn(wpos.xz / 11.0 + 7.0) * 0.35;
 	c *= mix(cool_tint, warm_tint, smoothstep(0.25, 0.75, big));
 	c = ground_detail(c, wpos.xz);
-	// 갯벌의 물결 자국: 물이 빠지며 남긴 잔물결 줄(0.5m 간격). 줄이 크게 굽이지고 군데군데 끊겨 무늬로 보이지 않게. 가까운 곳만
-	float fw = length(fwidth(wpos.xz));
+	vec2 tilt = vec2(0.0);
+	// 섞인 바닥: 밝은 모래 조각과 어두운 뻘 조각이 얼룩덜룩(0.5~2m)
+	float mosaic = smoothstep(0.36, 0.66, det_far.a * 0.8 + det_near.r * 0.35 - 0.07);
+	c *= mix(vec3(1.0), mix(vec3(0.88, 0.85, 0.86), vec3(1.07, 1.05, 1.0), mosaic), w_mix);
+	// 모래: 모래알의 굵은 얼룩과 고운 결(마를수록 또렷)
+	c *= 1.0 + (det_near.b - 0.5) * 0.07 * w_sand;
+	if (near > 0.001) {
+		float fine = texture(ground_det, wpos.xz * 2.15).r;
+		c *= 1.0 + (fine - 0.5) * 0.22 * (w_sand * (0.4 + 0.6 * dry) + w_mix * 0.5) * near;
+	}
+	// 바람 물결: 물에서 먼 마른 모래(언덕)에 잘고 비스듬한 줄(0.22m). 바람 맞는 쪽은 완만하고 등진 쪽은 가파름(노멀로만)
+	float wind_k = w_sand * smoothstep(0.2, 0.6, above) * near;
+	if (wind_k > 0.001) {
+		vec2 wd = vec2(0.95, 0.31);
+		float ph = (dot(wpos.xz, wd) + (det_far.a - 0.5) * 1.4) / 0.3;
+		float saw = fract(ph);
+		float slope = saw < 0.7 ? 0.7 : -1.6;
+		float crest = smoothstep(0.35, 0.6, det_far.r);
+		tilt += wd * slope * 0.18 * wind_k * crest;
+		c *= 1.0 + sin(ph * 6.2831853) * 0.045 * wind_k * crest;
+	}
+	// 파도 물결 자국: 물이 빠지며 남긴 잔물결 줄(0.5m 간격). 줄이 크게 굽이지고 군데군데 끊김. 젖은 모래와 섞인 바닥에서 또렷하고 펄은 옅음
 	float rk = grain * detail * (1.0 - smoothstep(0.05, 0.12, fw));
 	if (rk > 0.001) {
 		vec2 rp = wpos.xz + vec2(gd_noise(wpos.xz / 2.5), gd_noise(wpos.xz / 2.5 + 31.0)) * 1.6;
-		float band = sin((rp.x * 0.9 + rp.y * 0.45) * 12.0);
+		vec2 rd = vec2(0.9, 0.45);
+		float band = sin(dot(rp, rd) * 12.0);
 		float crest = gd_noise(vec2(rp.x * 0.45 - rp.y * 0.9, rp.x * 0.9 + rp.y * 0.45) * 1.8);
 		float patchy = smoothstep(0.4, 0.75, gd_noise(wpos.xz / 4.5 + 9.0)) * smoothstep(0.3, 0.6, crest);
-		c *= 1.0 - smoothstep(0.4, 1.0, band) * 0.06 * patchy * rk;
+		float rs = 0.06 + 0.05 * (w_sand * (1.0 - dry) + w_mix);
+		c *= 1.0 - smoothstep(0.4, 1.0, band) * rs * patchy * rk;
+		tilt += rd * cos(dot(rp, rd) * 12.0) * (0.05 + 0.12 * (w_sand * (1.0 - dry) + w_mix)) * patchy * rk;
+	}
+	// 펄: 고인 물웅덩이(낮은 곳이 거울처럼)와 갯골 바닥의 결
+	float puddle = (w_mud + w_chan * 0.6) * (1.0 - smoothstep(0.34, 0.42, det_far.a + (det_near.r - 0.5) * 0.25));
+	c *= 1.0 - puddle * 0.22;
+	c *= 1.0 - w_chan * (det_far.g - 0.5) * 0.12;
+	// 조개껍데기 부스러기(섞인 바닥, 모래의 물가 띠)와 펄의 작은 구멍. 가까운 곳만
+	float sk = shells * (1.0 - smoothstep(0.03, 0.09, fw));
+	if (sk > 0.001) {
+		float clump = smoothstep(0.45, 0.65, det_far.r + det_near.a * 0.3 - 0.15);
+		float shell = smoothstep(0.962, 0.982, det_near.b) * (w_mix + w_sand * (1.0 - dry) * 0.6) * clump * sk;
+		vec3 sc = det_near.r > 0.5 ? vec3(0.9, 0.86, 0.78) : vec3(0.42, 0.44, 0.5);
+		c = mix(c, sc, shell * 0.85);
+		float hole = (1.0 - smoothstep(0.012, 0.024, det_near.b)) * w_mud * sk;
+		c *= 1.0 - hole * 0.55;
 	}
 	// 젖은 갯벌: 물 가까이가 가장 어둡고 매끈하고, 물높이 위 wet_band 에서 마른 빛으로
-	float above = wpos.y - water_level;
 	float wet = 1.0 - smoothstep(0.03, wet_band, above + (gd_noise(wpos.xz * 0.9) - 0.5) * 0.12);
 	c = mix(c, c * wet_color * 1.5, wet * 0.85);
 	// 물가 바로 위는 물이 고여 더 짙음
 	c *= 1.0 - (1.0 - smoothstep(0.0, 0.06, above)) * 0.15;
-	// 가꾸는 화면: 구역의 테두리와 칸의 금, 구역 밖을 조금 가라앉힘(world/tend_land.gdshaderinc)
-	c = tend_land(c, wpos.xz, 2.7);
+	// 젖은 윤기: 펄과 갯골, 웅덩이는 하늘빛이 비치고, 젖은 모래는 조금. 마른 곳은 반사 없음(예전과 같음)
+	float gloss = clamp(wet * (0.75 * w_mud + 0.9 * w_chan + 0.45 * w_mix + 0.35 * w_sand) + puddle * (0.4 + 0.6 * wet), 0.0, 1.0);
+	tilt *= 1.0 - 0.6 * gloss;
+	vec3 wnorm = normalize(normalize(wn_v) + vec3(tilt.x, 0.0, tilt.y));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);
+	// 가꾸는 화면: 구역의 테두리와 칸의 금, 구역 밖을 조금 가라앉힘(world/tend_land.gdshaderinc). 물에 잠긴 곳의 금은 물 면이 그음
+	vec2 tl_info;
+	c = tend_land_k(c, wpos.xz, 2.7, smoothstep(-0.012, 0.004, above), tl_info);
 	float f = fade_on * smoothstep(fade_r0, fade_r1, length(wpos.xz));
 	float hz = tend_haze(wpos.xz);
 	ALBEDO = c * (1.0 - f) * (1.0 - hz);
 	EMISSION = (fade_color * f) * (1.0 - hz) + tl_haze_color * hz;
-	ROUGHNESS = mix(1.0, 0.6, wet);
+	ROUGHNESS = mix(1.0, 0.18, gloss);
+	SPECULAR = sheen * gloss * (1.0 - hz);
 }

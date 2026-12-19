@@ -15,6 +15,19 @@ const LOOKS := {
 	"pavilion": {"c": "9c9266", "veg": "yard", "snow": -1.0},
 }
 
+## 땅의 바닥(GD-0 세 구역의 땅). 칸마다 땅 꼭짓점의 빛깔(sRGB)과 풀이 덮는 정도(0 숲 바닥, 1 풀밭).
+## 땅 셰이더(zone_floor 1)가 풀이 덮지 않은 곳에 낙엽, 이끼, 드러난 흙을 섞음. 칸의 갈래가 가꾸는 화면에서 갈려 보이게:
+## 활엽수림은 누런 낙엽과 이끼, 침엽수림은 붉은 밤빛 솔잎 바닥(더 어둡고 고름), 벤 자리는 밝은 풀밭, 계곡은 젖은 이끼, 바위는 잿빛 이끼
+const FLOOR := {
+	"broadleaf": {"c": "66643a", "grass": 0.3},
+	"conifer": {"c": "5e4a32", "grass": 0.05},
+	"valley": {"c": "5d7048", "grass": 0.45},
+	"rock": {"c": "7c7a62", "grass": 0.3},
+	"clearing": {"c": "93a25a", "grass": 0.92},
+	"path": {"c": "8a7452", "grass": 0.3},
+	"pavilion": {"c": "8f8c5e", "grass": 0.6},
+}
+
 const FALLBACK := "broadleaf"
 
 ## 숲 칸이 나무로 덮이는 종류

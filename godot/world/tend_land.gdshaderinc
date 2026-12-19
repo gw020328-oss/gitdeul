@@ -37,7 +37,10 @@ float tl_stroke(float d, float w, float px) {
 	return (1.0 - smoothstep(ww, ww + px, d)) * clamp(w * 2.0 / max(px, 1e-4), 0.0, 1.0);
 }
 
-vec3 tend_land(vec3 c, vec2 xz_m, float u_m) {
+// line_k: 금과 테두리의 진하기에 곱함(바닷가는 물에 잠긴 땅에서 0, 금은 물 면이 대신 그음. GD-0).
+// info.x: 금과 테두리가 덮은 정도(0~1), info.y: 가꿀 구역 안이면 1
+vec3 tend_land_k(vec3 c, vec2 xz_m, float u_m, float line_k, out vec2 info) {
+	info = vec2(0.0);
 	float px = max(length(vec2(dFdx(xz_m.x), dFdy(xz_m.x))), length(vec2(dFdx(xz_m.y), dFdy(xz_m.y))));
 	if (tend_on < 0.5) {
 		return c;
@@ -86,12 +89,19 @@ vec3 tend_land(vec3 c, vec2 xz_m, float u_m) {
 		c *= 1.0 + tl_glow * g * g;
 	}
 	// 칸의 금
-	float a_line = tl_stroke(d_line, tl_line_w, px) * tl_line;
+	float a_line = tl_stroke(d_line, tl_line_w, px) * tl_line * line_k;
 	vec3 lc = mix(mix(c, vec3(0.97, 0.92, 0.82), 0.55), c * 0.7, smoothstep(0.3, 0.55, lum));
 	c = mix(c, lc, a_line);
 	// 테두리: 안쪽은 밝은 띠, 바깥쪽은 그늘 띠
-	float a_rim = tl_stroke(d_rim, tl_rim_w, px) * tl_rim;
+	float a_rim = tl_stroke(d_rim, tl_rim_w, px) * tl_rim * line_k;
 	vec3 rc = inside ? mix(c, vec3(1.0, 0.95, 0.84), 0.7) : c * 0.55;
 	c = mix(c, rc, a_rim);
+	info = vec2(max(a_line, a_rim), inside ? 1.0 : 0.0);
 	return c;
+}
+
+// 땅 셰이더가 부르는 꼴. 금과 테두리를 다 그음
+vec3 tend_land(vec3 c, vec2 xz_m, float u_m) {
+	vec2 info;
+	return tend_land_k(c, xz_m, u_m, 1.0, info);
 }

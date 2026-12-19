@@ -32,6 +32,9 @@
 | `has_board_hook()`, `board_vertex(t, x, z, v)` | 판 꼭짓점의 높이와 빛깔을 고침(`v.h`, `v.c`, `v.sb`). 빛깔의 알파는 땅 셰이더가 읽을 수 있음(들녘: 풀이 덮는 정도) | 냇가 가지 `computeLand`의 `brookAt` 몫 |
 | `board_begin(t)`, `board_hook_wide()` | 꼭짓점 다듬기 앞에 한 번 부름(칸마다의 값을 모아 둠). `board_hook_wide()`가 참이면 칸을 바꿀 때 이웃 칸의 꼭짓점도 다시 셈. 들녘의 둥근 물가와 눈(GD-0) | |
 | `terrain_shader()`, `terrain_params(t)` | 땅 셰이더와 그 값. 들녘은 둑길 바퀴 자국, 마른 풀 깔개(`thatch`), 부드러운 눈 가장자리(`snow_soft`). `thatch`를 주면 너른 들도 땅 셰이더로 그림(`plain_snow`, `plain_cover`). 땅이 지을 때 `thatch`, `snow_soft`를 먼저 0으로 되돌림 | |
+| `terrain_params(t)`의 세 구역 값(GD-0) | 풀 깔개의 빛깔 `thatch_tone0`, `thatch_tone1`, `thatch_lo`, `thatch_hi`(기본은 들녘의 마른 풀). `zone_floor` 1 숲 바닥(낙엽, 이끼, 흙, 나무 갓 그늘), 2 냇가(풀 없는 물가의 자갈). `bloom` 풀 위 들꽃 점. `plain_ground` 거짓이면 너른 들은 예전 가벼운 셰이더 그대로. `straw_lite` 0 이면 폰에서 풀 깔개 무늬를 덜 읽음 | |
+| `keep_alpha()` | 참이면 둘레(판 밖) 꼭짓점 빛깔의 알파를 땅 셰이더에 넘김(숲과 냇가: 풀이 덮는 정도). 거짓이면 예전처럼 1 | |
+| `tend_extras(s, bag)` | 가꾸는 화면에서만 보이는 둘레의 물건(숲: 판과 같은 크기의 작은 나무). PC 보통과 높음(`tend_trees`)에서만 부름. 걷는 화면과 폰에서는 숨김 | |
 | `water(t)` | `ring_ice`(둘레 물이 얼음인지)와 물 셰이더의 값(`deep_color`, `ice_color`, `sky_mix`, 들녘의 `shore_ice` 살얼음). 주지 않은 값은 셰이더의 기본값(`shore_ice`는 땅이 지을 때 0으로 되돌림) | `buildWater`, `buildFieldWater` |
 | `replaces_water()` | 참이면 땅의 기본 물(판의 물, 둘레의 물과 얼음)을 짓지 않음. 구역이 `build_extra`로 제 물을 붙일 때 | 냇가의 냇물, 바닷가의 물때 |
 | `water_level(t)` | 지금의 물 높이(땅 단위). 물때처럼 때에 따라 바뀌면 다시 씀. 기본은 `Content.vis_wl()` | 바닷가 `tide.gd` |

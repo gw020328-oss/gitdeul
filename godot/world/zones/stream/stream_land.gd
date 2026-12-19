@@ -93,6 +93,11 @@ func shape_vertex(x: float, z: float, h: float, c: Color) -> Array:
 	return [h, c]
 
 
+## 물가에 자갈이 드러난 자리(0~1, 1.3m 남짓의 덩이. GD-0 세 구역의 땅). 땅의 빛깔(zone.gd _dress)과 PC 의 물가 자갈(stream_scatter.gd)이 같은 셈을 씀
+static func shore_stones(x: float, z: float) -> float:
+	return WorldNoise.sstep(0.38, 0.56, WorldNoise.vnoise(x * 2.1 + 5.0, z * 2.1 + 1.0))
+
+
 ## 둘레의 들 한 자리. 결과는 fo_ 값들에
 func field_at(x: float, z: float) -> void:
 	var r := sqrt(x * x + z * z)

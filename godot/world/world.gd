@@ -429,6 +429,8 @@ const TERRAIN_SHADER := preload("res://world/terrain.gdshader")
 ## 폰 단계의 땅(world_tier.gd 의 ground "phone"). 재질과 값은 판의 것 그대로이고 셰이더만 다름
 const TERRAIN_PHONE_SHADER := preload("res://world/terrain_phone.gdshader")
 const RING_SHADER := preload("res://world/tend_ring.gdshader")
+## 눈이 있는 구역(땅 값 snow_soft 가 0 보다 큼, 들녘)의 둘레. 눈에만 요철 무늬 한 장을 더 읽음
+const RING_SNOW_SHADER := preload("res://world/tend_ring_snow.gdshader")
 
 
 ## 가꾸는 화면을 가볍게 그리는 단계인가(world_tier.gd 의 tend_lite: 폰과 PC 낮음. 둘레의 가벼운 땅, 먼 들 안 그림, 둘레의 그림자 없음).
@@ -449,6 +451,7 @@ func _ring_material(walk: bool) -> void:
 		ring_material = ShaderMaterial.new()
 		ring_material.shader = RING_SHADER
 	if lite:
+		ring_material.shader = RING_SNOW_SHADER if float(terrain.material.get_shader_parameter("snow_soft")) > 0.0 else RING_SHADER
 		_sync_ring_material()
 	var m: Material = ring_material if lite else terrain.material
 	for mi in terrain.ring_chunks:
