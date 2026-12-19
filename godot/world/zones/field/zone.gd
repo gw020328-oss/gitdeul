@@ -120,6 +120,8 @@ func env_values() -> Dictionary:
 	e["air_boost"] = 0.6
 	e["air_near"] = 24.0
 	e["mtn_snow_k"] = 0.4
+	# 먼 높은 산의 봉우리에 또렷한 흰 눈(far_land.gdshader 의 mtn_crisp, 둘째 판)
+	e["mtn_crisp"] = 1.0
 	return e
 
 

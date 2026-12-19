@@ -257,6 +257,7 @@ func set_time(t: float) -> void:
 		far.mat.set_shader_parameter("air_boost", float(zev.get("air_boost", 0.0)))
 		far.mat.set_shader_parameter("air_near", float(zev.get("air_near", 42.0)))
 		far.mat.set_shader_parameter("mtn_snow_k", float(zev.get("mtn_snow_k", 1.0)))
+		far.mat.set_shader_parameter("mtn_crisp", float(zev.get("mtn_crisp", 0.0)) * (1.0 if bool(wt.get("rich", true)) else 0.0))
 	_water_light(k)
 	if snowfall != null:
 		snowfall.set_light(k)
