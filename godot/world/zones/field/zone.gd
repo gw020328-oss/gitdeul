@@ -523,6 +523,61 @@ func _shore(list: Array, s: Scatter, key: String, d: float) -> void:
 			s.put(list, "reed_clump", p.x, maxf(t.wl + above, t.wl) - 0.02, p.y, yaw, Vector3.ONE * (0.42 + k * 0.25), Color(1.0, 0.97, 0.9))
 
 
+## 논의 그루터기 줄(GD-0 rich). 줄 사이 0.3m, 포기 사이 0.22m. 줄은 둘레 논고랑과 같은 쪽(view_ca, view_sa).
+## 흩뿌림 양(d)만큼 솎음. 눈이 짙은 곳은 건너뜀
+func _stub_rows(list: Array, s: Scatter, key: String, d: float) -> void:
+	var rr := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 53 + 17)
+	var c := WorldHex.center_k(key)
+	var t := s.terrain
+	var ru := Vector2(t.ca, t.sa)
+	var rv := Vector2(-t.sa, t.ca)
+	var row := 0.30 / U
+	var step := 0.22 / U
+	var ext := WorldHex.R * 1.05
+	var nr := int(ext / row)
+	var ns := int(ext / step)
+	var off := rr.next() * row
+	for j in range(-nr, nr + 1):
+		for i in range(-ns, ns + 1):
+			var k := rr.next()
+			var jx := rr.next()
+			var jz := rr.next()
+			if k > d:
+				continue
+			var p := c + rv * (j * row + off) + ru * (i * step + (jz - 0.5) * step * 0.4) + rv * (jx - 0.5) * row * 0.18
+			if WorldHex.at_k(p.x, p.y) != key or WorldHex.at_k(p.x * 1.06 - c.x * 0.06, p.y * 1.06 - c.y * 0.06) != key:
+				continue
+			var sn := t.snow_at_u(p.x, p.y)
+			if sn > 0.6:
+				continue
+			var g := 1.08 + k * 0.22
+			_blade(list, "paddy_stub", s, p, rr, 1.05 * (1.0 - sn * 0.5), 1.45 * (1.0 - sn * 0.5), Color(g, g * 0.93, g * 0.7))
+
+
+## 땅 위의 잔것(GD-0 rich): 눈 가장자리의 작은 눈 덩이, 흙 위의 잔돌. 칸마다 몇 개. 물 칸은 없음. 따로 둔 난수(rc)
+func _crumbs(list: Array, s: Scatter, key: String, tile: String, d: float) -> void:
+	if tile == "water" or tile == "greenhouse":
+		return
+	var rc := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 67 + 41)
+	var t := s.terrain
+	for i in roundi(14 * d):
+		var p := s.rnd_in(key, rc, 0.02)
+		var sn := t.snow_at_u(p.x, p.y)
+		var k := rc.next()
+		var yaw := rc.next() * TAU
+		var h := s.h_at(p)
+		if h < t.wl + 0.01:
+			continue
+		if sn > 0.3 and sn < 0.75:
+			# 눈 덩이: 잔돌 그물을 희게 납작하게(물건 셰이더가 흰 꼭짓점을 눈으로 그림)
+			var sc := 0.45 + k * 0.75
+			s.put(list, "stone_small", p.x, h - 0.012, p.y, yaw, Vector3(sc * 1.3, sc * 0.45, sc), Color(2.35, 2.35, 2.42))
+		elif sn < 0.25 and k < 0.55:
+			var sc2 := 0.22 + k * 0.4
+			var tn := 0.85 + rc.next() * 0.3
+			s.put(list, "stone_small", p.x, h - 0.006, p.y, yaw, Vector3(sc2, sc2 * 0.8, sc2), Color(tn, tn * 0.98, tn * 0.95))
+
+
 func board_cell(s: Scatter, key: String) -> Array:
 	var list := []
 	var tile: String = s.terrain.tiles.get(key, "grass")
@@ -549,6 +604,8 @@ func board_cell(s: Scatter, key: String) -> Array:
 				if s.terrain.snow_at_u(p.x, p.y) > 0.65:
 					continue
 				_blade(list, "paddy_stub", s, p, rg, 0.90, 1.45, Color(0.96 + rg.next() * 0.12, 0.92 + rg.next() * 0.08, 0.80))
+			# 그루터기 줄(GD-0 rich): 모를 줄지어 심었던 자리가 그대로 남은 수확 논. 따로 둔 난수(rr)라 다른 물건 자리는 그대로
+			_stub_rows(list, s, key, d)
 			# 볏단 세움: 웹 판의 작은 볏짚 더미 넷을 두 무더기로
 			var si := int(r.next() * SHEAVES.size())
 			for i in 2:
@@ -629,6 +686,7 @@ func board_cell(s: Scatter, key: String) -> Array:
 		"pine":
 			_mats(list, s, key, roundi(26 * d), Color(0.82, 0.80, 0.70), 0.7, 1.2)
 	_shore(list, s, key, d)
+	_crumbs(list, s, key, tile, d)
 	match tile:
 		"house":
 			s.put(list, "farm_hut", c.x, s.h_at(c) - 0.01, c.y, face, Vector3.ONE * 0.8)
