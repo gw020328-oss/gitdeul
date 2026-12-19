@@ -1,0 +1,3445 @@
+{
+ "made": "2026-12-19",
+ "sklearn": "1.8.0",
+ "frame": "F1",
+ "land": [
+  "숲",
+  "풀덤불",
+  "농경지",
+  "건물",
+  "습지",
+  "물"
+ ],
+ "tile2land": {
+  "broadleaf": "숲",
+  "conifer": "숲",
+  "valley": "숲",
+  "clearing": "풀덤불"
+ },
+ "boards": 36541,
+ "neighbour_pairs": 322054,
+ "start": {
+  "broadleaf": 27,
+  "conifer": 1,
+  "valley": 5,
+  "rock": 1,
+  "clearing": 3
+ },
+ "species": {
+  "scopsowl": {
+   "name": "소쩍새",
+   "grp": "bird",
+   "records": 561,
+   "rule_lines": {
+    "숲": 1.0,
+    "풀덤불": -1.0
+   },
+   "candidates": {
+    "가/drop": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.6385,
+      "model_auc_min": 0.6216,
+      "model_auc_seed0": 0.6741,
+      "rule_auc": 0.6314,
+      "wins": 6
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 200225
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       0
+      ],
+      "share": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 23244,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.29,
+      "lit": 0.0,
+      "score": 0.0,
+      "level": 0,
+      "r": 0.27
+     },
+     "cells_to": {
+      "1": null,
+      "2": null
+     },
+     "cuts": [
+      -6.421892462381147,
+      -3.925271447455945,
+      -2.952404590174259,
+      -2.2574998368904944
+     ],
+     "mono": {}
+    },
+    "가/met": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.6385,
+      "model_auc_min": 0.6216,
+      "model_auc_seed0": 0.6741,
+      "rule_auc": 0.6314,
+      "wins": 6
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 200225
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       0
+      ],
+      "share": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 23244,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.29,
+      "lit": 0.625,
+      "score": 0.182,
+      "level": 0,
+      "r": 0.27
+     },
+     "cells_to": {
+      "1": null,
+      "2": null
+     },
+     "cuts": [
+      -6.421892462381147,
+      -3.925271447455945,
+      -2.952404590174259,
+      -2.2574998368904944
+     ],
+     "mono": {}
+    },
+    "나": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "마": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "바": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "라": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    }
+   },
+   "pick": null,
+   "verdict": "규칙"
+  },
+  "hawkowl": {
+   "name": "솔부엉이",
+   "grp": "bird",
+   "records": 188,
+   "rule_lines": {
+    "숲": 1.0,
+    "풀덤불": -1.0
+   },
+   "candidates": {
+    "가/drop": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5734,
+      "model_auc_min": 0.5422,
+      "model_auc_seed0": 0.5701,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 203538
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       0
+      ],
+      "share": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.02,
+        "n": 83980,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.0189,
+        "n": 82016,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 23587,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.467,
+      "lit": 0.0,
+      "score": 0.0,
+      "level": 0,
+      "r": 0.34
+     },
+     "cells_to": {
+      "1": null,
+      "2": null
+     },
+     "cuts": [
+      -7.652151637085837,
+      -5.2298031446614175,
+      -4.25984736665638,
+      -3.150980952797074
+     ],
+     "mono": {}
+    },
+    "가/met": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5734,
+      "model_auc_min": 0.5422,
+      "model_auc_seed0": 0.5701,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 203538
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.8259,
+       0.1741,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.02,
+        "n": 83980,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.0189,
+        "n": 82016,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 23587,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.467,
+      "lit": 0.769,
+      "score": 0.359,
+      "level": 0,
+      "r": 0.34
+     },
+     "cells_to": {
+      "1": 1,
+      "2": null
+     },
+     "cuts": [
+      -7.652151637085837,
+      -5.2298031446614175,
+      -4.25984736665638,
+      -3.150980952797074
+     ],
+     "mono": {}
+    },
+    "나/drop": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5702,
+      "model_auc_min": 0.5343,
+      "model_auc_seed0": 0.5585,
+      "rule_auc": 0.6017,
+      "wins": 1
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 210871
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       0
+      ],
+      "share": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0184,
+        "n": 86919,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.0175,
+        "n": 84904,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 24421,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.332,
+      "lit": 0.0,
+      "score": 0.0,
+      "level": 0,
+      "r": 0.28
+     },
+     "cells_to": {
+      "1": null,
+      "2": null
+     },
+     "cuts": [
+      -7.7302146315356834,
+      -5.230040671269547,
+      -4.3035663342227854,
+      -3.200337282966223
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "나/met": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5702,
+      "model_auc_min": 0.5343,
+      "model_auc_seed0": 0.5585,
+      "rule_auc": 0.6017,
+      "wins": 1
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 210871
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.8516,
+       0.1484,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0184,
+        "n": 86919,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.0175,
+        "n": 84904,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 24421,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.332,
+      "lit": 0.769,
+      "score": 0.255,
+      "level": 0,
+      "r": 0.28
+     },
+     "cells_to": {
+      "1": 3,
+      "2": null
+     },
+     "cuts": [
+      -7.7302146315356834,
+      -5.230040671269547,
+      -4.3035663342227854,
+      -3.200337282966223
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "마/drop": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5462,
+      "model_auc_min": 0.5132,
+      "model_auc_seed0": 0.5412,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 204821
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       0
+      ],
+      "share": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0031,
+        "n": 85224,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.0029,
+        "n": 83215,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 24318,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.326,
+      "lit": 0.0,
+      "score": 0.0,
+      "level": 0,
+      "r": 0.27
+     },
+     "cells_to": {
+      "1": null,
+      "2": null
+     },
+     "cuts": [
+      -6.682974797998961,
+      -4.844856135593733,
+      -4.2105769980427885,
+      -3.619768334683854
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "마/met": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5462,
+      "model_auc_min": 0.5132,
+      "model_auc_seed0": 0.5412,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 204821
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.908,
+       0.092,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0031,
+        "n": 85224,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.0029,
+        "n": 83215,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 24318,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.326,
+      "lit": 0.769,
+      "score": 0.25,
+      "level": 0,
+      "r": 0.27
+     },
+     "cells_to": {
+      "1": 2,
+      "2": null
+     },
+     "cuts": [
+      -6.682974797998961,
+      -4.844856135593733,
+      -4.2105769980427885,
+      -3.619768334683854
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "바/drop": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5263,
+      "model_auc_min": 0.4881,
+      "model_auc_seed0": 0.5331,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 202380
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       0
+      ],
+      "share": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0243,
+        "n": 83526,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.023,
+        "n": 81567,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 23467,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.529,
+      "lit": 0.0,
+      "score": 0.0,
+      "level": 0,
+      "r": 0.24
+     },
+     "cells_to": {
+      "1": null,
+      "2": null
+     },
+     "cuts": [
+      -7.0435001800004455,
+      -4.9557361718594235,
+      -4.4036711768989,
+      -3.7870840458419215
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "바/met": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5263,
+      "model_auc_min": 0.4881,
+      "model_auc_seed0": 0.5331,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 202380
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.5247,
+       0.4753,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0243,
+        "n": 83526,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.023,
+        "n": 81567,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 23467,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.529,
+      "lit": 0.769,
+      "score": 0.407,
+      "level": 1,
+      "r": 0.24
+     },
+     "cells_to": {
+      "1": 0,
+      "2": null
+     },
+     "cuts": [
+      -7.0435001800004455,
+      -4.9557361718594235,
+      -4.4036711768989,
+      -3.7870840458419215
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "라/drop": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5184,
+      "model_auc_min": 0.5041,
+      "model_auc_seed0": 0.5265,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 198183
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       0
+      ],
+      "share": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0275,
+        "n": 81880,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.026,
+        "n": 79941,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 23032,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.375,
+      "lit": 0.0,
+      "score": 0.0,
+      "level": 0,
+      "r": 0.28
+     },
+     "cells_to": {
+      "1": null,
+      "2": null
+     },
+     "cuts": [
+      -7.726194629914705,
+      -5.690691741734893,
+      -5.194622718106048,
+      -4.659041628413851
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "라/met": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5184,
+      "model_auc_min": 0.5041,
+      "model_auc_seed0": 0.5265,
+      "rule_auc": 0.6017,
+      "wins": 0
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 198183
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.6918,
+       0.3082,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0275,
+        "n": 81880,
+        "ok": true
+       },
+       "conifer+": {
+        "mean": 0.026,
+        "n": 79941,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 23032,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.375,
+      "lit": 0.769,
+      "score": 0.289,
+      "level": 0,
+      "r": 0.28
+     },
+     "cells_to": {
+      "1": 2,
+      "2": null
+     },
+     "cuts": [
+      -7.726194629914705,
+      -5.690691741734893,
+      -5.194622718106048,
+      -4.659041628413851
+     ],
+     "mono": {
+      "숲": 1
+     }
+    }
+   },
+   "pick": null,
+   "verdict": "규칙"
+  },
+  "badger": {
+   "name": "오소리",
+   "grp": "mammal",
+   "records": 3604,
+   "rule_lines": {
+    "숲": 2.0,
+    "풀덤불": -1.0
+   },
+   "candidates": {
+    "가/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6562,
+      "model_auc_min": 0.6437,
+      "model_auc_seed0": 0.6564,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 196090
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 5624
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.2311,
+       0.5225,
+       0.2465
+      ]
+     },
+     "5": {
+      "pass": false,
+      "dirs": {
+       "broadleaf+": {
+        "mean": -0.0157,
+        "n": 81056,
+        "ok": false
+       },
+       "clearing-": {
+        "mean": 0.0581,
+        "n": 73778,
+        "ok": false
+       }
+      }
+     },
+     "known_boards": 22817,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.651,
+      "lit": 0.333,
+      "score": 0.217,
+      "level": 0,
+      "r": 0.41
+     },
+     "cells_to": {
+      "1": 1,
+      "2": 3
+     },
+     "cuts": [
+      -4.804866678118776,
+      -0.9843427483659739,
+      0.000981749703716798,
+      0.36189973200602754
+     ],
+     "mono": {}
+    },
+    "가/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6562,
+      "model_auc_min": 0.6437,
+      "model_auc_seed0": 0.6564,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 196090
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 7258
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       1,
+       2
+      ],
+      "share": [
+       0.0,
+       0.6819,
+       0.3181
+      ]
+     },
+     "5": {
+      "pass": false,
+      "dirs": {
+       "broadleaf+": {
+        "mean": -0.0157,
+        "n": 81056,
+        "ok": false
+       },
+       "clearing-": {
+        "mean": 0.0581,
+        "n": 73778,
+        "ok": false
+       }
+      }
+     },
+     "known_boards": 22817,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.651,
+      "lit": 0.778,
+      "score": 0.506,
+      "level": 1,
+      "r": 0.41
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 2
+     },
+     "cuts": [
+      -4.804866678118776,
+      -0.9843427483659739,
+      0.000981749703716798,
+      0.36189973200602754
+     ],
+     "mono": {}
+    },
+    "나/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6509,
+      "model_auc_min": 0.6371,
+      "model_auc_seed0": 0.6523,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 229906
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.308,
+       0.692,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0057,
+        "n": 94442,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.0202,
+        "n": 88354,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 26461,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.54,
+      "lit": 0.333,
+      "score": 0.18,
+      "level": 0,
+      "r": 0.4
+     },
+     "cells_to": {
+      "1": 2,
+      "2": null
+     },
+     "cuts": [
+      -4.690667424195144,
+      -0.911823430802676,
+      -0.054741233984685514,
+      0.26934545235248764
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    },
+    "나/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6509,
+      "model_auc_min": 0.6371,
+      "model_auc_seed0": 0.6523,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 229906
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.1064,
+       0.8936,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0057,
+        "n": 94442,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.0202,
+        "n": 88354,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 26461,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.54,
+      "lit": 0.778,
+      "score": 0.42,
+      "level": 1,
+      "r": 0.4
+     },
+     "cells_to": {
+      "1": 0,
+      "2": null
+     },
+     "cuts": [
+      -4.690667424195144,
+      -0.911823430802676,
+      -0.054741233984685514,
+      0.26934545235248764
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    },
+    "마/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6432,
+      "model_auc_min": 0.6345,
+      "model_auc_seed0": 0.644,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 322054
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.4807,
+       0.4491,
+       0.0702
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0092,
+        "n": 130768,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.031,
+        "n": 128674,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 36541,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.57,
+      "lit": 0.333,
+      "score": 0.19,
+      "level": 0,
+      "r": 0.44
+     },
+     "cells_to": {
+      "1": 2,
+      "2": 3
+     },
+     "cuts": [
+      -3.553396397252861,
+      -0.8595098641230844,
+      -0.22382969066728695,
+      0.013677777792860293
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    },
+    "마/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6432,
+      "model_auc_min": 0.6345,
+      "model_auc_seed0": 0.644,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 322054
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.3365,
+       0.5933,
+       0.0702
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0092,
+        "n": 130768,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.031,
+        "n": 128674,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 36541,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.57,
+      "lit": 0.778,
+      "score": 0.443,
+      "level": 1,
+      "r": 0.44
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 3
+     },
+     "cuts": [
+      -3.553396397252861,
+      -0.8595098641230844,
+      -0.22382969066728695,
+      0.013677777792860293
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    },
+    "바/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6435,
+      "model_auc_min": 0.6352,
+      "model_auc_seed0": 0.644,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 322054
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.4989,
+       0.5011,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0083,
+        "n": 130768,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.0279,
+        "n": 128674,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 36541,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.527,
+      "lit": 0.333,
+      "score": 0.176,
+      "level": 0,
+      "r": 0.43
+     },
+     "cells_to": {
+      "1": 2,
+      "2": null
+     },
+     "cuts": [
+      -3.787291783899,
+      -0.9225889986971436,
+      -0.22780276353558898,
+      0.03465831617651953
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    },
+    "바/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6435,
+      "model_auc_min": 0.6352,
+      "model_auc_seed0": 0.644,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 322054
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.3886,
+       0.6114,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0083,
+        "n": 130768,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.0279,
+        "n": 128674,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 36541,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.527,
+      "lit": 0.778,
+      "score": 0.41,
+      "level": 1,
+      "r": 0.43
+     },
+     "cells_to": {
+      "1": 0,
+      "2": null
+     },
+     "cuts": [
+      -3.787291783899,
+      -0.9225889986971436,
+      -0.22780276353558898,
+      0.03465831617651953
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    },
+    "라/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6249,
+      "model_auc_min": 0.6154,
+      "model_auc_seed0": 0.624,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 322054
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.6092,
+       0.3207,
+       0.0702
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0166,
+        "n": 130768,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.0587,
+        "n": 128674,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 36541,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.575,
+      "lit": 0.333,
+      "score": 0.192,
+      "level": 0,
+      "r": 0.27
+     },
+     "cells_to": {
+      "1": 1,
+      "2": 3
+     },
+     "cuts": [
+      -4.224716072304854,
+      -0.6693597864553873,
+      -0.15652108980262833,
+      -0.06695171217892683
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    },
+    "라/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6249,
+      "model_auc_min": 0.6154,
+      "model_auc_seed0": 0.624,
+      "rule_auc": 0.5716,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 322054
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 3262
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.5052,
+       0.4055,
+       0.0893
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0166,
+        "n": 130768,
+        "ok": true
+       },
+       "clearing-": {
+        "mean": -0.0587,
+        "n": 128674,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 36541,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.575,
+      "lit": 0.778,
+      "score": 0.447,
+      "level": 1,
+      "r": 0.27
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 3
+     },
+     "cuts": [
+      -4.224716072304854,
+      -0.6693597864553873,
+      -0.15652108980262833,
+      -0.06695171217892683
+     ],
+     "mono": {
+      "숲": 1,
+      "풀덤불": -1
+     }
+    }
+   },
+   "pick": "마/drop",
+   "verdict": "모델(마/drop)",
+   "export_max_diff": 4.3e-06
+  },
+  "roedeer": {
+   "name": "노루",
+   "grp": "mammal",
+   "records": 1932,
+   "rule_lines": {
+    "풀덤불": 1.0,
+    "숲": 1.0
+   },
+   "candidates": {
+    "가/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.7118,
+      "model_auc_min": 0.7028,
+      "model_auc_seed0": 0.7153,
+      "rule_auc": 0.6947,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 224487
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 25896
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       2
+      ],
+      "share": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 25896,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 1.0,
+      "lit": 1.0,
+      "score": 1.0,
+      "level": 2,
+      "r": 0.25
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 0
+     },
+     "cuts": [
+      -6.343454419987464,
+      -2.8946540813891466,
+      -0.943006033013493,
+      -0.2419618752683731
+     ],
+     "mono": {}
+    },
+    "가/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.7118,
+      "model_auc_min": 0.7028,
+      "model_auc_seed0": 0.7153,
+      "rule_auc": 0.6947,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 224487
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 25896
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       2
+      ],
+      "share": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 25896,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 1.0,
+      "lit": 1.0,
+      "score": 1.0,
+      "level": 2,
+      "r": 0.25
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 0
+     },
+     "cuts": [
+      -6.343454419987464,
+      -2.8946540813891466,
+      -0.943006033013493,
+      -0.2419618752683731
+     ],
+     "mono": {}
+    },
+    "나": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "마": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "바": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "라": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    }
+   },
+   "pick": null,
+   "verdict": "규칙"
+  },
+  "chipmunk": {
+   "name": "다람쥐",
+   "grp": "mammal",
+   "records": 2702,
+   "rule_lines": {
+    "숲": 2.0
+   },
+   "candidates": {
+    "가/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6707,
+      "model_auc_min": 0.6602,
+      "model_auc_seed0": 0.6689,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": false,
+      "two_level_jumps": 9766,
+      "pairs": 214939,
+      "examples": [
+       [
+        {
+         "broadleaf": 9,
+         "conifer": 1,
+         "valley": 5,
+         "rock": 21,
+         "clearing": 1
+        },
+        0.367,
+        {
+         "broadleaf": 10,
+         "conifer": 1,
+         "valley": 5,
+         "rock": 21,
+         "clearing": 0
+        },
+        0.738
+       ],
+       [
+        {
+         "broadleaf": 9,
+         "conifer": 1,
+         "valley": 6,
+         "rock": 20,
+         "clearing": 1
+        },
+        0.367,
+        {
+         "broadleaf": 10,
+         "conifer": 1,
+         "valley": 6,
+         "rock": 20,
+         "clearing": 0
+        },
+        0.738
+       ]
+      ]
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.8833,
+       0.0135,
+       0.1033
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0157,
+        "n": 88517,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 24841,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.38,
+      "lit": 0.333,
+      "score": 0.127,
+      "level": 0,
+      "r": 0.34
+     },
+     "cells_to": {
+      "1": 3,
+      "2": 3
+     },
+     "cuts": [
+      -5.253388235320633,
+      -1.807432535810492,
+      -1.3546768250286938,
+      -0.7176470511332924
+     ],
+     "mono": {}
+    },
+    "가/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6707,
+      "model_auc_min": 0.6602,
+      "model_auc_seed0": 0.6689,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": false,
+      "two_level_jumps": 9766,
+      "pairs": 214939,
+      "examples": [
+       [
+        {
+         "broadleaf": 9,
+         "conifer": 1,
+         "valley": 5,
+         "rock": 21,
+         "clearing": 1
+        },
+        0.367,
+        {
+         "broadleaf": 10,
+         "conifer": 1,
+         "valley": 5,
+         "rock": 21,
+         "clearing": 0
+        },
+        0.738
+       ],
+       [
+        {
+         "broadleaf": 9,
+         "conifer": 1,
+         "valley": 6,
+         "rock": 20,
+         "clearing": 1
+        },
+        0.367,
+        {
+         "broadleaf": 10,
+         "conifer": 1,
+         "valley": 6,
+         "rock": 20,
+         "clearing": 0
+        },
+        0.738
+       ]
+      ]
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.8541,
+       0.0426,
+       0.1033
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0157,
+        "n": 88517,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 24841,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.38,
+      "lit": 0.778,
+      "score": 0.295,
+      "level": 0,
+      "r": 0.34
+     },
+     "cells_to": {
+      "1": 3,
+      "2": 3
+     },
+     "cuts": [
+      -5.253388235320633,
+      -1.807432535810492,
+      -1.3546768250286938,
+      -0.7176470511332924
+     ],
+     "mono": {}
+    },
+    "나/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6709,
+      "model_auc_min": 0.665,
+      "model_auc_seed0": 0.6684,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": false,
+      "two_level_jumps": 309,
+      "pairs": 191058,
+      "examples": [
+       [
+        {
+         "broadleaf": 10,
+         "conifer": 1,
+         "valley": 23,
+         "rock": 2,
+         "clearing": 1
+        },
+        0.343,
+        {
+         "broadleaf": 10,
+         "conifer": 1,
+         "valley": 23,
+         "rock": 3,
+         "clearing": 0
+        },
+        0.8
+       ],
+       [
+        {
+         "broadleaf": 10,
+         "conifer": 2,
+         "valley": 22,
+         "rock": 2,
+         "clearing": 1
+        },
+        0.343,
+        {
+         "broadleaf": 10,
+         "conifer": 2,
+         "valley": 22,
+         "rock": 3,
+         "clearing": 0
+        },
+        0.8
+       ]
+      ]
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.5593,
+       0.3256,
+       0.115
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0188,
+        "n": 79080,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 22297,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.467,
+      "lit": 0.333,
+      "score": 0.156,
+      "level": 0,
+      "r": 0.66
+     },
+     "cells_to": {
+      "1": 2,
+      "2": 3
+     },
+     "cuts": [
+      -4.395971564307955,
+      -1.765390267730503,
+      -1.3668064740884882,
+      -0.863877540207224
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "나/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6709,
+      "model_auc_min": 0.665,
+      "model_auc_seed0": 0.6684,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 191058
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2900
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.4655,
+       0.4044,
+       0.1301
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0188,
+        "n": 79080,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 22297,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.467,
+      "lit": 0.778,
+      "score": 0.363,
+      "level": 0,
+      "r": 0.66
+     },
+     "cells_to": {
+      "1": 1,
+      "2": 3
+     },
+     "cuts": [
+      -4.395971564307955,
+      -1.765390267730503,
+      -1.3668064740884882,
+      -0.863877540207224
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "마/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6773,
+      "model_auc_min": 0.6707,
+      "model_auc_seed0": 0.6761,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 191058
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.4945,
+       0.3905,
+       0.115
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0144,
+        "n": 79080,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 22297,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.449,
+      "lit": 0.333,
+      "score": 0.15,
+      "level": 0,
+      "r": 0.7
+     },
+     "cells_to": {
+      "1": 2,
+      "2": 3
+     },
+     "cuts": [
+      -4.291441628664291,
+      -1.9408204332742813,
+      -1.3743686928244165,
+      -1.0675848018096619
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "마/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6773,
+      "model_auc_min": 0.6707,
+      "model_auc_seed0": 0.6761,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 191058
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.4145,
+       0.4704,
+       0.115
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0144,
+        "n": 79080,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 22297,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.449,
+      "lit": 0.778,
+      "score": 0.349,
+      "level": 0,
+      "r": 0.7
+     },
+     "cells_to": {
+      "1": 1,
+      "2": 3
+     },
+     "cuts": [
+      -4.291441628664291,
+      -1.9408204332742813,
+      -1.3743686928244165,
+      -1.0675848018096619
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "바/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6765,
+      "model_auc_min": 0.6673,
+      "model_auc_seed0": 0.6748,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 185871
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.451,
+       0.4311,
+       0.1179
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0163,
+        "n": 77024,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 21759,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.46,
+      "lit": 0.333,
+      "score": 0.153,
+      "level": 0,
+      "r": 0.59
+     },
+     "cells_to": {
+      "1": 2,
+      "2": 3
+     },
+     "cuts": [
+      -4.613528437867184,
+      -1.883209546590721,
+      -1.305650885855426,
+      -1.0510740000780416
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "바/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6765,
+      "model_auc_min": 0.6673,
+      "model_auc_seed0": 0.6748,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 185871
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.3536,
+       0.5285,
+       0.1179
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0163,
+        "n": 77024,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 21759,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.46,
+      "lit": 0.778,
+      "score": 0.358,
+      "level": 0,
+      "r": 0.59
+     },
+     "cells_to": {
+      "1": 1,
+      "2": 3
+     },
+     "cuts": [
+      -4.613528437867184,
+      -1.883209546590721,
+      -1.305650885855426,
+      -1.0510740000780416
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "라/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6756,
+      "model_auc_min": 0.6674,
+      "model_auc_seed0": 0.6737,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 229906
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.6383,
+       0.2647,
+       0.0969
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0175,
+        "n": 94442,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 26461,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.468,
+      "lit": 0.333,
+      "score": 0.156,
+      "level": 0,
+      "r": 0.34
+     },
+     "cells_to": {
+      "1": 2,
+      "2": 3
+     },
+     "cuts": [
+      -4.447948382092808,
+      -1.6575628217538316,
+      -1.239576457120096,
+      -0.8507067361536357
+     ],
+     "mono": {
+      "숲": 1
+     }
+    },
+    "라/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6756,
+      "model_auc_min": 0.6674,
+      "model_auc_seed0": 0.6737,
+      "rule_auc": 0.6534,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 229906
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 2565
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.5446,
+       0.3585,
+       0.0969
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "broadleaf+": {
+        "mean": 0.0175,
+        "n": 94442,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 26461,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.468,
+      "lit": 0.778,
+      "score": 0.364,
+      "level": 0,
+      "r": 0.34
+     },
+     "cells_to": {
+      "1": 1,
+      "2": 3
+     },
+     "cuts": [
+      -4.447948382092808,
+      -1.6575628217538316,
+      -1.239576457120096,
+      -0.8507067361536357
+     ],
+     "mono": {
+      "숲": 1
+     }
+    }
+   },
+   "pick": "마/drop",
+   "verdict": "모델(마/drop)",
+   "export_max_diff": 4.1e-06
+  },
+  "redsquirrel": {
+   "name": "청설모",
+   "grp": "mammal",
+   "records": 3536,
+   "rule_lines": {
+    "숲": 1.0
+   },
+   "candidates": {
+    "가/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.5755,
+      "model_auc_min": 0.5602,
+      "model_auc_seed0": 0.581,
+      "rule_auc": 0.5295,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 202380
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.8316,
+       0.1684,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 23467,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.392,
+      "lit": 1.0,
+      "score": 0.392,
+      "level": 0,
+      "r": 0.35
+     },
+     "cells_to": {
+      "1": 1,
+      "2": null
+     },
+     "cuts": [
+      -3.3788931881294366,
+      -1.2274617849189997,
+      -0.9425784735124156,
+      0.4641285302940505
+     ],
+     "mono": {}
+    },
+    "가/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.5755,
+      "model_auc_min": 0.5602,
+      "model_auc_seed0": 0.581,
+      "rule_auc": 0.5295,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 202380
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.8316,
+       0.1684,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 23467,
+     "boards": 36541,
+     "pass": false,
+     "start": {
+      "model": 0.392,
+      "lit": 1.0,
+      "score": 0.392,
+      "level": 0,
+      "r": 0.35
+     },
+     "cells_to": {
+      "1": 1,
+      "2": null
+     },
+     "cuts": [
+      -3.3788931881294366,
+      -1.2274617849189997,
+      -0.9425784735124156,
+      0.4641285302940505
+     ],
+     "mono": {}
+    },
+    "나": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "마": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "바": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "라": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    }
+   },
+   "pick": null,
+   "verdict": "규칙"
+  },
+  "hare": {
+   "name": "멧토끼",
+   "grp": "mammal",
+   "records": 1460,
+   "rule_lines": {
+    "풀덤불": 1.0
+   },
+   "candidates": {
+    "가/drop": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6129,
+      "model_auc_min": 0.5977,
+      "model_auc_seed0": 0.6105,
+      "rule_auc": 0.3707,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 233117
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 23168
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       1,
+       2
+      ],
+      "share": [
+       0.0,
+       0.1353,
+       0.8647
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 26792,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.886,
+      "lit": 1.0,
+      "score": 0.886,
+      "level": 2,
+      "r": 0.23
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 0
+     },
+     "cuts": [
+      -5.452206199420032,
+      -3.085023810791554,
+      -2.7783963324071776,
+      -2.2304856563801736
+     ],
+     "mono": {}
+    },
+    "가/met": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6129,
+      "model_auc_min": 0.5977,
+      "model_auc_seed0": 0.6105,
+      "rule_auc": 0.3707,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 233117
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 23168
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       1,
+       2
+      ],
+      "share": [
+       0.0,
+       0.1353,
+       0.8647
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {}
+     },
+     "known_boards": 26792,
+     "boards": 36541,
+     "pass": true,
+     "start": {
+      "model": 0.886,
+      "lit": 1.0,
+      "score": 0.886,
+      "level": 2,
+      "r": 0.23
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 0
+     },
+     "cuts": [
+      -5.452206199420032,
+      -3.085023810791554,
+      -2.7783963324071776,
+      -2.2304856563801736
+     ],
+     "mono": {}
+    },
+    "나": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "마": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "바": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    },
+    "라": {
+     "skip": "묶을 문헌, 기획서 줄이 없음"
+    }
+   },
+   "pick": "가/drop",
+   "verdict": "모델(가/drop)",
+   "export_max_diff": 3.3e-06
+  }
+ },
+ "check": {
+  "X": [
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    8.83158209035173e-05
+   ],
+   [
+    0.03247801959514618,
+    0.07168491184711456,
+    0.6686703562736511,
+    0.00951013807207346,
+    0.0002691548434086144,
+    0.016149291768670082,
+    0.2346133142709732,
+    0.03687421604990959,
+    0.2633231580257416,
+    0.03624618798494339,
+    0.0010766193736344576,
+    0.07321012020111084
+   ],
+   [
+    0.10703553259372711,
+    0.031023509800434113,
+    0.6457486152648926,
+    0.2151317000389099,
+    0.0,
+    0.0008838606881909072,
+    0.06611277908086777,
+    0.05250132456421852,
+    0.705851137638092,
+    0.09695951640605927,
+    0.009015379473567009,
+    0.06628955155611038
+   ],
+   [
+    0.17411112785339355,
+    0.09371091425418854,
+    0.12453100085258484,
+    0.029390744864940643,
+    0.0014293371932581067,
+    0.01009469386190176,
+    0.06065749377012253,
+    0.016973378136754036,
+    0.0390387699007988,
+    0.013400035910308361,
+    0.0009826692985370755,
+    0.0046453457325696945
+   ],
+   [
+    0.2415929138660431,
+    0.09805309772491455,
+    0.24522124230861664,
+    0.30026549100875854,
+    0.0,
+    0.0011504425201565027,
+    0.3228318691253662,
+    0.08858407288789749,
+    0.32911503314971924,
+    0.1726548671722412,
+    0.0007079645874910057,
+    0.04008849710226059
+   ],
+   [
+    0.3087843954563141,
+    0.03895297273993492,
+    0.5158828496932983,
+    0.08322980999946594,
+    0.0,
+    0.05137533321976662,
+    0.7908607125282288,
+    0.03513753414154053,
+    0.12759537994861603,
+    0.03788819909095764,
+    0.00017746229423210025,
+    0.007808340713381767
+   ],
+   [
+    0.3663392961025238,
+    0.061071429401636124,
+    0.1852678507566452,
+    0.0223214291036129,
+    0.0013392857508733869,
+    0.02723214216530323,
+    0.14321428537368774,
+    0.045892857015132904,
+    0.16160714626312256,
+    0.026696428656578064,
+    0.0013392857508733869,
+    0.18285714089870453
+   ],
+   [
+    0.42079588770866394,
+    0.1564398854970932,
+    0.1950363665819168,
+    0.21720154583454132,
+    0.0,
+    0.0,
+    0.7636286020278931,
+    0.10534873604774475,
+    0.0928540900349617,
+    0.03534445911645889,
+    0.0,
+    0.00017115961236413568
+   ],
+   [
+    0.47354063391685486,
+    0.24140752851963043,
+    0.2713220715522766,
+    0.01309328991919756,
+    0.0,
+    0.0006364793516695499,
+    0.6590288877487183,
+    0.14966358244419098,
+    0.16057464480400085,
+    0.028459720313549042,
+    0.0,
+    0.00018185123917646706
+   ],
+   [
+    0.5189228653907776,
+    0.08387918770313263,
+    0.283569872379303,
+    0.11290029436349869,
+    0.0,
+    0.0,
+    0.5559498071670532,
+    0.14119359850883484,
+    0.2381732165813446,
+    0.06086244434118271,
+    0.0,
+    0.0011826782720163465
+   ],
+   [
+    0.5595026612281799,
+    0.08126109838485718,
+    0.15586145222187042,
+    0.11287744343280792,
+    0.0,
+    0.08534635603427887,
+    0.6808170676231384,
+    0.03694493696093559,
+    0.1670515090227127,
+    0.07095915079116821,
+    8.880994573701173e-05,
+    0.03872113674879074
+   ],
+   [
+    0.5985541343688965,
+    0.006358331069350243,
+    0.0008710042457096279,
+    0.00043550212285481393,
+    8.710043039172888e-05,
+    0.3934326171875,
+    0.6725023984909058,
+    0.03858548775315285,
+    0.02700113318860531,
+    0.007664837408810854,
+    0.0,
+    0.2532009482383728
+   ],
+   [
+    0.6345500349998474,
+    0.10471295565366745,
+    0.1707465797662735,
+    0.023346981033682823,
+    0.0,
+    0.06612074375152588,
+    0.7204460501670837,
+    0.07535499334335327,
+    0.16656503081321716,
+    0.027876993641257286,
+    0.0,
+    0.0074919420294463634
+   ],
+   [
+    0.6637105941772461,
+    0.027570461854338646,
+    0.22381244599819183,
+    0.08411625027656555,
+    0.0,
+    0.0,
+    0.6432522535324097,
+    0.034946002066135406,
+    0.13205724954605103,
+    0.17095443606376648,
+    0.0,
+    0.009043814614415169
+   ],
+   [
+    0.6925133466720581,
+    0.0583060197532177,
+    0.10238054394721985,
+    0.13636364042758942,
+    0.0,
+    0.0009487665956839919,
+    0.811454176902771,
+    0.05028463155031204,
+    0.03130929917097092,
+    0.0475245825946331,
+    0.0004312575329095125,
+    0.05416594818234444
+   ],
+   [
+    0.7149762511253357,
+    0.06908068060874939,
+    0.1846545934677124,
+    0.030585339292883873,
+    0.0,
+    0.0005273334681987762,
+    0.8762524127960205,
+    0.044911231845617294,
+    0.06890490651130676,
+    0.008349446579813957,
+    0.0,
+    0.0010546669363975525
+   ],
+   [
+    0.7375528812408447,
+    0.014945529401302338,
+    0.00846313126385212,
+    0.021067794412374496,
+    0.0,
+    0.006662465166300535,
+    0.10488881170749664,
+    0.00405149906873703,
+    0.0009903664467856288,
+    0.0021607994567602873,
+    0.0,
+    0.005762131884694099
+   ],
+   [
+    0.7595599889755249,
+    0.1313951462507248,
+    0.08040858805179596,
+    0.02732669748365879,
+    0.0,
+    0.0,
+    0.6803736686706543,
+    0.07744019478559494,
+    0.15243582427501678,
+    0.08477387577295303,
+    0.0,
+    0.0008730574627406895
+   ],
+   [
+    0.7780625820159912,
+    0.04383949190378189,
+    0.16413293778896332,
+    0.013964999467134476,
+    0.0,
+    0.0,
+    0.8149195909500122,
+    0.05418065935373306,
+    0.1020859107375145,
+    0.023687466979026794,
+    0.0,
+    0.0045960755087435246
+   ],
+   [
+    0.7971091866493225,
+    0.034975018352270126,
+    0.015524624846875668,
+    0.023465381935238838,
+    0.0,
+    0.1271413266658783,
+    0.8625088930130005,
+    0.030335474759340286,
+    0.029086366295814514,
+    0.01445396151393652,
+    0.0,
+    0.06290149688720703
+   ],
+   [
+    0.8142296075820923,
+    0.07298123091459274,
+    0.10379746556282043,
+    0.00829332135617733,
+    0.0,
+    0.0,
+    0.8288083672523499,
+    0.06547359377145767,
+    0.07647315412759781,
+    0.010039283894002438,
+    0.0,
+    0.017197730019688606
+   ],
+   [
+    0.8289013504981995,
+    0.09718334674835205,
+    0.05808257684111595,
+    0.009184744209051132,
+    0.0,
+    0.0061231632716953754,
+    0.6403954029083252,
+    0.06464310735464096,
+    0.038575928658246994,
+    0.011634009890258312,
+    0.0,
+    0.23871588706970215
+   ],
+   [
+    0.8438526391983032,
+    0.05574789270758629,
+    0.05761207267642021,
+    0.042343541979789734,
+    0.0,
+    0.0,
+    0.8001775145530701,
+    0.0550377257168293,
+    0.06302707642316818,
+    0.0654238760471344,
+    0.0,
+    0.0027518863789737225
+   ],
+   [
+    0.8585919737815857,
+    0.07941737771034241,
+    0.052627015858888626,
+    0.00563551252707839,
+    0.0,
+    0.0,
+    0.5307785868644714,
+    0.08037107437849045,
+    0.1484307199716568,
+    0.21935148537158966,
+    0.0,
+    0.007716317195445299
+   ],
+   [
+    0.873211145401001,
+    0.10087259858846664,
+    0.015706805512309074,
+    0.009947643615305424,
+    0.0,
+    0.0,
+    0.701483428478241,
+    0.0858638733625412,
+    0.16867364943027496,
+    0.0321989543735981,
+    0.0,
+    0.011256544850766659
+   ],
+   [
+    0.8871296048164368,
+    0.07598407566547394,
+    0.02308712899684906,
+    0.012383900582790375,
+    0.0,
+    0.0013268465409055352,
+    0.8302521109580994,
+    0.0781954899430275,
+    0.07200353592634201,
+    0.01875276491045952,
+    0.0,
+    0.00026536930818110704
+   ],
+   [
+    0.8995347023010254,
+    0.036877475678920746,
+    0.054196104407310486,
+    0.009391694329679012,
+    0.0,
+    0.0,
+    0.8845424652099609,
+    0.05807340890169144,
+    0.04713079333305359,
+    0.009564018808305264,
+    0.0,
+    0.0
+   ],
+   [
+    0.9105194211006165,
+    0.0507202111184597,
+    0.012134439311921597,
+    0.005848974455147982,
+    0.0,
+    0.0011348755797371268,
+    0.8254037499427795,
+    0.06914011389017105,
+    0.07594936341047287,
+    0.00969009194523096,
+    0.0,
+    0.018070710822939873
+   ],
+   [
+    0.9212954640388489,
+    0.020496893674135208,
+    0.04374445602297783,
+    0.01410825178027153,
+    0.0,
+    0.00017746229423210025,
+    0.8133984208106995,
+    0.02697426825761795,
+    0.07941437512636185,
+    0.03229813650250435,
+    0.0010647737653926015,
+    0.04605146497488022
+   ],
+   [
+    0.9315873980522156,
+    0.029841439798474312,
+    0.03438446298241615,
+    0.003028683364391327,
+    0.0,
+    0.0007126313867047429,
+    0.6916087865829468,
+    0.057188667356967926,
+    0.1283627301454544,
+    0.07402458786964417,
+    0.0,
+    0.04730090871453285
+   ],
+   [
+    0.9405922889709473,
+    0.05107288435101509,
+    0.0030147188808768988,
+    0.004433410242199898,
+    0.0,
+    0.0,
+    0.7758467793464661,
+    0.10533782839775085,
+    0.09292427450418472,
+    0.01383223943412304,
+    0.0,
+    0.009576166048645973
+   ],
+   [
+    0.9496471881866455,
+    0.04033452272415161,
+    0.009495601058006287,
+    0.0005226936191320419,
+    0.0,
+    0.0,
+    0.8561721444129944,
+    0.05375032499432564,
+    0.03998606279492378,
+    0.011237912811338902,
+    0.0,
+    0.03719836100935936
+   ],
+   [
+    0.9579868912696838,
+    0.03203501179814339,
+    0.008927789516746998,
+    8.75273544806987e-05,
+    0.0,
+    0.0,
+    0.7867833971977234,
+    0.06301969289779663,
+    0.08280087262392044,
+    0.009715535677969456,
+    0.0,
+    0.05304157733917236
+   ],
+   [
+    0.9650373458862305,
+    0.026544110849499702,
+    0.003006614511832595,
+    0.0054119061678647995,
+    0.0,
+    0.0,
+    0.9354866147041321,
+    0.03161240369081497,
+    0.024224722757935524,
+    0.007645391393452883,
+    0.0,
+    0.0001718065468594432
+   ],
+   [
+    0.9721062183380127,
+    0.008172692731022835,
+    0.010127032175660133,
+    0.0023096739314496517,
+    0.0,
+    0.007284356281161308,
+    0.8283734321594238,
+    0.0237185750156641,
+    0.11717154085636139,
+    0.018210891634225845,
+    0.0,
+    0.010571200400590897
+   ],
+   [
+    0.9796667695045471,
+    0.003135076956823468,
+    0.009673952125012875,
+    0.0039412397891283035,
+    0.0,
+    0.0034037979785352945,
+    0.46264779567718506,
+    0.037262629717588425,
+    0.3780902922153473,
+    0.09969545155763626,
+    0.0013436044100672007,
+    0.014421354047954082
+   ],
+   [
+    0.9863086342811584,
+    0.008744810707867146,
+    0.001943291281349957,
+    0.0030032682698220015,
+    0.0,
+    0.0,
+    0.8739510774612427,
+    0.03913081809878349,
+    0.061920326203107834,
+    0.01581132411956787,
+    8.833142055664212e-05,
+    0.007331507746130228
+   ],
+   [
+    0.9915404915809631,
+    0.007034728303551674,
+    0.0014247550861909986,
+    0.0,
+    0.0,
+    0.0,
+    0.9273374676704407,
+    0.021816562861204147,
+    0.02840605564415455,
+    0.009617096744477749,
+    0.0,
+    0.010507568717002869
+   ],
+   [
+    0.9960035681724548,
+    0.0039964476600289345,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.9370337724685669,
+    0.041474245488643646,
+    0.00914742425084114,
+    0.008792184293270111,
+    0.0,
+    0.0009769094176590443
+   ],
+   [
+    0.9989566802978516,
+    0.0010432967683300376,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.9272300601005554,
+    0.024256650358438492,
+    0.03199443593621254,
+    0.010606851428747177,
+    0.0,
+    0.00417318707332015
+   ]
+  ],
+  "logit": {
+   "badger": [
+    -2.9466194583758054,
+    -3.3923441463813417,
+    -3.5766263036427106,
+    -3.32812500387703,
+    -2.6832050305474207,
+    -2.525531470665398,
+    -2.639879150697982,
+    -1.7401216794539265,
+    -1.5338292552306172,
+    -1.5157894643468555,
+    -1.8226842546947013,
+    -1.4606859246861208,
+    -1.5755566539172137,
+    -1.3496591681106858,
+    -1.2107061144939388,
+    -1.1144871636402929,
+    -1.805741150285431,
+    -0.801182581567135,
+    -0.8458209940274766,
+    -1.1987963185007444,
+    -0.720904268172958,
+    -0.9025875492321965,
+    -0.7883810057976993,
+    -0.39362047928191646,
+    -0.7175198237059512,
+    -0.7035473287905044,
+    -0.6770602567405228,
+    -0.5786306029359857,
+    -0.6911968813143985,
+    -0.5203386940497505,
+    -0.4584891123932292,
+    -0.46255904513417867,
+    -0.31931911785657197,
+    -0.4139859308337528,
+    -0.34124585588376255,
+    -0.669463801797312,
+    -0.32418748012303433,
+    -0.022011722155320712,
+    -0.21377341210104425,
+    -0.022011722155320712
+   ],
+   "chipmunk": [
+    -4.513209601738615,
+    -4.124679459632534,
+    -4.263580455261323,
+    -4.156210551605405,
+    -3.7229648694078805,
+    -3.088536685033212,
+    -3.8310317305964183,
+    -2.9894674069618943,
+    -2.616343154381164,
+    -2.6920931786127746,
+    -2.5989364837390134,
+    -2.2851394456695844,
+    -2.3443870786539933,
+    -2.073764738124986,
+    -2.1393614163236427,
+    -2.0932534670549003,
+    -3.051560262159654,
+    -1.9924576035895425,
+    -1.9599282631168773,
+    -1.909092374207708,
+    -1.9599282631168773,
+    -1.98139712173866,
+    -2.080053909150934,
+    -1.8347044289108696,
+    -2.0273773001294084,
+    -1.7462486150176062,
+    -1.7462486150176062,
+    -1.7462486150176062,
+    -1.7045596955030053,
+    -1.778777955490271,
+    -1.7462486150176062,
+    -1.6235269296650747,
+    -1.5936787170941542,
+    -1.350391885773272,
+    -1.4161179164728614,
+    -1.3836957647931196,
+    -1.3954067587278878,
+    -1.4077044285751381,
+    -1.2972960496970898,
+    -1.306445703247509
+   ],
+   "hare": [
+    -4.354307907645486,
+    -4.969776649429085,
+    -5.12695765330801,
+    -4.471768822719087,
+    -4.169573047429423,
+    -3.4361613504962225,
+    -3.603562557797306,
+    -3.821239802266318,
+    -3.92142098067449,
+    -3.4834616454005967,
+    -3.4272642464346132,
+    -3.958249592919539,
+    -3.7204168218637808,
+    -3.533219768340401,
+    -3.191019017887847,
+    -3.3465884561889716,
+    -4.161734456756283,
+    -3.0118456126202,
+    -3.262185183928495,
+    -2.8679481370944537,
+    -2.927278153062114,
+    -2.9797209777746114,
+    -3.054217992427353,
+    -3.3813995032309077,
+    -3.0892413034413235,
+    -3.2405114122437726,
+    -3.027731287060492,
+    -3.0267723575341217,
+    -2.7987744461979616,
+    -2.963594386889423,
+    -3.0267723575341217,
+    -2.8032378253170083,
+    -2.876951833043753,
+    -2.914526848568598,
+    -3.0431987344934623,
+    -3.083087196014394,
+    -3.0915223869961457,
+    -2.7821629249057533,
+    -3.003201353724882,
+    -2.7964847335375005
+   ]
+  }
+ }
+}
