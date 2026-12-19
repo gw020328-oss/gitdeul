@@ -22,6 +22,8 @@ var zone: WorldZone
 ## 구역이 덧붙인 노드(build_extra)를 담는 곳. 구역이 바뀌면 통째로 지워짐
 var zone_extra: Node3D
 var decor_props: DecorProps
+## 규칙의 흔적과 폐비닐을 땅에 그림(GD-46)
+var trace_marks: TraceMarks
 var terrain: Terrain
 var scatter: Scatter
 var far: FarLand
@@ -338,7 +340,7 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	zone_id = zid
 	if wt.is_empty():
 		wt = WorldTier.values(tier)
-	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall", "DecorProps"]:
+	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall", "DecorProps", "TraceMarks"]:
 		var old := get_node_or_null(nm)
 		if old:
 			old.free()
@@ -360,7 +362,7 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	scatter.name = "Scatter"
 	add_child(scatter)
 	scatter.setup(terrain, q.merged(wt))
-	scatter.clearings = DecorProps.clearings(content(), zid, DecorProps.forest_sotdae(self))
+	scatter.clearings = TraceMarks.with_clearings(DecorProps.clearings(content(), zid, DecorProps.forest_sotdae(self)), zid)
 	scatter.build_all()
 	far = FarLand.new()
 	far.name = "Far"
@@ -376,6 +378,10 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	decor_props.name = "DecorProps"
 	add_child(decor_props)
 	decor_props.setup(self)
+	# 규칙의 흔적과 폐비닐(world/trace_marks.gd)
+	trace_marks = TraceMarks.new()
+	add_child(trace_marks)
+	trace_marks.setup(self)
 	snowfall = null
 	if bool(zone.env_values().get("snow", false)):
 		snowfall = Snowfall.new()
@@ -397,7 +403,7 @@ func update_cells(keys: PackedStringArray, changed: Dictionary = {}) -> float:
 		for k in keys:
 			ch[k] = ti[0].get(k, terrain.tiles.get(k, "grass"))
 	terrain.update_cells(ch)
-	scatter.clearings = DecorProps.clearings(content(), zone_id, DecorProps.forest_sotdae(self))
+	scatter.clearings = TraceMarks.with_clearings(DecorProps.clearings(content(), zone_id, DecorProps.forest_sotdae(self)), zone_id)
 	scatter.update_board(keys)
 	zone.cells_changed(self, zone_extra, keys)
 	if decor_props != null:
