@@ -306,7 +306,7 @@ void fragment() {
 			vec3 g_l = vec3(dot(gc, vec3(0.2126, 0.7152, 0.0722)));
 			vec3 g_pick = mix(gc * vec3(0.72, 0.56, 0.42), gc, smoothstep(0.15, 0.4, pv));
 			g_pick = mix(g_pick, mix(gc, vec3(1.0, 0.92, 0.72) * g_l * 1.5, 0.3), smoothstep(0.5, 0.68, pv));
-			g_pick = mix(g_pick, mix(gc, g_l * vec3(1.02, 0.98, 0.9) * 1.12, 0.7), smoothstep(0.84, 0.97, pv));
+			g_pick = mix(g_pick, mix(gc, g_l * vec3(1.04, 0.97, 0.86) * 1.12, 0.45), smoothstep(0.88, 0.98, pv));
 			vec3 blade = g_pick * mix(0.62, 1.45, tf_a.g);
 			vec3 rc = mix(soil_c, g_pick * 0.85, lit * 0.75);
 			rc = mix(rc, blade, clump);

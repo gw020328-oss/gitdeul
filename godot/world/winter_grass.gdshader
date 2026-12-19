@@ -72,13 +72,13 @@ void fragment() {
 		// 포기마다 빛깔이 갈림: 바랜 은빛 잿빛, 짙은 밤빛, 옅은 짚빛(같은 칸 안에서도 한 빛깔 융단이 되지 않게)
 		float v2 = clamp((patch_v - 0.5) * 2.2 + 0.5 + (inst_var - 0.5) * 0.35, 0.0, 1.0);
 		vec3 lum_c = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));
-		vec3 silver = mix(c, lum_c * vec3(1.02, 0.98, 0.9) * 1.12, 0.7);
+		vec3 silver = mix(c, lum_c * vec3(1.04, 0.97, 0.86) * 1.12, 0.45);
 		vec3 umber = c * vec3(0.72, 0.56, 0.42);
 		vec3 pale = mix(c, vec3(1.0, 0.92, 0.72) * lum_c * 1.5, 0.3);
 		// 무리 값이 낮으면 짙은 밤빛, 높으면 바랜 은빛, 가운데는 그대로와 옅은 짚빛
 		vec3 pick = mix(umber, c, smoothstep(0.15, 0.4, v2));
 		pick = mix(pick, pale, smoothstep(0.5, 0.68, v2));
-		pick = mix(pick, silver, smoothstep(0.84, 0.97, v2));
+		pick = mix(pick, silver, smoothstep(0.88, 0.98, v2));
 		// 위에서 내려다보면(가꾸는 화면) 밑동과 짙은 무리가 흙 얼룩처럼 보이므로 덜(걷는 눈높이는 그대로)
 		float top_v = smoothstep(0.5, 0.85, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y);
 		c = mix(c, pick, root_dark * 0.9 * (1.0 - top_v * 0.85));
