@@ -119,6 +119,59 @@ const PBR := {
 
 const DEFAULT_PBR := [0.76, 0.34, 0.24, 2.6, 1.6, 0.10, 0.08, 0.13, 0.15, 0.48]
 
+## 풀이 바닥에 녹아들게(GD-0 look-soft, 참고 Bellwater). 이름 -> [땅 빛깔을 이어받는 몫, 법선을 위로 기울이는 몫].
+## 땅 빛깔: Scatter._write 가 놓인 자리의 땅 빛깔 쪽으로 인스턴스 빛깔을 기울임(짓는 때 한 번. 그리는 몫은 그대로).
+## 법선: 포기가 땅과 같은 쪽을 보고 빛을 받아 바닥보다 짙게 점처럼 찍혀 보이지 않게 함. 이 풀들은 밑동 그늘(ao)도 GRASS_AO 로 줄임.
+## 들녘(grass_tuft)은 마른 풀 깔개 위의 마른 풀이라 가장 가까워 조금만. 바닷가의 붉은 칠면초와 퉁퉁마디는 땅과 다른 빛깔이 뜻이라 빛깔은 그대로
+const GROUND := {
+	"river_grass": [0.6, 0.55],
+	"bank_sedge": [0.45, 0.45],
+	"fern": [0.4, 0.4],
+	"wildflower": [0.2, 0.35],
+	"grass_tuft": [0.2, 0.3],
+	"dune_grass": [0.3, 0.35],
+	"sea_aster": [0.15, 0.3],
+	"saltwort": [0.0, 0.3],
+	"saltwort_mat": [0.0, 0.3],
+	"glasswort": [0.0, 0.3],
+}
+const GRASS_AO := 0.24
+## 물건 모두의 밑동 그늘(ao)과 아래쪽 그늘(crown_grad)에 곱함. 바닥 빛이 밝아진 땅 위에서 바위와 덤불의 밑이 짙은 잿빛 띠로 따로 놀지 않게
+const AO_K := 0.7
+const CROWN_K := 0.75
+
+## 잎 덩이가 각진 면마다 따로 빛을 받지 않게, 덩이 가운데에서 바깥쪽(구)으로 법선을 기울임. 이름 -> [몫, 가운데의 높이(그물 높이의 몫)].
+## 초록 잎에만 걸고 줄기, 꽃, 눈은 그대로(prop.gdshader). 꼴은 그대로
+const SOFT := {
+	"bush": [0.45, 0.5],
+	"forest_bush": [0.6, 0.45],
+	"spring_bush": [0.6, 0.45],
+	"oak_tree": [0.5, 0.72],
+	"hornbeam_tree": [0.5, 0.72],
+	"oak_mid": [0.5, 0.7],
+	"willow": [0.45, 0.68],
+	"red_pine": [0.35, 0.78],
+	"black_pine": [0.35, 0.78],
+	"fir_tree": [0.3, 0.6],
+	"fir_mid": [0.3, 0.6],
+	"snow_pine": [0.25, 0.6],
+}
+
+
+## 여러 꼴(이름_b, _c, _d)은 첫째 꼴의 이름
+static func base_name(nm: String) -> String:
+	var base := nm
+	for suf in ["_b", "_c", "_d"]:
+		if base.ends_with(suf):
+			base = base.trim_suffix(suf)
+	return base
+
+
+## 땅 빛깔을 이어받는 몫(0 이면 그대로). Scatter._write 가 씀
+static func ground_tint(nm: String) -> float:
+	var g: Array = GROUND.get(nm, GROUND.get(base_name(nm), [0.0, 0.0]))
+	return g[0]
+
 ## 밑동 그늘 기본값
 const AO := 0.48
 const AO_LEN := 0.38
@@ -134,10 +187,7 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: T
 	m.set_shader_parameter("h1", aabb.size.y)
 	m.set_shader_parameter("prop_nm", prop_nm_tex if prop_nm_tex != null else WorldTex.prop_normal())
 	# 여러 꼴(이름_b, _c, _d)은 첫째 꼴의 값을 씀
-	var base := nm
-	for suf in ["_b", "_c", "_d"]:
-		if base.ends_with(suf):
-			base = base.trim_suffix(suf)
+	var base := base_name(nm)
 	var s: Array = SWAY.get(nm, SWAY.get(base, [0.0, 2.0, 1.0, 0.0]))
 	m.set_shader_parameter("sway", s[0])
 	m.set_shader_parameter("bend_pow", s[1])
@@ -151,8 +201,15 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: T
 	m.set_shader_parameter("frost_amt", p[5])
 	m.set_shader_parameter("backlight_amt", p[6])
 	m.set_shader_parameter("grain_tint", p[7])
-	m.set_shader_parameter("crown_grad", p[8])
-	m.set_shader_parameter("ao", p[9])
+	m.set_shader_parameter("crown_grad", p[8] * CROWN_K)
+	var g: Array = GROUND.get(nm, GROUND.get(base, []))
+	m.set_shader_parameter("ao", minf(p[9], GRASS_AO) if not g.is_empty() else p[9] * AO_K)
+	if not g.is_empty():
+		m.set_shader_parameter("ground_n", g[1])
+	var sf: Array = SOFT.get(nm, SOFT.get(base, []))
+	if not sf.is_empty():
+		m.set_shader_parameter("soft_n", sf[0])
+		m.set_shader_parameter("soft_c", sf[1])
 	m.set_shader_parameter("ao_len", minf(AO_LEN, aabb.size.y * 0.65))
 	if base in ["snow_pine", "pine_far", "bare_tree", "bush",
 			"oak_tree", "hornbeam_tree", "red_pine", "fir_tree", "oak_mid", "fir_mid", "forest_bush", "fern",

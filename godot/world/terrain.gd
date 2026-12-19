@@ -724,6 +724,20 @@ func snow_at_u(x: float, z: float) -> float:
 	return sn_grid[(j + M) * size + (i + M)]
 
 
+## 땅 단위 자리의 땅 빛깔(가장 가까운 꼭짓점의 빛깔, sRGB. 알파는 풀이 덮는 정도). 땅 그물 밖이면 base_c.
+## 풀 포기가 바닥 빛깔을 이어받게 할 때 씀(Scatter._write, PropLook.GROUND_TINT)
+func color_at_u(x: float, z: float) -> Color:
+	var af := x / (s * SQ3 / 2.0)
+	var i := roundi(af)
+	var j := roundi(z / s - af / 2.0)
+	if i < -M or j < -M or i > M or j > M:
+		return base_c
+	var id := _vgrid[(j + M) * size + (i + M)]
+	if id < 0 or id >= vcol.size():
+		return base_c
+	return vcol[id]
+
+
 func in_zone_u(x: float, z: float) -> bool:
 	var p := WorldHex.at(x, z)
 	return WorldHex.dist(p.x, p.y) <= rings
