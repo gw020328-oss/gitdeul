@@ -40,7 +40,7 @@ func light_keys() -> Array:
 
 
 ## 안개와 밝기. walk_fog, tend_fog: 안개 짙기(미터당). 웹 판 ZCFG 의 exposure 는 exposure
-## exposure: 노출에 곱함. sat: 화면의 채도에 곱함(없으면 1). soft: 부드러운 빛(WorldRoot.GRADE 의 amb_sky, amb, sun)을 거는 몫(없으면 1)
+## exposure: 노출에 곱함. sat: 화면의 채도에 곱함(없으면 1). soft: 부드러운 빛(WorldRoot.GRADE 의 amb_sky, amb, sun)을 거는 몫(없으면 1). curve: 빛깔 곡선의 S(없으면 GRADE 의 curve)
 func env_values() -> Dictionary:
 	return {"walk_fog": 0.0033, "tend_fog": 0.0012, "exposure": 1.0}
 
