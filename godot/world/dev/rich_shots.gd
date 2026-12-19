@@ -1,0 +1,182 @@
+extends RefCounted
+## 촘촘한 질감 시안(GD-0 rich, 12월 20일)의 그림 장면 차림. tools/shots/sets.json 의 rich 묶음이 "setup"으로 부름.
+## 화면 틀은 zone_view.gd(G8) 그대로 차리고, 화면 글(UI)은 숨김(땅과 물건만 보려고). 진짜 이웃은 숨김.
+## args: zone_view.gd 의 것 + view
+##   걷는 화면(3인칭): hut(판의 농막 곁), wide(처음 자리에서 높이 본 들), sky(눈높이에서 하늘이 반)
+##   가까이: c_roof(농막 지붕), c_wall(농막 벽), c_stack(낟가리), c_sheaves(볏단), c_edge(눈과 흙의 경계), c_hide(탐조대)
+##   가꾸는 화면: tend(처음 판, 카메라 그대로), tend_mix(칸 종류를 섞어 칠한 판)
+## ui(참이면 화면 글을 남김)
+
+const ZONE_VIEW := "res://tools/shots/zone_view.gd"
+const DT := 1.0 / 30.0
+## 칸 종류를 섞은 판(처음 판에 칠함)
+const MIX := {
+	"-1,2": "water", "-2,2": "water", "-1,1": "marsh", "-2,3": "marsh",
+	"0,2": "reedbed", "1,1": "reedbed", "2,1": "grass", "3,-1": "grass",
+	"1,-2": "greenhouse", "0,-2": "marsh", "-1,-1": "water", "3,0": "reedbed",
+}
+
+
+func shot_setup(main: Node, scene: Dictionary) -> void:
+	var a: Dictionary = scene.get("args", {})
+	await (load(ZONE_VIEW) as GDScript).new().call("shot_setup", main, scene)
+	var tree := main.get_tree()
+	var game: Node = tree.root.get_node("Game")
+	var bus: Node = tree.root.get_node("Bus")
+	var view := str(a.get("view", "wide"))
+	var world: Node = main.get_node("World")
+	if view == "tend_mix":
+		var Z: Dictionary = game.state.z.field
+		var keys := PackedStringArray()
+		for k in MIX:
+			Z.tiles[k] = MIX[k]
+			keys.append(k)
+		bus.land.emit("field", keys, true)
+		for i in 6:
+			await tree.process_frame
+	# 이웃 숨김(같은 그림이 나오게)
+	var real: Node = main.get_node_or_null("Actors")
+	if real != null:
+		(real as Node3D).visible = false
+		real.process_mode = Node.PROCESS_MODE_DISABLED
+	if not bool(a.get("ui", false)):
+		var ui: Node = main.get_node_or_null("UI")
+		if ui is CanvasLayer:
+			(ui as CanvasLayer).visible = false
+	if scene.get("mode", "") == "tend":
+		if a.has("zoom"):
+			var tm: Node = main.get_node("Modes/Tend")
+			tm.call("set_zoom", clampf(float(a["zoom"]), TendMode.ZOOM_MIN, TendMode.ZOOM_MAX))
+		for i in 4:
+			await tree.process_frame
+		return
+	var w: WalkMode = main.get_node("Modes/Walk")
+	w.switch.finish()
+	var hut := _board_prop(world, "farm_hut")
+	match view:
+		"hut":
+			var c := Vector2(hut.origin.x, hut.origin.z)
+			var away := (Vector2(c.x, c.y) - Vector2.ZERO).normalized()
+			var p := c - away.rotated(0.9) * 7.0
+			_stand(w, p, c + Vector2(0, 0).lerp(-away, 0.0), "mid")
+		"wide":
+			w.to_spawn()
+			var f := Vector2(-sin(w.yaw), -cos(w.yaw))
+			_stand(w, w.pos, w.pos + f * 5.0, "high")
+		"sky":
+			w.to_spawn()
+			var f2 := Vector2(-sin(w.yaw), -cos(w.yaw))
+			_stand(w, w.pos, w.pos + f2 * 5.0, "near")
+			w.pitch = 0.36
+		_:
+			_stand(w, Vector2(hut.origin.x, hut.origin.z) + Vector2(6, 6), Vector2(hut.origin.x, hut.origin.z), "mid")
+	var was := w.is_processing()
+	w.set_process(false)
+	w.step(0.0)
+	for i in 60:
+		w.step(DT)
+	w.set_process(was)
+	if view.begins_with("c_"):
+		var cam := Camera3D.new()
+		cam.name = "RichCam"
+		main.add_child(cam)
+		cam.fov = 38.0
+		cam.far = 400.0
+		var pose := _close_pose(world, view, hut)
+		cam.look_at_from_position(pose[0], pose[1])
+		cam.current = true
+		if w.third_rig.avatar != null:
+			w.third_rig.avatar.visible = false
+	for i in 4:
+		await tree.process_frame
+
+
+func _stand(w: WalkMode, p: Vector2, at: Vector2, third: String) -> void:
+	w.stop_route()
+	w.pos = p
+	var d := (at - p).normalized()
+	w.yaw = atan2(-d.x, -d.y)
+	w.pitch = -0.05
+	w.eye_y = w.stand_y() + w.cfg.eye
+	w.set_third(third)
+
+
+## 판에 놓인 물건(첫째)의 자리와 방향(미터)
+func _board_prop(world: Node, nm: String) -> Transform3D:
+	var sc: Variant = world.get("scatter")
+	var keys: Array = sc.cell_items.keys()
+	keys.sort()
+	for k in keys:
+		for it in sc.cell_items[k]:
+			if str(it[0]) == nm:
+				return it[1]
+	return Transform3D.IDENTITY
+
+
+## 둘레에 흩뿌린 물건 가운데 p 에 가장 가까운 것
+func _ring_prop(world: Node, nm: String, p: Vector3) -> Transform3D:
+	var sc: Variant = world.get("scatter")
+	var best := Transform3D.IDENTITY
+	var bd := INF
+	for root: Node in [sc.ring_root, sc.board_root]:
+		if root == null:
+			continue
+		for c in root.get_children():
+			if not c is MultiMeshInstance3D:
+				continue
+			var mmi := c as MultiMeshInstance3D
+			if mmi.multimesh == null or mmi.multimesh.mesh != sc.meshes.get(nm):
+				continue
+			for i in mmi.multimesh.instance_count:
+				var t: Transform3D = mmi.global_transform * mmi.multimesh.get_instance_transform(i)
+				var d := t.origin.distance_to(p)
+				if d < bd:
+					bd = d
+					best = t
+	return best
+
+
+## 가까이 찍는 카메라 [자리, 볼 곳]
+func _close_pose(world: Node, view: String, hut: Transform3D) -> Array:
+	var o := hut.origin
+	var fwd := -hut.basis.z.normalized()
+	var side := hut.basis.x.normalized()
+	match view:
+		"c_roof":
+			return [o + fwd * 3.2 + side * 2.0 + Vector3(0, 4.2, 0), o + Vector3(0, 2.2, 0)]
+		"c_wall":
+			return [o + fwd * 3.4 + side * 1.4 + Vector3(0, 1.4, 0), o + Vector3(0, 1.2, 0)]
+		"c_stack":
+			var t := _ring_prop(world, "straw_stack", o)
+			return [t.origin + Vector3(2.6, 1.6, 2.2), t.origin + Vector3(0, 1.0, 0)]
+		"c_sheaves":
+			var t2 := _ring_prop(world, "straw_sheaves", o)
+			return [t2.origin + Vector3(1.6, 1.1, 1.3), t2.origin + Vector3(0, 0.4, 0)]
+		"c_edge":
+			var e := _snow_edge(world, o)
+			return [e + Vector3(0.6, 1.3, 1.9), e]
+		"c_hide":
+			var hs: Array = world.call("hide_spots")
+			var hp: Vector2 = hs[0] if not hs.is_empty() else Vector2.ZERO
+			var ht := _ring_prop(world, "bird_hide", Vector3(hp.x, 0, hp.y))
+			var hf := -ht.basis.z.normalized()
+			return [ht.origin + hf * 4.2 + ht.basis.x.normalized() * 2.2 + Vector3(0, 1.8, 0), ht.origin + Vector3(0, 1.1, 0)]
+	return [o + Vector3(4, 3, 4), o]
+
+
+## o 둘레에서 눈이 반쯤 덮인 자리(눈과 흙의 경계). 판 가운데 쪽부터 찾음
+func _snow_edge(world: Node, o: Vector3) -> Vector3:
+	var best := o
+	var bd := INF
+	for ix in range(-24, 25):
+		for iz in range(-24, 25):
+			var x := o.x + ix * 0.5
+			var z := o.z + iz * 0.5
+			var s: float = world.call("snow_at", x, z)
+			var s2: float = world.call("snow_at", x, z - 1.2)
+			# 앞(카메라 쪽)은 눈, 뒤는 흙
+			var d := absf(s - 0.5) + absf(s2 - 0.05) * 0.5 + Vector2(ix, iz).length() * 0.004
+			if d < bd and world.call("tile_at", x, z) != "":
+				bd = d
+				best = Vector3(x, world.call("height_at", x, z), z)
+	return best
