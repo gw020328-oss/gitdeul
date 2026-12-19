@@ -21,10 +21,18 @@ func test_들녘만_켬() -> bool:
 	eq(float(w.terrain.water_material.get_shader_parameter("shore_ice")), 1.0, "들녘: 물가 살얼음")
 	var plain := w.far.get_node_or_null("Plain") as MeshInstance3D
 	ok(plain != null and plain.material_override == m, "들녘: 너른 들도 땅 셰이더")
+	var field_tone = m.get_shader_parameter("thatch_tone0")
 	for z in ["forest", "stream", "coast"]:
 		w.build(z)
 		await frames(1)
-		eq(float(w.terrain.material.get_shader_parameter("thatch")), 0.0, z + ": 풀 깔개 끔")
+		# GD-0 세 구역의 땅: 숲은 풀 깔개를 새 풀빛으로 씀(들녘의 마른 풀빛이 아님)
+		var tm := w.terrain.material
+		if z != "forest":
+			eq(float(tm.get_shader_parameter("thatch")), 0.0, z + ": 풀 깔개 끔")
+		else:
+			eq(float(tm.get_shader_parameter("thatch")), 1.0, z + ": 새 풀빛 풀 깔개")
+			ok(tm.get_shader_parameter("thatch_tone0") is Vector3 and tm.get_shader_parameter("thatch_tone0") != field_tone, z + ": 풀 깔개 빛깔이 들녘과 다름")
+			ok(float(tm.get_shader_parameter("zone_floor")) > 0.5, z + ": 구역의 땅 바닥")
 		eq(float(w.terrain.material.get_shader_parameter("snow_soft")), 0.0, z + ": 부드러운 눈 끔")
 		eq(float(w.terrain.water_material.get_shader_parameter("shore_ice")), 0.0, z + ": 살얼음 끔")
 		var p2 := w.far.get_node_or_null("Plain") as MeshInstance3D

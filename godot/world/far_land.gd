@@ -39,7 +39,8 @@ func _plain(t: Terrain) -> void:
 	# 땅에 마른 풀 깔개를 까는 구역(들녘)은 너른 들도 땅 셰이더로 그림(GD-0): 걸을 수 있는 끝에서 결과 눈과 빛이 끊기지 않게.
 	# 빛깔은 들의 끝과 같은 빛, 알파는 풀이 덮는 정도, UV 는 땅 그물과 같은 꼴(길 0, 눈 치우침)
 	var tp := t.zone.terrain_params(t)
-	var ground := float(tp.get("thatch", 0.0)) > 0.0
+	# plain_ground 가 거짓이면(숲, 냇가: 풀 깔개는 쓰지만 너른 들은 먼 들 셰이더 그대로. 폰 걷는 화면의 값을 늘리지 않게) 예전처럼
+	var ground := float(tp.get("thatch", 0.0)) > 0.0 and bool(tp.get("plain_ground", true))
 	var sb: float = float(tp.get("plain_snow", 0.0)) if t.snowy else Terrain.SNOW_NONE
 	var pos := PackedVector3Array()
 	var col := PackedColorArray()

@@ -35,6 +35,11 @@ var ring_root: Node3D
 var ring_shadow_root: Node3D
 var shadow_merge := 0
 var far_root: Node3D
+## 가꾸는 화면에서만 보이는 둘레의 것(GD-0 세 구역의 땅. 구역의 tend_extras). 품질 단계의 tend_trees 가 참일 때만 채움
+var tend_root: Node3D
+var tend_trees := false
+## 세 구역의 땅(GD-0)이 더한 땅 위의 작은 것의 양(world_tier.gd 의 cover. 폰 0). 구역이 density 에 또 곱해 씀
+var cover := 1.0
 ## 걸어서 못 지나가는 것: Vector3(x, z, 반지름) 미터. 판의 것은 칸마다, 둘레의 것은 한 목록 (G4가 씀)
 var board_solids := {}
 var ring_solids: Array[Vector3] = []
@@ -50,6 +55,8 @@ var counts := {}
 func setup(t: Terrain, q: Dictionary) -> void:
 	terrain = t
 	density = float(q.get("scatter", 1.0))
+	cover = float(q.get("cover", 1.0))
+	tend_trees = bool(q.get("tend_trees", false))
 	shadows = bool(q.get("shadows", true))
 	shadow_merge = int(q.get("shadow_merge", 0))
 	var far: float = q.get("far", 200.0)
@@ -134,6 +141,8 @@ func set_ring_big(show: bool, light := false) -> void:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if light and not show else g.get_meta("shadow")
 	if ring_shadow_root != null:
 		ring_shadow_root.visible = show
+	if tend_root != null:
+		tend_root.visible = not show and not light
 
 
 ## glb 에서 그물을 꺼내고, 재질을 무광으로(빛을 부드럽게 감싸고 반짝임 없이) 맞춤.
@@ -189,6 +198,10 @@ func build_all() -> void:
 	far_root = Node3D.new()
 	far_root.name = "Far"
 	add_child(far_root)
+	tend_root = Node3D.new()
+	tend_root.name = "Tend"
+	tend_root.visible = false
+	add_child(tend_root)
 	ring_shadow_root = null
 	if shadow_merge > 0 and shadows:
 		ring_shadow_root = Node3D.new()
@@ -206,6 +219,11 @@ func build_all() -> void:
 	var fb := {}
 	terrain.zone.far(self, fb)
 	_fill_chunks(fb, far_root)
+	if tend_trees:
+		var tb := {}
+		terrain.zone.tend_extras(self, tb)
+		if not tb.is_empty():
+			_fill_chunks(tb, tend_root)
 
 
 ## 칸이 바뀌었을 때: 그 칸과 이웃 칸만 다시 정함

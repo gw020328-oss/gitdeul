@@ -116,9 +116,14 @@ func sample(x: float, z: float) -> void:
 	var fm := WorldNoise.sstep(rt + 0.9, rt + 2.8, r)
 	var leaf := WorldNoise.sstep(0.42, 0.62, WorldNoise.fbm(x * 1.3 + 2.0, z * 1.3))
 	var floor_c := C_FLOOR_MOSS.lerp(C_FLOOR_LITTER, leaf) * jit
+	# 보이는 숲 바닥(GD-0 세 구역의 땅)은 고리 길 바로 바깥에서 시작(숲 밀도 fk 와 나무 자리는 예전 fm 그대로)
+	var fv := WorldNoise.sstep(rt + 0.25, rt + 1.7, r)
 	c = c.lerp(C_MEADOW * jit, away)
-	c = c.lerp(floor_c, fm * fade)
+	c = c.lerp(floor_c, fv * fade)
 	c.a = 1.0
+	# 풀이 덮는 정도: 판 둘레의 풀밭에도 군데군데 낙엽과 이끼가 비침
+	var bald := WorldNoise.sstep(0.5, 0.72, WorldNoise.fbm(x * 0.9 + 7.0, z * 0.9 + 3.0))
+	var grass := (0.86 - 0.4 * bald) * (1.0 - fv * fade * (0.8 + 0.2 * leaf))
 	# 길: 고리 길과 샛길 둘
 	var u := x * ca + z * sa
 	var v := -x * sa + z * ca
@@ -129,7 +134,10 @@ func sample(x: float, z: float) -> void:
 	var d2 := absf(v2 - 0.3 * sin(u2 * 0.45 + 1.0)) if u2 > 0.0 else 9.0
 	var tr := maxf(1.0 - WorldNoise.sstep(0.14, 0.22, d_ring), maxf(1.0 - WorldNoise.sstep(0.13, 0.21, d1), 1.0 - WorldNoise.sstep(0.12, 0.2, d2))) * fade
 	if tr > 0.0:
-		c = c.lerp(C_TRAIL, tr * 0.85)
+		# 샛길(GD-0 세 구역의 땅): 밟힌 흙이 군데군데 풀에 덮이게. 위에서 보면 고리가 덜 도드라짐(걷는 규칙의 fo_path 는 그대로)
+		var worn := tr * (0.5 + 0.2 * WorldNoise.vnoise(x * 2.3 + 4.0, z * 2.3))
+		c = c.lerp(C_TRAIL, worn)
+		grass = lerpf(grass, 0.5, tr)
 		h -= 0.005 * tr
 		if tr > 0.5:
 			kind = "trail"
@@ -145,7 +153,8 @@ func sample(x: float, z: float) -> void:
 		h = lerpf(h, far_y(x, z, maxf(r, r_in)) + 0.006, t2)
 		c = c.lerp(C_FAR, t2)
 		fk *= fade
-	c.a = 1.0
+		grass = lerpf(grass, 0.8, t2)
+	c.a = clampf(grass, 0.0, 1.0)
 	fo_h = h
 	fo_c = c
 	fo_snow = 0.0  # 눈 없음(여름 숲은 구역 설정의 snow 가 거짓이라 땅이 눈을 셈하지 않음)
