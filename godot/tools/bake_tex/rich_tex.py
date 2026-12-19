@@ -10,20 +10,58 @@
 층 차례(셰이더의 L_* 상수와 같아야 함)
   0 기와 지붕   1 나뭇결 판자   2 회벽   3 볏짚 결   4 돌(화강암)   5 나무껍질   6 눈   7 언 흙   8 솔잎 덩이
 
-쓰는 법(저장소 맨 위에서. numpy, Pillow가 있어야 함. 같은 씨앗이라 늘 같은 그림)
+쓰는 법(저장소 맨 위에서. numpy, Pillow, scipy가 있어야 함. 같은 씨앗이라 늘 같은 그림)
   python3 godot/tools/bake_tex/rich_tex.py
   godot --headless --path godot --import
+
+바깥 사진 재질의 자리(둘째 판. 아직 아무것도 받지 않았음)
+  python3 godot/tools/bake_tex/rich_tex.py --ext 폴더 [--size 1024] [--keep-hue 0.35] [--out 폴더]
+
+  --ext 폴더  아래 EXT_MAP 의 재질 이름으로 시작하는 그림이 있으면 그 층을 코드로 굽는 대신 사진으로 채움.
+              폴더 바로 아래나 재질 이름의 하위 폴더 어디에 있어도 됨. 없는 층은 코드로 구운 그대로
+              (예: thatch_roof_angled_diff_1k.jpg, thatch_roof_angled_nor_gl_1k.png, thatch_roof_angled_rough_1k.jpg,
+               thatch_roof_angled_disp_1k.png, thatch_roof_angled_ao_1k.jpg 또는 _arm_1k.jpg)
+  --size      층 한 장의 크기(바탕 512. 1K 사진을 줄이지 않으려면 1024. 코드로 굽는 층은 512 로 구워 키움.
+              .import 의 slices/vertical 은 층 수라 그대로이고, 메모리는 넷 배)
+  --keep-hue  사진 빛깔을 얼마나 남길지(0 이면 밝기 무늬만, 1 이면 사진 빛깔 그대로). 빛깔 곱이라 물건의 꼭짓점 빛깔에
+              곱해지므로, 사진의 빛깔을 다 남기면 빛깔이 두 번 들어감. 바탕 0.35
+  --out       내는 폴더(바탕은 assets/textures/rich. 시험할 때는 다른 곳에)
+
+  사진을 층으로 바꾸는 법
+    바탕색(diff)  밝기 평균이 1이 되게 나눔(셰이더가 꼭짓점 빛깔에 곱하므로 밝기가 그대로 남음)
+    법선(nor)     _nor_gl(OpenGL, 녹색이 위)은 녹색을 뒤집어 우리 쪽(녹색이 아래로 가는 행 기준, DirectX 와 같음)으로.
+                  _nor_dx 는 그대로. 법선이 없으면 높이(disp)에서, 높이도 없으면 바탕색의 밝기에서 만듦
+    거칠기(rough) A 로. 없으면 arm 의 G, 그것도 없으면 0.8
+    높이(disp)    nrm 의 B 로. 없으면 바탕색의 밝기
+    틈새 그늘(ao) nrm 의 A 로. 없으면 arm 의 R, 그것도 없으면 높이에서 셈
+  tuft, ice, needle 층은 가림 값이나 코드만의 무늬라 사진을 받지 않음.
+  EXR 은 Pillow 가 못 읽어 건너뜀(1K 의 jpg, png 를 씀)
 """
 import os
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage  # 구름 띠의 거리장
+import glob
 
 N = 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
 LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice"]
 # tuft, ice 는 빛깔 곱이 아니라 가림 값(셰이더가 따로 읽음. 아래 tuft(), ice() 의 설명)
+
+# 바깥 사진 재질의 자리(--ext): 층 이름 -> 재질 이름(Poly Haven CC0 의 이름. 받을지는 아직 정하지 않음)
+EXT_MAP = {
+    "roof": "clay_roof_tiles_02",
+    "wood": "weathered_brown_planks",
+    "plaster": "white_rough_plaster",
+    "straw": "thatch_roof_angled",
+    "stone": "rock_boulder_dry",
+    "bark": "pine_bark",
+    "snow": "snow_02",
+    "soil": "brown_mud_dry",
+}
+# 지붕은 셰이더가 roof_color 로 빛깔을 정하므로 사진의 빛깔을 덜 남김
+EXT_HUE = {"roof": 0.0}
 
 
 # ---------------------------------------------------------------- 바탕 셈
@@ -669,18 +707,106 @@ def cloud_bank(seed=7):
     return (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
+# ---------------------------------------------------------------- 바깥 사진 재질(--ext)
+
+def _arg(name, default=None):
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        if i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return default
+
+
+def _find(folder, mat, keys):
+    """folder 아래(하위 폴더 포함)에서 mat 로 시작하고 keys 가운데 하나가 이름에 든 jpg, png. 없으면 None"""
+    for k in keys:
+        for ext in ("png", "jpg", "jpeg"):
+            hits = sorted(glob.glob(os.path.join(folder, "**", "%s*%s*.%s" % (mat, k, ext)), recursive=True))
+            if hits:
+                return hits[0]
+    return None
+
+
+def _load(path, mode):
+    im = Image.open(path).convert(mode)
+    if im.size != (N, N):
+        im = im.resize((N, N), Image.LANCZOS)
+    return np.asarray(im, dtype=np.float32) / 255.0
+
+
+def ext_layer(folder, nm, keep_hue):
+    """사진 재질 한 벌을 우리 층(빛깔 곱 + 거칠기, 법선 + 높이 + 틈새 그늘)으로. 바탕색이 없으면 None"""
+    mat = EXT_MAP.get(nm)
+    if mat is None:
+        return None
+    diff = _find(folder, mat, ["_diff", "_diffuse", "_albedo", "_col"])
+    if diff is None:
+        return None
+    col = _load(diff, "RGB")
+    lum = col @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    col = lum[..., None] + (col - lum[..., None]) * keep_hue
+    col = col / max(float(lum.mean()), 1e-3)
+    arm_p = _find(folder, mat, ["_arm"])
+    arm = _load(arm_p, "RGB") if arm_p else None
+    rough_p = _find(folder, mat, ["_rough"])
+    rough = _load(rough_p, "L") if rough_p else (arm[..., 1] if arm is not None else np.full((N, N), 0.8, np.float32))
+    disp_p = _find(folder, mat, ["_disp", "_height"])
+    h = _load(disp_p, "L") if disp_p else lum / max(float(lum.max()), 1e-3)
+    ao_p = _find(folder, mat, ["_ao"])
+    ao = _load(ao_p, "L") if ao_p else (arm[..., 0] if arm is not None else ao_from_height(h))
+    gl = _find(folder, mat, ["_nor_gl", "_normal_gl"])
+    dx = _find(folder, mat, ["_nor_dx", "_normal_dx"])
+    a = np.dstack([np.clip(col * 0.5, 0, 1), np.clip(rough, 0, 1)])
+    if gl or dx:
+        nm_img = _load(gl or dx, "RGB") * 2.0 - 1.0
+        nx, ny = nm_img[..., 0], nm_img[..., 1]
+        if gl:
+            ny = -ny  # OpenGL(녹색이 위)을 우리 쪽(행이 아래로)으로
+        n = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, np.clip(h, 0, 1), np.clip(ao, 0, 1)])
+    else:
+        _, n = pack(col, rough, h, 4.0, ao)
+    print("사진", nm, "<-", os.path.basename(diff), "법선" if (gl or dx) else "법선은 높이에서",
+          "거칠기" if (rough_p or arm is not None) else "거칠기 0.8")
+    return a, n
+
+
+def _up(x, size):
+    """코드로 구운 층(512)을 size 로 키움(무늬의 굵기가 화소 단위라 크게 굽지 않고 키움)"""
+    if x.shape[0] == size:
+        return x
+    return np.dstack([np.asarray(Image.fromarray(x[..., i].astype(np.float32), "F").resize((size, size), Image.BICUBIC))
+                      for i in range(x.shape[2])])
+
+
 def main():
-    os.makedirs(OUT, exist_ok=True)
+    global N
+    base_n = N
+    size = int(_arg("--size", N))
+    out = _arg("--out", OUT)
+    ext = _arg("--ext")
+    keep_hue = float(_arg("--keep-hue", 0.35))
+    if ext is not None and not os.path.isdir(ext):
+        sys.exit("--ext 폴더가 없음: %s" % ext)
+    os.makedirs(out, exist_ok=True)
     makers = {"roof": roof, "wood": wood, "plaster": plaster, "straw": straw, "stone": stone,
               "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice}
     albs, nrms = [], []
     for nm in LAYERS:
-        a, n = makers[nm]()
+        got = None
+        if ext:
+            N = size
+            got = ext_layer(ext, nm, EXT_HUE.get(nm, keep_hue))
+            N = base_n
+        if got is not None:
+            a, n = got
+        else:
+            a, n = makers[nm]()
+            a, n = _up(a, size), _up(n, size)
         albs.append((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
         nrms.append((np.clip(n, 0, 1) * 255 + 0.5).astype(np.uint8))
         print("구움", nm, "빛깔 곱 평균 %.3f" % (a[..., :3].mean() * 2.0))
-    Image.fromarray(np.concatenate(albs, axis=0), "RGBA").save(os.path.join(OUT, "rich_alb.png"), optimize=True)
-    Image.fromarray(np.concatenate(nrms, axis=0), "RGBA").save(os.path.join(OUT, "rich_nrm.png"), optimize=True)
+    Image.fromarray(np.concatenate(albs, axis=0), "RGBA").save(os.path.join(out, "rich_alb.png"), optimize=True)
+    Image.fromarray(np.concatenate(nrms, axis=0), "RGBA").save(os.path.join(out, "rich_nrm.png"), optimize=True)
     if "--preview" in sys.argv:
         prev = [Image.fromarray(x[..., :3]) for x in albs]
         sheet = Image.new("RGB", (N * len(prev), N * 2))
@@ -688,9 +814,10 @@ def main():
             sheet.paste(p, (i * N, 0))
             sheet.paste(Image.fromarray(nrms[i][..., :3]), (i * N, N))
         sheet.save(sys.argv[sys.argv.index("--preview") + 1])
-    Image.fromarray(cloud_bank(), "RGBA").save(os.path.join(OUT, "rich_cloud.png"), optimize=True)
-    print("구움 뭉게구름 띠", CW, CH)
-    print("냄", OUT)
+    if "--no-cloud" not in sys.argv:
+        Image.fromarray(cloud_bank(), "RGBA").save(os.path.join(out, "rich_cloud.png"), optimize=True)
+        print("구움 뭉게구름 띠", CW, CH)
+    print("냄", out)
 
 
 if __name__ == "__main__":
