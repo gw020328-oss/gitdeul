@@ -140,6 +140,12 @@ func _build() -> void:
 	g.add_child(UiKit.label("오늘 한 일", "Small"))
 	g.add_child(UiKit.label("달라진 것", "Small"))
 	for r in rows:
+		# 흔적 조사(GD-46)의 두 줄은 글 대신 기호와 수: 돋보기와 찾은 수, 조사함과 낸 수 | 동전과 받은 돈
+		var icons := _survey_row(r)
+		if not icons.is_empty():
+			g.add_child(icons[0])
+			g.add_child(icons[1])
+			continue
 		var a := UiKit.para(str(r[0]), "")
 		a.name = "What"
 		a.custom_minimum_size.x = float(m.body) * (9.0 if phone else 10.0)
@@ -343,3 +349,30 @@ class Trend:
 		var col: Color = NotebookTheme.C.accent if dir > 0 else NotebookTheme.C.stamp
 		var pts := PackedVector2Array([Vector2(w * 0.5, h * 0.15), Vector2(w * 0.92, h * 0.85), Vector2(w * 0.08, h * 0.85)]) if dir > 0 else PackedVector2Array([Vector2(w * 0.08, h * 0.15), Vector2(w * 0.92, h * 0.15), Vector2(w * 0.5, h * 0.85)])
 		draw_colored_polygon(pts, col)
+
+
+## 흔적 조사의 줄이면 [무엇, 그래서] 두 조각(기호와 수), 아니면 빈 배열. 글은 Game.sim.settlement()의 것 그대로 두고(금본 비교) 보이는 것만 바꿈
+func _survey_row(r: Array) -> Array:
+	var T: Dictionary = Game.state.get("today", {})
+	var what := str(r[0])
+	if what.begins_with("흔적 ") and what.ends_with("개 찾음"):
+		var a := _chip("magnifier", str((T.get("traces", []) as Array).size()), NotebookTheme.C.ink)
+		a.name = "Traces"
+		var b := Control.new()
+		b.name = "Then"
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return [a, b]
+	if what.begins_with("조사 기록 "):
+		var a2 := _chip("survey_box", Num.js_str(T.get("surveyN", 0)), NotebookTheme.C.ink)
+		a2.name = "Survey"
+		var b2 := _chip("coin", "+" + Num.js_str(T.get("survey", 0)), NotebookTheme.C.coin)
+		b2.name = "SurveyPay"
+		return [a2, b2]
+	return []
+
+
+func _chip(icon: String, text: String, col: Color) -> HBoxContainer:
+	var h := UiKit.hbox(float(m.gap) * 0.4)
+	h.add_child(UiKit.icon(icon, float(m.icon), col))
+	h.add_child(UiKit.label(text, ""))
+	return h
