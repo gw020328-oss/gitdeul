@@ -225,6 +225,43 @@ void fragment() {
 				r_ao = mix(r_ao, sn.a, cover);
 				is_snow_v = cover;
 			}
+			// 볏짚(둘째 판): 멀리서도 읽히는 다발의 세로 골, 낟가리의 겹친 단, 새끼줄(굽음이 큰 고리)
+			if (rich_kind == 2 && layer == L_STRAW) {
+				float curv = (abs(dFdx(wn_v.y)) + abs(dFdy(wn_v.y))) / max(length(fwidth(wpos)), 1e-4);
+				float rope_k = smoothstep(9.0, 16.0, curv);
+				float ang = atan(lpos.z, lpos.x) * 0.15915494;
+				// 다발의 세로 골: 한 바퀴에 straw_k * 9 줄. 골은 짙고 등성이는 밝게, 법선은 골을 따라 옆으로 휨
+				float wob = texture(rich_nrm, vec3(vec2(ang * 2.0, lpos.y * 0.35), L_SOIL)).b - 0.5;
+				// 낟가리(straw_k 가 큼)는 0.3m 남짓한 단을 엇갈려 쌓음: 단마다 골이 반 칸 어긋나고 단의 아래 끝에 그늘 줄
+				bool stack = straw_k > 5.5;
+				float tier_y = lpos.y / 0.32 + wob * 0.5;
+				float tier = stack ? floor(tier_y) : 0.0;
+				float g = ang * straw_k * 9.0 + wob * 0.7 + tier * 0.5;
+				float g_aa = 1.0 - smoothstep(0.22, 0.55, fwidth(g));
+				float ph = fract(g) * 6.2831853;
+				float crest = 0.5 + 0.5 * cos(ph);
+				float body = (1.0 - rope_k) * g_aa;
+				float gh = fract(sin(floor(g) * 12.9898 + tier * 78.233) * 43758.5453);
+				c *= mix(1.0, mix(0.58, 1.1, pow(crest, 0.6)) * mix(0.84, 1.14, gh), 0.9 * body);
+				if (stack) {
+					float tf = fract(tier_y);
+					float t_aa = 1.0 - smoothstep(0.2, 0.5, fwidth(tier_y));
+					float lip = (1.0 - smoothstep(0.0, 0.16, tf)) * t_aa * (1.0 - rope_k);
+					c *= 1.0 - lip * 0.38;
+					r_ao *= 1.0 - lip * 0.3;
+					nb = normalize(nb - vec3(0.0, 1.0, 0.0) * smoothstep(0.86, 1.0, tf) * 0.35 * t_aa);
+				}
+				nb = normalize(nb + fr.t * sin(ph) * 0.42 * body);
+				r_ao *= mix(1.0, mix(0.62, 1.0, crest), body);
+				// 새끼줄: 짙은 볏짚 갈색에 꼰 결(비스듬한 줄)
+				float tw = ang * 140.0 + lpos.y * 34.0;
+				float tw_aa = 1.0 - smoothstep(0.25, 0.6, fwidth(tw));
+				float tph = fract(tw) * 6.2831853;
+				vec3 rope_c = c * vec3(0.52, 0.44, 0.33) * mix(1.0, mix(0.55, 1.15, 0.5 + 0.5 * cos(tph)), tw_aa);
+				c = mix(c, rope_c, rope_k);
+				nb = normalize(nb + fr.t * sin(tph) * 0.5 * rope_k * tw_aa);
+				r_rough = mix(r_rough, 0.9, rope_k);
+			}
 			wnorm = normalize(m3 * nb);
 		} else {
 			wnorm = wn;

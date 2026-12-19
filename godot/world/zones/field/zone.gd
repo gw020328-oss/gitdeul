@@ -225,6 +225,7 @@ static func _grass_mesh(blades: int, height: float, width: float, radius: float,
 	mat.shader = GRASS_SHADER
 	mat.set_shader_parameter("sway", sway_v)
 	mat.set_shader_parameter("backlight_amt", back_v)
+	mat.set_shader_parameter("root_dark", 1.0)
 	m.surface_set_material(0, mat)
 	return m
 
@@ -484,8 +485,13 @@ func _stone(list: Array, s: Scatter, p: Vector2, r: WorldNoise.NoiseRng, k: floa
 ## 눈이 짙은 곳과 물에는 두지 않고, 눈 가장자리에서는 작아짐. tint 는 칸의 갈래 빛(논은 밝은 짚, 습지는 올리브)
 func _mats(list: Array, s: Scatter, key: String, n: int, tint: Color, sc_min := 0.8, sc_max := 1.45) -> void:
 	var rm := WorldNoise.NoiseRng.new(WorldNoise.hash_str(key) * 61 + 23)
-	for i in n:
-		var p := s.rnd_in(key, rm, 0.0)
+	# 촘촘한 질감(둘째 판): 네댓 무더기씩 한 포기로 모아 심어 포기 사이로 언 흙과 검불이 드러나게(무더기 수는 0.8배)
+	var p0 := Vector2.ZERO
+	for i in roundi(n * 0.8):
+		if i % 4 == 0:
+			p0 = s.rnd_in(key, rm, 0.0)
+		var ang := rm.next() * TAU
+		var p := p0 + Vector2(cos(ang), sin(ang)) * (0.06 + rm.next() * 0.2)
 		var sn := s.terrain.snow_at_u(p.x, p.y)
 		var k := rm.next()
 		var silver := rm.next()

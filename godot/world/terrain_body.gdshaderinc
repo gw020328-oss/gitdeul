@@ -145,6 +145,7 @@ void fragment() {
 	float sn = 0.0;
 	float melt = 0.0;
 	float snow_edge = 0.0;
+	float sv_k = 0.0;
 	if (UV.y > -0.6) {
 		vec2 su = wpos.xz / unit * 0.9 + vec2(3.0, 7.0);
 #ifdef TEND_LITE
@@ -161,6 +162,7 @@ void fragment() {
 			// 부드러운 가장자리: 넓은 띠 안에서 풀잎이 얇은 눈을 뚫고 나오고 눈이 군데군데 끊김(오려 붙인 듯한 선이 없게).
 			// 가운데(0.545)는 CPU snow_at 의 경계와 같게 둠
 			float sv2 = sv + (det_near.g - 0.5) * 0.04;
+			sv_k = sv2;
 			float core = smoothstep(0.49, 0.60, sv2);
 			float band = core * (1.0 - core) * 4.0;
 			float brk = (0.8 - st.g) * 0.75 + (det_fine.r - 0.5) * 0.55 + (det_near.r - 0.5) * 0.35;
@@ -262,6 +264,8 @@ void fragment() {
 	// 길, 물가의 젖은 흙에는 덜 덮음. 평균 밝기는 칸 빛깔 그대로라 가꾸는 화면에서 칸의 갈래가 그대로 읽힘
 	float blade_ao = 1.0;
 	float thatch_w = 0.0;
+	float tuft_k = 0.0;
+	vec4 tf_n = vec4(0.5, 0.5, 0.0, 1.0);
 	if (thatch > 0.0) {
 		float wv0 = wpos.y - water_level + (det_near.r - 0.5) * 0.055;
 		float cov = clamp(COLOR.a, 0.0, 1.0) * (1.0 - smoothstep(0.25, 0.8, path)) * smoothstep(0.02, 0.2, wv0);
@@ -269,8 +273,36 @@ void fragment() {
 		thatch_w = smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.30, dens + 0.15) * thatch;
 		vec3 tone = mix(thatch_tone0, thatch_tone1, st.b);
 		vec3 straw_c = c * mix(thatch_lo, thatch_hi, st.r) * tone;
+		vec3 c_bare = c;
 		c = mix(c, straw_c, thatch_w);
 		blade_ao = mix(1.0, mix(0.78, 1.0, st.g), thatch_w);
+#ifndef TEND_LITE
+		// 촘촘한 질감(둘째 판): 가까운 땅은 깔개 대신 마른 풀 포기. 포기 사이로 언 흙과 누운 검불이 드러나고 포기 발치는 짙음
+		if (rich_k > 0.001) {
+			vec2 tq = wpos.xz / 2.4 + (det_far.rg - 0.5) * 0.35;
+			vec4 tf_a = texture(rich_alb, vec3(tq, 9.0));
+			tf_n = texture(rich_nrm, vec3(tq, 9.0));
+			float lum_b = dot(c_bare, vec3(0.2126, 0.7152, 0.0722));
+			vec3 soil_c = mix(c_bare, vec3(lum_b) * vec3(1.05, 0.88, 0.7), 0.55) * 0.62;
+			float clump = smoothstep(0.12, 0.5, tf_a.r) * smoothstep(0.08, 0.4, cov);
+			float lit = tf_a.a * smoothstep(0.0, 0.25, cov);
+			// 풀 무리의 빛깔(winter_grass.gdshader 의 patch_v 와 같은 셈): 짙은 밤빛 무리, 옅은 짚빛, 바랜 은빛
+			float pv = clamp((vn(wpos.xz * 0.55) * 0.7 + vn(wpos.xz * 1.3 + 5.0) * 0.3 - 0.5) * 2.2 + 0.5, 0.0, 1.0);
+			vec3 gc = c_bare * tone;
+			vec3 g_l = vec3(dot(gc, vec3(0.2126, 0.7152, 0.0722)));
+			vec3 g_pick = mix(gc * vec3(0.72, 0.56, 0.42), gc, smoothstep(0.15, 0.4, pv));
+			g_pick = mix(g_pick, mix(gc, vec3(1.0, 0.92, 0.72) * g_l * 1.5, 0.3), smoothstep(0.5, 0.68, pv));
+			g_pick = mix(g_pick, mix(gc, g_l * vec3(1.02, 0.98, 0.9) * 1.12, 0.7), smoothstep(0.84, 0.97, pv));
+			vec3 blade = g_pick * mix(0.62, 1.45, tf_a.g);
+			vec3 rc = mix(soil_c, g_pick * 0.85, lit * 0.75);
+			rc = mix(rc, blade, clump);
+			rc *= 1.0 - tf_a.b * 0.55 * (1.0 - clump * 0.5);
+			tuft_k = rich_k * smoothstep(0.02, 0.2, cov);
+			c = mix(c, rc, tuft_k);
+			thatch_w = mix(thatch_w, clump, tuft_k);
+			blade_ao = mix(blade_ao, tf_n.a, tuft_k);
+		}
+#endif
 	}
 	// 냇가 풀밭의 들꽃(bloom): 꽃이 모인 무리(3~7m 얼룩)에서만 노랑(민들레), 하양(냉이), 보라(제비꽃) 점이 풀 위에 핌.
 	// 멀리서는 점이 사라지는 대신 무리 자리가 조금 노랗고 밝게 보임
@@ -293,7 +325,9 @@ void fragment() {
 	vec2 u_dir = vec2(view_ca, view_sa);
 	tilt += u_dir * cos(furrow_phase) * 0.09 * furrow_mask;
 	// 풀잎마다 다른 기울기(햇빛을 받는 잎과 그늘진 잎이 갈림)
-	tilt += vec2(st.b - 0.6, st.r - 0.55) * 0.22 * thatch_w * detail_fade;
+	tilt += vec2(st.b - 0.6, st.r - 0.55) * 0.22 * thatch_w * detail_fade * (1.0 - tuft_k);
+	// 풀 포기의 둥근 덩이와 잎결
+	tilt += (tf_n.xy * 2.0 - 1.0) * 1.1 * tuft_k;
 
 	// 둑길과 바퀴 자국: 실제로 움푹 파인 노멀 기울기 + 다져진 흙의 매끈한 거칠기 대비
 	float rut_k = 0.0;
@@ -330,6 +364,27 @@ void fragment() {
 	float damp = clamp(max(wet * 0.85, melt * 0.78), 0.0, 1.0);
 	c = mix(c, c * wet_color * 1.45, wet * 0.78);
 	c *= 1.0 - soak * 0.24 - melt * 0.22;
+	// 촘촘한 질감(둘째 판): 눈 가장자리 바깥의 넓은 녹은 자리. 젖어 짙은 흙 위에 군데군데 다시 언 살얼음(금, 갇힌 기포, 서리 꽃)
+	float ice_k = 0.0;
+	float ice_rough = 0.1;
+	vec2 ice_tilt = vec2(0.0);
+#ifndef TEND_LITE
+	if (rich_k > 0.001 && snow_soft > 0.0) {
+		float melt_w = smoothstep(0.34, 0.50, sv_k) * (1.0 - sn);
+		if (melt_w > 0.001) {
+			vec4 ia = texture(rich_alb, vec3(wpos.xz / 1.6, 10.0));
+			vec4 inr = texture(rich_nrm, vec3(wpos.xz / 1.6, 10.0));
+			c *= 1.0 - melt_w * 0.3 * rich_k;
+			ice_k = smoothstep(0.42, 0.62, ia.r * 0.7 + det_near.g * 0.3 + melt_w * 0.35) * melt_w * rich_k;
+			vec3 under = c * 0.55;
+			vec3 ice_c = mix(under, vec3(0.62, 0.68, 0.76) * (0.5 + 0.5 * ia.r), 0.32);
+			ice_c = mix(ice_c, vec3(0.9, 0.93, 0.97), ia.g * 0.75 + ia.b * 0.55);
+			c = mix(c, ice_c, ice_k);
+			ice_rough = ia.a;
+			ice_tilt = (inr.xy * 2.0 - 1.0) * 0.5;
+		}
+	}
+#endif
 
 	// 눈 표면: 바람결 사스트루기 굴곡 + 고운 눈 알갱이 결, 가장자리 그림자·푸른빛 깊이, 결정 미세 반짝임
 	vec2 snow_uv = vec2(wpos.x * 0.28 + wpos.z * 0.42, wpos.z * 0.16 - wpos.x * 0.12);
@@ -352,6 +407,11 @@ void fragment() {
 	vec2 snow_nm = texture(ground_nm, snow_uv * 1.45).xy * 2.0 - 1.0;
 #endif
 	vec3 snow = snow_color * mix(vec3(0.84, 0.89, 0.96), vec3(1.04, 1.03, 1.01), sastrugi) * (1.0 + snow_grain);
+#ifndef TEND_LITE
+	// 눈 가장자리 안쪽: 녹다 다시 언 굵은 눈(흙 알갱이가 섞인 잿빛 싸락, 반들한 겉)
+	float slush = rich_k * (1.0 - smoothstep(0.25, 0.8, sn)) * step(0.001, sn);
+	snow = mix(snow, snow * mix(vec3(0.86, 0.84, 0.82), vec3(0.62, 0.56, 0.5), smoothstep(0.55, 0.8, det_fine.r)), slush * 0.85);
+#endif
 	// 눈더미 얇은 가장자리는 약간 푸르고 반투명하게, 경계선엔 얕은 굴곡음영
 	snow = mix(snow * vec3(0.84, 0.89, 0.97), snow, smoothstep(0.0, 0.55, sn));
 	c = mix(c, snow, sn);
@@ -367,6 +427,7 @@ void fragment() {
 	}
 #endif
 	tilt = mix(tilt, snow_tilt, sn);
+	tilt = mix(tilt, ice_tilt, ice_k);
 	// 젖은 진흙은 수막 때문에 미세 요철이 살짝 매끈해짐
 	tilt *= mix(1.0, 0.45, soak);
 #ifdef TEND_LITE
@@ -389,6 +450,8 @@ void fragment() {
 	float snow_rough = mix(0.48, 0.64, sastrugi);
 	float rough = mix(soil_rough, snow_rough, sn);
 	float spec = mix(mix(0.24, 0.62, damp), 0.48, sn);
+	rough = mix(rough, ice_rough, ice_k);
+	spec = mix(spec, 0.62, ice_k);
 
 	// 눈 표면 미세 결정 반짝임(스파클): 가까운 눈밭에서 낮은 겨울 햇빛이 결정에 반짝임
 	vec3 sparkle_col = vec3(0.0);

@@ -21,7 +21,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 N = 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
-LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle"]
+LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice"]
+# tuft, ice 는 빛깔 곱이 아니라 가림 값(셰이더가 따로 읽음. 아래 tuft(), ice() 의 설명)
 
 
 # ---------------------------------------------------------------- 바탕 셈
@@ -367,7 +368,7 @@ def soil():
     val = 0.8 + (crn - 0.5) * 0.25 + (fine - 0.5) * 0.25 + clod * 0.12 - crack * 0.4
     col = tint((1.0, 1.0, 1.0)) * val[..., None]
     pm = (peb > 0.05)[..., None]
-    col = np.where(pm, np.array([0.95, 0.96, 1.02]) * pcol[..., None] * (0.7 + 0.3 * peb[..., None]), col)
+    col = np.where(pm, np.array([1.03, 0.98, 0.9]) * pcol[..., None] * (0.7 + 0.3 * peb[..., None]), col)
     strawc = np.array([1.5, 1.3, 0.85]) * bits[..., None]
     col = col * (1 - bm[..., None] * 0.85) + strawc * bm[..., None] * 0.85
     rough = 0.9 - peb * 0.2
@@ -393,6 +394,111 @@ def needle():
     col = col * np.array([0.95, 1.04, 0.96])
     rough = 0.7 + (1 - v) * 0.2
     return pack(col, rough, h, 8.0, ao=ao_from_height(h, 4, 2.4))
+
+
+def tuft():
+    """마른 풀 포기(땅 셰이더가 2.4m에 한 장). 빛깔 곱이 아니라 가림 값을 담음.
+    alb: R 포기가 덮음(잎), G 잎의 밝기, B 밑동 그늘(포기 가운데와 발치), A 포기 사이에 누운 검불
+    nrm: RG 법선, B 높이, A 틈새 그늘"""
+    r = rng(101)
+    xs, ys = grid()
+    n_cl = 26
+    pts = []
+    # 포기 자리: 서로 너무 붙지 않게(가까우면 다시 뽑음)
+    while len(pts) < n_cl:
+        px, py = r.random(), r.random()
+        ok = True
+        for (qx, qy, _) in pts:
+            dx = min(abs(px - qx), 1 - abs(px - qx))
+            dy = min(abs(py - qy), 1 - abs(py - qy))
+            if dx * dx + dy * dy < 0.11 ** 2:
+                ok = False
+                break
+        if ok:
+            pts.append((px, py, 0.045 + r.random() ** 1.5 * 0.06))
+    segs = []
+    foot = np.zeros((N, N), dtype=np.float32)
+    dome = np.zeros((N, N), dtype=np.float32)
+    for (cx, cy, rad) in pts:
+        dx = xs - cx
+        dx = dx - np.round(dx)
+        dy = ys - cy
+        dy = dy - np.round(dy)
+        d = np.sqrt(dx * dx + dy * dy) / rad
+        dome = np.maximum(dome, np.clip(1 - d * d, 0, 1) ** 0.6)
+        # 발치: 포기 가장자리 바깥쪽의 짙은 고리와 가운데
+        foot = np.maximum(foot, np.exp(-((d - 1.05) ** 2) / 0.05) * 0.8 + np.clip(1 - d / 0.35, 0, 1))
+        nb = int(70 + rad * 1500)
+        lean = r.random() * np.pi * 2
+        for _ in range(nb):
+            a = r.random() * np.pi * 2
+            a = a + np.sin(a - lean) * 0.25
+            r0 = rad * r.random() * 0.3
+            L = rad * (0.75 + r.random() * 0.75)
+            x0, y0 = cx + np.cos(a) * r0, cy + np.sin(a) * r0
+            # 잎은 조금 휘어 바깥으로 눕음(두 마디)
+            bend = (r.random() - 0.5) * 0.5
+            x1, y1 = x0 + np.cos(a) * L * 0.55, y0 + np.sin(a) * L * 0.55
+            x2, y2 = x1 + np.cos(a + bend) * L * 0.5, y1 + np.sin(a + bend) * L * 0.5
+            v = 0.35 + r.random() * 0.65
+            w = 1.0 + r.random() * 1.2
+            segs.append((x0, y0, x1, y1, v * 0.8, w))
+            segs.append((x1, y1, x2, y2, v, w * 0.85))
+    val, mk = lines_layer(segs, 1.2)
+    cover = np.clip(mk * 1.6, 0, 1)
+    bright = np.where(mk > 0.01, val / np.maximum(mk, 1e-3), 0.0)
+    # 포기 사이에 누운 검불(짧은 가닥, 성김)
+    lsegs = []
+    for _ in range(700):
+        x, y = r.random(), r.random()
+        a = r.random() * np.pi * 2
+        L = 0.015 + r.random() * 0.05
+        lsegs.append((x, y, x + np.cos(a) * L, y + np.sin(a) * L, 0.4 + r.random() * 0.6, 1.0))
+    lval, lmk = lines_layer(lsegs, 1.0)
+    litter = np.clip(lmk * 1.2, 0, 1) * (1 - cover)
+    h = dome * 0.55 + cover * bright * 0.35 + litter * 0.1
+    h = np.clip(h, 0, 1)
+    ao = ao_from_height(h, 5, 2.0) * (1 - np.clip(foot, 0, 1) * 0.35 * (1 - cover * 0.6))
+    a = np.dstack([cover, np.clip(bright, 0, 1), np.clip(foot, 0, 1), litter])
+    nx, ny, _ = normal_from_height(h, 9.0)
+    n = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, h, np.clip(ao, 0, 1)])
+    return a, n
+
+
+def ice():
+    """얼음 결(눈 녹은 자리와 물가의 살얼음. 땅 셰이더가 1.6m에 한 장). 가림 값.
+    alb: R 얼음 두께(얼룩), G 금(갈라진 선), B 갇힌 기포와 서리 꽃, A 거칠기
+    nrm: RG 법선(얼음 판이 조금씩 기움), B 높이, A 틈새 그늘"""
+    r = rng(111)
+    f1, f2, idx = voronoi(112, 46)
+    crack = np.clip(1.0 - (f2 - f1) / 0.004, 0, 1)
+    fa, fb, idx2 = voronoi(113, 180)
+    crack2 = np.clip(1.0 - (fb - fa) / 0.0025, 0, 1) * (cell_rand(idx2, 114, 180) < 0.5)
+    cr = np.maximum(crack, crack2 * 0.6)
+    thick = fft_noise(115, beta=2.4, lo=1, hi=24)
+    tilt = cell_rand(idx, 116, 46)
+    # 기포: 작은 점
+    xs, ys = grid()
+    bub = np.zeros((N, N), dtype=np.float32)
+    for _ in range(260):
+        px, py = r.random(), r.random()
+        rad = 0.002 + r.random() ** 2 * 0.007
+        dx = xs - px
+        dx = dx - np.round(dx)
+        dy = ys - py
+        dy = dy - np.round(dy)
+        d = np.sqrt(dx * dx + dy * dy) / rad
+        bub = np.maximum(bub, np.clip(1 - d, 0, 1))
+    # 서리 꽃: 금을 따라 가는 깃털 결
+    feather = fft_noise(117, beta=0.8, lo=30, hi=200, aniso=(1.0, 3.0)) * np.clip(1.0 - (f2 - f1) / 0.03, 0, 1)
+    frost = np.clip(bub + np.clip(feather - 0.45, 0, 1) * 1.6, 0, 1)
+    h = thick * 0.3 + (tilt - 0.5) * 0.2 * (1 - f1 * 4) - cr * 0.25 + frost * 0.08
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.08 + cr * 0.5 + frost * 0.4
+    a = np.dstack([thick, cr, frost, np.clip(rough, 0, 1)])
+    nx, ny, _ = normal_from_height(h, 5.0)
+    n = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, h, ao_from_height(h, 4, 1.5)])
+    return a, n
 
 
 # ---------------------------------------------------------------- 뭉게구름 띠
@@ -546,7 +652,7 @@ def cloud_bank(seed=7):
 def main():
     os.makedirs(OUT, exist_ok=True)
     makers = {"roof": roof, "wood": wood, "plaster": plaster, "straw": straw, "stone": stone,
-              "bark": bark, "snow": snow, "soil": soil, "needle": needle}
+              "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice}
     albs, nrms = [], []
     for nm in LAYERS:
         a, n = makers[nm]()
