@@ -73,9 +73,9 @@ def cell_rand(idx, seed, count):
 def normal_from_height(h, strength):
     dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5 * strength
     dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * strength
-    # 그림의 아래쪽(+y 화소)이 접선의 -v 이므로 dy 부호를 뒤집어 위가 +가 되게
+    # 법선 = (-dh/du, -dh/dv, 1). u 는 그림의 열(오른쪽), v 는 행(아래쪽)이고 셰이더도 같은 쪽으로 읽음(uv.y 가 커지면 행이 커짐)
     nx = -dx
-    ny = dy
+    ny = -dy
     nz = np.ones_like(h)
     l = np.sqrt(nx * nx + ny * ny + nz * nz)
     return nx / l, ny / l, nz / l
@@ -425,6 +425,8 @@ def cloud_bank(seed=7):
     pu = CW / 360.0  # 가로 1도의 화소
     pv = CH / E_MAX_DEG
     height = np.full((CH, CW), -1.0, dtype=np.float32)
+    esum = np.zeros((CH, CW), dtype=np.float64)  # 부드러운 최댓값(덩이 사이의 골이 칼금이 되지 않게)
+    SK = 1.8
     cover = np.zeros((CH, CW), dtype=np.float32)
     thick = np.zeros((CH, CW), dtype=np.float32)
     ys, xs = np.mgrid[0:CH, 0:CW]
@@ -447,6 +449,8 @@ def cloud_bank(seed=7):
         d2 = dx * dx + dy * dy
         inside = d2 < 1.0
         h = np.sqrt(np.clip(1.0 - d2, 0, 1)) * rad_deg + z
+        sub_e = esum[y0:y1][:, xw]
+        esum[y0:y1, xw] = sub_e + np.where(inside, np.exp(np.clip(h * SK, -50, 50)), 0.0)
         sub_h = height[y0:y1][:, xw]
         sub_c = cover[y0:y1][:, xw]
         sub_t = thick[y0:y1][:, xw]
@@ -506,8 +510,22 @@ def cloud_bank(seed=7):
     # 가장자리만 잡음으로 갉고 안쪽은 꽉 참
     cb = _blur_wrap_u(cover, 1.5)
     cover = np.clip((cb - 0.5 + nz * 0.16) * 6.0 + 0.5, 0, 1)
-    height = np.where(height < 0, 0, height)
-    height = _blur_wrap_u(height, 0.8)
+    height = np.where(esum > 0, np.log(np.maximum(esum, 1e-30)) / SK, 0.0).astype(np.float32)
+    height = np.where(cover > 0.001, height, 0.0)
+    # 잔 요철(덩이 겉의 작은 뭉게)
+    bump = np.zeros((CH, CW), dtype=np.float32)
+    for k, (f, amp) in enumerate([(36, 0.6), (80, 0.3)]):
+        g = rng(seed + 30 + k).standard_normal((CH, CW))
+        F = np.fft.fft2(g)
+        fy = np.fft.fftfreq(CH) * CH
+        fx = np.fft.fftfreq(CW) * CW / 8.0
+        FX, FY = np.meshgrid(fx, fy)
+        ff = np.sqrt(FX * FX + FY * FY)
+        band = np.exp(-((ff - f) ** 2) / (2 * (f * 0.45) ** 2))
+        o = np.real(np.fft.ifft2(F * band))
+        bump += (o / (np.abs(o).max() + 1e-9) * amp).astype(np.float32)
+    height = height + bump * 0.15
+    height = _blur_wrap_u(height, 0.7)
     # 법선(도 단위로 셈)
     hx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * pu
     hy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * pv
