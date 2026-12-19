@@ -424,15 +424,15 @@ void fragment() {
 	// 위에서 멀리 보는 가꾸는 화면에서는 녹은 자리가 눈 둘레의 잿빛 띠로 보이므로 걷는 화면에서만
 	float rich_melt = rich_far * (1.0 - tend_on);
 	if (rich_melt > 0.001 && snow_soft > 0.0) {
-		float melt_w = smoothstep(0.34, 0.50, sv_k) * (1.0 - sn);
+		float melt_w = smoothstep(0.42, 0.49, sv_k) * (1.0 - sn);
 		if (melt_w > 0.001) {
 			vec4 ia = texture(rich_alb, vec3(wpos.xz / 1.6, 10.0));
 			vec4 inr = texture(rich_nrm, vec3(wpos.xz / 1.6, 10.0));
-			c *= 1.0 - melt_w * 0.3 * rich_melt;
-			ice_k = smoothstep(0.42, 0.62, ia.r * 0.7 + det_near.g * 0.3 + melt_w * 0.35) * melt_w * rich_melt;
-			vec3 under = c * 0.55;
-			vec3 ice_c = mix(under, vec3(0.62, 0.68, 0.76) * (0.5 + 0.5 * ia.r), 0.32);
-			ice_c = mix(ice_c, vec3(0.9, 0.93, 0.97), ia.g * 0.75 + ia.b * 0.55);
+			c *= 1.0 - melt_w * 0.22 * rich_melt;
+			ice_k = smoothstep(0.6, 0.72, ia.r * 0.75 + det_near.g * 0.25) * melt_w * rich_melt;
+			vec3 under = c * 0.45;
+			vec3 ice_c = mix(under, vec3(0.45, 0.5, 0.58) * (0.55 + 0.45 * ia.r), 0.25);
+			ice_c = mix(ice_c, vec3(0.88, 0.91, 0.95), ia.g * 0.5 + ia.b * 0.35);
 			c = mix(c, ice_c, ice_k);
 			ice_rough = ia.a;
 			ice_tilt = (inr.xy * 2.0 - 1.0) * 0.5;
@@ -501,7 +501,7 @@ void fragment() {
 		float det = dxw.x * dyw.y - dxw.y * dyw.x;
 		vec2 g = abs(det) > 1e-9 ? vec2(dxs * dyw.y - dys * dxw.y, dxw.x * dys - dyw.x * dxs) / det : vec2(0.0);
 		g = g / max(1.0, length(g) * 0.35);
-		float bank = rich_far * step(0.001, sv_k);
+		float bank = rich_far * step(0.001, sv_k) * tend_on;
 		float slope_w = smoothstep(0.47, 0.53, sv_k) * (1.0 - smoothstep(0.56, 0.66, sv_k));
 		tilt -= g * 0.55 * slope_w * bank;
 		vec2 sxz = normalize(sun_dir.xz + vec2(1e-5));
