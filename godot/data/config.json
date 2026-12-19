@@ -345,6 +345,14 @@
   "every": 7,
   "grant": 10
  },
+ "survey": {
+  "pay": 1,
+  "perDay": 2,
+  "every": 5,
+  "grant": 2,
+  "time": 1.5,
+  "reach": 3
+ },
  "house": {
   "zones": [
    "field"
