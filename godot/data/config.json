@@ -440,6 +440,17 @@
    "pirami": "model",
    "galgyeoni": "model",
    "beodeulchi": "model"
+  },
+  "forest": {
+   "scopsowl": "rule",
+   "hawkowl": "rule",
+   "badger": "model",
+   "roedeer": "rule",
+   "chipmunk": "model",
+   "redsquirrel": "rule",
+   "hare": "model",
+   "goral": "rule",
+   "flyingsquirrel": "rule"
   }
  }
 }
