@@ -102,3 +102,34 @@ func test_하던_판에서_건너뛰기() -> bool:
 
 func get_viewport_cam(ui: GameUi) -> Camera3D:
 	return ui.get_viewport().get_camera_3d()
+
+
+## 자막은 컷마다 한 줄(규원 12월 12일 "글자를 줄이자"): 컷 다섯에 하나씩, 겹치지 않고, 폰과 PC의 화면 너비 안 한 줄
+func test_자막은_컷마다_한_줄() -> bool:
+	var cuts := [0.0, UiOpening.C2, UiOpening.C3, UiOpening.C4, UiOpening.C5, UiOpening.LEN]
+	var lines := UiOpening.script_lines()
+	eq(lines.size(), 5, "컷 다섯에 자막 다섯")
+	for i in lines.size():
+		var l: Array = lines[i]
+		ok(float(l[0]) >= cuts[i] and float(l[1]) <= cuts[i + 1], "자막 %d이 %d컷 안" % [i + 1, i + 1])
+		ok(not str(l[2]).contains("\n"), "줄바꿈 없음")
+	for kind in [UiLayout.PHONE, UiLayout.PC]:
+		UiLayout.override_kind = kind
+		var main = await _main()
+		var ui: GameUi = tree.get_first_node_in_group("game_ui")
+		UiOpening.test_hold = true
+		ui.play_opening(false)
+		await frames(1)
+		var op: UiOpening = ui.opening
+		var vw := ui.get_viewport().get_visible_rect().size.x
+		for l in lines:
+			op.sub.text = str(l[2])
+			ok(op.sub.get_minimum_size().x <= vw * 0.92, kind + ": 화면 너비 안 한 줄 " + str(l[2]))
+		op.skip()
+		for i in 120:
+			if not op.playing:
+				break
+			await frames(1)
+		UiLayout.override_kind = ""
+		await _bye(main)
+	return true

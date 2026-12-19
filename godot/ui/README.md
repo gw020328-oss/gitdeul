@@ -29,6 +29,7 @@
 | `opening/opening.gd` (`UiOpening`) | 오프닝(38초, 컷 다섯). 처음 켤 때 한 번, 설정에서 다시. 끝 컷이 시작 화면으로 이어짐. 콘티와 저장을 건드리지 않는 법은 `opening/README.md` |
 | `tutorial/tutorial.gd` (`UiTutorial`) | 첫 아침 여덟 차례(웹 판 tutorial.js)에 입힌 장 다섯(왼쪽 위 안내 종이, 장 진행, 단추 고리, 땅 위의 고리)과 처음 한 번 뜨는 한 줄. 폰과 PC의 말을 따로. 장과 말의 표는 `tutorial/README.md` |
 | `tutorial/recap.gd` (`UiTutorialRecap`) | 첫 아침 끝의 정리 한 장(배운 것 셋, 다음에 해 볼 것 하나) |
+| `tutorial/words.gd` (`UiTutorialWords`) | 첫 아침의 말과 기호의 짝을 모은 표. 장마다 배우는 기호(GLYPHS) |
 | `dialogs/dex/dex.gd` | 도감. 첫 판은 들녘 일곱 종만, 구역 탭과 사진첩 탭 없음 |
 | `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 오프닝 다시 보기, 처음부터 다시 |
 | `dialogs/year_end/year_end.gd` | 한 해의 끝(`Bus.year_end`가 오면 엶) |
@@ -85,7 +86,7 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 - AI 패널: "모름" 뒤 세 문장 자리(`Unknown`)와 절충 한 줄 자리(`Tradeoff`). 규칙에 `unknown_detail(구역, 이웃, 칸 수)`({similar, why, source}), `tradeoff(구역, 이웃, 칸 수)`가 서면 채워짐
 - 뺀 것: 사진첩, 안 열린 구역의 이름과 잠긴 칸, "준비 중". 웹 판의 설정에 있던 파일 내보내기와 "이 데모에 대하여"도 뺌
 - 첫 아침의 여덟째 차례는 웹 판이 지도(T)를 열게 했지만 지도가 없어, 세 단계(들름, 머묾, 깃듦)를 말하고 정리 한 장을 닫으면 끝남(GD-46)
-- 첫 아침의 글은 PC, 손가락(누른 곳으로 걷기), 막대 셋으로 나눠 둠(`UiTutorial.LINES`). 단추의 자리와 모양이 배치마다 다른 줄(벌이, 예보, 잠자리)은 화면 배치(폰, PC)로 고름. 걷는 화면이 3인칭이라 "가운데 점" 대신 "화면 가운데"
+- 첫 아침의 글은 PC, 손가락(누른 곳으로 걷기), 막대 셋으로 나눠 둠(`UiTutorialWords.LINES`). 단추의 자리와 모양이 배치마다 다른 줄(벌이, 예보, 잠자리)은 화면 배치(폰, PC)로 고름. 걷는 화면이 3인칭이라 "가운데 점" 대신 "화면 가운데"
 - 글꼴은 `tools/fonts/README.md`. 파일이 없으면 시스템 글꼴
 
 ## 임시로 해 둔 것

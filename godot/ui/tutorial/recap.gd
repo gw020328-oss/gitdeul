@@ -3,15 +3,11 @@ extends UiSheet
 ## 첫 아침 끝의 정리 한 장(GD-46). 배운 것 셋과 다음에 해 볼 것 하나. 닫으면 첫 아침이 끝남(UiTutorial._on_recap_closed).
 ## 뒤의 들녘이 보이게 작은 창(compact). 말은 게임 규칙에서 하는 일만(바라보면 적힘, 칸이 오는 이웃을 바꿈, 예보와 귀띔)
 
-## [기호, 말]
-const LEARNED := [
-	["eye", "걸으며 둘러보고, 쌍안경으로 가만히 바라보면 도감에 적혀요."],
-	["hex", "땅의 칸을 바꾸면 찾아오는 이웃이 달라져요."],
-	["sun", "예보와 귀띔을 보면 누가 올지, 무엇을 하면 좋을지 알 수 있어요."],
-]
-const NEXT := ["sprout", "귀띔대로 칸을 바꾸고, 다음 아침에 누가 왔는지 봐요."]
-const TITLE := "첫 아침을 마쳤어요"
-const DONE := "마음껏 가꿀게요"
+## 말은 UiTutorialWords(words.gd) 한곳에
+const LEARNED := UiTutorialWords.RECAP_LEARNED
+const NEXT := UiTutorialWords.RECAP_NEXT
+const TITLE := UiTutorialWords.RECAP_TITLE
+const DONE := UiTutorialWords.RECAP_DONE
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -39,7 +35,7 @@ func _fill(b: VBoxContainer) -> void:
 func _row(r: Array, nm: String) -> Control:
 	var row := UiKit.hbox(float(m.gap) * 0.6)
 	row.name = nm
-	var ic := UiKit.icon(str(r[0]), float(m.icon) * 0.8, NotebookTheme.C.accent)
+	var ic := UiTutorialWords.glyph(str(r[0]), m)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(ic)
 	var p := UiKit.para(str(r[1]), "")

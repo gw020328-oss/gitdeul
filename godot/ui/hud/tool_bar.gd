@@ -276,7 +276,11 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 
 ## 글 줄인 화면이 켜졌는가(스위치 또는 실행 인자)
 static func compact_on() -> bool:
-	return compact or "--compact-ui" in OS.get_cmdline_user_args()
+	return compact or tut_compact or "--compact-ui" in OS.get_cmdline_user_args()
+
+
+## 첫 아침(튜토리얼) 동안 켬(UiTutorial._compact). 칸 칩 아래 기호를 튜토리얼에서 배우게(GD-46). compact 의 기본값은 그대로
+static var tut_compact := false
 
 
 ## 칩 끝에 값: 숫자와 동전 기호(Price). 글은 "이름  값" 꼴이고 기호는 단추의 오른쪽 기호 자리에 둠

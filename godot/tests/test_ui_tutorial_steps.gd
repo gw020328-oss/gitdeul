@@ -37,8 +37,15 @@ func _card_ok(where: String) -> void:
 	ok(tut.line.get_line_count() <= 2, where + ": 두 줄 이하(%d줄) %s" % [tut.line.get_line_count(), tut.said()])
 
 
+## 기호 카드는 test_기호_표와 test_ui_first_path 가 봄. 여기서는 장의 흐름만
+func _learned_all() -> void:
+	for g in UiTutorialWords.GLYPHS:
+		Game.state.tut.g[str(g.key)] = 1
+
+
 func test_장_다섯() -> bool:
 	await _boot(UiLayout.PHONE)
+	_learned_all()
 	tut.frame(0.1)
 	await frames(1)
 	eq(tut.chapter(), 1, "첫 장")
@@ -200,4 +207,39 @@ func test_옛_저장() -> bool:
 	ok(Num.truthy(Game.state.tut.done), "1.0 판의 저장은 첫 아침을 마친 것으로")
 	ok(not tut.active(), "다시 시키지 않음")
 	await _end()
+	return true
+
+
+## 말과 기호의 표(words.gd): 장마다 기호가 있고, 열쇠가 겹치지 않고, 안내 종이에서 모든 말이 두 줄 안(폰과 PC)
+func test_기호_표() -> bool:
+	var keys := {}
+	var chs := {}
+	for g in UiTutorialWords.GLYPHS:
+		ok(not keys.has(g.key), "기호 열쇠가 하나뿐: " + str(g.key))
+		keys[g.key] = true
+		chs[int(g.ch)] = true
+		ok((g.say as Array).size() >= 1 and str(g.say[0]) != "", "기호의 말: " + str(g.key))
+		for nm in g.show:
+			if not (str(nm) == "meter" or str(nm).begins_with("stage")):
+				ok(ResourceLoader.exists("res://ui/theme/icons/" + str(nm) + ".svg"), "기호 그림이 있음: " + str(nm))
+	for c in range(1, 6):
+		ok(chs.has(c), "%d장에서 배우는 기호가 있음" % c)
+	for kind in [UiLayout.PHONE, UiLayout.PC]:
+		await _boot(kind)
+		var texts := []
+		for g in UiTutorialWords.GLYPHS:
+			for t in g.say:
+				texts.append([str(t), g.show, UiTutorial.BTN_NEXT])
+		var args := tut._args()
+		args.way = "오른쪽"
+		args.n = "1"
+		for k in UiTutorialWords.LINES:
+			for t in UiTutorialWords.LINES[k]:
+				if str(t) != "":
+					texts.append([str(t).format(args), UiTutorialWords.LINE_ICONS.get(k, []), UiTutorial.BTN_NEXT])
+		for e in texts:
+			tut.say(str(e[0]), str(e[2]), Callable(), false, false, e[1])
+			await frames(2)
+			ok(tut.line.get_line_count() <= 2, kind + ": 두 줄 이하(%d줄) %s" % [tut.line.get_line_count(), e[0]])
+		await _end()
 	return true

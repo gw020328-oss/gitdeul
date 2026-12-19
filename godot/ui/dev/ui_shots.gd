@@ -1,7 +1,7 @@
 extends RefCounted
 ## 화면 틀(G7)의 그림 찍기 차림. tools/shots/sets.json 의 ui 묶음이 "setup"으로 부름.
 ## args: layout("pc", "phone"), input("pc", "touch"), notch(폰의 안전 영역 흉내), open(["ai", "news", "settlement"]), paint(칸 몇 개를 바꿈)
-## tut(첫 아침의 차례), tut_fc, tut_done6, tut_t, tut_band, tut_recap(장 꼴의 튜토리얼, ui/tutorial)
+## tut(첫 아침의 차례), tut_fc, tut_done6, tut_t, tut_band, tut_recap, tut_face, tut_near, tut_g, tut_learned(장 꼴의 튜토리얼, ui/tutorial)
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
 ## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
 ## paints(여러 칸을 칠함), more(AI 창의 자세히를 엶), long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
@@ -146,7 +146,15 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		var fc := int(a.get("tut_fc", -1))
 		var tiles := float(game.state.get("tally", {}).get("tiles", 0))
 		var painted := fc >= 0 or bool(a.get("tut_done6", false))
-		game.state.tut = {"done": false, "step": int(a.tut), "day0": game.state.day, "year0": game.state.year, "t0": tiles - 2.0 if painted else tiles, "straw": "left" if fc >= 0 else "", "ai": false, "fc": fc, "dex": 0}
+		game.state.tut = {"done": false, "step": int(a.tut), "day0": game.state.day, "year0": game.state.year, "t0": tiles - 2.0 if painted else tiles, "straw": "left" if fc >= 0 else "", "ai": false, "fc": fc, "dex": 0, "g": {}}
+		# tut_g: 이미 배운 기호의 열쇠 목록, tut_learned: 기호를 모두 배운 판(기호 카드 없이 안내 줄만)
+		for gk in a.get("tut_g", []):
+			game.state.tut.g = game.state.tut.get("g", {})
+			game.state.tut.g[str(gk)] = 1
+		if bool(a.get("tut_learned", false)):
+			game.state.tut.g = {}
+			for g in UiTutorialWords.GLYPHS:
+				game.state.tut.g[str(g.key)] = 1
 		ui.tutorial._enter(int(a.tut))
 		ui.tutorial.t = float(a.get("tut_t", 0.0))
 		# tut_face: 지킴이가 쇠기러기 논(땅 위의 고리) 쪽을 봄

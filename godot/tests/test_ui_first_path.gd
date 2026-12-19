@@ -90,6 +90,24 @@ func _chars() -> int:
 	return _visible_text().replace(" ", "").replace("\n", "").length()
 
 
+## 이 차례에서 배우는 기호 카드(UiTutorialWords.GLYPHS)를 "다음"으로 넘김. 카드마다 짚는 곳에 고리, 두 줄 이하
+var taught: Array = []
+
+
+func _glyphs(where: String) -> void:
+	for i in 12:
+		tut.frame(0.1)
+		var k := tut.teaching()
+		if k == "":
+			return
+		await frames(2)
+		taught.append(k)
+		ok(tut.glyph_box.visible or tut.coach.target != null, where + ": 기호 " + k + "를 보이거나 짚음")
+		ok(tut.line.get_line_count() <= 2, where + ": 기호 " + k + " 말이 두 줄 이하")
+		ok(tut.act_btn.visible and tut.act_btn.text == UiTutorial.BTN_NEXT, where + ": 기호 " + k + "는 '다음'으로 넘김")
+		tut.act_btn.pressed.emit()
+
+
 func _step() -> int:
 	return int(game.state.tut.get("step", 0))
 
@@ -122,6 +140,9 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	eq(_step(), 1, "첫 아침 1 둘러보기")
 	eq(game.mode, Game.MODE_WALK, "걷는 화면에서 시작")
 	tut.frame(0.1)
+	eq(tut.teaching(), "mode", "먼저 걷기와 가꾸기 단추의 기호를 짚음")
+	ok(tut.coach.target == ui.top.mode_btn, "왼쪽 위 단추에 고리")
+	await _glyphs("둘러보기")
 	ok(tut.visible and tut.said().contains("끌어"), "손가락 말로 안내: " + tut.said())
 	await _tut_fits("둘러보기")
 	var c1 := _chars()
@@ -146,7 +167,7 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ok(tut.said().contains("잦은 발길"), "잦은 발길을 처음 알림: " + tut.said())
 	tut.frame(5.0)
 	eq(_step(), 4, "첫 아침 4 바라보기")
-	tut.frame(0.1)
+	await _glyphs("바라보기")
 	ok(tut.said().contains("바라보세요"), "바라보기 안내")
 	game.sim.record(UiTutorial.SP)
 	await frames(1)
@@ -173,7 +194,10 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ok(_press(ui.top, "ModeButton"), "왼쪽 위 단추로 가꾸는 화면")
 	await frames(2)
 	eq(game.mode, Game.MODE_TEND, "가꾸는 화면")
-	tut.frame(0.1)
+	await frames(2)
+	ok(UiToolBar.compact_on(), "첫 아침 동안은 글 줄인 칸 칩")
+	ok(ui.tools.find_child("Icons", true, false) != null, "칸 칩 아래 이웃 기호 줄")
+	await _glyphs("가꾸기")
 	ok(tut.said().contains("칸 둘"), "칸 둘을 바꾸라는 안내")
 	await _tut_fits("가꾸기")
 	var tend = ui.tend_node()
@@ -187,19 +211,19 @@ func test_처음_온_사람이_밟는_길() -> bool:
 			if Num.truthy(game.sim.apply("field", k, {"t": "tile", "id": "marsh"}).get("ok")):
 				n += 1
 	eq(n, 2, "칸 둘을 바꿈")
-	tut.frame(0.1)
+	await _glyphs("돈")
 	ok(tut.act_btn.visible and tut.act_btn.text == "남겨 둘게요", "볏짚: 남겨 둘게요")
 	tut.act_btn.pressed.emit()
 	tut.frame(0.1)
 	ok(tut.said().contains("예보"), "예보를 눌러 보라는 안내")
 	ui.ai._set_open(true)
 	await frames(1)
-	tut.frame(0.1)
+	await _glyphs("예보 줄")
 	ok(tut.said().contains("두루미"), "두루미를 눌러 보라는 안내")
 	await _tut_fits("예보")
 	ui.ai._pick("crane")
 	await frames(1)
-	tut.frame(0.1)
+	await _glyphs("근거 도장")
 	ok(_press(ui.ai, "Basis"), "근거 보기")
 	await frames(1)
 	tut.frame(0.1)
@@ -232,7 +256,11 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	tut.frame(0.1)
 	eq(_step(), 8, "첫 아침 8 둘째 날 아침")
 	_no_banned("둘째 아침")
+	await _glyphs("둘째 아침")
 	ok(tut.said().contains("머묾"), "세 단계 안내: " + tut.said())
+	for g in UiTutorialWords.GLYPHS:
+		ok(str(g.key) in taught, "기호를 한 번 배움: " + str(g.key))
+		ok(Num.truthy(game.state.tut.g.get(str(g.key))), "배운 기호를 저장: " + str(g.key))
 	tut.act_btn.pressed.emit()
 	await frames(2)
 	ok(ui.tutorial.recap.visible, "정리 한 장")
@@ -241,6 +269,8 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	await frames(1)
 	ok(Num.truthy(game.state.tut.done), "안내가 끝남")
 	ok(not tut.visible or tut.skip_btn.visible == false, "안내 줄이 내려감")
+	tut.frame(0.1)
+	ok(not UiToolBar.compact_on(), "끝나면 칸 칩은 스위치의 기본값대로")
 	_done()
 	return true
 

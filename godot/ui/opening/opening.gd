@@ -474,9 +474,9 @@ static func skip_text() -> String:
 ## 자막. [시작, 끝, 글]. 이웃의 이름과 천연기념물인지, 구역의 이름은 게임 자료에서 읽음
 static func script_lines() -> Array:
 	var crane: Dictionary = Game.content.sp.get("crane", {})
-	var crane_line := "두루미도 찾아와요."
+	var crane_line := "가꾼 땅을 알아보고 이웃이 찾아와요."
 	if "천연기념물" in crane.get("badges", []):
-		crane_line = "천연기념물 " + str(crane.get("name", "두루미")) + "도 찾아와요."
+		crane_line = "가꾼 땅을 알아보고 천연기념물 " + str(crane.get("name", "두루미")) + "도 찾아와요."
 	var seasons := PackedStringArray()
 	for z in GameUi.shown_zone_ids():
 		if z != "field":
@@ -484,12 +484,11 @@ static func script_lines() -> Array:
 	var far_line := "깃들 곳을 찾는 이웃은 들녘 밖에도 있어요."
 	if seasons.size() > 0:
 		far_line = ", ".join(seasons) + "에도 깃들 곳을 찾는 이웃이 있어요."
+	# 컷마다 한 줄(규원 12월 12일 "글자를 줄이자"). [시작, 끝, 말]
 	return [
 		[1.3, 6.3, "쉴 곳을 잃고 사라져 가는 생명들이 있어요."],
-		[7.7, 11.0, "여기, 땅을 돌보는 지킴이가 있어요."],
-		[11.4, 14.7, "물꼬를 트고, 낟알이 남은 볏짚을 남겨 둬요."],
-		[15.7, 18.8, "가꾼 땅을 알아보고 이웃이 찾아와요."],
-		[19.6, 22.7, crane_line],
+		[8.2, 14.7, "지킴이가 물꼬를 트고, 낟알 남은 볏짚을 남겨 둬요."],
+		[16.2, 22.7, crane_line],
 		[23.6, 30.6, far_line],
 		[31.6, 34.2, "이제, 지킴이의 차례예요."],
 	]

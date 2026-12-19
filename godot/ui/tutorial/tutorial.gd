@@ -11,43 +11,15 @@ const SP := "wfgoose"
 const CRANE := "crane"
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
 const BAR_TIPS := ["care", "watergate"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
-## 장 다섯의 제목
-const CHAPTERS := ["걷기와 둘러보기", "이웃 만나기", "가꾸기", "예보", "하루 마치기"]
-## 안내의 말. [PC, 손가락(누른 곳으로 걷기), 막대로 걷기]. 비면 앞의 것을 씀.
-## LAYOUT_LINES 의 줄은 손가락 여부가 아니라 화면 배치(폰, PC)로 고름(단추의 자리와 모양이 배치마다 다름)
-const LINES := {
-	"go_walk": ["M을 눌러 들녘으로 내려가요.", "왼쪽 위 '걷기'를 눌러 들녘으로 내려가요.", ""],
-	"look": ["마우스로 들녘을 둘러보세요.", "화면을 끌어 들녘을 둘러보세요.", "오른쪽 반을 끌어 들녘을 둘러보세요."],
-	"look_hint": ["화면을 한 번 누르면 둘러볼 수 있어요.", "한 손가락으로 끌면 둘러볼 수 있어요.", "화면 오른쪽을 한 손가락으로 끌면 둘러볼 수 있어요."],
-	"walk": ["W A S D로 볏짚 놓인 논까지 걸어가요.", "볏짚 놓인 논을 눌러 걸어가요.", "왼쪽 막대로 볏짚 놓인 논까지 걸어가요."],
-	"walk_hint": ["논은 {way}에 있어요. 땅 위 고리를 보고 W로 걸어요.", "논은 {way}에 있어요. 땅 위 고리 쪽을 눌러요.", "논은 {way}에 있어요. 왼쪽 반에 엄지를 대고 그쪽으로 밀어요."],
-	"approach": ["{name} 무리예요. 자주 오는 '잦은 발길'이에요. 천천히 다가가요.", "", ""],
-	"approach_hint": ["Shift 없이 {way}으로 천천히 걸어가요.", "두 번 누르지 말고 {way}으로 천천히 걸어가요.", "막대를 끝까지 밀지 말고 {way}으로 천천히 걸어가요."],
-	"flew": ["놀라서 날았어요. 가만히 있으면 다시 내려앉아요.", "", ""],
-	"watch": ["F로 쌍안경을 들고, {name_eul} 화면 가운데에 두고 바라보세요.", "'쌍안경'을 누르고, {name_eul} 화면 가운데에 두고 바라보세요.", ""],
-	"watch_on": ["{name_eul} 화면 가운데에 두고 가만히 바라보세요.", "", ""],
-	"watch_hint": ["멈춰서 3초쯤 가만히 바라보면 도감에 적혀요.", "", ""],
-	"dex": ["도감에 '들름'이 적히고 돈이 늘었어요. B를 눌러 도감을 열어 봐요.", "도감에 '들름'이 적히고 돈이 늘었어요. 위의 책 그림을 눌러 봐요.", ""],
-	"dex_hint": ["위 띠 오른쪽의 책 그림이 도감이에요.", "", ""],
-	"go_tend": ["M을 눌러 땅을 가꾸러 가요.", "왼쪽 위 '가꾸기'를 눌러 땅을 가꾸러 가요.", ""],
-	"paint": ["아래에서 칸을 골라 땅의 칸 둘을 바꿔요. ({n} / 2)", "", ""],
-	"paint_hint": ["습지나 물을 골라 풀밭 칸을 눌러요. ({n} / 2)", "", ""],
-	"straw": ["아래 '벌이'에서 볏짚을 팔면 돈이 늘어요. 먹이로 남겨도 돼요.", "아래 동전 그림 '벌이'에서 볏짚을 팔면 돈이 늘어요. 먹이로 남겨도 돼요.", ""],
-	"ai_open": ["오른쪽 '예보'를 펼쳐요. 어떤 이웃이 올지 알려 줘요.", "오른쪽 '예보'를 눌러 열어요. 어떤 이웃이 올지 알려 줘요.", ""],
-	"ai_pick": ["예보에서 {crane} 이름을 눌러 봐요.", "", ""],
-	"ai_basis": ["{crane_un} '모델'과 '문헌 규칙'이 함께 판단해요. '근거 보기'를 눌러요.", "", ""],
-	"ai_read": ["들녘 이웃은 모델이 판단해요. {crane_un} 잠잘 물가를 문헌 규칙으로 더해요.", "", ""],
-	"ai_hint": ["고른 이웃 아래 한 줄이 귀띔이에요. 무엇을 하면 좋을지 알려 줘요.", "", ""],
-	"sleep": ["해가 져요. '잠자리에 들기'로 하루를 마쳐요.", "해가 져요. 위의 '잠자리'로 하루를 마쳐요.", ""],
-	"morning": ["둘째 아침이에요. 이웃이 편히 지내면 '들름'에서 '머묾', '깃듦'으로 바뀌어요.", "", ""],
-}
-const LAYOUT_LINES := ["straw", "ai_open", "sleep", "dex_hint"]
-## 할 일 단추의 말
-const BTN_KEEP := "남겨 둘게요"
-const BTN_NEXT := "다음"
-const BTN_GOT := "알겠어요"
-const SKIP := "건너뛰기"
-const SKIP_AGAIN := "한 번 더 눌러요"
+## 말과 기호의 표는 words.gd(UiTutorialWords) 한곳에 둠. 여기의 이름은 시험과 다른 파일이 읽는 짧은 이름
+const CHAPTERS := UiTutorialWords.CHAPTERS
+const LINES := UiTutorialWords.LINES
+const LAYOUT_LINES := UiTutorialWords.LAYOUT_LINES
+const BTN_KEEP := UiTutorialWords.BTN_KEEP
+const BTN_NEXT := UiTutorialWords.BTN_NEXT
+const BTN_GOT := UiTutorialWords.BTN_GOT
+const SKIP := UiTutorialWords.SKIP
+const SKIP_AGAIN := UiTutorialWords.SKIP_AGAIN
 
 var ui: GameUi
 var m: Dictionary
@@ -56,6 +28,8 @@ var box: VBoxContainer
 ## 장 머리(장 진행, 장 제목, 다섯 칸)와 건너뛰기. 첫 아침이 아닐 때(처음 마주칠 때 한 줄)는 숨김
 var head: HBoxContainer
 var line: Label
+## 안내 줄 앞의 기호(그 줄이 가리키는 단추의 그림, 배우는 기호)
+var glyph_box: HBoxContainer
 ## 장 진행 표시(n/5, 장 제목, 다섯 칸: 지금 장은 짙게, 한 장은 채운 빛, 남은 장은 옅게)
 var steps_box: HBoxContainer
 var act_row: HBoxContainer
@@ -80,6 +54,7 @@ var _btn_fn := Callable()
 var _shown := ""
 var _bar := false
 var _coach_mode := false
+var _teaching := ""
 ## 그림 찍기가 사람의 설정 파일을 건드리지 않고 걷는 방식을 정할 때(""이면 설정을 따름)
 static var test_walk_mode := ""
 var _tip_until := 0.0
@@ -120,11 +95,18 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	skip_btn.name = "Skip"
 	skip_btn.pressed.connect(_on_skip)
 	head.add_child(skip_btn)
+	var body := UiKit.hbox(float(m.gap) * 0.6)
+	body.name = "Body"
+	box.add_child(body)
+	glyph_box = UiKit.hbox(float(m.gap) * 0.3)
+	glyph_box.name = "Glyph"
+	glyph_box.visible = false
+	body.add_child(glyph_box)
 	line = UiKit.para("", "")
 	line.name = "Line"
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	box.add_child(line)
+	body.add_child(line)
 	act_row = UiKit.hbox(float(m.gap))
 	act_row.name = "ActRow"
 	act_row.alignment = BoxContainer.ALIGNMENT_END
@@ -263,20 +245,22 @@ func _args() -> Dictionary:
 ## bar: 이 줄이 아래 띠의 단추(칸 칩, 갈래)를 가리킴. 띠가 접혀 있으면 폄
 ## 띠를 가리키는 동안에는 띠의 '접기' 단추를 숨김(points_at_bar). 접어도 다음 장면에 다시 펴져 눌러도 아무 일 없는 단추로 보였음(12월 8일 폰 시험)
 ## tip: 처음 마주칠 때 한 줄(화면 아래). 아니면 첫 아침의 안내 종이(왼쪽 위)
-func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false, bar: bool = false) -> void:
+## icons: 줄 앞에 보일 기호(UiTutorialWords.glyph 의 이름)
+func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = false, bar: bool = false, icons: Array = []) -> void:
 	var was := _bar
 	_bar = bar and text != ""
 	if _bar and ui.bars_folded():
 		ui.set_bars_folded(false)
 	if _bar != was:
 		ui._mark_dirty()
-	var key := text + "|" + btn + "|" + str(tip) + "|" + str(chapter())
+	var key := text + "|" + btn + "|" + str(tip) + "|" + str(chapter()) + "|" + str(icons)
 	if key == _shown:
 		return
 	_shown = key
 	_btn_fn = fn
 	_coach_mode = not tip and active()
 	_fill_steps(_coach_mode)
+	_fill_glyphs(icons if _coach_mode else [])
 	head.visible = _coach_mode
 	visible = text != ""
 	line.text = UiKit.keep_words(text)
@@ -322,6 +306,15 @@ func _fill_steps(on: bool) -> void:
 		p.name = "Ch%d" % k + ("_now" if k == cur else ("_done" if k < cur else ""))
 		p.tooltip_text = str(CHAPTERS[i])
 		pips.add_child(p)
+
+
+func _fill_glyphs(icons: Array) -> void:
+	for c in glyph_box.get_children():
+		glyph_box.remove_child(c)
+		c.queue_free()
+	glyph_box.visible = not icons.is_empty()
+	for nm in icons:
+		glyph_box.add_child(UiTutorialWords.glyph(str(nm), m))
 
 
 ## 지금 안내의 말(낱말 안에서 줄이 바뀌지 않게 넣은 잇는 글자를 뺀 것. 시험과 찍기가 읽음)
@@ -379,6 +372,8 @@ func _place() -> void:
 func _fit_line(w: float, fixed: bool) -> void:
 	var sb := get_theme_stylebox("panel")
 	var side := sb.get_minimum_size().x if sb != null else float(m.gap) * 4.0
+	if glyph_box.visible:
+		side += glyph_box.get_combined_minimum_size().x + float(m.gap) * 0.6
 	var lw := maxf(float(m.body) * 6.0, w - side)
 	line.custom_minimum_size = Vector2(lw, 0)
 	# 줄바꿈 글의 높이는 지금 너비로 셈하므로 너비를 먼저 씌움
@@ -416,15 +411,24 @@ func _show_band(ch: int) -> void:
 	band.visible = true
 	band.reset_size()
 	band.size = band.get_combined_minimum_size()
-	var vp := get_viewport_rect().size
-	band.global_position = Vector2((vp.x - band.size.x) * 0.5, vp.y * 0.3)
+	_place_band()
 	band.modulate.a = 1.0
 	_step_word_shown(false)
+
+
+## 화면 가운데, 안내 종이 아래(겹치지 않게)
+func _place_band() -> void:
+	var vp := get_viewport_rect().size
+	var y := vp.y * 0.3
+	if visible:
+		y = maxf(y, get_global_rect().end.y + float(m.gap) * 2.0)
+	band.global_position = Vector2((vp.x - band.size.x) * 0.5, y)
 
 
 func _tick_band(dt: float) -> void:
 	if not band.visible:
 		return
+	_place_band()
 	_band_t -= dt
 	band.modulate.a = clampf(_band_t / 0.5, 0.0, 1.0)
 	if _band_t <= 0.0:
@@ -473,7 +477,7 @@ func _enter(n: int) -> void:
 func start(replay: bool) -> void:
 	var s: Dictionary = Game.state
 	var tally: Dictionary = s.get("tally", {})
-	s.tut = {"done": false, "step": 1, "day0": s.day, "year0": s.year, "t0": float(tally.get("tiles", 0)), "straw": "", "ai": false, "fc": -1, "dex": 0, "replay": replay}
+	s.tut = {"done": false, "step": 1, "day0": s.day, "year0": s.year, "t0": float(tally.get("tiles", 0)), "straw": "", "ai": false, "fc": -1, "dex": 0, "g": {}, "replay": replay}
 	if replay:
 		# 설정의 '첫 아침 다시 보기': 하던 판에서 들녘의 새벽으로 돌아가 다시 밟음
 		Game.sim.ensure_here("field", SP)
@@ -526,7 +530,7 @@ func finish(skipped: bool) -> void:
 	Game.store.save_now()
 	Bus.ui.emit()
 	if skipped:
-		Bus.toast.emit("안내를 건너뛰었어요", "설정에서 첫 아침을 다시 볼 수 있어요.", 0)
+		Bus.toast.emit(UiTutorialWords.SKIP_TOAST[0], UiTutorialWords.SKIP_TOAST[1], 0)
 
 
 func _open_recap() -> void:
@@ -570,6 +574,7 @@ func frame(dt: float) -> void:
 	var s = Game.state
 	if s == null or not Num.truthy(s.get("started")) or Game.sim == null:
 		return
+	_compact(active())
 	if not active():
 		aim(null)
 		_show_mark(false)
@@ -608,28 +613,31 @@ func _step_frame(s: Dictionary) -> void:
 	var w = ui.walk_node()
 	var walk := Game.mode == Game.MODE_WALK
 	var a := _args()
-	var go_walk := words("go_walk")
 	if st == 1:
+		if not walk:
+			_line("go_walk")
+			aim(ui.top.mode_btn)
+			return
+		# 걷기와 가꾸기 단추의 기호를 먼저 배움(그동안은 둘러본 것을 세지 않음)
+		if _teach(1):
+			last_yaw = null
+			return
 		if w != null:
 			if last_yaw != null:
 				yaw_acc += absf(float(w.yaw) - float(last_yaw))
 			last_yaw = w.yaw
-		if not walk:
-			say(go_walk)
-			aim(ui.top.mode_btn)
-		else:
-			say(words("look") if t < 14 else words("look_hint"))
-			aim(null)
-			if yaw_acc > 1.1 or (w != null and bool(w.moving) and t > 1.5):
-				_set_step(2)
+		_line("look" if t < 14 else "look_hint")
+		aim(null)
+		if yaw_acc > 1.1 or (w != null and bool(w.moving) and t > 1.5):
+			_set_step(2)
 	elif st == 2:
 		var c := _goose_spot()
 		a.way = _which_way(c)
 		if not walk:
-			say(go_walk)
+			_line("go_walk")
 			aim(ui.top.mode_btn)
 		else:
-			say(words("walk") if t < 16 else words("walk_hint", a))
+			_line("walk" if t < 16 else "walk_hint", a)
 			aim(null)
 		if w != null and walk:
 			var walked := Vector2(float(w.pos.x) - float(s.tut.get("px", 0)), float(w.pos.y) - float(s.tut.get("pz", 0))).length()
@@ -642,7 +650,7 @@ func _step_frame(s: Dictionary) -> void:
 			_set_step(5)
 			return
 		if not walk:
-			say(go_walk)
+			_line("go_walk")
 			aim(ui.top.mode_btn)
 			return
 		var gs := _geese()
@@ -657,20 +665,22 @@ func _step_frame(s: Dictionary) -> void:
 					if w != null and Vector2(p.x - w.pos.x, p.z - w.pos.y).length() < 2.5 * U:
 						near = true
 		if up:
-			say(words("flew"))
+			_line("flew")
 			aim(null)
 		elif st == 3:
 			a.way = _which_way(_goose_spot())
-			say(words("approach", a) if t < 18 else words("approach_hint", a))
+			_line("approach" if t < 18 else "approach_hint", a)
 			aim(null)
 			if near and t > 4:
 				_set_step(4)
 		else:
+			if _teach(4):
+				return
 			var binoc := w != null and bool(w.get("binoc"))
 			if t >= 18:
-				say(words("watch_hint"))
+				_line("watch_hint")
 			else:
-				say(words("watch_on", a) if binoc else words("watch", a))
+				_line("watch_on" if binoc else "watch", a)
 			# 쌍안경을 권함(없이도 가까이서 바라보면 적힘)
 			if binoc:
 				aim(null)
@@ -680,7 +690,7 @@ func _step_frame(s: Dictionary) -> void:
 		if Num.truthy(s.tut.get("dex")):
 			_set_step(6)
 			return
-		say(words("dex") if t < 20 else words("dex_hint"))
+		_line("dex" if t < 20 else "dex_hint")
 		aim(_find(ui.top, "Screen_dex"))
 	elif st == 6:
 		_step_tend(s, walk, a)
@@ -688,10 +698,12 @@ func _step_frame(s: Dictionary) -> void:
 		if s.day != s.tut.day0 or s.year != s.tut.year0:
 			_set_step(8)
 			return
-		say(words("sleep"))
+		_line("sleep")
 		aim(ui.top.sleep_btn)
 	elif st == 8:
-		say(words("morning"), BTN_NEXT, _open_recap)
+		if _teach(8):
+			return
+		_line("morning", {}, BTN_NEXT, _open_recap)
 		aim(act_btn)
 
 
@@ -702,44 +714,118 @@ func _step_tend(s: Dictionary, walk: bool, a: Dictionary) -> void:
 		s.tut.straw = "sold"
 	var fc := int(s.tut.get("fc", -1))
 	if walk:
-		say(words("go_tend"))
+		_line("go_tend")
 		aim(ui.top.mode_btn)
 		return
 	if fc < 0:
 		if paints < 2 and float(s.money) >= 3:
+			# 칸 칩의 기호(땅의 종류와 돈, 칩 아래 이웃 기호, 풀이 보는 법)를 먼저 배움
+			if _teach(6, -1, false, true):
+				return
 			a.n = str(maxi(0, int(paints)))
-			say(words("paint", a) if t < 25 else words("paint_hint", a), "", Callable(), false, true)
+			_line("paint" if t < 25 else "paint_hint", a, "", Callable(), true)
 			aim(_find(ui.tools, "Chips"))
 			return
 		if str(s.tut.get("straw", "")) == "":
-			say(words("straw"), BTN_KEEP, _leave_straw, false, true)
+			if _teach(6, -1, true):
+				return
+			_line("straw", {}, BTN_KEEP, _leave_straw, true)
 			aim(_find(ui.tools, "Tab_earn"))
 			return
 		_set_fc(0)
 		fc = 0
 	if fc == 0:
 		if not ui.ai._is_open():
-			say(words("ai_open"))
+			_line("ai_open")
 			aim(ui.ai.tab)
 		else:
-			say(words("ai_pick", a))
+			# 예보 줄의 기호(와 있음, 어려운 발길, 올 가능성 막대)를 먼저 배움
+			if _teach(6, 0):
+				return
+			_line("ai_pick", a)
 			aim(_find(ui.ai.sheet, "Row_" + CRANE))
 	elif fc == 1:
-		say(words("ai_basis", a))
+		if _teach(6, 1):
+			return
+		_line("ai_basis", a)
 		aim(_find(ui.ai.sheet, "Basis"))
 	elif fc == 2:
-		say(words("ai_read", a), BTN_NEXT, func(): _set_fc(3))
+		_line("ai_read", a, BTN_NEXT, func(): _set_fc(3))
 		aim(act_btn)
 	else:
-		say(words("ai_hint", a), BTN_GOT, func(): _set_step(7))
+		_line("ai_hint", a, BTN_GOT, func(): _set_step(7))
 		var row := _find(ui.ai.sheet, "Row_" + CRANE)
 		aim(_find(row, "Hint") if row != null else null)
+
+
+## 안내 줄 하나(LINES 의 열쇠). 그 줄의 기호(LINE_ICONS)를 줄 앞에 함께 보임
+func _line(key: String, args: Dictionary = {}, btn: String = "", fn: Callable = Callable(), bar: bool = false) -> void:
+	_teaching = ""
+	say(words(key, args), btn, fn, false, bar, UiTutorialWords.LINE_ICONS.get(key, []))
+
+
+## 이 차례에서 배울 기호(UiTutorialWords.GLYPHS) 가운데 아직 안 배웠고 화면에 보이는 것 하나를 짚고 뜻을 말함. 짚었으면 true.
+## fc: 예보 장의 걸음(여섯째 차례만). after_paint: 칸 둘을 바꾼 뒤(볏짚과 돈). bar: 아래 띠를 가리킴
+func _teach(st: int, fc: int = -99, after_paint: bool = false, bar: bool = false) -> bool:
+	var s: Dictionary = Game.state
+	if not (s.tut.get("g") is Dictionary):
+		s.tut.g = {}
+	var pick := 1 if _touch() else 0
+	for g in UiTutorialWords.GLYPHS:
+		if int(g.step) != st or (g.has("fc") and int(g.fc) != fc):
+			continue
+		if bool(g.get("after_paint", false)) != after_paint or Num.truthy(s.tut.g.get(str(g.key))):
+			continue
+		var target: Control = null
+		var ats: Array = g.at
+		if not ats.is_empty():
+			target = _at(str(ats[mini(pick, ats.size() - 1)]))
+			if target == null or not target.is_visible_in_tree():
+				continue
+		var says: Array = g.say
+		var key := str(g.key)
+		_teaching = key
+		say(str(says[mini(pick, says.size() - 1)]), BTN_NEXT, func(): _learn(key), false, bar and str(ats[0]).begins_with("tools"), g.show)
+		aim(target)
+		return true
+	return false
+
+
+## 지금 짚고 있는 기호의 열쇠(없으면 ""). 시험과 찍기가 읽음
+func teaching() -> String:
+	return _teaching if visible and active() else ""
+
+
+func _learn(key: String) -> void:
+	Game.state.tut.g[key] = 1
+	t = 0.0
+	Game.store.save()
+
+
+## 기호를 짚을 곳: "띠/노드/노드". 띠는 top, tools, walkbar, ai(예보 판)
+func _at(spec: String) -> Control:
+	var parts := spec.split("/")
+	var roots := {"top": ui.top, "tools": ui.tools, "walkbar": ui.walkbar, "ai": ui.ai.sheet if ui.ai != null else null}
+	var n: Node = roots.get(parts[0])
+	for i in range(1, parts.size()):
+		n = _find(n, parts[i])
+		if n == null:
+			return null
+	return n as Control
 
 
 func _find(root: Node, nm: String) -> Control:
 	if root == null or not is_instance_valid(root):
 		return null
 	return root.find_child(nm, true, false) as Control
+
+
+## 첫 아침 동안은 글 줄인 화면(칸 칩 아래 이웃 기호, UiTileIcons)을 켠 꼴로 보임. 스위치(UiToolBar.compact)의 기본값은 그대로
+func _compact(on: bool) -> void:
+	if UiToolBar.tut_compact == on:
+		return
+	UiToolBar.tut_compact = on
+	ui._mark_dirty()
 
 
 ## 땅 위의 고리(쇠기러기 논). 걷는 화면에서 논까지 가고 다가가는 동안만
