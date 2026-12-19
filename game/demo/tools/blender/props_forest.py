@@ -585,32 +585,64 @@ def stump():
 
 
 def _forest_bush(name, seed, height=1.10, spread=0.96, budget=950):
-    """숲 덤불 꼴 하나. 아치를 그리며 뻗은 어두운 나뭇가지 뼈대 위로 풍성하고 들쭉날쭉한 여름 잎 뭉치가 층을 이룬다."""
+    """숲 덤불 꼴 하나. 아치를 그리며 뻗은 어두운 나뭇가지 뼈대 위로 둥글고 몽글몽글한 여름 잎 뭉치 15개가
+    3단으로 층을 이룬다. 덤불 전체 중심 쪽으로 눕힌 돔 법선과 연속적인 빛깔 번짐으로 각진 면과 색 끊김을 없앤다."""
+    from kit import mix
     p = Prop(name, seed=seed, ao=(0, 0.45, 0.68))
     rng = p.rng
+    bush_dome = dict(center=(0.0, 0.0, 0.30 * height), blend=0.74, up=0.14, z_scale=0.90)
     n_st = 6
+    base_a = rng.uniform(0.0, math.tau)
     for i in range(n_st):
-        a = i / n_st * math.tau + rng.uniform(-0.22, 0.22)
+        a = base_a + i / n_st * math.tau + rng.uniform(-0.20, 0.20)
         d = Vector((math.cos(a), math.sin(a), 0.0))
-        reach = rng.uniform(0.44, 0.72) * spread
-        hh = rng.uniform(0.50, 0.82) * height
-        b0 = d * rng.uniform(0.03, 0.10)
+        reach = rng.uniform(0.46, 0.68) * spread
+        hh = rng.uniform(0.50, 0.78) * height
+        b0 = d * rng.uniform(0.03, 0.09)
         b1 = b0 + d * (reach * 0.48) + Vector((0, 0, hh * 0.52))
         b2 = b0 + d * reach + Vector((0, 0, hh * 0.84))
         p.tube([b0, b1, b2], [0.034, 0.022, 0.011], sides=4, tip=True,
                color=P['bark_deep'], color2=P['bark_warm'], grad=0.12)
-        cm = P['leaf'] if i % 2 == 0 else P['leaf_dark']
-        ct = P['leaf_light'] if i % 2 == 0 else P['leaf']
-        p.leaf_cluster(b1.lerp(b2, 0.55) + Vector((0, 0, 0.08)), 0.46 * spread,
-                       scale=(1.12, 1.02, 0.78), tufts=4, tuft_r=0.58,
-                       color=cm, color_tip=ct, color_dark=P['leaf_deep'], rng=rng)
-    p.leaf_cluster((0.0, 0.0, 0.66 * height), 0.62 * spread, scale=(1.10, 1.04, 0.78), tufts=5, tuft_r=0.58,
-                   color=P['leaf'], color_tip=P['leaf_tip'], color_dark=P['leaf_deep'], rng=rng)
+        # 1단(바깥 낮은 잎 뭉치): 가지 끝을 감싸되 밑동 가지는 자연스레 드러남
+        c1 = b1.lerp(b2, 0.75) + Vector((0, 0, 0.04 * height))
+        r1 = rng.uniform(0.32, 0.39) * spread
+        col_lo = mix(P['leaf_dark'], P['leaf'], 0.35 + 0.25 * (i % 2))
+        col_hi = mix(P['leaf'], P['leaf_light'], 0.35)
+        p.round_tuft(r1, loc=c1, scale=(1.12, 1.02, 0.76),
+                     rot=(rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), a),
+                     sides=7, rings=3, wobble=0.11,
+                     color=col_lo, color_tip=col_hi, color_dark=P['leaf_deep'],
+                     shade=0.20, dome=bush_dome)
+        # 2단(중간 어긋난 잎 뭉치): 가지 사이를 포근히 메움
+        a2 = a + math.pi / n_st + rng.uniform(-0.16, 0.16)
+        d2 = Vector((math.cos(a2), math.sin(a2), 0.0))
+        r2_off = rng.uniform(0.34, 0.48) * spread
+        z2 = rng.uniform(0.54, 0.68) * height
+        c2 = d2 * r2_off + Vector((0, 0, z2))
+        r2 = rng.uniform(0.30, 0.37) * spread
+        col_m = mix(P['leaf_dark'], P['leaf'], 0.65 + 0.20 * ((i + 1) % 2))
+        col_mt = mix(P['leaf'], P['leaf_light'], 0.65)
+        p.round_tuft(r2, loc=c2, scale=(1.10, 1.00, 0.78),
+                     rot=(rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), a2),
+                     sides=7, rings=3, wobble=0.11,
+                     color=col_m, color_tip=col_mt, color_dark=P['leaf_deep'],
+                     shade=0.20, dome=bush_dome)
+    # 3단(꼭대기 3뭉치): 하나의 거대한 풍선 대신 둥글게 모인 3개 잎 뭉치
+    for k in range(3):
+        a3 = base_a + k / 3.0 * math.tau + 0.4 + rng.uniform(-0.22, 0.22)
+        d3 = Vector((math.cos(a3), math.sin(a3), 0.0))
+        c3 = d3 * (rng.uniform(0.14, 0.24) * spread) + Vector((0, 0, rng.uniform(0.72, 0.82) * height))
+        r3 = rng.uniform(0.30, 0.36) * spread
+        p.round_tuft(r3, loc=c3, scale=(1.08, 1.02, 0.78),
+                     rot=(rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), a3),
+                     sides=7, rings=3, wobble=0.14,
+                     color=P['leaf'], color_tip=P['leaf_light'], color_dark=P['leaf_dark'],
+                     shade=0.18, dome=bush_dome)
     return p.finish(budget=budget)
 
 
 def forest_bush():
-    """숲 덤불(첫째 꼴). 가지 뼈대와 풍성한 들쭉날쭉 잎 층이 어우러진 숲 아래층 떨기나무. 높이 1.1m, 폭 1.9m."""
+    """숲 덤불(첫째 꼴). 가지 뼈대와 둥글고 폭신한 여름 잎 층이 어우러진 숲 아래층 떨기나무. 높이 1.1m, 폭 1.9m."""
     return _forest_bush('forest_bush', seed=661, height=1.10, spread=0.95, budget=950)
 
 
@@ -620,24 +652,26 @@ def forest_bush_b():
 
 
 def fern():
-    """고사리 포기. 톱니 깃잎(우상복엽) 여섯 줄기가 방사형으로 아치를 그리며 펼쳐지고 가운데에 어린 고사리순 둘. 폭 1.0m, 높이 0.32m."""
-    p = Prop('fern', seed=671, ao=(0, 0.24, 0.70), tint_noise=0.0)
+    """고사리 포기. 부드러운 곡면 깃잎 여섯 줄기가 방사형으로 아치를 그리며 펼쳐지고 가운데에 어린 고사리순 둘. 폭 1.0m, 높이 0.32m."""
+    p = Prop('fern', seed=671, ao=(0, 0.24, 0.72), tint_noise=0.0)
     rng = p.rng
+    fern_dome = dict(center=(0.0, 0.0, -0.10), blend=0.84, up=0.55, z_scale=0.6)
     for i in range(6):
         inner = (i >= 4)
         a = (i / 4.0 if not inner else (i - 4) * 3.1 + 0.6) * math.tau + rng.uniform(-0.24, 0.24)
         L = rng.uniform(0.32, 0.40) if inner else rng.uniform(0.46, 0.56)
-        w = 0.078 if inner else rng.uniform(0.090, 0.112)
+        w = 0.074 if inner else rng.uniform(0.084, 0.104)
         arch = rng.uniform(0.24, 0.32) if inner else rng.uniform(0.18, 0.25)
         droop = 0.08 if inner else rng.uniform(0.14, 0.20)
         cm = P['leaf_light'] if inner else (P['fern'] if i % 2 == 0 else P['leaf'])
         p.fern_frond((0, 0, 0.01), a, L, w, arch=arch, droop=droop, segs=3,
+                     notch_min=0.62, smooth_shade=True, dome=fern_dome,
                      color=cm, color_tip=P['leaf_tip'], color_dark=P['leaf_dark'], rng=rng)
     for k in range(2):
         a = k * 3.0 + 1.1
         d = Vector((math.cos(a), math.sin(a), 0.0))
         p.tube([Vector((0, 0, 0.0)), d * 0.03 + Vector((0, 0, 0.14)), d * 0.07 + Vector((0, 0, 0.19)), d * 0.05 + Vector((0, 0, 0.16))],
-               [0.014, 0.011, 0.013, 0.010], sides=3, tip=True, color=P['leaf_light'], grad=0.1)
+               [0.014, 0.011, 0.013, 0.010], sides=3, tip=True, color=P['leaf_light'], grad=0.1, dome=fern_dome)
     return p.finish(budget=300)
 
 

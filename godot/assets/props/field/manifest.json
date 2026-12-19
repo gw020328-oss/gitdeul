@@ -188,13 +188,13 @@
    "id": "reed_clump",
    "name": "갈대 포기",
    "use": "",
-   "tris": 524,
-   "verts": 308,
-   "glbKB": 13.8,
+   "tris": 525,
+   "verts": 311,
+   "glbKB": 13.9,
    "size": [
-    1.24,
-    1.24,
-    2.07
+    1.16,
+    1.14,
+    2.06
    ],
    "colliders": [],
    "perches": [],
@@ -207,13 +207,13 @@
    "id": "grass_tuft",
    "name": "마른 풀 포기",
    "use": "",
-   "tris": 154,
+   "tris": 147,
    "verts": 91,
-   "glbKB": 4.9,
+   "glbKB": 4.8,
    "size": [
-    0.41,
-    0.47,
-    0.38
+    0.46,
+    0.49,
+    0.3
    ],
    "colliders": [],
    "perches": [],

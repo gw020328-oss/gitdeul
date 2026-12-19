@@ -48,14 +48,16 @@ class Prop:
         self.tn = tint_noise    # 넓은 면의 은은한 빛깔 흔들림
 
     # ---- 조각 만들기: 모두 bmesh 를 만들어 add() 로 넘긴다 ----
-    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True, glow=False, color2=None, shade=0.0):
+    def add(self, bm, color, smooth_shade=True, grad=None, mat=None, ao=True, glow=False, color2=None, shade=0.0, dome=None):
         """glow=True 인 조각은 둘째 재질(gd_glow)로 간다. 밤에 불빛이 비치는 창, 난로 유리, 등불처럼 게임에서 빛나게 할 곳이다.
-        빛깔은 같은 꼭짓점 빛깔이고, 빛나는 세기는 게임 쪽에서 재질 이름으로 찾아 정한다."""
+        빛깔은 같은 꼭짓점 빛깔이고, 빛나는 세기는 게임 쪽에서 재질 이름으로 찾아 정한다.
+        dome 이 있으면 dict(center=(x,y,z), blend=0.78, up=0.25, z_scale=1.0) 꼴로 법선을 둥근 덩어리 쪽으로 눕힌다."""
         if mat is not None:
             bmesh.ops.transform(bm, matrix=mat, verts=bm.verts[:])
         for f in bm.faces:
-            f.smooth = smooth_shade
-        self.parts.append(dict(bm=bm, color=color, color2=color2, grad=self.grad if grad is None else grad, ao=ao, glow=glow, shade=shade))
+            f.smooth = True if dome is not None else smooth_shade
+        self.parts.append(dict(bm=bm, color=color, color2=color2, grad=self.grad if grad is None else grad,
+                               ao=ao, glow=glow, shade=shade, dome=dome))
         return bm
 
     def tilt_all(self, rx=0.0, ry=0.0):
@@ -872,9 +874,123 @@ class Prop:
         self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
         return bm_
 
+    def bush_cloud(self, radius, loc=(0, 0, 0), scale=(1, 1, 1), lobes=5, bulge=0.28, subdiv=2,
+                   seed=None, color='#4F8A4A', color_tip='#86B45C', color_dark='#204230',
+                   shade=0.24, dome=None, **kw):
+        """덤불용 둥근 잎 구름 덩이(subdiv=2 기준 80세모). 평면 음영 다면체 대신 매끈한 구를 여러 방향으로
+        부드럽게 부풀리고, 덤불 전체 덩어리 중심 쪽 돔 법선(dome)과 은은한 오목 그늘로 포근한 덩어리감을 낸다."""
+        rng = random.Random(self.rng.random() if seed is None else seed)
+        dirs = []
+        for i in range(lobes):
+            z = 0.85 - (i + 0.5) / lobes * 1.15
+            r = math.sqrt(max(0.0, 1.0 - z * z))
+            a = i * 2.39996 + rng.uniform(-0.28, 0.28)
+            dirs.append((Vector((math.cos(a) * r, math.sin(a) * r, z)).normalized(), rng.uniform(0.76, 1.0)))
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
+        kl = bm.verts.layers.float.new('gd_k')
+        s_n = rng.random() * 60.0
+        for v in bm.verts:
+            n = v.co.normalized()
+            b = sum(w * max(0.0, n.dot(d)) ** 4 for d, w in dirs)
+            nd = noise.noise(n * 1.7 + Vector((s_n, s_n * 0.7, s_n * 0.4)))
+            v.co = n * radius * (0.88 + bulge * 0.65 * min(b, 1.0) + 0.08 * nd)
+            # 오목한 곳과 윗면의 빛깔 대비를 부드럽게 이어 면 단차를 없앰
+            v[kl] = max(0.32, min(1.0, 0.48 + 0.36 * min(b, 1.0) ** 0.7 + 0.16 * max(0.0, n.z)))
+        bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts[:])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=True, mat=_mat(loc, (0, 0, 0)),
+                       shade=shade, dome=dome, grad=0.08, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
+    def round_tuft(self, radius, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0, 0), sides=8, rings=3,
+                   wobble=0.14, seed=None, color='#4F8A4A', color_tip='#86B45C', color_dark='#204230',
+                   shade=0.22, dome=None, **kw):
+        """가벼운 둥근 잎·꽃 덩이(sides=8, rings=3 -> 48세모 / sides=6, rings=3 -> 36세모).
+        세모 예산이 빠듯한 봄 덤불의 잎과 꽃 무리에 둥근 윤곽과 부드러운 돔 법선을 준다."""
+        rng = random.Random(self.rng.random() if seed is None else seed)
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        s_n = rng.random() * 60.0
+        ph = rng.uniform(0.0, math.tau)
+        sx, sy, sz = scale
+
+        def _pt(u_dir):
+            nd = noise.noise(u_dir * 1.9 + Vector((s_n, s_n * 0.6, s_n * 0.3)))
+            rr = radius * (1.0 + wobble * nd)
+            return Vector((u_dir.x * rr * sx, u_dir.y * rr * sy, u_dir.z * rr * sz))
+
+        vt = bm.verts.new(_pt(Vector((0.0, 0.0, 1.0))))
+        vt[kl] = 0.96
+        vb = bm.verts.new(_pt(Vector((0.0, 0.0, -1.0))))
+        vb[kl] = 0.32
+        lat_rings = []
+        for ri in range(rings):
+            # 위에서 아래로 고르게 퍼지는 위도 고리
+            th = (ri + 1) / (rings + 1) * math.pi
+            st, ct = math.sin(th), math.cos(th)
+            ring = []
+            for k in range(sides):
+                a = ph + (k + (0.5 if ri % 2 else 0.0)) / sides * math.tau
+                u_dir = Vector((math.cos(a) * st, math.sin(a) * st, ct))
+                v = bm.verts.new(_pt(u_dir))
+                v[kl] = max(0.34, min(1.0, 0.62 + 0.34 * ct))
+                ring.append(v)
+            lat_rings.append(ring)
+        for k in range(sides):
+            kn = (k + 1) % sides
+            bm.faces.new((vt, lat_rings[0][k], lat_rings[0][kn]))
+        for ri in range(rings - 1):
+            A, B = lat_rings[ri], lat_rings[ri + 1]
+            for k in range(sides):
+                kn = (k + 1) % sides
+                bm.faces.new((A[k], B[k], B[kn], A[kn]))
+        for k in range(sides):
+            kn = (k + 1) % sides
+            bm.faces.new((lat_rings[-1][kn], lat_rings[-1][k], vb))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=True, mat=_mat(loc, rot),
+                       shade=shade, dome=dome, grad=0.08, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
+    def flower_head(self, r_outer, r_inner, petals=5, cup=0.012, thickness=0.010, rot_z=0.0,
+                    loc=(0, 0, 0), color='#F1C3CB', color_tip='#FBE4E8', color_dark='#C4778B',
+                    rng=None, **kw):
+        """둥근 접시형 꽃송이(들꽃·해국). 표창 같은 뾰족한 별 대신 완만한 꽃잎 굴곡과 위쪽 돔 법선으로 부드럽게 빛을 받는다."""
+        r = rng or self.rng
+        bm = bmesh.new()
+        kl = bm.verts.layers.float.new('gd_k')
+        v_top = bm.verts.new((0.0, 0.0, thickness * 0.45))
+        v_top[kl] = 0.65
+        v_bot = bm.verts.new((0.0, 0.0, -thickness * 0.55))
+        v_bot[kl] = 0.30
+        n = petals * 2
+        ring = []
+        for k in range(n):
+            a = rot_z + k / n * math.tau
+            is_tip = (k % 2 == 0)
+            rad = (r_outer * r.uniform(0.92, 1.08)) if is_tip else (r_inner * r.uniform(0.92, 1.08))
+            dz = cup if is_tip else (cup * 0.35)
+            v = bm.verts.new((math.cos(a) * rad, math.sin(a) * rad, dz))
+            v[kl] = 0.96 if is_tip else 0.72
+            ring.append(v)
+        for k in range(n):
+            kn = (k + 1) % n
+            bm.faces.new((v_top, ring[k], ring[kn]))
+            bm.faces.new((ring[kn], ring[k], v_bot))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        dome = dict(center=(loc[0], loc[1], loc[2] - 0.08), blend=0.88, up=0.45, z_scale=0.6)
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=True, mat=_mat(loc, (0, 0, 0)),
+                       grad=0.06, shade=0.14, dome=dome, **kw)
+        self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
+        return bm_
+
     def fern_frond(self, origin, yaw, length, width, arch=0.18, droop=0.14, segs=5,
-                   color='#6FA04E', color_tip='#9EC868', color_dark='#2F5E3F', rng=None, **kw):
-        """고사리 깃잎 한 줄기(우상복엽 느낌의 톱니 윤곽과 부드러운 아치, 얇은 닫힌 단면)."""
+                   color='#6FA04E', color_tip='#9EC868', color_dark='#2F5E3F',
+                   notch_min=0.58, smooth_shade=True, dome=None, rng=None, **kw):
+        """고사리 깃잎 한 줄기(우상복엽 느낌의 부드러운 굴곡 윤곽과 아치, 얇은 닫힌 단면)."""
         r = rng or self.rng
         o = Vector(origin)
         fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
@@ -888,25 +1004,26 @@ class Prop:
             return o + fwd * (length * t) + up * max(0.01, z)
 
         v_root = bm.verts.new(o + up * 0.01)
-        v_root[kl] = 0.10
+        v_root[kl] = 0.30
         rings = []
         n_rows = segs * 2
         for i in range(1, n_rows):
             t = i / n_rows
             c = sp(t)
             env = math.sin(t * math.pi) ** 0.72
-            notch = 1.0 if (i % 2 == 1) else 0.42
-            w = width * env * notch * r.uniform(0.90, 1.10)
-            th = max(0.005, 0.013 * env)
+            notch = 1.0 if (i % 2 == 1) else notch_min
+            w = width * env * notch * r.uniform(0.92, 1.08)
+            th = max(0.004, 0.010 * env)
             # 4점 고리: 윗등, 우끝, 아랫배, 좌끝
             vt = bm.verts.new(c + up * th)
-            vr = bm.verts.new(c + side * w + up * (th * 0.35))
+            vr = bm.verts.new(c + side * w + up * (th * 0.30))
             vb = bm.verts.new(c - up * th)
-            vl = bm.verts.new(c - side * w + up * (th * 0.35))
-            vt[kl] = 0.55 + 0.35 * t
-            vr[kl] = 0.72 + 0.28 * t
-            vb[kl] = 0.10 + 0.15 * t
-            vl[kl] = 0.72 + 0.28 * t
+            vl = bm.verts.new(c - side * w + up * (th * 0.30))
+            kv = 0.45 + 0.50 * t
+            vt[kl] = kv * 0.94
+            vr[kl] = min(1.0, kv)
+            vb[kl] = max(0.24, kv * 0.55)
+            vl[kl] = min(1.0, kv)
             rings.append((vt, vr, vb, vl))
         v_tip = bm.verts.new(sp(1.0))
         v_tip[kl] = 1.0
@@ -920,7 +1037,9 @@ class Prop:
         for k in range(4):
             bm.faces.new((rings[-1][k], rings[-1][(k + 1) % 4], v_tip))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=False, shade=0.24, grad=0.06, **kw)
+        if dome is None and smooth_shade:
+            dome = dict(center=(o.x, o.y, o.z - 0.12), blend=0.84, up=0.55, z_scale=0.6)
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=smooth_shade, shade=0.18, grad=0.06, dome=dome, **kw)
         self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
         return bm_
 
@@ -977,8 +1096,10 @@ class Prop:
         return bm_
 
     def reed_blade(self, origin, yaw, height, width=0.042, lean=0.26, droop=0.06, segs=4,
-                   color='#8DB35A', color_tip='#C9D98F', color_dark='#557F45', rng=None, **kw):
-        """날렵한 V자/마름모 단면 풀잎·사초·갈대 잎 한 가닥(닫힌 단면, 18~24세모)."""
+                   color='#8DB35A', color_tip='#C9D98F', color_dark='#557F45',
+                   smooth_shade=True, dome=None, thin=0.16, rng=None, **kw):
+        """부드러운 곡면 풀잎·사초·갈대 잎 한 가닥(닫힌 단면, 18~24세모).
+        smooth_shade 와 돔 법선으로 3각 단면의 칼날 모서리 음영을 없앤다."""
         r = rng or self.rng
         o = Vector(origin)
         fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
@@ -996,14 +1117,16 @@ class Prop:
         for i in range(segs):
             t = i / segs
             c = sp(t)
-            w = width * (1.0 - 0.65 * (t ** 1.3))
-            th = max(0.004, w * 0.24)
+            # 밑동이 뭉툭한 기둥처럼 보이지 않게 뿌리쪽 폭을 살짝 줄이고 중간에서 부드럽게 좁아짐
+            taper = (0.76 + 0.24 * math.sin(min(1.0, t * 2.2) * math.pi * 0.5)) * (1.0 - 0.72 * (t ** 1.25))
+            w = width * taper
+            th = max(0.0025, w * thin)
             # 3점 닫힌 납작 삼각 단면: 앞등, 좌끝, 우끝
             vf = bm.verts.new(c + fwd * th)
-            vl = bm.verts.new(c - side * w - fwd * (th * 0.4))
-            vr = bm.verts.new(c + side * w - fwd * (th * 0.4))
-            kv = 0.25 + 0.72 * t
-            vf[kl] = kv * 0.75
+            vl = bm.verts.new(c - side * w - fwd * (th * 0.35))
+            vr = bm.verts.new(c + side * w - fwd * (th * 0.35))
+            kv = 0.36 + 0.64 * t
+            vf[kl] = kv * 0.92
             vl[kl] = kv
             vr[kl] = kv
             rings.append((vf, vl, vr))
@@ -1016,7 +1139,9 @@ class Prop:
         for k in range(3):
             bm.faces.new((rings[-1][k], rings[-1][(k + 1) % 3], vt))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=False, shade=0.20, grad=0.10, **kw)
+        if dome is None and smooth_shade:
+            dome = dict(center=(0.0, 0.0, -0.05), blend=0.86, up=0.55, z_scale=0.65)
+        bm_ = self.add(bm, color, color2=color_tip, smooth_shade=smooth_shade, shade=0.14, grad=0.10, dome=dome, **kw)
         self.parts[-1]['dark'] = hexrgb(color_dark) if isinstance(color_dark, str) else color_dark
         return bm_
 
@@ -1032,6 +1157,24 @@ class Prop:
             kl = bm.verts.layers.float.get('gd_k')
             dl = bm.verts.layers.float.get('gd_dirt')
             bm.normal_update()
+            bm.verts.ensure_lookup_table()
+            bm.verts.index_update()
+            v_normals = None
+            dome = P.get('dome')
+            if dome is not None:
+                dc = Vector(dome['center'])
+                blend = dome.get('blend', 0.78)
+                up_b = dome.get('up', 0.25)
+                zs_k = dome.get('z_scale', 1.0)
+                v_normals = []
+                for v in bm.verts:
+                    dv = v.co - dc
+                    dv.z = dv.z * zs_k + up_b
+                    nd = dv.normalized() if dv.length > 1e-5 else Vector((0.0, 0.0, 1.0))
+                    ng = v.normal.normalized() if v.normal.length > 1e-5 else nd
+                    nf = ng.lerp(nd, blend)
+                    nf = nf.normalized() if nf.length > 1e-5 else nd
+                    v_normals.append(nf)
             base0 = hexrgb(P['color']) if isinstance(P['color'], str) else P['color']
             top = (hexrgb(P['color2']) if isinstance(P['color2'], str) else P['color2']) if P.get('color2') else None
             dirt_c = (hexrgb(P['dirt']) if isinstance(P['dirt'], str) else P['dirt']) if P.get('dirt') else None
@@ -1047,7 +1190,8 @@ class Prop:
                     if dl is not None and dirt_c is not None:       # 밑동 흙·얼룩·이끼 번짐(레이어가 있을 때만)
                         base = mix(base, dirt_c, max(0.0, min(1.0, l.vert[dl])))
                     if P.get('shade'):                              # 위는 밝고 아래는 그늘(하늘빛을 받는 쪽)
-                        k *= 1 + P['shade'] * (0.55 * l.vert.normal.z - 0.1)
+                        nz = v_normals[l.vert.index].z if v_normals is not None else l.vert.normal.z
+                        k *= 1 + P['shade'] * (0.55 * nz - 0.1)
                     if P['ao']:
                         k *= amin + (1 - amin) * smooth(a0, a1, p.z)
                     if z1 - z0 > 1e-4:
@@ -1058,6 +1202,8 @@ class Prop:
             me = bpy.data.meshes.new(f'{self.name}_{i}')
             bm.to_mesh(me)
             bm.free()
+            if v_normals is not None:
+                me.normals_split_custom_set_from_vertices(v_normals)
             me.materials.append(vertex_material())
             me.materials.append(glow_material())
             if P['glow']:

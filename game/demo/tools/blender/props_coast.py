@@ -40,11 +40,13 @@ def sea_rock():
     return p.finish(budget=680)
 
 
-def _salt_plant(p, at, stems, h, spread, leaf_top, leaf_hi=None, leaves=6, t=0.012):
-    """칠면초 한 포기를 p 에 더한다. 밑동은 풀빛·흙빛, 위로 갈수록 자줏빛·붉은빛으로 물드는 통통한 곤봉 잎 떨기."""
+def _salt_plant(p, at, stems, h, spread, leaf_top, leaf_hi=None, leaves=4, t=0.012):
+    """칠면초 한 포기를 p 에 더한다. 밑동은 풀빛·흙빛, 위로 갈수록 자줏빛·붉은빛으로 물드는 통통한 곤봉 잎 떨기.
+    Decimate 없이 포기 중심 돔 법선을 그대로 실어 삼각 단면 모서리 음영을 없앤다."""
     rng = p.rng
     at = Vector(at)
     hi = leaf_hi or leaf_top
+    salt_dome = dict(center=(at.x, at.y, at.z + 0.03), blend=0.55, up=0.08, z_scale=0.95)
     for i in range(stems):
         a = i / stems * math.tau + rng.uniform(-0.35, 0.35)
         d = Vector((math.cos(a), math.sin(a), 0.0))
@@ -54,47 +56,48 @@ def _salt_plant(p, at, stems, h, spread, leaf_top, leaf_hi=None, leaves=6, t=0.0
         mid = b0 + d * (L * 0.45) + Vector((0, 0, hh * 0.58))
         top = b0 + d * L + Vector((0, 0, hh))
         p.tube([b0, mid, top], [t, t * 0.80, t * 0.52], sides=3, tip=True,
-               color=P['stem'], color2=mix(P['stem'], leaf_top, 0.45), grad=0.0)
+               color=P['stem'], color2=mix(P['stem'], leaf_top, 0.45), grad=0.0, dome=salt_dome)
         for k in range(leaves):
-            f = (k + 0.8) / (leaves + 0.4)
+            f = (k + 0.7) / (leaves + 0.3)
             s0 = b0.lerp(mid, f * 2.0) if f < 0.5 else mid.lerp(top, (f - 0.5) * 2.0)
             la = a + (1.05 if k % 2 else -1.05) + rng.uniform(-0.28, 0.28)
             ld = Vector((math.cos(la), math.sin(la), 0.0))
-            ln = 0.036 + 0.012 * (1.0 - f)
+            ln = 0.038 + 0.012 * (1.0 - f)
             tip = s0 + ld * (ln * 0.72) + Vector((0, 0, ln * 0.72))
             col = mix(P['salt_low'], leaf_top, smooth(0.12, 0.78, f))
             col2 = mix(leaf_top, hi, smooth(0.45, 1.0, f))
-            p.tube([s0, s0.lerp(tip, 0.65), tip], [t * 0.45, t * 1.15, t * 0.65], sides=3, tip=True,
-                   color=col, color2=col2, grad=0.0)
+            p.tube([s0, tip], [t * 0.72, t * 1.15], sides=3, tip=True,
+                   color=col, color2=col2, grad=0.0, dome=salt_dome)
         p.tube([top - (top - mid).normalized() * 0.008, top + Vector((0, 0, 0.026))],
-               [t * 0.65, t * 1.05], sides=3, tip=True, color=leaf_top, color2=hi, grad=0.0)
+               [t * 0.65, t * 1.05], sides=3, tip=True, color=leaf_top, color2=hi, grad=0.0, dome=salt_dome)
 
 
 def saltwort():
     """칠면초 포기(첫째 꼴). 가을 갯벌의 자줏빛 붉은 한해살이 염생식물. 폭 0.22m, 높이 0.16m."""
     p = Prop('saltwort', seed=811, ao=(0, 0.08, 0.70), tint_noise=0.0)
-    _salt_plant(p, (0, 0, 0), 4, 0.125, 0.09, P['salt_purple'], P['salt_bright'], leaves=5)
-    return p.finish(budget=280)
+    _salt_plant(p, (0, 0, 0), 4, 0.125, 0.09, P['salt_purple'], P['salt_bright'], leaves=4)
+    return p.finish(budget=300)
 
 
 def saltwort_b():
     """칠면초 포기(둘째 꼴, 붉어지는 어린 포기). 잎 끝이 따뜻한 적갈빛. 폭 0.20m, 높이 0.13m."""
     p = Prop('saltwort_b', seed=813, ao=(0, 0.08, 0.70), tint_noise=0.0)
-    _salt_plant(p, (0, 0, 0), 4, 0.105, 0.08, P['salt_young'], P['salt_bright'], leaves=5)
-    return p.finish(budget=280)
+    _salt_plant(p, (0, 0, 0), 4, 0.105, 0.08, P['salt_young'], P['salt_bright'], leaves=4)
+    return p.finish(budget=300)
 
 
 def saltwort_c():
     """칠면초 포기(셋째 꼴, 짙은 자줏빛). 줄기 다섯이 넓게 퍼진 포기. 폭 0.26m, 높이 0.14m."""
     p = Prop('saltwort_c', seed=815, ao=(0, 0.08, 0.70), tint_noise=0.0)
-    _salt_plant(p, (0, 0, 0), 5, 0.105, 0.115, P['salt_deep'], P['salt_purple'], leaves=4)
-    return p.finish(budget=280)
+    _salt_plant(p, (0, 0, 0), 5, 0.105, 0.115, P['salt_deep'], P['salt_purple'], leaves=3)
+    return p.finish(budget=300)
 
 
 def saltwort_mat():
     """칠면초 무더기. 여러 포기가 뭉쳐 갯벌을 붉게 덮는 낮은 방석 무더기. 폭 0.42m, 높이 0.10m."""
     p = Prop('saltwort_mat', seed=817, ao=(0, 0.05, 0.68), tint_noise=0.0)
     rng = p.rng
+    mat_dome = dict(center=(0.0, 0.0, 0.01), blend=0.55, up=0.08, z_scale=0.95)
     spots = [
         (0.0, 0.0, P['salt_purple'], P['salt_bright']),
         (0.12, 0.05, P['salt_deep'], P['salt_purple']),
@@ -109,52 +112,55 @@ def saltwort_mat():
             d = Vector((math.cos(a), math.sin(a), 0.0))
             hh = rng.uniform(0.048, 0.078)
             tip = c + d * rng.uniform(0.055, 0.088) + Vector((0, 0, hh))
-            p.tube([c + d * 0.005, c + d * 0.025 + Vector((0, 0, hh * 0.48)), tip],
-                   [0.007, 0.013, 0.009], sides=3, tip=True,
-                   color=P['salt_low'], color2=hi if k % 2 == 0 else col, grad=0.0)
-    return p.finish(budget=280)
+            p.tube([c + d * 0.006, tip],
+                   [0.010, 0.013], sides=3, tip=True,
+                   color=P['salt_low'], color2=hi if k % 2 == 0 else col, grad=0.0, dome=mat_dome)
+    return p.finish(budget=300)
 
 
 def _joint_stems(p, n, h, base, hi, tip):
-    """퉁퉁마디(함초) 줄기: 마디마다 잘록하게 잘린 구슬형 다육 줄기와 대칭 곁가지. 풀빛에서 끝이 주홍빛으로 물든다."""
+    """퉁퉁마디(함초) 줄기: 5각 단면의 둥근 구슬형 다육 줄기와 대칭 곁가지. Decimate 없이 부드러운 돔 법선을 굽는다."""
     rng = p.rng
+    gw_dome = dict(center=(0.0, 0.0, 0.02), blend=0.62, up=0.22, z_scale=0.80)
     for i in range(n):
         a = i / n * math.tau + rng.uniform(-0.28, 0.28)
         d = Vector((math.cos(a), math.sin(a), 0.0))
         hh = h * rng.uniform(0.86, 1.06)
         b0 = d * 0.020
-        pts = [b0 + d * (0.004 * j) + Vector((0, 0, hh * j / 6.0)) for j in range(7)]
-        p.tube(pts, [0.015, 0.008, 0.018, 0.008, 0.017, 0.008, 0.012], sides=4, tip=True,
-               color=base, color2=tip, grad=0.05)
+        pts = [b0 + d * (0.005 * j) + Vector((0, 0, hh * j / 5.0)) for j in range(6)]
+        p.tube(pts, [0.015, 0.009, 0.018, 0.009, 0.016, 0.011], sides=5, tip=True,
+               color=base, color2=tip, grad=0.05, dome=gw_dome)
         if i < 2:
-            mid = pts[3]
+            mid = pts[2]
             for sgn in (-1, 1):
                 sd = Vector((math.cos(a + sgn * 1.35), math.sin(a + sgn * 1.35), 0.0))
-                q = [mid, mid + sd * 0.026 + Vector((0, 0, 0.022)), mid + sd * 0.036 + Vector((0, 0, 0.052)), mid + sd * 0.040 + Vector((0, 0, 0.078))]
-                p.tube(q, [0.009, 0.014, 0.008, 0.012], sides=4, tip=True, color=hi, color2=tip, grad=0.05)
+                q = [mid, mid + sd * 0.028 + Vector((0, 0, 0.028)), mid + sd * 0.038 + Vector((0, 0, 0.070))]
+                p.tube(q, [0.010, 0.014, 0.011], sides=5, tip=True, color=hi, color2=tip, grad=0.05, dome=gw_dome)
 
 
 def glasswort():
-    """퉁퉁마디 포기(첫째 꼴). 마디진 통통한 다육 줄기 셋과 대칭 곁가지. 높이 0.23m."""
+    """퉁퉁마디 포기(첫째 꼴). 마디진 통통한 5각 다육 줄기 셋과 대칭 곁가지. 높이 0.23m."""
     p = Prop('glasswort', seed=821, ao=(0, 0.10, 0.72), tint_noise=0.0)
     _joint_stems(p, 3, 0.22, P['glasswort'], P['glasswort_light'], P['glasswort_tip'])
-    return p.finish(budget=280)
+    return p.finish(budget=300)
 
 
 def glasswort_b():
     """퉁퉁마디 포기(둘째 꼴). 가을빛이 짙게 물든 줄기 둘. 높이 0.19m."""
     p = Prop('glasswort_b', seed=823, ao=(0, 0.10, 0.72), tint_noise=0.0)
     _joint_stems(p, 2, 0.185, P['glasswort'], P['salt_young'], P['saltwort'])
-    return p.finish(budget=220)
+    return p.finish(budget=235)
 
 
 def sea_aster():
-    """해국 포기. 두툼한 바닷가 로제트 잎 다섯과 연보랏빛 국화 꽃잎(star_tier)과 노란 꽃술 셋. 높이 0.34m."""
-    p = Prop('sea_aster', seed=831, ao=(0, 0.18, 0.72), tint_noise=0.0)
+    """해국 포기. 부드러운 곡면 바닷가 로제트 잎 다섯과 둥근 7잎 연보랏빛 국화 꽃송이, 노란 꽃술 셋. 높이 0.34m."""
+    p = Prop('sea_aster', seed=831, ao=(0, 0.18, 0.74), tint_noise=0.0)
     rng = p.rng
+    aster_dome = dict(center=(0.0, 0.0, -0.06), blend=0.84, up=0.55, z_scale=0.65)
     for i in range(5):
         a = i / 5.0 * math.tau + 0.3 + rng.uniform(-0.2, 0.2)
-        p.fern_frond((0, 0, 0.015), a, 0.15, 0.042, arch=0.06, droop=0.03, segs=2,
+        p.fern_frond((0, 0, 0.015), a, 0.15, 0.040, arch=0.06, droop=0.03, segs=2,
+                     notch_min=0.72, smooth_shade=True, dome=aster_dome,
                      color=P['pine'], color_tip=P['pine_light'], color_dark=P['pine_deep'], rng=rng)
     for k in range(3):
         a = k / 3.0 * math.tau + 1.0 + rng.uniform(-0.18, 0.18)
@@ -162,24 +168,27 @@ def sea_aster():
         h = 0.23 + 0.045 * k
         m = d * 0.04 + Vector((0, 0, h * 0.56))
         t = d * 0.085 + Vector((0, 0, h))
-        p.tube([Vector((0, 0, 0.02)), m, t], [0.009, 0.007, 0.006], sides=3, tip=False, color=P['pine'], grad=0.05)
-        p.star_tier(0.012, 0.014, 0.064, 0.028, points=6, droop=-0.006, rot_z=a,
-                    loc=(t.x, t.y, t.z), color=P['aster'], color_dark=P['aster_deep'], ao=False, rng=rng)
-        p.cyl(0.020, 0.012, 0.016, loc=t + Vector((0, 0, 0.008)), sides=6, bevel=0.003, seg=1,
-              color=P['aster_core'], ao=False, grad=0)
-    return p.finish(budget=300)
+        p.tube([Vector((0, 0, 0.02)), m, t], [0.009, 0.007, 0.006], sides=3, tip=False, color=P['pine'], grad=0.05, dome=aster_dome)
+        p.flower_head(0.062, 0.038, petals=7, cup=0.010, thickness=0.010, rot_z=a,
+                      loc=(t.x, t.y, t.z), color=P['aster'], color_tip=P['aster_light'], color_dark=P['aster_deep'], ao=False, rng=rng)
+        p.cyl(0.020, 0.012, 0.016, loc=t + Vector((0, 0, 0.006)), sides=6, bevel=0.0,
+              color=P['aster_core'], ao=False, grad=0, dome=dict(center=(t.x, t.y, t.z - 0.02), blend=0.85, up=0.25))
+    return p.finish(budget=320)
 
 
 def coast_reed():
-    """갈대 포기. 황금빛 아치 줄기 여덟과 굽은 아래 잎 여섯, 바람에 흩날리는 깃털형 갈대 이삭(pine_spray 변형). 높이 2.15m."""
-    p = Prop('coast_reed', seed=841, ao=(0, 0.55, 0.70), tint_noise=0.0)
+    """갈대 포기. 황금빛 아치 줄기 여덟과 부드러운 곡면 아래 잎 여섯, 바람에 흩날리는 둥근 깃털형 갈대 이삭. 높이 2.15m."""
+    p = Prop('coast_reed', seed=841, ao=(0, 0.55, 0.72), tint_noise=0.0)
     rng = p.rng
+    leaf_dome = dict(center=(0.0, 0.0, -0.05), blend=0.86, up=0.55, z_scale=0.65)
+    stem_dome = dict(center=(0.0, 0.0, 0.20), blend=0.38, up=0.18, z_scale=0.80)
     # 아래쪽 마른 갈대 잎 여섯 가닥
     for i in range(6):
         a = i / 6.0 * math.tau + rng.uniform(-0.25, 0.25)
         d = Vector((math.cos(a), math.sin(a), 0.0))
-        p.reed_blade(d * 0.07, a, rng.uniform(0.75, 1.15), width=0.036, lean=rng.uniform(0.28, 0.48),
-                     droop=0.14, segs=3, color=P['reed'], color_tip=P['reed_light'], color_dark=P['reed_dark'], rng=rng)
+        p.reed_blade(d * 0.07, a, rng.uniform(0.75, 1.15), width=0.028, lean=rng.uniform(0.28, 0.48),
+                     droop=0.14, segs=3, smooth_shade=True, dome=leaf_dome, thin=0.14,
+                     color=P['reed'], color_tip=P['reed_light'], color_dark=P['reed_dark'], rng=rng)
     # 긴 갈대 줄기 여덟 + 깃털형 황금빛 이삭
     for i in range(8):
         a = i / 8.0 * math.tau + rng.uniform(-0.26, 0.26)
@@ -190,27 +199,29 @@ def coast_reed():
         mid = base + d * (lean * 0.36) + Vector((0, 0, h * 0.56))
         top = base + d * lean + Vector((0, 0, h))
         p.tube([base, mid, top], [0.024, 0.018, 0.011], sides=4, tip=False,
-               color=P['reed_dark'], color2=P['reed'], grad=0.12)
-        # 깃털 갈대 이삭: 끝이 살짝 처진 2단 별/깃털 다발
+               color=P['reed_dark'], color2=P['reed'], grad=0.12, dome=stem_dome)
+        # 깃털 갈대 이삭: 부드러운 돔 법선으로 둥근 깃털 느낌
         tip_dir = (top - mid).normalized()
         pl_base = top + tip_dir * 0.03
         pl_mid = pl_base + tip_dir * 0.14 + d * 0.05
         pl_end = pl_mid + tip_dir * 0.14 + d * 0.08 - Vector((0, 0, 0.04))
+        pl_dome = dict(center=(pl_mid.x, pl_mid.y, pl_mid.z - 0.10), blend=0.80, up=0.22, z_scale=0.70)
         col_p = P['plume'] if i % 2 == 0 else P['ground_light']
         p.tube([pl_base, pl_mid, pl_end], [0.022, 0.048, 0.010], sides=5, tip=True,
-               color=P['plume_dark'], color2=col_p, grad=0.15, ao=False)
+               color=P['plume_dark'], color2=col_p, grad=0.15, ao=False, dome=pl_dome)
         # 옆으로 흩날리는 잔 이삭 갈래 둘
         sd = Vector((-math.sin(a), math.cos(a), 0.0))
         for sgn in (-1, 1):
             p.tube([pl_base + tip_dir * 0.06, pl_mid + sd * (sgn * 0.055) + d * 0.04],
-                   [0.018, 0.008], sides=3, tip=True, color=col_p, ao=False)
-    return p.finish(budget=500)
+                   [0.018, 0.008], sides=3, tip=True, color=col_p, ao=False, dome=pl_dome)
+    return p.finish(budget=535)
 
 
 def dune_grass():
-    """통보리사초 포기. 바닷바람에 휘어진 V자 단면 마른 모래 언덕 풀 여덟 가닥. 높이 0.43m."""
-    p = Prop('dune_grass', seed=851, ao=(0, 0.28, 0.72), tint_noise=0.0)
+    """통보리사초 포기. 바닷바람에 휘어진 부드러운 곡면 모래 언덕 풀 여덟 가닥. 높이 0.43m."""
+    p = Prop('dune_grass', seed=851, ao=(0, 0.28, 0.74), tint_noise=0.0)
     rng = p.rng
+    dune_dome = dict(center=(0.0, 0.0, -0.06), blend=0.86, up=0.58, z_scale=0.65)
     cols = [(P['dune_grass'], P['dune_light']), (P['reed'], P['reed_light']), (P['glasswort'], P['dune_grass'])]
     for i in range(8):
         a = i / 8.0 * math.tau + rng.uniform(-0.28, 0.28)
@@ -218,8 +229,9 @@ def dune_grass():
         h = rng.uniform(0.28, 0.44)
         lean = rng.uniform(0.18, 0.34)
         cm, ct = cols[i % 3]
-        p.reed_blade(d * rng.uniform(0.01, 0.04), a, h, width=rng.uniform(0.025, 0.034),
+        p.reed_blade(d * rng.uniform(0.025, 0.065), a, h, width=rng.uniform(0.019, 0.026),
                      lean=lean, droop=rng.uniform(0.04, 0.09), segs=3,
+                     smooth_shade=True, dome=dune_dome, thin=0.14,
                      color=cm, color_tip=ct, color_dark=P['dune_dark'], rng=rng)
     return p.finish(budget=170)
 

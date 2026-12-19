@@ -196,76 +196,110 @@ def cherry_tree_b():
 
 
 def _spring_bush(name, seed, height=0.93, spread=0.98, more_bloom=False, budget=680):
-    """봄 덤불(개나리) 꼴 하나. 아치를 그리며 뻗은 가는 가지들과 초록 잎 층, 가지를 따라 무리 지어 피어난 노란 개나리 꽃."""
+    """봄 덤불(개나리) 꼴 하나. 아치를 그리며 뻗은 가는 가지들과 둥근 초록 잎 뭉치, 가지를 따라 무리 지어 피어난 둥근 노란 개나리 꽃."""
+    from kit import mix
     p = Prop(name, seed=seed, ao=(0, 0.42, 0.70))
     rng = p.rng
+    bush_dome = dict(center=(0.0, 0.0, 0.24 * height), blend=0.76, up=0.16, z_scale=0.88)
     n_st = 6
+    base_a = rng.uniform(0.0, math.tau)
+    bloom_pts = []
     for i in range(n_st):
-        a = i / n_st * math.tau + rng.uniform(-0.24, 0.24)
+        a = base_a + i / n_st * math.tau + rng.uniform(-0.22, 0.22)
         d = Vector((math.cos(a), math.sin(a), 0.0))
-        reach = rng.uniform(0.45, 0.72) * spread
-        hh = rng.uniform(0.48, 0.82) * height
-        b0 = d * rng.uniform(0.02, 0.09)
+        reach = rng.uniform(0.45, 0.70) * spread
+        hh = rng.uniform(0.48, 0.80) * height
+        b0 = d * rng.uniform(0.02, 0.08)
         b1 = b0 + d * (reach * 0.48) + Vector((0, 0, hh * 0.58))
         b2 = b0 + d * reach + Vector((0, 0, hh * 0.76))
-        p.tube([b0, b1, b2], [0.026, 0.017, 0.008], sides=4, tip=True,
+        p.tube([b0, b1, b2], [0.025, 0.016, 0.008], sides=3, tip=True,
                color=P['bark_deep'], color2=P['bark'], grad=0.12)
-        cm = P['leaf'] if i % 2 == 0 else P['leaf_dark']
-        p.leaf_cluster(b1 + Vector((0, 0, 0.05)), 0.40 * spread, scale=(1.10, 1.00, 0.72), tufts=2, tuft_r=0.64,
-                       color=cm, color_tip=P['willow'], color_dark=P['leaf_deep'], rng=rng)
-        if more_bloom or i % 2 == 0 or i == 1:
-            p.leaf_cluster(b1.lerp(b2, 0.72) + Vector((0, 0, 0.08)), (0.28 if more_bloom else 0.23) * spread,
-                           scale=(1.15, 0.95, 0.65), tufts=2, tuft_r=0.58,
-                           color=P['flower2'], color_tip=P['flower2_hi'], color_dark=P['flower2_dark'], ao=False, rng=rng)
+        # 바깥 초록 잎 뭉치 6개
+        col_lo = mix(P['leaf_dark'], P['leaf'], 0.40 + 0.25 * (i % 2))
+        col_hi = mix(P['leaf'], P['willow'], 0.45)
+        p.round_tuft(rng.uniform(0.32, 0.39) * spread, loc=b1.lerp(b2, 0.55) + Vector((0, 0, 0.04)),
+                     scale=(1.12, 1.02, 0.74), rot=(rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), a),
+                     sides=6, rings=3, wobble=0.11,
+                     color=col_lo, color_tip=col_hi, color_dark=P['leaf_deep'],
+                     shade=0.18, dome=bush_dome)
+        bloom_pts.append((a, b1.lerp(b2, 0.90) + d * (0.09 * spread) + Vector((0, 0, 0.08 * height))))
 
-    p.leaf_cluster((0.0, 0.0, 0.56 * height), 0.52 * spread, scale=(1.08, 1.02, 0.74), tufts=3, tuft_r=0.62,
-                   color=P['leaf'], color_tip=P['willow'], color_dark=P['leaf_deep'], rng=rng)
-    p.leaf_cluster((0.08, -0.06, 0.74 * height), (0.36 if more_bloom else 0.28) * spread,
-                   scale=(1.1, 1.0, 0.62), tufts=2, tuft_r=0.58,
-                   color=P['flower2'], color_tip=P['flower2_hi'], color_dark=P['flower2_dark'], ao=False, rng=rng)
+    # 중간~위 초록 잎 뭉치 4개
+    for k in range(3):
+        a2 = base_a + k / 3.0 * math.tau + 0.55 + rng.uniform(-0.20, 0.20)
+        d2 = Vector((math.cos(a2), math.sin(a2), 0.0))
+        p.round_tuft(rng.uniform(0.29, 0.35) * spread,
+                     loc=d2 * (0.28 * spread) + Vector((0, 0, rng.uniform(0.50, 0.62) * height)),
+                     scale=(1.10, 1.02, 0.74), rot=(rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), a2),
+                     sides=6, rings=3, wobble=0.11,
+                     color=P['leaf'], color_tip=P['willow'], color_dark=P['leaf_deep'],
+                     shade=0.18, dome=bush_dome)
+    p.round_tuft(0.38 * spread, loc=(0.0, 0.0, 0.62 * height),
+                 scale=(1.10, 1.04, 0.74), sides=6, rings=3, wobble=0.10,
+                 color=P['leaf'], color_tip=P['willow'], color_dark=P['leaf_dark'],
+                 shade=0.18, dome=bush_dome)
+
+    # 노란 개나리 꽃 뭉치: 첫째 꼴 6개(바깥 5 + 꼭대기 1), 둘째 꼴 7개(바깥 6 + 꼭대기 1)
+    n_outer_bloom = 6 if more_bloom else 5
+    for idx in range(n_outer_bloom):
+        a, bp = bloom_pts[idx]
+        r_bl = (0.24 if more_bloom else 0.20) * spread * rng.uniform(0.90, 1.12)
+        p.round_tuft(r_bl, loc=bp, scale=(1.14, 0.96, 0.66),
+                     rot=(rng.uniform(-0.20, 0.20), rng.uniform(-0.20, 0.20), a),
+                     sides=6, rings=3, wobble=0.10,
+                     color=P['flower2'], color_tip=P['flower2_hi'], color_dark=P['flower2_dark'],
+                     ao=False, shade=0.16, dome=bush_dome)
+    p.round_tuft((0.28 if more_bloom else 0.24) * spread, loc=(0.06, -0.05, 0.79 * height),
+                 scale=(1.12, 1.00, 0.66), sides=6, rings=3, wobble=0.10,
+                 color=P['flower2'], color_tip=P['flower2_hi'], color_dark=P['flower2_dark'],
+                 ao=False, shade=0.16, dome=bush_dome)
     return p.finish(budget=budget)
 
 
 def spring_bush():
-    """봄 덤불(첫째 꼴). 아치 가지에 새잎과 노란 개나리 꽃이 어우러진 둑 덤불. 높이 0.93m, 폭 1.6m."""
-    return _spring_bush('spring_bush', seed=421, height=0.93, spread=0.96, more_bloom=False, budget=680)
+    """봄 덤불(첫째 꼴). 아치 가지에 둥근 새잎과 노란 개나리 꽃이 어우러진 둑 덤불. 높이 0.93m, 폭 1.6m."""
+    return _spring_bush('spring_bush', seed=421, height=0.93, spread=0.96, more_bloom=False, budget=695)
 
 
 def spring_bush_b():
     """봄 덤불(둘째 꼴). 노란 개나리 꽃이 활짝 덮인 둑 비탈 덤불. 높이 0.88m, 폭 1.7m."""
-    return _spring_bush('spring_bush_b', seed=427, height=0.88, spread=1.02, more_bloom=True, budget=680)
+    return _spring_bush('spring_bush_b', seed=427, height=0.88, spread=1.02, more_bloom=True, budget=730)
 
 
 def river_grass():
-    """물가 풀 포기. V자 접힘의 날렵한 새 풀잎 여덟 가닥이 부채처럼 휘어진다. 높이 0.38m."""
-    p = Prop('river_grass', seed=431, ao=(0, 0.26, 0.72), tint_noise=0.0)
+    """물가 풀 포기. 부드러운 곡면의 새 풀잎 여덟 가닥이 부채처럼 휘어진다. 높이 0.38m."""
+    p = Prop('river_grass', seed=431, ao=(0, 0.26, 0.74), tint_noise=0.0)
     rng = p.rng
+    grass_dome = dict(center=(0.0, 0.0, -0.06), blend=0.86, up=0.58, z_scale=0.65)
     cols = [(P['grass'], P['ground_light']), (P['leaf'], P['willow_light']), (P['willow'], P['ground_light'])]
     for i in range(8):
         a = i / 8.0 * math.tau + rng.uniform(-0.28, 0.28)
         d = Vector((math.cos(a), math.sin(a), 0.0))
         h = rng.uniform(0.24, 0.38)
-        lean = rng.uniform(0.14, 0.24)
+        lean = rng.uniform(0.15, 0.25)
         cm, ct = cols[i % 3]
-        p.reed_blade(d * rng.uniform(0.01, 0.04), a, h, width=rng.uniform(0.026, 0.036),
+        p.reed_blade(d * rng.uniform(0.025, 0.065), a, h, width=rng.uniform(0.020, 0.028),
                      lean=lean, droop=rng.uniform(0.03, 0.07), segs=3,
+                     smooth_shade=True, dome=grass_dome, thin=0.14,
                      color=cm, color_tip=ct, color_dark=P['leaf_dark'], rng=rng)
     return p.finish(budget=210)
 
 
 def wildflower():
-    """들꽃 포기. 아치형 풀잎 넷과 가녀린 꽃대 셋, 별 모양 봄 들꽃(분홍·노랑·연분홍)과 수술. 높이 0.42m."""
-    p = Prop('wildflower', seed=441, ao=(0, 0.25, 0.72), tint_noise=0.0)
+    """들꽃 포기. 부드러운 아치형 풀잎 넷과 가녀린 꽃대 셋, 둥근 5잎 봄 들꽃(분홍·노랑·연분홍)과 수술. 높이 0.42m."""
+    p = Prop('wildflower', seed=441, ao=(0, 0.25, 0.74), tint_noise=0.0)
     rng = p.rng
+    wf_dome = dict(center=(0.0, 0.0, -0.05), blend=0.86, up=0.55, z_scale=0.65)
     for i in range(4):
         a = i / 4.0 * math.tau + rng.uniform(-0.25, 0.25)
         d = Vector((math.cos(a), math.sin(a), 0.0))
-        p.reed_blade(d * 0.02, a, rng.uniform(0.18, 0.26), width=0.026, lean=rng.uniform(0.10, 0.16),
-                     droop=0.03, segs=2, color=P['grass'], color_tip=P['ground_light'], color_dark=P['leaf_dark'], rng=rng)
+        p.reed_blade(d * 0.03, a, rng.uniform(0.18, 0.26), width=0.020, lean=rng.uniform(0.11, 0.17),
+                     droop=0.03, segs=2, smooth_shade=True, dome=wf_dome, thin=0.14,
+                     color=P['grass'], color_tip=P['ground_light'], color_dark=P['leaf_dark'], rng=rng)
     f_cols = [
-        (P['flower'], P['flower_light'], P['flower2']),
-        (P['flower2'], P['flower2_hi'], P['accent']),
-        (P['flower_light'], P['flower'], P['flower2']),
+        (P['flower'], P['flower_light'], P['flower_deep'], P['flower2']),
+        (P['flower2'], P['flower2_hi'], P['flower2_dark'], P['accent']),
+        (P['flower_light'], P['flower'], P['flower_deep'], P['flower2']),
     ]
     for k in range(3):
         a = k / 3.0 * math.tau + 0.8 + rng.uniform(-0.2, 0.2)
@@ -273,12 +307,13 @@ def wildflower():
         h = rng.uniform(0.28, 0.41)
         m = d * 0.045 + Vector((0, 0, h * 0.58))
         t = d * 0.095 + Vector((0, 0, h))
-        p.tube([Vector((0, 0, 0)), m, t], [0.009, 0.007, 0.006], sides=3, tip=False, color=P['leaf_dark'], grad=0.1)
-        fc, ft, center_c = f_cols[k]
-        p.star_tier(0.012, 0.014, 0.054, 0.026, points=4, droop=-0.008, rot_z=a,
-                    loc=(t.x, t.y, t.z), color=fc, color_dark=ft, ao=False, rng=rng)
-        p.cyl(0.016, 0.006, 0.014, loc=t + Vector((0, 0, 0.008)), sides=4, bevel=0.0, color=center_c, ao=False, grad=0)
-    return p.finish(budget=190)
+        p.tube([Vector((0, 0, 0)), m, t], [0.008, 0.006, 0.005], sides=3, tip=False, color=P['leaf_dark'], grad=0.1, dome=wf_dome)
+        fc, ft, fd, center_c = f_cols[k]
+        p.flower_head(0.052, 0.032, petals=5, cup=0.010, thickness=0.010, rot_z=a,
+                      loc=(t.x, t.y, t.z), color=fc, color_tip=ft, color_dark=fd, ao=False, rng=rng)
+        p.cyl(0.016, 0.008, 0.014, loc=t + Vector((0, 0, 0.006)), sides=4, bevel=0.0,
+              color=center_c, ao=False, grad=0, dome=dict(center=(t.x, t.y, t.z - 0.02), blend=0.85, up=0.2))
+    return p.finish(budget=178)
 
 
 def pebbles():
@@ -341,9 +376,10 @@ def stepping_stone():
 
 
 def bank_sedge():
-    """물가 풀숲(사초). 우아하게 휘어진 V자 잎 열 가닥과 씨앗 이삭 둘. 물고기가 숨는 무성한 물가 풀. 높이 0.90m."""
-    p = Prop('bank_sedge', seed=481, ao=(0, 0.38, 0.70), tint_noise=0.0)
+    """물가 풀숲(사초). 부드럽게 휘어진 곡면 잎 열 가닥과 씨앗 이삭 둘. 물고기가 숨는 무성한 물가 풀. 높이 0.90m."""
+    p = Prop('bank_sedge', seed=481, ao=(0, 0.38, 0.72), tint_noise=0.0)
     rng = p.rng
+    sedge_dome = dict(center=(0.0, 0.0, -0.05), blend=0.84, up=0.50, z_scale=0.65)
     cols = [(P['leaf'], P['willow_light']), (P['grass'], P['ground_light']), (P['leaf_dark'], P['leaf'])]
     for i in range(10):
         inner = (i < 4)
@@ -352,17 +388,18 @@ def bank_sedge():
         h = rng.uniform(0.72, 0.92) if inner else rng.uniform(0.50, 0.76)
         lean = rng.uniform(0.16, 0.28) if inner else rng.uniform(0.28, 0.44)
         cm, ct = cols[i % 3]
-        p.reed_blade(d * rng.uniform(0.02, 0.10), a, h, width=rng.uniform(0.030, 0.042),
+        p.reed_blade(d * rng.uniform(0.03, 0.11), a, h, width=rng.uniform(0.025, 0.035),
                      lean=lean, droop=rng.uniform(0.06, 0.14), segs=3,
+                     smooth_shade=True, dome=sedge_dome, thin=0.14,
                      color=cm, color_tip=ct, color_dark=P['leaf_deep'], rng=rng)
     for k in range(2):
         a = k * 3.1 + 0.5
         d = Vector((math.cos(a), math.sin(a), 0.0))
         h = rng.uniform(0.78, 0.92)
         top = d * 0.18 + Vector((0, 0, h))
-        p.tube([d * 0.03, d * 0.09 + Vector((0, 0, h * 0.55)), top], [0.010, 0.008, 0.006], sides=3, tip=False, color=P['leaf_dark'])
-        p.cyl(0.016, 0.005, 0.11, loc=top, rot=(0.25, 0.0, a), sides=4, bevel=0.0, color=P['thatch'], ao=False)
-    return p.finish(budget=250)
+        p.tube([d * 0.03, d * 0.09 + Vector((0, 0, h * 0.55)), top], [0.010, 0.008, 0.006], sides=3, tip=False, color=P['leaf_dark'], dome=sedge_dome)
+        p.cyl(0.016, 0.005, 0.11, loc=top, rot=(0.25, 0.0, a), sides=5, bevel=0.0, color=P['thatch'], ao=False, dome=sedge_dome)
+    return p.finish(budget=220)
 
 
 def weir():
