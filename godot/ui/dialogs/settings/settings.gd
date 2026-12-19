@@ -103,6 +103,15 @@ func _fill(b: VBoxContainer) -> void:
 		if ui.tutorial != null:
 			ui.tutorial.start(true))
 	b.add_child(tb)
+	# 오프닝 다시 보기(GD-46). 끝나면 시작 화면에서 "이어서 하기". 집 안에서는 카메라를 방이 쥐고 있어 두지 않음
+	if ui.opening != null and not ui.in_room():
+		var ob := UiKit.button("오프닝 다시 보기", "", m)
+		ob.name = "Opening"
+		ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		ob.pressed.connect(func():
+			close()
+			ui.play_opening(true))
+		b.add_child(ob)
 	_head(b, "알림")
 	var cb := UiKit.button("만든 사람과 출처", "", m)
 	cb.name = "Credits"

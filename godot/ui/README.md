@@ -6,7 +6,7 @@
 |---|---|
 | `ui/ui.tscn`, `ui.gd`, `layout.gd`, `ui_hit.gd`, `theme/`, `hud/`, `ai_panel/`, `dialogs/settlement/`, `dev/` | G7 |
 | `dialogs/album/` | G10 |
-| `dialogs/dex/`, `map/`, `settings/`, `intro/`, `year_end/`, `tutorial/` | G11 |
+| `dialogs/dex/`, `map/`, `settings/`, `intro/`, `year_end/`, `tutorial/`, `opening/` | G11 |
 
 ## 파일
 
@@ -26,9 +26,10 @@
 | `dialogs/settlement/settlement.gd` | 오늘의 결산 창 |
 | `dialogs/sheet.gd` (`UiSheet`) | 창 하나의 틀(뒤 흐림, 종이, 제목, 굴림 몸, 단추 줄). PC는 가운데, 폰은 화면을 덮는 한 장. 열린 동안 시간이 멈춤 |
 | `dialogs/intro/intro.gd` | 시작 화면과 이름 짓기. 앱을 켜면 뜸(시험과 도구에서는 안 뜸). 새 판이면 쇠기러기가 반드시 오고 첫 아침을 엶 |
+| `opening/opening.gd` (`UiOpening`) | 오프닝(38초, 컷 다섯). 처음 켤 때 한 번, 설정에서 다시. 끝 컷이 시작 화면으로 이어짐. 콘티와 저장을 건드리지 않는 법은 `opening/README.md` |
 | `tutorial/tutorial.gd` | 첫 아침 여덟 차례(웹 판 tutorial.js)와 처음 한 번 뜨는 한 줄. 손가락이면 손가락의 말 |
 | `dialogs/dex/dex.gd` | 도감. 첫 판은 들녘 일곱 종만, 구역 탭과 사진첩 탭 없음 |
-| `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 처음부터 다시 |
+| `dialogs/settings/settings.gd` | 설정: 걷는 방식(누른 곳으로 걷기, 막대), 그래픽, 소리, 둘러보는 빠르기, 이름, 첫 아침 다시 보기, 오프닝 다시 보기, 처음부터 다시 |
 | `dialogs/year_end/year_end.gd` | 한 해의 끝(`Bus.year_end`가 오면 엶) |
 | `dialogs/credits/credits.gd`, `credits.json` | 만든 사람과 출처. 줄은 자료 파일에서(모형의 줄은 그 파일만 고침). 이웃 이야기의 출처는 `Game.visible_species()`에서 |
 | `dialogs/ending/ending.gd` | 구역 완성의 맺음(솟대, 맺는 글, 계속 가꾸기) |

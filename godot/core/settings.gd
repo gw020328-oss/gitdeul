@@ -24,6 +24,7 @@ const DEFAULTS := {
 	"graphics/fps": 0,            # 초당 장면 수를 단계 값 대신 고를 때(30 또는 60). 0이면 단계 값
 	"dev/team_key": false,        # 팀 열쇠(설정 창의 판 줄을 일곱 번 누름). data/release.json의 teamTools가 참일 때만 뜻이 있음
 	"hud/bars_folded": false,     # 아래 띠(가꾸기 도구 칸, 걷기 단추와 글쇠 안내)를 단추 하나로 접었는가. 처음은 펴짐
+	"intro/opening_seen": false,  # 오프닝(ui/opening)을 한 번 봤는가. 처음 켤 때 한 번 보이고 참이 됨. 설정의 '오프닝 다시 보기'는 이것과 상관없이 틂
 }
 
 var path := PATH
