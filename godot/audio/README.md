@@ -63,3 +63,61 @@ godot --headless --path godot --script res://audio/dev/export_wavs.gd -- --out=/
 `tests/test_audio_*.gd`, 화면 없이 돎
 - `bank`: 소리 열네 개가 만들어지고, 길이가 웹 판의 값(발소리 0.1~0.34초, 울음 1.5초, 소쩍새 0.7초 등)과 같고, 가장 큰 값이 1 이하이면서 무음이 아니고(NaN 없음), 늘 같은 소리가 나고, 바람 이음매가 튀지 않음
 - `play`: 설정에서 끄면 틀려는 소리가 하나도 없음(전체 버스 소거), 이웃이 없으면 울음이 안 남, 두루미가 경계하면 이웃의 자리에서 한 번 울고 5초 안에는 안 움, 황새는 울음을 안 냄, 걸을 때만 발소리가 나고 걸음 수가 맞음(걷기 3초에 6걸음쯤), 땅에 따라 발소리가 다름, 바람이 걸을 때 더 큼, 가꿀 때만 톡, 밤에 소쩍새가 있을 때만 욺
+
+## 배경 음악(GD-46, 나영)
+
+12월 19일 규원이 정함: 나영이 배경 음악을 먼저 맡음. 곡은 나영이 고른 추천 넷(겨울 들녘 Long Winter, 봄 냇가 Minimalistic Flute and Strings Tune, 여름 숲 Birds Wind and Synth V2, 가을 바닷가 lvl 6 the beach).
+
+지금은 뼈대만 있고 곡이 없어서 아무 소리도 안 남. 위의 소리(바람, 발소리, 울음, 톡, 찰칵)는 그대로임.
+
+| 파일 | 하는 일 |
+|---|---|
+| `audio/music.gd` | `MusicPlayer`. 구역마다 곡 하나를 틀고, 구역이 바뀌면 1.5초(`FADE`) 겹쳐 넘김. 설정의 소리 끄기를 따름. 버스 `GdMusic`(`Gd` 아래). `AudioRoot._ready`의 한 줄이 붙임 |
+| `data/music.json` | 구역 id(`field`, `stream`, `forest`, `coast`)마다 `file`(곡 자리), `volume`(크기 0~1), `title`(곡 이름), `artist`(만든 사람), `license`(이용 허락), `source`(출처 주소) |
+| `assets/audio/music/` | 곡 파일(ogg). 이름 규칙은 그 폴더의 `README.md` |
+| `tests/test_audio_music.gd` | 시험. 곡 파일 대신 짧은 소리를 코드로 만들어 씀 |
+
+곡 파일이 없거나 경로가 비었으면 그 구역은 조용하고 오류도 안 남.
+
+### 곡을 ogg로 바꾸기
+
+ffmpeg가 있어야 함(맥은 `brew install ffmpeg`. 처음 설치는 규원에게 먼저 물음). 받은 곡이 `~/Downloads/long_winter.mp3`라면 저장소 맨 위에서:
+
+```bash
+ffmpeg -i ~/Downloads/long_winter.mp3 -vn -c:a libvorbis -q:a 4 godot/assets/audio/music/field_long_winter.ogg
+```
+
+그다음 `godot --headless --path godot --import`를 한 번 돌림.
+
+### music.json 채우기
+
+구역 줄의 빈 칸을 채움. `file`은 `res://`로 시작하는 자리.
+
+```json
+"field": {"file": "res://assets/audio/music/field_long_winter.ogg", "volume": 0.3, "title": "Long Winter", "artist": "(만든 사람)", "license": "(예: CC BY 4.0)", "source": "(받은 곳 주소)"}
+```
+
+### 들어 보기
+
+- 곡만: 파인더에서 ogg를 열면 됨(크기와 이음매 보기는 게임 안에서)
+- 게임 안에서: `godot --path godot`(창이 뜸). 처음 구역은 겨울 들녘이라 `field`의 곡이 남. 다른 구역의 곡을 들을 때는 잠시 그 파일을 `field` 줄에 적어 듣고 되돌림
+- 소리 크기는 바람(가꿀 때 0.04~0.08, 걸을 때 0.1~0.2)보다 조금 큰 데서 시작해 맞춤. 설정에서 소리를 끄면 곡도 멈춰야 함
+
+### 채울 차례
+
+1. 곡 넣기: 넷을 ogg로 바꿔 `assets/audio/music/`에 넣고 `music.json`의 `file`과 곡 이름, 만든 사람, 이용 허락, 출처를 채움
+2. 크기 맞추기: `volume`을 곡마다 맞춤(바람과 울음이 묻히지 않게)
+3. 넘김 다듬기: `music.gd`의 `FADE`와 `# 나영: 넘김 다듬기` 자리(걷기와 가꾸기, 밤과 낮, 방 안에서 크기를 달리할 때)
+4. 출처 화면: `ui/dialogs/credits/credits.json`에 곡마다 줄을 더하는 것은 PR에 적어 총괄에 넘김(직접 고치지 않음)
+
+시험(1분쯤. 마지막 줄이 `확인 통과`면 됨):
+
+```bash
+godot/tools/check.sh --only=audio_music
+```
+
+### 자주 나는 오류
+
+1. 곡을 넣었는데 안 들림: `--import`를 안 돌렸거나, `file`의 경로가 틀림(`res://assets/audio/music/` 아래인지, 이름의 철자). 경로가 틀려도 오류 없이 조용하니 철자를 먼저 봄. 설정에서 소리가 꺼져 있지 않은지도 봄
+2. 곡이 끝에서 툭 끊겼다 다시 시작함: 곡의 앞뒤에 빈 소리가 있음. 고도의 가져오기 설정에서 반복(loop)을 켜거나 ffmpeg로 앞뒤를 자름. 반복 설정을 바꾸면 생긴 `.import`도 저장소에 넣음
+3. `music.json`을 고친 뒤 모든 구역이 조용해짐: 쉼표나 따옴표가 깨짐. 깨진 자료는 조용히 건너뜀. `python3 -m json.tool godot/data/music.json`으로 읽히는지 봄

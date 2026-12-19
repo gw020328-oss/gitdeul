@@ -1,0 +1,9 @@
+{
+  "_안내": "배경 음악 자료(GD-46). 구역 id 마다 한 줄. file 은 곡 파일의 자리(res://assets/audio/music/ 아래 ogg), volume 은 크기(0~1), title 곡 이름, artist 만든 사람, license 이용 허락, source 출처 주소. file 이 비었거나 파일이 없으면 그 구역은 조용함. audio/music.gd 가 읽고, 길잡이는 audio/README.md 의 배경 음악 절. 나영이 채움",
+  "zones": {
+    "field": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""},
+    "stream": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""},
+    "forest": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""},
+    "coast": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""}
+  }
+}

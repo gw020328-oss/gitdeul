@@ -48,6 +48,7 @@ func _ready() -> void:
 	_rng.seed = 424242
 	bank = SoundBank.new()
 	_make_buses()
+	add_child(MusicPlayer.new())   # 배경 음악(GD-46, music.gd). 버스 GdMusic 을 Gd 아래에 만듦
 	_make_players()
 	Bus.land.connect(_on_land)
 	Bus.photo.connect(_on_photo)
