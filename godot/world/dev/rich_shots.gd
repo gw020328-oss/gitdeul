@@ -189,7 +189,42 @@ func _close_pose(world: Node, view: String, hut: Transform3D) -> Array:
 			var ht := _ring_prop(world, "bird_hide", Vector3(hp.x, 0, hp.y))
 			var hf := -ht.basis.z.normalized()
 			return [ht.origin + hf * 4.2 + ht.basis.x.normalized() * 2.2 + Vector3(0, 1.8, 0), ht.origin + Vector3(0, 1.1, 0)]
+		"c_sotdae", "c_fence", "c_sign":
+			# 작은 물건(둘째 판): 솟대(들머리 길가), 울타리, 팻말. 집에서 가장 가까운 것을 비스듬히 앞에서
+			var nm: String = {"c_sotdae": "sotdae", "c_fence": "fence", "c_sign": "sign_post"}[view]
+			var pt := _ring_prop(world, nm, o)
+			if view == "c_sotdae":
+				# 솟대는 이름으로 잡히지 않아(모형 갈래) 푯말 둘레 6m 안의 가늘고 높은 것
+				pt = _tall_near(world, _ring_prop(world, "sign_post", o).origin)
+			var f := -pt.basis.z.normalized()
+			var sd := pt.basis.x.normalized()
+			var dist: float = {"c_sotdae": 6.5, "c_fence": 3.4, "c_sign": 2.8}[view]
+			var up: float = {"c_sotdae": 2.2, "c_fence": 1.3, "c_sign": 1.4}[view]
+			var at: float = {"c_sotdae": 2.4, "c_fence": 0.5, "c_sign": 0.9}[view]
+			return [pt.origin + f * dist + sd * dist * 0.55 + Vector3(0, up, 0), pt.origin + Vector3(0, at, 0)]
 	return [o + Vector3(4, 3, 4), o]
+
+
+## p 둘레 6m 안에서 가늘고 높은(2m 넘는) 물건 하나
+func _tall_near(world: Node, p: Vector3) -> Transform3D:
+	var sc: Variant = world.get("scatter")
+	for root: Node in [sc.ring_root, sc.board_root]:
+		if root == null:
+			continue
+		for c in root.get_children():
+			if not c is MultiMeshInstance3D:
+				continue
+			var mmi := c as MultiMeshInstance3D
+			if mmi.multimesh == null or mmi.multimesh.mesh == null:
+				continue
+			var bb := mmi.multimesh.mesh.get_aabb()
+			if bb.size.y < 2.0 or maxf(bb.size.x, bb.size.z) > 1.2:
+				continue
+			for i in mmi.multimesh.instance_count:
+				var t: Transform3D = mmi.global_transform * mmi.multimesh.get_instance_transform(i)
+				if Vector2(t.origin.x - p.x, t.origin.z - p.z).length() < 6.0:
+					return t
+	return Transform3D(Basis.IDENTITY, p)
 
 
 ## o 둘레에서 눈이 반쯤 덮인 자리(눈과 흙의 경계). 판 가운데 쪽부터 찾음

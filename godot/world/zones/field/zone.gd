@@ -526,7 +526,7 @@ func _shore(list: Array, s: Scatter, key: String, d: float) -> void:
 			continue
 		if above > 0.004 and roll < 0.34:
 			var sc := 0.4 + k * 0.5
-			s.put(list, "stone_small", p.x, t.wl + above * 0.4 - 0.01, p.y, yaw, Vector3(sc, sc * (0.55 + k2 * 0.35), sc), Color(0.9, 0.91, 0.94))
+			s.put(list, "stone_small", p.x, t.wl + above * 0.4 - 0.01, p.y, yaw, Vector3(sc, sc * (0.55 + k2 * 0.35), sc), Color(0.94, 0.91, 0.86))
 		elif roll < 0.88:
 			var sc := 0.55 + k * 0.4
 			s.put(list, "tall_sedge", p.x, maxf(t.wl + above, t.wl) - 0.006, p.y, yaw, Vector3(sc, sc * (0.8 + k2 * 0.4), sc), Color(0.96, 0.90, 0.76))
@@ -618,7 +618,7 @@ func _crumbs(list: Array, s: Scatter, key: String, tile: String, d: float) -> vo
 		elif sn < 0.25 and k < 0.55:
 			var sc2 := 0.22 + k * 0.4
 			var tn := 0.85 + rc.next() * 0.3
-			s.put(list, "stone_small", p.x, h - 0.006, p.y, yaw, Vector3(sc2, sc2 * 0.8, sc2), Color(tn, tn * 0.98, tn * 0.95))
+			s.put(list, "stone_small", p.x, h - 0.006, p.y, yaw, Vector3(sc2, sc2 * 0.8, sc2), Color(tn * 1.04, tn, tn * 0.9))
 
 
 func board_cell(s: Scatter, key: String) -> Array:

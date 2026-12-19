@@ -372,6 +372,7 @@ void fragment() {
 
 	// 둑길과 바퀴 자국: 실제로 움푹 파인 노멀 기울기 + 다져진 흙의 매끈한 거칠기 대비
 	float rut_k = 0.0;
+	float rut_ice = 0.0;
 	if (ruts > 0.5 && path > 0.01) {
 		float rv = 0.55 * sin(u_ax * 0.16 + 0.7) + 0.25 * sin(u_ax * 0.37 + 2.0) - 0.55 * sin(0.7) - 0.25 * sin(2.0);
 		float ru = road_u + 0.4 * sin(v_ax * 0.21 + 1.0);
@@ -396,6 +397,16 @@ void fragment() {
 		c = mix(c, rut_color * (0.86 + 0.24 * det_near.r), rut * 0.68);
 		c *= 1.0 + shoulder * 0.06 * det_near.b;
 		rut_k = rut;
+#ifndef TEND_LITE
+		// 촘촘한 질감(둘째 판): 길은 언 흙의 결을 짙게, 두 바퀴 자국 사이엔 마른 풀 한 줄, 자국에 고인 물은 군데군데 얼음
+		if (rich_k > 0.001) {
+			c = mix(c, c * pow(rs_a.rgb * 2.0, vec3(1.4)), rich_k * path_w * 0.6);
+			float mid = (1.0 - smoothstep(-0.075, -0.045, track_d)) * path_w * rich_k;
+			float mid_g = smoothstep(0.32, 0.62, det_near.a * 0.6 + det_fine.g * 0.4);
+			c = mix(c, c * mix(vec3(0.8, 0.72, 0.6), vec3(1.25, 1.12, 0.82), det_fine.r), mid * mid_g * 0.75);
+			rut_ice = smoothstep(0.55, 0.9, rut) * smoothstep(0.7, 0.76, vn(wpos.xz * 0.6 + 3.1) * 0.85 + det_near.r * 0.15) * rich_k * (1.0 - sn);
+		}
+#endif
 	}
 
 	// 물가의 젖은 흙과 녹은 눈 가장자리: 짙고 채도 높은 젖은 진흙 + 낮은 거칠기로 햇빛 윤기
@@ -426,6 +437,15 @@ void fragment() {
 			ice_rough = ia.a;
 			ice_tilt = (inr.xy * 2.0 - 1.0) * 0.5;
 		}
+	}
+	if (rut_ice > 0.001) {
+		vec4 ra = texture(rich_alb, vec3(wpos.xz / 1.1, 10.0));
+		// 고인 물이 얼어 짙게 비치는 검은 얼음, 가장자리와 금만 희게
+		vec3 rice = mix(c * 0.34, vec3(0.42, 0.47, 0.54) * (0.6 + 0.4 * ra.r), 0.2);
+		rice = mix(rice, vec3(0.88, 0.91, 0.95), ra.g * 0.45 + ra.b * 0.3);
+		c = mix(c, rice, rut_ice);
+		ice_rough = mix(ice_rough, ra.a, rut_ice);
+		ice_k = max(ice_k, rut_ice);
 	}
 #endif
 

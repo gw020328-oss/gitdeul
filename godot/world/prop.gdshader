@@ -137,7 +137,7 @@ void fragment() {
 			bool house = rich_kind == 1;
 			bool is_glass = house && c.b > c.r + 0.05 && lum > 0.1 && lum < 0.75;
 			bool is_roof = house && fr.n.y > 0.28 && fr.n.y < 0.985 && hn > 0.42 && !is_glass;
-			bool is_trim = house && c.b > c.r * 1.04 && lum < 0.1;
+			bool is_trim = house && c.b > c.r * 1.04 && lum < 0.1 && fr.n.y < 0.9;
 			if (is_glass) {
 				use_tex = false;
 				r_rough = 0.06;
@@ -155,7 +155,7 @@ void fragment() {
 				layer = L_PLASTER;
 				uv = uv / 1.3;
 				bump = 0.9;
-			} else if (sat0 < 0.16) {
+			} else if (sat0 < 0.16 && lum > 0.12) {
 				layer = L_STONE;
 				uv = uv / 0.9;
 				bump = 1.1;
@@ -182,6 +182,11 @@ void fragment() {
 			}
 		} else if (rich_kind == 3) {
 			layer = is_snow_v > 0.5 ? L_SNOW : L_STONE;
+			// 들녘의 돌은 누런 화강암과 밤빛 흙물(꼭짓점 빛깔의 보랏빛 잿빛이 눈빛 아래 푸르게 보이지 않게)
+			if (is_snow_v < 0.5) {
+				float sl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+				tint = mix(vec3(sl) / max(c, vec3(0.02)), vec3(1.0), 0.25) * vec3(1.12, 1.0, 0.84);
+			}
 			uv = uv / 0.75;
 			bump = 1.2;
 		} else if (rich_kind == 4) {
