@@ -49,6 +49,8 @@ var wt: Dictionary = {}
 var mode := "tend"
 var time_of_day := 0.36
 var keys_now: Dictionary = {}
+## 지금 화면 다듬기에 걸린 빛깔 곡선의 S 정도(구역이 env_values 의 curve 로 바꾸면 표를 다시 만듦)
+var _lut_curve: float = GRADE["curve"]
 var built_ms := 0.0
 
 
@@ -147,11 +149,11 @@ func _setup_env() -> void:
 
 
 ## 빛깔 곡선(채널마다 256칸 1D 표). 가운데를 조금 가파르게 해 대비를 주고(흰 곳과 검은 곳의 끝은 그대로), 붉은빛은 조금 올리고 푸른빛은 조금 내려 따뜻하게(웹 판 buildPost 의 1.035, 1, 0.95)
-static func grade_lut() -> ImageTexture:
+static func grade_lut(curve: float = GRADE["curve"]) -> ImageTexture:
 	var img := Image.create(256, 1, false, Image.FORMAT_RGB8)
 	for i in 256:
 		var x := i / 255.0
-		var y := lerpf(x, x * x * (3.0 - 2.0 * x), GRADE["curve"])
+		var y := lerpf(x, x * x * (3.0 - 2.0 * x), curve)
 		img.set_pixel(i, 0, Color(minf(y * GRADE["warm_r"], 1.0), y, y * GRADE["warm_b"] + (1.0 - GRADE["warm_b"]) * 0.3 * (1.0 - y)))
 	return ImageTexture.create_from_image(img)
 
@@ -211,6 +213,11 @@ func set_time(t: float) -> void:
 	env.tonemap_exposure = k["ex"] * GRADE["ex"] * float(zev.get("exposure", 1.0))
 	# 구역마다 화면의 채도(env_values 의 sat. GD-0 look-soft. 화면 다듬기가 이미 켜져 있어 그리는 몫은 그대로)
 	env.adjustment_saturation = GRADE["sat"] * float(zev.get("sat", 1.0))
+	# 구역마다 빛깔 곡선의 S(env_values 의 curve. 들녘은 눈과 마른 풀의 대비를 살리려 부드럽게 하기 전의 0.34). 바뀔 때만 256칸 표를 다시 만듦
+	var cv := float(zev.get("curve", GRADE["curve"]))
+	if not is_equal_approx(cv, _lut_curve):
+		_lut_curve = cv
+		env.adjustment_color_correction = grade_lut(cv)
 	var fog := _fog_now(k)
 	env.fog_light_color = fog
 	env.fog_sun_scatter = 0.32 * k["glow"]
