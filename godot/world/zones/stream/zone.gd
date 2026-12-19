@@ -26,6 +26,13 @@ func ridges() -> Array:
 	return StreamLight.RIDGES
 
 
+## 노출을 조금 내림(GD-0 look-soft. 그늘이 밝아진 뒤 둔치의 새 풀빛이 고르게 밝아 옅게 떴음)
+func env_values() -> Dictionary:
+	var e := super()
+	e["exposure"] = 0.94
+	return e
+
+
 func plain_color() -> Color:
 	return StreamLight.PLAIN
 
@@ -165,9 +172,10 @@ func _dress(c: Color, grass: float, x: float, z: float) -> Color:
 
 
 ## 풀밭은 들녘의 풀 깔개를 봄 풀빛으로(thatch), 물가의 자갈과 들꽃 무리(zone_floor 2, bloom). 너른 들은 먼 들 셰이더 그대로
+## GD-0 look-soft: 풀 깔개를 덜 누렇게(tone1 1.1, 1.06, 0.72 에서)와 결의 대비를 낮춰(0.62~1.26 에서) 융단처럼 고르게
 func terrain_params(_t2: Terrain) -> Dictionary:
 	return {"ruts": 0.0, "thatch": 1.0, "plain_ground": false, "straw_lite": 0.0, "zone_floor": 2.0, "bloom": 1.0,
-		"thatch_tone0": Vector3(0.86, 0.97, 0.8), "thatch_tone1": Vector3(1.1, 1.06, 0.72), "thatch_lo": 0.62, "thatch_hi": 1.26}
+		"thatch_tone0": Vector3(0.84, 0.99, 0.8), "thatch_tone1": Vector3(1.02, 1.07, 0.74), "thatch_lo": 0.7, "thatch_hi": 1.2}
 
 
 # ---------------------------------------------------------------- 물
