@@ -1,11 +1,11 @@
 extends TestCase
-## 여름 숲 학생 모델(GD-57 둘째 판): 파이썬 값과 같은가, 고르는 자료(config.json modelUse.forest)대로 판단을 맡는가.
-## 기준(reports/숲과 바닷가에 붙일 모델.md)을 넘은 종은 오소리, 다람쥐, 멧토끼. 나머지 여섯 종은 문헌 규칙
+## 여름 숲 학생 모델(GD-57 셋째 판, 수축 섞기): 파이썬 값과 같은가, 고르는 자료(config.json modelUse.forest)대로 판단을 맡는가.
+## 기준(reports/숲과 바닷가에 알맞은 모델 찾기.md)을 넘은 종은 오소리, 노루, 다람쥐, 멧토끼. 나머지 다섯 종은 문헌 규칙
 
-const RES := "model/forest/results/forest_pick_F1.json"
+const RES := "model/forest/results/forest_pick_shrink.json"
 const PATH := "res://data/student_forest.json"
 const START := {"broadleaf": 27, "valley": 5, "conifer": 1, "rock": 1, "clearing": 3, "cells": 37}
-const MODEL := ["badger", "chipmunk", "hare"]
+const MODEL := ["badger", "roedeer", "chipmunk", "hare"]
 
 
 func _rules() -> Rules:
@@ -28,8 +28,8 @@ func test_파이썬_로짓과_같음() -> bool:
 		print("  저장소 밖이라 건너뜀")
 		return true
 	var fm := FieldModel.shared_at(PATH)
-	eq(fm.species_ids, MODEL, "모델은 세 종")
-	# 점검 값은 조사 조건을 표준값으로 둔 원래 모델(sklearn)의 로짓. 문턱에 1e-12 안으로 붙은 지점은 따로 셈(냇가 시험과 같음)
+	eq(fm.species_ids, MODEL, "모델은 네 종")
+	# 점검 값은 판 모음의 판 40개에서 파이썬 수축 섞기(조사 조건은 표준값, 문헌 규칙은 곧은 줄)의 로짓. 문턱에 1e-12 안으로 붙은 지점은 따로 셈(냇가 시험과 같음)
 	var ties := 0
 	for id in MODEL:
 		var worst := 0.0
@@ -80,7 +80,7 @@ func test_고르는_자료대로() -> bool:
 		ok(rl.is_m(id), id + "는 모델")
 		eq(rl.basis_kind(id), "model", id + " 근거는 모델")
 		eq(rl.score(id, n), rl.model("forest").model_score(id, n) * rl.lit_part(id, n), id + " 점수는 모델 점수 x 문헌 규칙")
-	for id in ["scopsowl", "hawkowl", "roedeer", "redsquirrel", "goral", "flyingsquirrel"]:
+	for id in ["scopsowl", "hawkowl", "redsquirrel", "goral", "flyingsquirrel"]:
 		ok(not rl.is_m(id), id + "는 규칙")
 		eq(rl.basis_kind(id), "literature", id + " 근거는 문헌 규칙")
 		eq(rl.score(id, n), rl._base_score(id, n), id + " 점수는 규칙 그대로")
@@ -99,6 +99,7 @@ func test_숲의_문헌_몫() -> bool:
 	eq(rl.lit_keys("badger"), ["rock"], "오소리의 문헌 몫은 바위")
 	eq(rl.lit_keys("chipmunk"), ["rock"], "다람쥐의 문헌 몫은 바위")
 	eq(rl.lit_keys("hare"), [], "멧토끼는 문헌 몫이 없음")
+	eq(rl.lit_keys("roedeer"), [], "노루는 문헌 몫이 없음(좋아하는 칸이 모두 땅에 걸림)")
 	ok(absf(rl.lit_part("badger", START) - 1.0 / 3.0) < 1e-9, "바위 1칸이면 1/3(필요 3)")
 	eq(rl.lit_part("hare", START), 1.0, "멧토끼의 문헌 몫은 1")
 	var r3 := START.duplicate()
@@ -129,8 +130,9 @@ func test_근거_글() -> bool:
 		return true
 	var s := UiAiPanel.model_basis_text("forest")
 	print("  ", s)
-	ok(s.contains("오소리, 다람쥐, 멧토끼는 올 가능성을 모델이 둘레의 땅(활엽수림, 침엽수림, 계곡, 풀밭·벤 자리)으로 판단하고, 바위는 문헌 규칙으로 더해요."), "모델 종과 문헌 몫 (%s)" % s)
-	ok(s.contains("산양, 하늘다람쥐, 소쩍새, 솔부엉이, 노루, 청설모는 문헌 규칙이 판단해요."), "규칙 여섯 종")
+	ok(s.contains("오소리, 노루, 다람쥐, 멧토끼는 올 가능성을 모델이 둘레의 땅(활엽수림, 침엽수림, 계곡, 풀밭·벤 자리)으로 판단하고, 바위는 문헌 규칙으로 더해요."), "모델 종과 문헌 몫 (%s)" % s)
+	ok(s.contains("산양, 하늘다람쥐, 소쩍새, 솔부엉이, 청설모는 문헌 규칙이 판단해요."), "규칙 다섯 종")
 	ok(Game.rules.why("badger", START).begins_with("모델은 둘레에 활엽수림, 침엽수림, 계곡이 많을수록 오기 쉽다고 봐요. 모델은 풀밭·벤 자리가 많으면 덜 온다고 봐요."), "오소리의 까닭은 묶은 방향")
 	eq(Game.rules.why("hare", START), "모델이 둘레의 땅으로 판단해요.", "멧토끼는 묶은 방향이 없음(규칙 줄이 모두 짐작)")
+	eq(Game.rules.why("roedeer", START), "모델이 둘레의 땅으로 판단해요.", "노루도 묶은 방향이 없음(규칙 줄이 모두 짐작)")
 	return true

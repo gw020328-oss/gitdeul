@@ -6,6 +6,7 @@
 |---|---|---|
 | `content/zones.json`, `content/species.json`, `content/news.json` | `game/demo_content/` | 복사(`python3 godot/tools/sync_data.py`). 손으로 고치지 않음 |
 | `student_field.json` | `model/export/student_field.json` | 복사 |
+| `student_forest.json` | `model/export/student_forest.json` | 복사. 숲 네 종(오소리, 노루, 다람쥐, 멧토끼)의 수축 섞기. `python model/zone_fit/find_models.py forest . shrink --export`가 만듦. 어느 종을 모델로 볼지는 `config.json`의 `modelUse.forest` |
 | `config.json` | 웹 판 `game/demo/js/config.js`의 `GD.CFG` | 한 번 내보냄(`sync_data.py --js`). 규칙의 기준이 고도로 넘어간 뒤로는 이 파일만 고침 |
 | `words.json` | `config.js`의 낱말(`GD.TIER`, `GD.LV`, `GD.STG` 등) | 한 번 내보냄 |
 | `base.json` | `data_base.js`의 바탕 자료, `content.js`의 구역 설정(처음 땅, 걷기 시작 자리 등)과 꾸밈, `visuals.js`의 칸 높이 | 한 번 내보냄 |

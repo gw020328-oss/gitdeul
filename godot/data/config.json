@@ -445,7 +445,7 @@
    "scopsowl": "rule",
    "hawkowl": "rule",
    "badger": "model",
-   "roedeer": "rule",
+   "roedeer": "model",
    "chipmunk": "model",
    "redsquirrel": "rule",
    "hare": "model",
