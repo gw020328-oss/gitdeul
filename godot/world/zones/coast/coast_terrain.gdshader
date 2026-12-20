@@ -24,6 +24,11 @@ uniform vec3 fade_color : source_color = vec3(0.95, 0.86, 0.76);
 uniform sampler2D ground_det : filter_linear_mipmap, repeat_enable;   // world_tex.gd 의 땅 무늬(terrain.gd 가 넣음)
 uniform float sheen = 0.8;                // 젖은 갯벌의 윤기(반사 세기). 0 이면 예전처럼 반사 없음. GD-0 look-soft 에서 0.5 에서 올림
 uniform float shells = 1.0;               // 조개껍데기 부스러기와 펄의 구멍(0 이면 끔)
+// 촘촘한 질감(GD-46 세 구역, 12월 20일): 재질 그림 묶음(assets/textures/rich)의 모래(14), 갯벌 펄(15)을 가까운 땅(16~36m 안)에 입힘.
+// 0 이면 예전 그대로(폰 낮음은 world.gd 가 끔)
+uniform float rich_ground = 0.0;
+uniform sampler2DArray rich_alb : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray rich_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 wpos;
 varying vec3 wn_v;
@@ -111,6 +116,28 @@ void fragment() {
 		float hole = (1.0 - smoothstep(0.012, 0.024, det_near.b)) * w_mud * sk;
 		c *= 1.0 - hole * 0.55;
 	}
+	// 촘촘한 질감: 모래는 고운 알갱이와 조개껍데기 부스러기(0.8m 에 한 장), 펄은 갯지렁이 똥 무더기와 게 구멍, 가는 물길(1.4m 에 한 장).
+	// 섞인 바닥은 모래 조각과 펄 조각(mosaic)을 따라 둘을 나눠 입힘. 펄의 고인 곳(그림의 A 가 낮은 곳)은 더 번들거림
+	float r_pool = 0.0;
+	float rich_k = rich_ground * (1.0 - smoothstep(16.0, 36.0, length(CAMERA_POSITION_WORLD - wpos)));
+	if (rich_k > 0.001) {
+		float sand_w = w_sand + w_mix * mosaic;
+		float mud_w = w_mud + w_chan + w_mix * (1.0 - mosaic);
+		if (sand_w > 0.01) {
+			vec4 sa = texture(rich_alb, vec3(wpos.xz / 0.8, 14.0));
+			vec4 sn = texture(rich_nrm, vec3(wpos.xz / 0.8, 14.0));
+			c *= mix(vec3(1.0), sa.rgb * 2.0, sand_w * rich_k);
+			tilt += (sn.xy * 2.0 - 1.0) * 0.7 * sand_w * rich_k;
+		}
+		if (mud_w > 0.01) {
+			vec2 mq = wpos.xz / 1.4 + (det_far.rg - 0.5) * 0.25;
+			vec4 ma = texture(rich_alb, vec3(mq, 15.0));
+			vec4 mn = texture(rich_nrm, vec3(mq, 15.0));
+			c *= mix(vec3(1.0), ma.rgb * 2.0, mud_w * rich_k);
+			tilt += (mn.xy * 2.0 - 1.0) * 0.9 * mud_w * rich_k;
+			r_pool = (1.0 - smoothstep(0.2, 0.5, ma.a)) * mud_w * rich_k;
+		}
+	}
 	// 젖은 갯벌: 물 가까이가 가장 어둡고 매끈하고, 물높이 위 wet_band 에서 마른 빛으로
 	float wet = 1.0 - smoothstep(0.03, wet_band, above + (gd_noise(wpos.xz * 0.9) - 0.5) * 0.12);
 	c = mix(c, c * wet_color * 1.5, wet * 0.85);
@@ -118,6 +145,7 @@ void fragment() {
 	c *= 1.0 - (1.0 - smoothstep(0.0, 0.06, above)) * 0.15;
 	// 젖은 윤기: 펄과 갯골, 웅덩이는 하늘빛이 비치고, 젖은 모래는 조금. 마른 곳은 반사 없음(예전과 같음)
 	float gloss = clamp(wet * (0.75 * w_mud + 0.9 * w_chan + 0.45 * w_mix + 0.35 * w_sand) + puddle * (0.4 + 0.6 * wet), 0.0, 1.0);
+	gloss = max(gloss, r_pool * (0.3 + 0.35 * wet));
 	tilt *= 1.0 - 0.6 * gloss;
 	vec3 wnorm = normalize(normalize(wn_v) + vec3(tilt.x, 0.0, tilt.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);

@@ -26,6 +26,10 @@ uniform float cut_unit = 2.7;
 // 가꾸는 화면(GD-0): 물에 잠긴 칸의 금과 구역의 테두리는 땅이 아니라 물 면에 그음(땅 셰이더는 잠긴 곳의 금을 지움).
 // 값(zone_rings, hex_r, tl_*)은 바닷가 zone.gd 가 땅 재질의 것을 옮겨 넣음. tend_lines 가 0 이면 예전처럼 금이 없음
 uniform float tend_lines = 0.0;
+// 촘촘한 질감(GD-46 세 구역, 12월 20일): 재질 그림 묶음의 잔물결 층(12)을 뭍 쪽으로 흘려 잔물결을 더함. 폰 낮음은 끔
+uniform float rich_on = 0.0;
+uniform sampler2DArray rich_alb : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray rich_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tend_clear = 0.55;  // 가꾸는 화면에서 구역 안의 물이 맑아지는 정도(곱하는 불투명도). 잠긴 칸의 바닥이 읽히게
 #include "res://world/board_cut.gdshaderinc"
 
@@ -51,6 +55,16 @@ void fragment() {
 	vec3 n1 = water_normal(wpos.xz, 7.0, sd * 0.6, 0.5 * wave_amt * open_sea * (0.5 + 0.5 * calm), t);
 	vec3 n2 = water_normal(wpos.xz + 13.0, 1.9, vec2(sd.y, -sd.x) * 0.15 + sd * 0.1, 0.28 * wave_amt * calm, t);
 	vec3 n = normalize(vec3(n1.x + n2.x, 1.0, n1.z + n2.z));
+	if (rich_on > 0.5) {
+		// 잔물결: 0.8m 한 장을 뭍 쪽으로 천천히, 2.6m 한 장을 비스듬히. 가까울수록 또렷하고, 아주 얕은 물가는 잔잔함
+		float near_k = 1.0 - smoothstep(8.0, 40.0, length(CAMERA_POSITION_WORLD - wpos));
+		vec2 q0 = wpos.xz / 0.8 - sd * t * 0.09;
+		vec2 q1 = vec2(wpos.z, -wpos.x) / 2.6 + vec2(t * 0.012, t * 0.008);
+		vec2 r0 = texture(rich_nrm, vec3(q0, 12.0)).xy * 2.0 - 1.0;
+		vec2 r1 = texture(rich_nrm, vec3(q1, 12.0)).xy * 2.0 - 1.0;
+		vec2 add = (r0 * 0.38 * (0.35 + 0.65 * near_k) + r1 * 0.2) * calm * smoothstep(0.0, 0.08, depth) * wave_amt;
+		n = normalize(vec3(n.x + add.x, 1.0, n.z + add.y));
+	}
 	NORMAL = world_to_view_normal(VIEW_MATRIX, n);
 	float k = smoothstep(0.0, shallow_depth, depth);
 	vec3 body = mix(shallow_color, deep_color, k);

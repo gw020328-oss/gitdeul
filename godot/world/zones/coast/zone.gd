@@ -93,7 +93,9 @@ func light_keys() -> Array:
 func env_values() -> Dictionary:
 	# GD-0 look-soft: 가을 낮은 해의 따뜻한 빛과 젖은 펄의 윤기가 살게 부드러운 빛을 6할만, 빛깔 곡선 0.3(공통 0.2)으로 대비를 조금 세움.
 	# 땅 빛깔을 서로 더 갈라 채도가 오른 만큼 화면 채도 0.92배, 그만큼 어두워진 것을 노출 1.05배로
-	return {"walk_fog": 0.0028, "tend_fog": 0.0012, "exposure": 1.05, "soft": 0.6, "curve": 0.3, "sat": 0.92}
+	# 촘촘한 질감(GD-46 세 구역): 지평선의 큰 뭉게구름 띠(sky.gdshader 의 bank_amt). 먼 섬은 CoastFar 가 따로 지어 공기 원근 값(air_*)을 받지 않음
+	# 띠는 0.67 바퀴 돌림(cloud_turn): 구운 그림의 가파른 덩이 옆면 두 곳이 바다 쪽(서쪽) 지평선에 오지 않게
+	return {"walk_fog": 0.0028, "tend_fog": 0.0012, "exposure": 1.05, "soft": 0.6, "curve": 0.3, "sat": 0.92, "cloud_bank": 1.0, "cloud_turn": 0.67}
 
 
 func looks() -> Dictionary:
@@ -162,8 +164,9 @@ func terrain_shader() -> Shader:
 	return preload("res://world/zones/coast/coast_terrain.gdshader")
 
 
+## 촘촘한 질감(GD-46 세 구역): 가까운 땅의 모래(층 14)와 펄(층 15). 폰 낮음은 world.gd 가 rich_ground 를 끔
 func terrain_params(_t: Terrain) -> Dictionary:
-	return {}
+	return {"rich_ground": 1.0}
 
 
 # ---------------------------------------------------------------- 물
@@ -210,6 +213,12 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	var tm := _tide.material_override as ShaderMaterial
 	tm.set_shader_parameter("cut_rings", float(t.rings))
 	tm.set_shader_parameter("cut_unit", U)
+	# 촘촘한 질감(GD-46 세 구역): 잔물결 층(12)을 뭍 쪽으로 흘림. 폰 낮음은 끔(품질 단계의 rich)
+	var wt: Dictionary = world.get("wt") if world.get("wt") is Dictionary else {}
+	if bool(wt.get("rich", false)):
+		tm.set_shader_parameter("rich_on", 1.0)
+		tm.set_shader_parameter("rich_alb", PropLook.RICH_ALB)
+		tm.set_shader_parameter("rich_nrm", PropLook.RICH_NRM)
 	_far = CoastFar.new()
 	_far.name = "CoastFar"
 	parent.add_child(_far)

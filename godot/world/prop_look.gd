@@ -9,7 +9,7 @@ const PROP_SHADER := preload("res://world/prop.gdshader")
 const RICH_ALB := preload("res://assets/textures/rich/rich_alb.png")
 const RICH_NRM := preload("res://assets/textures/rich/rich_nrm.png")
 ## 물건마다 재질 갈래(prop.gdshader 의 rich_kind): 1 집(지붕 있음), 2 볏짚, 3 돌, 4 나무, 5 콘크리트 기둥, 6 나무로 짠 것(지붕 없음), 7 비닐(여기까지 겨울 들녘),
-## 8 냇돌, 9 잎나무(봄 냇가, GD-46 세 구역).
+## 8 냇돌, 9 잎나무(봄 냇가), 10 갯바위(가을 바닷가. GD-46 세 구역).
 ## [갈래, 그림 크기 배율, 지붕 빛깔]. 표에 없는 물건은 예전 그대로
 const RICH := {
 	"farm_hut": [1, 1.0, Color("8e3a26")],
@@ -41,6 +41,14 @@ const RICH := {
 	"cherry_tree": [9, 1.0, Color()],
 	"spring_bush": [9, 0.7, Color()],
 	"village_house": [1, 1.0, Color()],
+	# 가을 바닷가(GD-46 세 구역): 곰솔은 나무(4), 갯바위 10, 나무 말뚝과 틀은 나무로 짠 것(6)
+	"black_pine": [4, 1.0, Color()],
+	"sea_rock": [10, 1.0, Color()],
+	"seal_rock": [10, 1.0, Color()],
+	"mud_stakes": [6, 0.6, Color()],
+	"sand_fence": [6, 0.6, Color()],
+	"farm_frame": [6, 0.8, Color()],
+	"mud_sled": [6, 0.7, Color()],
 }
 ## 볏짚 원통 펴기: 한 바퀴에 그림 몇 장(정수)
 const STRAW_K := {"straw_stack": 7.0, "straw_sheaves": 4.0}

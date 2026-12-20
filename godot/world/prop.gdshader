@@ -40,7 +40,8 @@ uniform float rich_tile = 1.0;    // 그림 한 장의 크기 배율(물건 공�
 uniform vec3 roof_color : source_color = vec3(0.46, 0.17, 0.11);
 uniform float roof_snow = 0.55;   // 지붕 눈이 덮는 정도(0~1, 기왓골부터 쌓임)
 uniform float straw_k = 6.0;      // 볏짚 원통 펴기: 한 바퀴에 그림 몇 장
-// 다른 구역의 갈래(GD-46 세 구역, 12월 20일): 8 냇돌(물에 닿는 띠가 젖어 짙고 번들거림, 윗면에 이끼), 9 잎나무(껍질, 잎 덩이 층 13. 분홍 꽃은 밝기 무늬만).
+// 다른 구역의 갈래(GD-46 세 구역, 12월 20일): 8 냇돌(물에 닿는 띠가 젖어 짙고 번들거림, 윗면에 이끼), 9 잎나무(껍질, 잎 덩이 층 13. 분홍 꽃은 밝기 무늬만),
+// 10 갯바위(층 16, 아래쪽이 젖고 해조).
 // 지붕 빛깔이 검정(0)이면 모형의 지붕 빛깔 그대로(냇가 마을 집)
 uniform float wet_level = -0.135;  // 냇돌이 젖는 물 높이(m)
 
@@ -210,6 +211,11 @@ void fragment() {
 			uv = leafy ? uv / 0.7 : vec2(uv.x / 0.5, uv.y / 1.0);
 			bump = blossom ? 0.5 : (leafy ? 1.0 : 1.3);
 			mono = blossom;
+		} else if (rich_kind == 10) {
+			// 갯바위: 층 16(퇴적암 결, 따개비, 해조 얼룩). 빛깔은 꼭짓점 빛깔 그대로
+			layer = 16.0;
+			uv = uv / 0.9;
+			bump = 1.3;
 		} else if (rich_kind == 7) {
 			// 비닐(곤포 랩, 비닐하우스): 감긴 주름. 빛깔은 거의 그대로, 매끈하게 번들거림
 			layer = L_SNOW;
@@ -286,6 +292,13 @@ void fragment() {
 				c = mix(c, rope_c, rope_k);
 				nb = normalize(nb + fr.t * sin(tph) * 0.5 * rope_k * tw_aa);
 				r_rough = mix(r_rough, 0.9, rope_k);
+			}
+			// 갯바위: 아래쪽 3할은 물이 드나들어 젖어 짙고 매끈함(해조가 덮음)
+			if (rich_kind == 10) {
+				float low = 1.0 - smoothstep(0.18, 0.4, hn + (tn.b - 0.5) * 0.15);
+				c = mix(c, c * vec3(0.5, 0.5, 0.42), low * 0.8);
+				r_rough = mix(r_rough, 0.3, low);
+				r_spec = mix(0.45, 0.6, low);
 			}
 			// 냇돌: 물 높이 아래와 그 위 몇 cm 는 젖어 짙고 매끈함. 물 밖의 윗면에는 이끼(돌 층의 지의류 자리와 높이로 고름)
 			if (rich_kind == 8) {

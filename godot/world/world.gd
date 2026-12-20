@@ -235,6 +235,8 @@ func set_time(t: float) -> void:
 	sky_mat.set_shader_parameter("stars", k["stars"])
 	# 지평선의 뭉게구름 띠(GD-0 rich). 구역이 env_values 에 cloud_bank(0~1)를 주면 그 세기로(들녘만)
 	sky_mat.set_shader_parameter("bank_amt", float(zev.get("cloud_bank", 0.0)))
+	# 띠를 돌리는 몫(0~1). 지평선이 트인 구역이 구운 그림의 가파른 덩이 옆면을 자주 보는 쪽에서 비키게 함(없으면 0)
+	sky_mat.set_shader_parameter("bank_turn", float(zev.get("cloud_turn", 0.0)))
 	if float(zev.get("cloud_bank", 0.0)) > 0.0 and sky_mat.get_shader_parameter("cloud_bank") == null:
 		sky_mat.set_shader_parameter("cloud_bank", load("res://assets/textures/rich/rich_cloud.png"))
 	if far != null and far.mat != null:

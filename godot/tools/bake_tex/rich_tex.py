@@ -10,6 +10,7 @@
 층 차례(셰이더의 L_* 상수와 같아야 함)
   0 기와 지붕   1 나뭇결 판자   2 회벽   3 볏짚 결   4 돌(화강암)   5 나무껍질   6 눈   7 언 흙   8 솔잎 덩이
   9 마른 풀 포기   10 얼음 결   11 냇돌 자갈   12 잔물결   13 잎 덩이(11~13 은 봄 냇가, GD-46 세 구역)
+  14 모래   15 갯벌 펄   16 갯바위(14~16 은 가을 바닷가)
 
 쓰는 법(저장소 맨 위에서. numpy, Pillow, scipy가 있어야 함. 같은 씨앗이라 늘 같은 그림)
   python3 godot/tools/bake_tex/rich_tex.py
@@ -51,7 +52,7 @@ import glob
 
 N = 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
-LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice", "gravel", "ripple", "leaf"]
+LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice", "gravel", "ripple", "leaf", "sand", "mud", "searock"]
 # tuft, ice 는 빛깔 곱이 아니라 가림 값(셰이더가 따로 읽음. 아래 tuft(), ice() 의 설명)
 
 # 바깥 사진 재질의 자리(--ext): 층 이름 -> 재질 이름(Poly Haven CC0 의 이름. 받을지는 아직 정하지 않음)
@@ -688,6 +689,108 @@ def leaf():
     return pack(c, rough, h, 7.0, ao=ao_from_height(h, 4, 2.6))
 
 
+# ---------------------------------------------------------------- 가을 바닷가(GD-46 세 구역, 12월 20일). 냇가의 세 층 뒤에 붙임
+
+def _dots(r, n, rmin, rmax, sq=1.0):
+    """이음매 없이 둥근 점 n 개를 찍음. (높이 돔, 점 번호 마스크)"""
+    xs, ys = grid()
+    h = np.zeros((N, N), dtype=np.float32)
+    idx = np.full((N, N), -1, dtype=np.int32)
+    for i in range(n):
+        cx, cy = r.random(), r.random()
+        rad = rmin + r.random() ** 2 * (rmax - rmin)
+        dx = xs - cx
+        dx = dx - np.round(dx)
+        dy = ys - cy
+        dy = dy - np.round(dy)
+        d2 = (dx * dx + dy * dy * sq) / (rad * rad)
+        dome = np.sqrt(np.clip(1 - d2, 0, 1))
+        sel = dome > h
+        h = np.where(sel, dome, h)
+        idx = np.where(sel & (dome > 0), i, idx)
+    return h, idx
+
+
+def sand():
+    """모래(바닷가의 마른 모래와 젖은 모래. 땅 셰이더가 0.8m에 한 장). 고운 알갱이, 검은 광물 알, 조개껍데기 부스러기, 잔자갈. 빛깔 곱(평균 1)"""
+    r = rng(151)
+    grain = fft_noise(152, beta=0.2, lo=120, hi=256)
+    mid = fft_noise(153, beta=1.4, lo=8, hi=80)
+    big = fft_noise(154, beta=2.6, lo=1, hi=10)
+    speck = (fft_noise(155, beta=0.0, lo=160, hi=256) > 0.82).astype(np.float32)
+    shell_h, shell_i = _dots(r, 70, 0.004, 0.012, sq=2.2)
+    shell = (shell_h > 0.05).astype(np.float32)
+    shell_c = rng(156).random(70)
+    peb_h, peb_i = _dots(r, 30, 0.004, 0.01)
+    peb = (peb_h > 0.05).astype(np.float32)
+    val = 0.95 + (grain - 0.5) * 0.45 + (mid - 0.5) * 0.16 + (big - 0.5) * 0.1 - speck * 0.45
+    col = np.ones((N, N, 3), dtype=np.float32) * val[..., None]
+    sc = np.where(shell_i >= 0, shell_c[np.clip(shell_i, 0, 69)], 0.0)[..., None]
+    shell_col = np.where(sc > 0.6, np.array([1.32, 1.22, 1.14]), np.where(sc > 0.3, np.array([1.25, 1.1, 1.05]), np.array([0.7, 0.68, 0.72])))
+    col = col * (1 - shell[..., None]) + shell_col * (0.85 + shell_h[..., None] * 0.25) * shell[..., None]
+    col = col * (1 - peb[..., None]) + np.array([0.72, 0.7, 0.68]) * (0.8 + peb_h[..., None] * 0.4) * peb[..., None]
+    h = mid * 0.45 + grain * 0.25 + big * 0.15 + shell_h * 0.3 + peb_h * 0.4
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.85 - shell * 0.25
+    return pack(col, rough, h, 6.0, ao=ao_from_height(h, 3, 1.6))
+
+
+def mud():
+    """갯벌 펄(땅 셰이더가 1.4m에 한 장). 물이 빠진 매끈한 펄에 갯지렁이 똥 무더기, 게 구멍, 가는 물길, 얕은 고임. 빛깔 곱(평균 1).
+    A(거칠기)는 낮은 곳(물이 고인 곳)이 매끈함"""
+    r = rng(161)
+    xs, ys = grid()
+    swell = fft_noise(162, beta=2.8, lo=1, hi=14)
+    fine = fft_noise(163, beta=1.0, lo=30, hi=200)
+    # 가는 물길: 잡음의 등고선(가지 친 물길처럼 휘어짐)
+    rv = fft_noise(164, beta=2.2, lo=2, hi=30)
+    rill = np.clip(1.0 - np.abs(rv - 0.5) / 0.018, 0, 1) * (fft_noise(165, beta=2.0, lo=1, hi=12) > 0.45)
+    # 갯지렁이 똥 무더기: 작은 둥근 무더기에 가는 고리 결
+    cast_h, cast_i = _dots(r, 55, 0.006, 0.014)
+    coil = 0.75 + 0.25 * np.sin(np.arctan2(ys, xs) * 0 + cast_h * 18.0)
+    # 게 구멍: 작고 짙은 점과 둘레의 흙 알갱이
+    hole_h, hole_i = _dots(r, 90, 0.0025, 0.005)
+    hole = (hole_h > 0.05).astype(np.float32)
+    ring_h, _ = _dots(rng(166), 90, 0.005, 0.009)
+    h = swell * 0.6 + fine * 0.08 + cast_h * coil * 0.25 - rill * 0.12 - hole * 0.35
+    h = (h - h.min()) / (h.max() - h.min())
+    pool = np.clip((0.32 - swell) / 0.1, 0, 1)
+    val = 0.96 + (fine - 0.5) * 0.12 + (swell - 0.5) * 0.12 - pool * 0.15 + cast_h * 0.12 - hole * 0.6 - rill * 0.18
+    col = np.ones((N, N, 3), dtype=np.float32) * val[..., None]
+    col = col * (1 - (cast_h > 0.05)[..., None] * 0.0) * np.array([1.0, 1.0, 1.0])
+    rough = np.clip(0.55 - pool * 0.35 + (cast_h > 0.05) * 0.3 + fine * 0.1, 0.1, 1.0)
+    return pack(col, rough, h, 7.0, ao=ao_from_height(h, 4, 2.0))
+
+
+def searock():
+    """갯바위(물범 바위, 바닷가 바위. 물건 셰이더가 0.9m에 한 장). 층이 진 퇴적암의 결과 금, 따개비 무리, 바위 굴 껍데기, 짙은 해조 얼룩.
+    빛깔 곱(평균 1). nrm 의 B(높이)로 셰이더가 따개비와 해조를 아래쪽에 모음"""
+    r = rng(171)
+    xs, ys = grid()
+    warp = fft_noise(172, beta=2.4, lo=1, hi=10)
+    strata = np.sin((ys * 14.0 + warp * 2.2) * np.pi * 2) * 0.5 + 0.5
+    lump = fft_noise(173, beta=2.4, lo=2, hi=40)
+    f1, f2, idx = voronoi(174, 26)
+    crack = np.clip(1.0 - (f2 - f1) / 0.003, 0, 1) * (cell_rand(idx, 175, 26) < 0.45) * (fft_noise(178, beta=2.0, lo=2, hi=20) > 0.4)
+    bar_h, bar_i = _dots(r, 1300, 0.003, 0.009)
+    cluster = fft_noise(176, beta=2.2, lo=2, hi=20)
+    bar = (bar_h > 0.05) * (cluster > 0.46)
+    barnacle = bar_h * bar
+    algae = np.clip((fft_noise(177, beta=2.0, lo=2, hi=30) - 0.6) / 0.12, 0, 1) * (1 - bar)
+    val = 0.92 + (lump - 0.5) * 0.25 + (strata - 0.5) * 0.12 - crack * 0.45
+    col = np.ones((N, N, 3), dtype=np.float32) * val[..., None]
+    col = col * (1 - algae[..., None] * 0.6) + algae[..., None] * np.array([0.42, 0.4, 0.3]) * 0.6
+    bcol = np.array([1.3, 1.26, 1.18]) * (0.75 + barnacle[..., None] * 0.35)
+    # 따개비 가운데의 짙은 입
+    mouth = (bar_h > 0.94) * bar
+    bcol = bcol * (1 - mouth[..., None] * 0.6)
+    col = col * (1 - bar[..., None]) + bcol * bar[..., None]
+    h = lump * 0.45 + strata * 0.15 - crack * 0.3 + barnacle * 0.35 - mouth * 0.15
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.78 - algae * 0.3 + bar * 0.1
+    return pack(col, rough, h, 9.0)
+
+
 # ---------------------------------------------------------------- 뭉게구름 띠
 
 CW, CH = 4096, 384
@@ -961,7 +1064,8 @@ def main():
     os.makedirs(out, exist_ok=True)
     makers = {"roof": roof, "wood": wood, "plaster": plaster, "straw": straw, "stone": stone,
               "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice,
-              "gravel": gravel, "ripple": ripple, "leaf": leaf}
+              "gravel": gravel, "ripple": ripple, "leaf": leaf,
+              "sand": sand, "mud": mud, "searock": searock}
     albs, nrms = [], []
     for nm in LAYERS:
         got = None

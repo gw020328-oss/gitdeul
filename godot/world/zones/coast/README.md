@@ -74,3 +74,11 @@ Tide.fraction(lvl)                                # 0 가장 낮은 썰물, 1 �
 
 - 걷기로 만나고 도감에 적히는 흐름 전체를 이어서 본 시험은 없음(땅 위에 서는 것까지만 봄)
 - 폰 실제 기기 속도는 못 잼. 그리기 수와 삼각형 수만 `tools/shots/run.py bench`로 잼
+
+## 촘촘한 질감(GD-46 세 구역, 12월 20일)
+
+- 땅(`coast_terrain.gdshader`의 `rich_ground`): 가까운 땅(16~36m 안)에 재질 그림 묶음(`assets/textures/rich`)의 모래(층 14)와 갯벌 펄(층 15). 섞인 바닥은 모래 조각과 펄 조각을 따라 나눠 입힘. 펄의 고인 곳은 더 번들거림. `terrain_params`가 켬
+- 물(`tide_water.gdshader`의 `rich_on`): 잔물결 층(12)을 뭍 쪽으로 흘림. `build_extra`가 품질 단계의 rich 로 켬
+- 하늘: `env_values`의 `cloud_bank`(지평선의 뭉게구름 띠). 먼 섬(`CoastFar`)은 StandardMaterial3D 라 공기 원근 값을 받지 않음
+- 물건(`PropLook.RICH`): 곰솔 4, 갯바위와 물범 바위 10(층 16, 아래쪽이 젖고 해조), 말뚝과 모래 울타리, 김 발 틀, 뻘배는 나무로 짠 것 6
+- 폰 낮음은 모두 끔. 찍기 묶음은 `rich_coast`(`world/dev/rich_zone_shots.gd`, 물때 low)
