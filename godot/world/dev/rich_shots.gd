@@ -189,6 +189,11 @@ func _close_pose(world: Node, view: String, hut: Transform3D) -> Array:
 			var ht := _ring_prop(world, "bird_hide", Vector3(hp.x, 0, hp.y))
 			var hf := -ht.basis.z.normalized()
 			return [ht.origin + hf * 4.2 + ht.basis.x.normalized() * 2.2 + Vector3(0, 1.8, 0), ht.origin + Vector3(0, 1.1, 0)]
+		"c_stone":
+			# 돌(둘째 판의 사진 재질 견줌): 들녘에는 큰 돌이 드물어 판에서 가장 큰 잔돌(물가에 반쯤 묻힌 돌)을 곁 위에서
+			var st := _biggest(world, "stone_small", o, 40.0)
+			var sz := st.basis.get_scale().x
+			return [st.origin + Vector3(0.7, 0.75, 0.6) * maxf(sz, 0.4) * 1.6, st.origin + Vector3(0, 0.05, 0)]
 		"c_sotdae", "c_fence", "c_sign":
 			# 작은 물건(둘째 판): 솟대(들머리 길가), 울타리, 팻말. 집에서 가장 가까운 것을 비스듬히 앞에서
 			var nm: String = {"c_sotdae": "sotdae", "c_fence": "fence", "c_sign": "sign_post"}[view]
@@ -203,6 +208,29 @@ func _close_pose(world: Node, view: String, hut: Transform3D) -> Array:
 			var at: float = {"c_sotdae": 2.4, "c_fence": 0.5, "c_sign": 0.9}[view]
 			return [pt.origin + f * dist + sd * dist * 0.55 + Vector3(0, up, 0), pt.origin + Vector3(0, at, 0)]
 	return [o + Vector3(4, 3, 4), o]
+
+
+## p 에서 r 안에 놓인 nm 가운데 가장 큰 것
+func _biggest(world: Node, nm: String, p: Vector3, r: float) -> Transform3D:
+	var sc: Variant = world.get("scatter")
+	var best := Transform3D(Basis.IDENTITY, p)
+	var bs := 0.0
+	for root: Node in [sc.ring_root, sc.board_root]:
+		if root == null:
+			continue
+		for c in root.get_children():
+			if not c is MultiMeshInstance3D:
+				continue
+			var mmi := c as MultiMeshInstance3D
+			if mmi.multimesh == null or mmi.multimesh.mesh != sc.meshes.get(nm):
+				continue
+			for i in mmi.multimesh.instance_count:
+				var t: Transform3D = mmi.global_transform * mmi.multimesh.get_instance_transform(i)
+				var s2 := t.basis.get_scale().x
+				if s2 > bs and t.origin.distance_to(p) < r and s2 < 1.5:
+					bs = s2
+					best = t
+	return best
 
 
 ## p 둘레 6m 안에서 가늘고 높은(2m 넘는) 물건 하나

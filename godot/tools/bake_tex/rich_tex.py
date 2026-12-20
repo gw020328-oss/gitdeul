@@ -14,7 +14,9 @@
   python3 godot/tools/bake_tex/rich_tex.py
   godot --headless --path godot --import
 
-바깥 사진 재질의 자리(둘째 판. 아직 아무것도 받지 않았음)
+바깥 사진 재질(둘째 판. Poly Haven CC0, 12월 20일 규원의 허락으로 총괄이 받음. 이름과 출처는 assets/textures/rich/README.md)
+  지금 저장소의 그림은 아래로 구운 것(쓰는 세 재질을 512로 줄인 것이 photo_src 에 있음)
+  python3 godot/tools/bake_tex/rich_tex.py --ext godot/tools/bake_tex/photo_src
   python3 godot/tools/bake_tex/rich_tex.py --ext 폴더 [--size 1024] [--keep-hue 0.35] [--out 폴더]
 
   --ext 폴더  아래 EXT_MAP 의 재질 이름으로 시작하는 그림이 있으면 그 층을 코드로 굽는 대신 사진으로 채움.
@@ -26,6 +28,8 @@
   --keep-hue  사진 빛깔을 얼마나 남길지(0 이면 밝기 무늬만, 1 이면 사진 빛깔 그대로). 빛깔 곱이라 물건의 꼭짓점 빛깔에
               곱해지므로, 사진의 빛깔을 다 남기면 빛깔이 두 번 들어감. 바탕 0.35
   --out       내는 폴더(바탕은 assets/textures/rich. 시험할 때는 다른 곳에)
+  --ext-layers 사진으로 채울 층만 쉼표로(예: straw,wood,soil). 없으면 EXT_USE(고른 층), all 이면 사진이 있는 층 모두
+  층마다 다듬는 법은 EXT_OPT(빛깔을 남길 몫, 코드 층의 빛깔 입히기, 밝기 무늬의 세기, 돌림)
 
   사진을 층으로 바꾸는 법
     바탕색(diff)  밝기 평균이 1이 되게 나눔(셰이더가 꼭짓점 빛깔에 곱하므로 밝기가 그대로 남음)
@@ -60,8 +64,20 @@ EXT_MAP = {
     "snow": "snow_02",
     "soil": "brown_mud_dry",
 }
-# 지붕은 셰이더가 roof_color 로 빛깔을 정하므로 사진의 빛깔을 덜 남김
-EXT_HUE = {"roof": 0.0}
+# 층마다 사진을 다듬는 법. hue: 사진 빛깔을 얼마나 남길지(없으면 --keep-hue), code_hue: 사진의 밝기 무늬에 코드로 구운 층의 평균 빛깔을 입힘,
+# contrast: 밝기 무늬의 세기(1 그대로), rot: 시계 반대로 90도 돌림(우리 층과 결의 방향을 맞춤)
+EXT_OPT = {
+    "roof": {"hue": 0.0},                      # 지붕 빛깔은 셰이더의 roof_color 가 정함
+    "straw": {"hue": 0.0, "code_hue": True},   # 잿빛 갈색 짚을 코드 짚의 금빛으로
+    "wood": {"rot": 90},                       # 사진은 판자가 가로, 우리 층은 세로
+    "plaster": {"contrast": 0.3},              # 벗겨진 자리가 너무 짙어 낡아 보임
+    "snow": {"contrast": 0.5},                 # 눈 위의 자국을 옅게
+    "soil": {"hue": 0.25},                     # 셰이더가 1.7 제곱으로 세게 곱해 빛깔이 짙어지므로 덜 남김
+}
+# --ext 를 줄 때 바탕으로 사진을 쓰는 층(둘째 판에서 같은 자리를 찍어 견주고 고름. 그림/rich-claude/둘째/사진_견줌).
+# 기와(서양식 잔 기와라 둥근 지붕 모형에 안 맞고 셰이더의 눈 얹기와 결이 어긋남), 볏짚(어둡고 가닥이 흐림), 나무껍질(골이 얕아 둥근 줄기에서 잡음처럼 보임),
+# 눈(코드와 거의 같음), 돌(잔돌이 풀에 가려 차이가 안 보임)은 코드 그대로
+EXT_USE = ["wood", "plaster", "soil"]
 
 
 # ---------------------------------------------------------------- 바탕 셈
@@ -734,34 +750,55 @@ def _load(path, mode):
     return np.asarray(im, dtype=np.float32) / 255.0
 
 
-def ext_layer(folder, nm, keep_hue):
-    """사진 재질 한 벌을 우리 층(빛깔 곱 + 거칠기, 법선 + 높이 + 틈새 그늘)으로. 바탕색이 없으면 None"""
+def ext_layer(folder, nm, keep_hue, code_a=None, code_n=None):
+    """사진 재질 한 벌을 우리 층(빛깔 곱 + 거칠기, 법선 + 높이 + 틈새 그늘)으로. 바탕색이 없으면 None.
+    code_a, code_n: 같은 층을 코드로 구운 것. code_hue 일 때 평균 빛깔을 빌리고, 높이(disp) 그림이 없으면 nrm 의 B(높이)를 빌림.
+    셰이더가 B 를 낮은 잡음으로도 읽음(지붕의 눈 얼룩은 눈 층의 B, 볏단의 흔들림은 흙 층의 B). 사진 밝기로 대신하면 그 무늬가 깨짐"""
     mat = EXT_MAP.get(nm)
     if mat is None:
         return None
     diff = _find(folder, mat, ["_diff", "_diffuse", "_albedo", "_col"])
     if diff is None:
         return None
-    col = _load(diff, "RGB")
-    lum = col @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
-    col = lum[..., None] + (col - lum[..., None]) * keep_hue
+    opt = EXT_OPT.get(nm, {})
+    rot = int(opt.get("rot", 0)) // 90 % 4
+    rt = (lambda x: np.rot90(x, rot).copy()) if rot else (lambda x: x)
+    col = rt(_load(diff, "RGB"))
+    w3 = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    lum = col @ w3
+    lm = float(lum.mean())
+    k = float(opt.get("contrast", 1.0))
+    if k != 1.0:
+        lum2 = np.maximum(lm + (lum - lm) * k, 1e-3)
+        col = col * (lum2 / np.maximum(lum, 1e-3))[..., None]
+        lum = lum2
+    hue = float(opt.get("hue", keep_hue))
+    col = lum[..., None] + (col - lum[..., None]) * hue
+    if opt.get("code_hue") and code_a is not None:
+        cm = code_a[..., :3].reshape(-1, 3).mean(0)
+        col = col * (cm / max(float(cm @ w3), 1e-3))
     col = col / max(float(lum.mean()), 1e-3)
     arm_p = _find(folder, mat, ["_arm"])
-    arm = _load(arm_p, "RGB") if arm_p else None
+    arm = rt(_load(arm_p, "RGB")) if arm_p else None
     rough_p = _find(folder, mat, ["_rough"])
-    rough = _load(rough_p, "L") if rough_p else (arm[..., 1] if arm is not None else np.full((N, N), 0.8, np.float32))
+    rough = rt(_load(rough_p, "L")) if rough_p else (arm[..., 1] if arm is not None else np.full((N, N), 0.8, np.float32))
     disp_p = _find(folder, mat, ["_disp", "_height"])
-    h = _load(disp_p, "L") if disp_p else lum / max(float(lum.max()), 1e-3)
+    h_lum = lum / max(float(lum.max()), 1e-3)
+    h = rt(_load(disp_p, "L")) if disp_p else h_lum
     ao_p = _find(folder, mat, ["_ao"])
-    ao = _load(ao_p, "L") if ao_p else (arm[..., 0] if arm is not None else ao_from_height(h))
+    ao = rt(_load(ao_p, "L")) if ao_p else (arm[..., 0] if arm is not None else ao_from_height(h))
+    if not disp_p and code_n is not None:
+        h = _up(code_n[..., 2:3], N)[..., 0]
     gl = _find(folder, mat, ["_nor_gl", "_normal_gl"])
     dx = _find(folder, mat, ["_nor_dx", "_normal_dx"])
     a = np.dstack([np.clip(col * 0.5, 0, 1), np.clip(rough, 0, 1)])
     if gl or dx:
-        nm_img = _load(gl or dx, "RGB") * 2.0 - 1.0
+        nm_img = rt(_load(gl or dx, "RGB")) * 2.0 - 1.0
         nx, ny = nm_img[..., 0], nm_img[..., 1]
         if gl:
             ny = -ny  # OpenGL(녹색이 위)을 우리 쪽(행이 아래로)으로
+        for _ in range(rot):
+            nx, ny = ny, -nx  # 그림을 시계 반대로 돌리면 기울기도 같이 돎(오른쪽이 위로)
         n = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, np.clip(h, 0, 1), np.clip(ao, 0, 1)])
     else:
         _, n = pack(col, rough, h, 4.0, ao)
@@ -785,6 +822,8 @@ def main():
     out = _arg("--out", OUT)
     ext = _arg("--ext")
     keep_hue = float(_arg("--keep-hue", 0.35))
+    only = _arg("--ext-layers")
+    only = None if only == "all" else (set(only.split(",")) if only else set(EXT_USE))
     if ext is not None and not os.path.isdir(ext):
         sys.exit("--ext 폴더가 없음: %s" % ext)
     os.makedirs(out, exist_ok=True)
@@ -793,9 +832,10 @@ def main():
     albs, nrms = [], []
     for nm in LAYERS:
         got = None
-        if ext:
+        if ext and (only is None or nm in only) and nm in EXT_MAP:
+            code_a, code_n = makers[nm]()
             N = size
-            got = ext_layer(ext, nm, EXT_HUE.get(nm, keep_hue))
+            got = ext_layer(ext, nm, keep_hue, code_a, code_n)
             N = base_n
         if got is not None:
             a, n = got
