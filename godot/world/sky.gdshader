@@ -20,6 +20,12 @@ uniform float top_deepen = 0.22;
 uniform vec3 amb_top : source_color = vec3(0.56, 0.62, 0.80);
 uniform vec3 amb_side : source_color = vec3(0.52, 0.52, 0.64);
 uniform vec3 amb_bottom : source_color = vec3(0.32, 0.28, 0.26);
+// 지평선의 뭉게구름 띠(GD-0 rich). 코드로 구운 그림(tools/bake_tex/rich_tex.py 의 cloud_bank): R 덮음의 거리장, G 틈새 그늘, BA 법선.
+// 가로는 방위 한 바퀴, 세로는 지평선에서 bank_top(라디안)까지. bank_amt 0 이면 그리지 않음(들녘만 켬. world.gd 가 구역의 env_values 에서 읽음)
+uniform sampler2D cloud_bank : filter_linear, repeat_enable;
+uniform float bank_amt = 0.0;
+uniform float bank_top = 0.5236;
+uniform float bank_turn = 0.0;    // 띠를 돌리는 각(0~1)
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -36,6 +42,46 @@ float fbm4(vec2 p) {
 	p = p * 2.05 + vec2(5.1, 1.9);
 	v += vn(p) * 0.10;
 	return v;
+}
+
+// 구름 띠 한 겹의 빛깔과 덮음. uv.y 는 위가 0(그림의 위), haze 는 먼 겹을 공기빛에 잠그는 몫
+vec4 bank_layer(vec2 uv, vec3 d, vec3 sd, vec3 hor_c, float haze, float edge0) {
+	if (uv.y < 0.0 || uv.y > 1.0) {
+		return vec4(0.0);
+	}
+	vec4 cb = textureLod(cloud_bank, uv, 0.0);
+	// 덮음은 거리장(0.5 가 가장자리): 화면 화소 폭으로 잘라 또렷하게
+	float fw = max(fwidth(cb.r) * 0.85, 0.012);
+	float a = smoothstep(edge0 - fw, edge0 + fw, cb.r);
+	if (a < 0.002) {
+		return vec4(0.0);
+	}
+	vec3 dh = normalize(vec3(d.x, 0.0, d.z) + vec3(1e-5, 0.0, 0.0));
+	vec3 toward = -dh;
+	vec3 right_u = vec3(dh.z, 0.0, -dh.x);
+	vec2 nxy = (cb.ba * 2.0 - 1.0) * 1.35;
+	nxy *= min(1.0, 0.97 / max(length(nxy), 1e-4));
+	vec3 N = normalize(right_u * nxy.x + vec3(0.0, 1.0, 0.0) * nxy.y + toward * sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
+	float ndl = dot(N, sd);
+	// 해 쪽 면은 희게, 등진 면과 아래로 향한 면은 푸른 잿빛(하늘빛을 받음). 덩이 사이 골과 밑동은 G(틈새 그늘)로 짙게
+	float lit = smoothstep(-0.3, 0.75, ndl);
+	float sky_l = clamp(nxy.y * 0.5 + 0.5, 0.0, 1.0);
+	vec3 shade_c = mix(cloud_shade * 0.6, mix(cloud_shade, top_color, 0.4) * 1.06, sky_l);
+	vec3 cc = mix(shade_c, cloud_lit * 1.22, lit);
+	cc *= mix(1.0, cb.g, 0.55 + 0.35 * (1.0 - lit));
+	// 가장자리 가까이(얇은 곳): 해 쪽은 밝은 빛 테, 해를 등지면 은빛
+	float thin = 1.0 - smoothstep(edge0, edge0 + 0.4, cb.r);
+	// 해를 등진 구름: 가장자리 안쪽으로 넓게 빛이 비쳐 듦(투과)
+	float back_wide = pow(max(dot(d, sd), 0.0), 3.0) * (1.0 - smoothstep(edge0, 1.0, cb.r)) * (1.0 - haze);
+	cc += sun_glow * back_wide * 0.35 * (1.0 - stars);
+	float day_k = (1.0 - stars) * smoothstep(-0.05, 0.25, sd.y);
+	cc += cloud_lit * thin * smoothstep(0.05, 0.6, ndl) * 0.24 * day_k;
+	float back = pow(max(dot(d, sd), 0.0), 5.0);
+	cc += sun_glow * thin * back * 0.75 * (1.0 - stars) * (1.0 - haze);
+	// 밑동은 지평선 공기에 잠기고, 먼 겹은 통째로 옅게
+	float hgt = 1.0 - uv.y;
+	cc = mix(hor_c, cc, (0.55 + 0.45 * smoothstep(0.0, 0.16, hgt)) * (1.0 - haze));
+	return vec4(cc, a * (1.0 - haze * 0.25));
 }
 
 void sky() {
@@ -112,6 +158,18 @@ void sky() {
 			// 먼 지평선 구름은 대기 색으로 자연스럽게 스며듦
 			cc = mix(horizon_color, cc, smoothstep(0.02, 0.26, e));
 			c = mix(c, cc, cl * min(cloud_amt * 1.05, 0.96));
+		}
+
+		// 지평선의 뭉게구름 띠(둘째 판): 앞뒤 두 겹. 뒤 겹은 같은 그림을 반 크기로(한 바퀴에 두 번) 낮게 읽어 공기에 잠기게, 앞 겹을 위에 덮음
+		if (bank_amt > 0.0 && e > -0.02 && e < bank_top) {
+			float elev = asin(clamp(e, -1.0, 1.0));
+			float az = atan(d.x, d.z) / 6.2831853 + 0.5 + bank_turn + drift * 0.0025;
+			float sun_az2 = clamp(dot(normalize(d.xz + vec2(1e-5)), normalize(sd.xz + vec2(1e-5))) * 0.5 + 0.5, 0.0, 1.0);
+			vec3 hor_c = mix(horizon_color * vec3(0.92, 0.95, 1.04), horizon_color * vec3(1.04, 0.99, 0.94), sun_az2 * (1.0 - stars));
+			vec4 back_l = bank_layer(vec2(az * 2.0 + 0.37, 1.0 - elev / (bank_top * 0.5)), d, sd, hor_c, 0.45, 0.66);
+			c = mix(c, back_l.rgb, back_l.a * bank_amt * (1.0 - stars * 0.5));
+			vec4 front_l = bank_layer(vec2(az, 1.0 - elev / bank_top), d, sd, hor_c, 0.0, 0.5);
+			c = mix(c, front_l.rgb, front_l.a * bank_amt * (1.0 - stars * 0.5));
 		}
 
 		// 밤의 별: 밝기와 빛깔이 조금씩 다른 선명한 별

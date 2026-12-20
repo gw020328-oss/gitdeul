@@ -8,6 +8,12 @@ uniform float air_near = 42.0;    // 미터. 여기서부터 대기 원근 시�
 uniform float air_far = 230.0;
 uniform float air_max = 0.56;
 uniform float air_valley = 18.0;  // 미터. 골짜기 낮은 곳에 옅은 안개 고임
+// 먼 산이 푸르게 흐려지는 몫(GD-0 rich). 0 이면 예전 그대로. 멀수록 공기 빛이 하늘 위쪽의 푸른빛으로 기울고, 겹마다 한 단씩 옅어짐
+uniform float air_blue = 0.0;
+uniform float air_boost = 0.0;    // 공기 원근의 세기를 더함(0~1)
+uniform float mtn_snow_k = 1.0;   // 높이로 덧얹는 산의 눈(1 예전 그대로. 들녘은 줄여 가까운 겹의 숲빛이 드러나게)
+// 먼 높은 산의 또렷한 눈(GD-0 rich 둘째 판. 0 이면 예전 그대로): 높은 겹의 봉우리에 경계가 또렷한 흰 눈, 가파른 골에는 드러난 바위 줄기, 그 높이만 공기를 덜
+uniform float mtn_crisp = 0.0;
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.88, 0.72);
 uniform float rim = 0.55;
@@ -74,7 +80,19 @@ void fragment() {
 		// 높은 능선과 완만한 골짜기에 자연스레 얹힌 눈
 		float snow_n = vn(wpos.xz * 0.08 + 7.1) * 0.6 + vn(wpos.xz * 0.22) * 0.4;
 		float mtn_snow = smoothstep(0.45, 0.78, snow_n + smoothstep(10.0, 46.0, wpos.y) * 0.45 - slope * 0.65);
-		mtn_c = mix(mtn_c, vec3(0.86, 0.89, 0.95), mtn_snow * 0.45 * smoothstep(4.0, 18.0, wpos.y));
+		mtn_c = mix(mtn_c, vec3(0.86, 0.89, 0.95), mtn_snow * 0.45 * mtn_snow_k * smoothstep(4.0, 18.0, wpos.y));
+		if (mtn_crisp > 0.0) {
+			float high = smoothstep(7.0, 16.0, wpos.y);
+			// 골을 따라 흘러내린 바위 줄기(가파른 곳, 위아래로 긴 무늬)
+			float gully = vn(vec2(atan(wpos.z, wpos.x) * 26.0, wpos.y * 0.05)) * 0.65 + vn(wpos.xz * 0.12 + 3.0) * 0.35;
+			float steep = smoothstep(0.08, 0.28, slope);
+			float cover = (wpos.y - 10.0) / 20.0 + (snow_n - 0.5) * 0.5 + (vn(wpos.xz * 0.45 + wpos.y * 0.2) - 0.5) * 0.4 - slope * 1.2 + 0.3 - (gully - 0.5) * 1.0 * steep;
+			float sw = max(fwidth(cover) * 1.5, 0.03);
+			float cs = smoothstep(0.0, sw, cover) * high;
+			vec3 rock_c = base * vec3(0.6, 0.6, 0.64);
+			mtn_c = mix(mtn_c, rock_c, high * (0.35 + 0.4 * steep) * mtn_crisp);
+			mtn_c = mix(mtn_c, vec3(0.97, 0.98, 1.0), cs * mtn_crisp);
+		}
 		base = mix(base, mtn_c, is_mtn);
 	}
 
@@ -85,12 +103,16 @@ void fragment() {
 	float dist = length(wpos.xz - CAMERA_POSITION_WORLD.xz);
 	float d_t = smoothstep(air_near, air_far, dist);
 	float valley_mist = mix(1.42, 0.52, clamp(wpos.y / air_valley, 0.0, 1.0));
-	float a = clamp(d_t * air_max * valley_mist, 0.0, 0.86);
+	float a = clamp(d_t * (air_max + air_boost * (0.22 + 0.25 * d_t)) * valley_mist, 0.0, 0.86 + air_boost * 0.06);
+	a *= 1.0 - mtn_crisp * 0.38 * smoothstep(8.0, 22.0, wpos.y);
 
 	float sun_align = clamp(dot(-V, L), 0.0, 1.0);
 	vec3 cool_air = mix(air_color, sky_top_color * 0.92 + vec3(0.08), 0.28);
 	vec3 warm_air = mix(air_color, sun_color * 0.95, 0.32 * pow(sun_align, 2.0));
 	vec3 haze_col = mix(cool_air, warm_air, pow(sun_align, 1.5));
+	// 멀수록 푸른 공기(하늘 위쪽의 빛과 지평선 빛 사이). 해 쪽은 덜 푸름
+	vec3 blue_air = mix(air_color, sky_top_color * 1.1 + vec3(0.02, 0.03, 0.05), 0.82);
+	haze_col = mix(haze_col, blue_air, clamp(air_blue * smoothstep(0.0, 0.55, d_t) * (1.0 - 0.5 * pow(sun_align, 2.0)), 0.0, 1.0));
 
 	// 해를 마주 보는 산등성이 햇빛 테
 	float facing = clamp(dot(wnorm, L) * 0.5 + 0.5, 0.0, 1.0);

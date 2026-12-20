@@ -87,6 +87,7 @@ func setup(t: Terrain, q: Dictionary) -> void:
 			meshes[nm] = props[nm]["mesh"] if props[nm].has("mesh") else _load_mesh(props[nm]["path"], nm)
 		if props[nm].get("fade", false):
 			_set_fade(nm)
+		PropLook.set_rich(meshes[nm], bool(q.get("rich", true)))
 	if not meshes.has("wire"):
 		var bm := BoxMesh.new()
 		bm.size = Vector3(1, 1, 1)
