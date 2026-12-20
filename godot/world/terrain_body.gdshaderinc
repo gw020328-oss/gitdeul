@@ -373,6 +373,9 @@ void fragment() {
 	// 둑길과 바퀴 자국: 실제로 움푹 파인 노멀 기울기 + 다져진 흙의 매끈한 거칠기 대비
 	float rut_k = 0.0;
 	float rut_ice = 0.0;
+	float rut_wet = 0.0;
+	float rut_fill = 0.0;
+	float rut_ra = 0.5;
 	if (ruts > 0.5 && path > 0.01) {
 		float rv = 0.55 * sin(u_ax * 0.16 + 0.7) + 0.25 * sin(u_ax * 0.37 + 2.0) - 0.55 * sin(0.7) - 0.25 * sin(2.0);
 		float ru = road_u + 0.4 * sin(v_ax * 0.21 + 1.0);
@@ -404,7 +407,17 @@ void fragment() {
 			float mid = (1.0 - smoothstep(-0.075, -0.045, track_d)) * path_w * rich_k;
 			float mid_g = smoothstep(0.32, 0.62, det_near.a * 0.6 + det_fine.g * 0.4);
 			c = mix(c, c * mix(vec3(0.8, 0.72, 0.6), vec3(1.25, 1.12, 0.82), det_fine.r), mid * mid_g * 0.75);
-			rut_ice = smoothstep(0.55, 0.9, rut) * smoothstep(0.7, 0.76, vn(wpos.xz * 0.6 + 3.1) * 0.85 + det_near.r * 0.15) * rich_k * (1.0 - sn);
+			// 고인 물(GD-46 고침): 자국 바닥부터 차오르는 얕은 웅덩이. 물높이(level)가 0.3~1m 마다 오르내려 웅덩이가 짧게 끊기고,
+			// 3m 남짓한 무리(gate) 밖은 말라 있음. 자국 폭은 가운데가 가장 깊어(depth) 물이 적으면 가늘게, 많으면 넓게 참.
+			// 물가 둘레는 물이 스며 젖은 흙(rut_wet)으로 이어짐
+			float lv_n = vn(wpos.xz * 1.6 + 3.1) * 0.6 + vn(wpos.xz * 4.1 + 9.7) * 0.25 + det_near.r * 0.15;
+			float gate = smoothstep(0.3, 0.55, vn(wpos.xz * 0.32 + 7.7));
+			float level = (lv_n - 0.44) * 2.6 * gate;
+			float depth = 1.0 - smoothstep(0.0, 0.075, abs(track_d));
+			rut_fill = depth - 1.0 + level;
+			float pk = path_w * rich_k * (1.0 - sn);
+			rut_ice = smoothstep(0.0, 0.16, rut_fill) * pk;
+			rut_wet = smoothstep(-0.12, 0.0, rut_fill) * (1.0 - smoothstep(0.0, 0.16, rut_fill)) * smoothstep(0.2, 0.6, gate) * pk;
 		}
 #endif
 	}
@@ -438,14 +451,18 @@ void fragment() {
 			ice_tilt = (inr.xy * 2.0 - 1.0) * 0.5;
 		}
 	}
-	if (rut_ice > 0.001) {
-		vec4 ra = texture(rich_alb, vec3(wpos.xz / 1.1, 10.0));
-		// 고인 물이 얼어 짙게 비치는 검은 얼음, 가장자리와 금만 희게
-		vec3 rice = mix(c * 0.34, vec3(0.42, 0.47, 0.54) * (0.6 + 0.4 * ra.r), 0.2);
-		rice = mix(rice, vec3(0.88, 0.91, 0.95), ra.g * 0.45 + ra.b * 0.3);
+	if (rut_wet + rut_ice > 0.001) {
+		// 둘레는 물이 스며 짙어진 흙
+		c = mix(c, c * vec3(0.7, 0.66, 0.62), rut_wet * 0.75);
+		// 웅덩이: 얇은 얼음 아래로 젖은 진흙이 비침(흙보다 밝지 않게). 물가 쪽 가장자리만 서리가 껴 조금 희고, 잔금은 옅게
+		vec4 ra = texture(rich_alb, vec3(wpos.xz / 0.8, 10.0));
+		rut_ra = ra.a;
+		float lum_c = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		vec3 rice = mix(c * 0.5, vec3(lum_c) * vec3(0.52, 0.53, 0.56), 0.3);
+		float rim = smoothstep(0.0, 0.04, rut_fill) * (1.0 - smoothstep(0.04, 0.13, rut_fill));
+		rice = mix(rice, c * 1.0 + vec3(0.05), rim * 0.7);
+		rice *= 1.0 + ra.g * 0.18;
 		c = mix(c, rice, rut_ice);
-		ice_rough = mix(ice_rough, ra.a, rut_ice);
-		ice_k = max(ice_k, rut_ice);
 	}
 #endif
 
@@ -491,6 +508,8 @@ void fragment() {
 #endif
 	tilt = mix(tilt, snow_tilt, sn);
 	tilt = mix(tilt, ice_tilt, ice_k);
+	// 웅덩이의 얼음은 판판함
+	tilt *= 1.0 - rut_ice * 0.85;
 #ifndef TEND_LITE
 	// 눈 더미의 두께(둘째 판): 눈 값(sv_k)의 땅 위 기울기를 화면 미분으로 구해 가장자리를 비탈로 휘고, 해 반대쪽 발치에 그늘
 	{
@@ -534,6 +553,10 @@ void fragment() {
 	float spec = mix(mix(0.24, 0.62, damp), 0.48, sn);
 	rough = mix(rough, ice_rough, ice_k);
 	spec = mix(spec, 0.62, ice_k);
+	// 웅덩이는 은은하게 번들거리고(하늘을 거울처럼 되비치지 않게), 둘레의 젖은 흙은 조금 매끈
+	rough = mix(rough, 0.55, rut_wet * 0.6);
+	rough = mix(rough, 0.38 + rut_ra * 0.2, rut_ice);
+	spec = mix(spec, 0.4, rut_ice);
 
 	// 눈 표면 미세 결정 반짝임(스파클): 가까운 눈밭에서 낮은 겨울 햇빛이 결정에 반짝임
 	vec3 sparkle_col = vec3(0.0);
