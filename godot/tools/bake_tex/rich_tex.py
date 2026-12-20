@@ -10,7 +10,7 @@
 층 차례(셰이더의 L_* 상수와 같아야 함)
   0 기와 지붕   1 나뭇결 판자   2 회벽   3 볏짚 결   4 돌(화강암)   5 나무껍질   6 눈   7 언 흙   8 솔잎 덩이
   9 마른 풀 포기   10 얼음 결   11 냇돌 자갈   12 잔물결   13 잎 덩이(11~13 은 봄 냇가, GD-46 세 구역)
-  14 모래   15 갯벌 펄   16 갯바위(14~16 은 가을 바닷가)
+  14 모래   15 갯벌 펄   16 갯바위(14~16 은 가을 바닷가)   17 낙엽   18 이끼(17~18 은 여름 숲)
 
 쓰는 법(저장소 맨 위에서. numpy, Pillow, scipy가 있어야 함. 같은 씨앗이라 늘 같은 그림)
   python3 godot/tools/bake_tex/rich_tex.py
@@ -52,7 +52,7 @@ import glob
 
 N = 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
-LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice", "gravel", "ripple", "leaf", "sand", "mud", "searock"]
+LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice", "gravel", "ripple", "leaf", "sand", "mud", "searock", "litter", "moss"]
 # tuft, ice 는 빛깔 곱이 아니라 가림 값(셰이더가 따로 읽음. 아래 tuft(), ice() 의 설명)
 
 # 바깥 사진 재질의 자리(--ext): 층 이름 -> 재질 이름(Poly Haven CC0 의 이름. 받을지는 아직 정하지 않음)
@@ -791,6 +791,107 @@ def searock():
     return pack(col, rough, h, 9.0)
 
 
+# ---------------------------------------------------------------- 여름 숲(GD-46 세 구역, 12월 20일). 바닷가의 세 층 뒤에 붙임
+
+def _leaf_poly(cx, cy, a, L, W, k=0.8, lobes=0):
+    """잎 한 장의 꼴(가운데 줄을 따라 너비가 sin 으로 부풂. lobes 가 있으면 가장자리가 물결짐(참나무 잎))"""
+    ux, uy = np.cos(a), np.sin(a)
+    px, py = -uy, ux
+    pts = []
+    ts = np.linspace(0, 1, 13)
+    for t in ts:
+        w = W * np.sin(np.pi * t) ** k * (1.0 + (0.28 * np.sin(t * np.pi * 2 * lobes) if lobes else 0.0))
+        pts.append((cx + ux * L * t + px * w, cy + uy * L * t + py * w))
+    for t in ts[::-1]:
+        w = W * np.sin(np.pi * t) ** k * (1.0 + (0.28 * np.sin(t * np.pi * 2 * lobes) if lobes else 0.0))
+        pts.append((cx + ux * L * t - px * w, cy + uy * L * t - py * w))
+    return pts
+
+
+def litter():
+    """숲 바닥의 낙엽(땅 셰이더가 1.1m에 한 장). 지난해의 갈잎(참나무, 서어나무)이 겹겹이 쌓이고 사이로 짙은 흙, 잔가지, 솔잎이 비침.
+    여름이라 맨 위에는 갓 떨어진 푸른 잎이 드문드문. 빛깔 곱(평균 1)"""
+    r = rng(181)
+    S = 2
+    M = N * S
+    im = Image.new("RGB", (M, M), (0, 0, 0))
+    hm = Image.new("L", (M, M), 0)
+    d = ImageDraw.Draw(im)
+    dh = ImageDraw.Draw(hm)
+    n_leaf = 1250
+    for i in range(n_leaf):
+        cx, cy = r.random(), r.random()
+        a = r.random() * np.pi * 2
+        L = 0.05 + r.random() * 0.06
+        W = L * (0.26 + r.random() * 0.12)
+        lobes = 4 if r.random() < 0.5 else 0
+        layer_t = i / n_leaf
+        v = 0.55 + r.random() * 0.4 + layer_t * 0.15
+        q = r.random()
+        if layer_t > 0.92 and q < 0.3:
+            cr = np.array([0.86, 0.98, 0.64])     # 갓 떨어진 푸른 잎
+        elif q < 0.45:
+            cr = np.array([1.12, 0.92, 0.66])    # 누런 갈잎
+        elif q < 0.8:
+            cr = np.array([1.0, 0.8, 0.6])       # 밤빛 갈잎
+        else:
+            cr = np.array([0.86, 0.72, 0.6])     # 삭은 잿빛 갈잎
+        rgb = tuple(int(np.clip(x * v * 150, 0, 255)) for x in cr)
+        hv = int(40 + layer_t * 170 + r.random() * 40)
+        poly = _leaf_poly(cx, cy, a, L, W, 0.75, lobes)
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                pp = [((x + ox) * M, (y + oy) * M) for (x, y) in poly]
+                d.polygon(pp, fill=rgb)
+                dh.polygon(pp, fill=hv)
+                vein = [((cx + ox) * M, (cy + oy) * M), ((cx + np.cos(a) * L * 0.92 + ox) * M, (cy + np.sin(a) * L * 0.92 + oy) * M)]
+                d.line(vein, fill=tuple(int(c * 0.78) for c in rgb), width=2)
+    # 잔가지와 솔잎(가늘고 짙은 줄)
+    for _ in range(90):
+        cx, cy = r.random(), r.random()
+        a = r.random() * np.pi * 2
+        L = 0.02 + r.random() * (0.1 if r.random() < 0.3 else 0.03)
+        wpx = 3 if L > 0.05 else 1
+        col = (int(150 * 0.55), int(150 * 0.42), int(150 * 0.32))
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                seg = [((cx + ox) * M, (cy + oy) * M), ((cx + np.cos(a) * L + ox) * M, (cy + np.sin(a) * L + oy) * M)]
+                d.line(seg, fill=col, width=wpx)
+                dh.line(seg, fill=235, width=wpx)
+    im = im.resize((N, N), Image.BILINEAR)
+    hm = hm.resize((N, N), Image.BILINEAR)
+    c = np.asarray(im, dtype=np.float32) / 150.0
+    h = np.asarray(hm, dtype=np.float32) / 255.0
+    gap = (h < 0.03)[..., None]
+    c = np.where(gap, np.array([0.42, 0.34, 0.27]), c)
+    h = h * 0.75 + fft_noise(182, beta=2.2, lo=2, hi=40) * 0.25
+    # 겹친 잎 아래는 그늘
+    ao = ao_from_height(h, 5, 2.8)
+    rough = 0.78 + (1 - h) * 0.15
+    return pack(c, rough, h, 8.0, ao=ao)
+
+
+def moss():
+    """이끼 방석(바위 윗면과 숲 바닥의 이끼 덩이. 0.6m에 한 장). 작은 둥근 방석이 빽빽이 붙고, 방석마다 끝이 밝은 잔 포자체 털.
+    짙은 풀빛과 새 연두가 섞임. 빛깔 곱(평균 1)"""
+    r = rng(191)
+    cush, ci = _dots(r, 1400, 0.008, 0.03)
+    cc = rng(192).random(1400)
+    fine = fft_noise(193, beta=0.4, lo=90, hi=256)
+    mid = fft_noise(194, beta=1.6, lo=10, hi=60)
+    tips = (fft_noise(195, beta=0.0, lo=150, hi=256) > 0.78).astype(np.float32)
+    tone = np.where(ci >= 0, cc[np.clip(ci, 0, 1399)], 0.5)[..., None]
+    base = np.where(tone > 0.6, np.array([0.92, 1.12, 0.66]), np.where(tone > 0.25, np.array([0.8, 1.0, 0.62]), np.array([0.98, 1.02, 0.62])))
+    val = (0.8 + cush[..., None] * 0.3 + (fine[..., None] - 0.5) * 0.4 + (mid[..., None] - 0.5) * 0.15)
+    col = base * val + tips[..., None] * np.array([0.25, 0.3, 0.1]) * cush[..., None]
+    gap = (cush < 0.04)[..., None]
+    col = np.where(gap, col * 0.72, col)
+    h = cush * 0.6 + fine * 0.25 + mid * 0.15
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.9 - tips * 0.1
+    return pack(col, rough, h, 7.0, ao=ao_from_height(h, 4, 2.4))
+
+
 # ---------------------------------------------------------------- 뭉게구름 띠
 
 CW, CH = 4096, 384
@@ -1065,7 +1166,8 @@ def main():
     makers = {"roof": roof, "wood": wood, "plaster": plaster, "straw": straw, "stone": stone,
               "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice,
               "gravel": gravel, "ripple": ripple, "leaf": leaf,
-              "sand": sand, "mud": mud, "searock": searock}
+              "sand": sand, "mud": mud, "searock": searock,
+              "litter": litter, "moss": moss}
     albs, nrms = [], []
     for nm in LAYERS:
         got = None

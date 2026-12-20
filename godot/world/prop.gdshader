@@ -211,6 +211,12 @@ void fragment() {
 			uv = leafy ? uv / 0.7 : vec2(uv.x / 0.5, uv.y / 1.0);
 			bump = blossom ? 0.5 : (leafy ? 1.0 : 1.3);
 			mono = blossom;
+		} else if (rich_kind == 11) {
+			// 숲 바위: 풀빛 꼭짓점(이끼 갓)은 이끼 방석 층(18), 나머지는 돌 층
+			bool mossy = c.g > c.r * 1.04;
+			layer = mossy ? 18.0 : L_STONE;
+			uv = mossy ? uv / 0.6 : uv / 0.75;
+			bump = mossy ? 1.0 : 1.2;
 		} else if (rich_kind == 10) {
 			// 갯바위: 층 16(퇴적암 결, 따개비, 해조 얼룩). 빛깔은 꼭짓점 빛깔 그대로
 			layer = 16.0;
@@ -309,6 +315,12 @@ void fragment() {
 				c *= mix(1.0, 0.58, wet) * mix(1.0, 0.7, 1.0 - smoothstep(-0.03, 0.0, wy));
 				r_rough = mix(r_rough, 0.22, wet);
 				r_spec = mix(0.5, 0.62, wet);
+				r_rough = mix(r_rough, 0.92, moss * 0.6);
+			}
+			// 숲 바위의 돌 면: 위를 보는 곳은 이끼가 번짐(돌 층의 높이와 지의류 자리로 고름)
+			if (rich_kind == 11 && layer == L_STONE) {
+				float moss = smoothstep(0.45, 0.85, wn.y) * smoothstep(0.4, 0.66, tn.b + (ta.g - 0.5) * 0.6);
+				c = mix(c, c * vec3(0.6, 0.88, 0.42), moss * 0.6);
 				r_rough = mix(r_rough, 0.92, moss * 0.6);
 			}
 			wnorm = normalize(m3 * nb);

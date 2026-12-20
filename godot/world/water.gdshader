@@ -22,6 +22,9 @@ uniform float ice_reach = 1.0;
 uniform float ice_plates = 0.0;
 uniform float rich_ice = 0.0;
 uniform sampler2DArray rich_alb : filter_linear_mipmap_anisotropic, repeat_enable;
+// rich_ripple 이 1 이면 재질 그림 묶음의 잔물결 층(12)을 가까운 물에 더함(여름 숲의 계곡과 못, GD-46 세 구역). 0 이면 예전 그대로
+uniform float rich_ripple = 0.0;
+uniform sampler2DArray rich_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 wpos;
 varying float depth_v;
@@ -66,6 +69,16 @@ void fragment() {
 		// 잔물결: 바람에 천천히 흐르는 3겹 파문, 얕은 물가에서는 잔잔하게
 		float calm = smoothstep(0.0, 0.12, d);
 		vec3 n = water_normal(wpos.xz, 2.5, vec2(0.13, 0.055), 0.34 * wind * (0.32 + 0.68 * calm) * water_far_calm(wpos, CAMERA_POSITION_WORLD), t);
+		if (rich_ripple > 0.5) {
+			// 잔물결 두 겹이 바람 따라 천천히 엇갈려 흐름. 가까운 물(6~30m)만, 물가는 잔잔하게
+			float near_k = 1.0 - smoothstep(6.0, 30.0, length(CAMERA_POSITION_WORLD - wpos));
+			if (near_k > 0.001) {
+				vec4 r1 = texture(rich_nrm, vec3(wpos.xz / 0.8 + vec2(0.045, 0.018) * t, 12.0));
+				vec4 r2 = texture(rich_nrm, vec3(wpos.xz / 2.2 - vec2(0.012, 0.03) * t, 12.0));
+				vec2 add = ((r1.xy * 2.0 - 1.0) * 0.32 + (r2.xy * 2.0 - 1.0) * 0.2) * wind * (0.3 + 0.7 * calm) * near_k;
+				n = normalize(n + vec3(add.x, 0.0, add.y));
+			}
+		}
 		NORMAL = world_to_view_normal(VIEW_MATRIX, n);
 		// Beer-Lambert 깊이 흡수: 얕은 곳은 투명하고 따뜻, 깊을수록 차갑고 짙은 물빛
 		float absorb = 1.0 - exp(-d * (3.2 / max(shallow_depth, 0.05)));

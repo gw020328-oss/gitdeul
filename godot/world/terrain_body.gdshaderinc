@@ -56,6 +56,8 @@ uniform vec2 rich_blade = vec2(0.62, 1.45);  // 잎의 어둡고 밝음
 uniform float rich_foot = 0.55;          // 포기 발치의 그늘
 uniform float rich_tuft_k = 1.0;         // 가까운 땅을 풀 포기로 바꾸는 몫(봄 풀밭은 반쯤만. 풀 깔개의 잎결이 남게)
 uniform float rich_stream = 0.0;          // 봄 냇가(1): 물가와 냇바닥의 냇돌 자갈(층 11), 물가의 젖은 띠, 둑 비탈의 젖은 흙
+uniform float rich_forest = 0.0;          // 여름 숲(1): 숲 바닥의 낙엽(층 17)과 이끼 방석(층 18). 낙엽 결과 이끼 덩이가 예전 무늬를 바꿈
+uniform vec3 rich_litter_tone = vec3(1.0);   // 낙엽 층에 곱하는 빛깔
 
 varying vec3 wpos;
 varying vec3 wn_v;
@@ -245,6 +247,9 @@ void fragment() {
 #endif
 	// 숲 바닥(GD-0 세 구역의 땅): 풀이 덮지 않은 곳(1 - 꼭짓점 알파)에 낙엽, 이끼, 드러난 흙이 1.5~7m 덩이로 섞이고,
 	// 가까이는 낙엽 한 장 한 장(세포 무늬)이 밝고 어둡게 갈림. 넓은 그늘 얼룩은 나무 갓 아래 어두운 땅
+	vec2 rf_tilt = vec2(0.0);
+	float rf_ao = 1.0;
+	float rf_moss = 0.0;
 	if (zone_floor > 0.5 && zone_floor < 1.5) {
 		float lit = 1.0 - clamp(COLOR.a, 0.0, 1.0);
 		if (lit > 0.002) {
@@ -258,6 +263,24 @@ void fragment() {
 			float leaf = det_near.b;
 			fl *= 1.0 + (leaf - 0.5) * (0.22 + 0.3 * detail_fade) * (1.0 - moss * 0.6);
 			fl = mix(fl, fl * vec3(1.2, 0.92, 0.62), smoothstep(0.8, 0.95, leaf) * 0.5 * (1.0 - moss));
+			// 여름 숲(GD-46 세 구역): 가까운 바닥은 낙엽이 겹겹이 쌓인 층과 이끼 방석 층으로. 드러난 흙은 언 흙 층(7)이 이미 입힘
+			if (rich_forest > 0.5 && rich_k > 0.001) {
+				vec4 la = texture(rich_alb, vec3(wpos.xz / 1.1, 17.0));
+				vec4 ln = texture(rich_nrm, vec3(wpos.xz / 1.1, 17.0));
+				vec4 ma = texture(rich_alb, vec3(wpos.xz / 0.6, 18.0));
+				vec4 mn = texture(rich_nrm, vec3(wpos.xz / 0.6, 18.0));
+				float mk = smoothstep(0.5, 0.66, det_far.g * 0.6 + det_near.a * 0.4) * 0.85;
+				// 낙엽은 바닥의 밝기에 갈잎 빛깔(바닥 빛깔의 풀빛을 덜 받게)
+				float c_l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+				vec3 lc = mix(c, vec3(c_l) * vec3(1.18, 0.98, 0.72), 0.65) * la.rgb * 2.0 * rich_litter_tone;
+				vec3 mc = c * ma.rgb * 2.0 * vec3(0.78, 1.12, 0.6);
+				vec3 rf = mix(lc, mc, mk);
+				rf = mix(rf, c * vec3(0.62, 0.55, 0.5), bare * 0.6);
+				fl = mix(fl, rf, rich_k);
+				rf_tilt = mix((ln.xy * 2.0 - 1.0) * 1.2, (mn.xy * 2.0 - 1.0) * 1.0, mk) * rich_k * lit;
+				rf_ao = mix(1.0, mix(ln.a, mn.a, mk), rich_k * lit);
+				rf_moss = mk * rich_k * lit;
+			}
 			// 나무 갓 아래 그늘: 2~5m 얼룩. 가꾸는 화면에서는 둘레의 나무를 숨기므로 조금 더 짙게
 			float shade = smoothstep(0.36, 0.72, det_far.a * 0.6 + det_far.r * 0.4);
 			fl *= 1.0 - shade * (floor_shade + floor_tend_shade * tend_on) * lit;
@@ -411,6 +434,7 @@ void fragment() {
 	// 언 흙의 요철(풀 깔개가 덮은 곳은 덜)
 	tilt += (rs_n.xy * 2.0 - 1.0) * 1.0 * rich_k * (1.0 - thatch_w * 0.6);
 	tilt += rs_tilt;
+	tilt += rf_tilt;
 	// 논고랑 법선 미세 기울기
 	vec2 u_dir = vec2(view_ca, view_sa);
 	tilt += u_dir * cos(furrow_phase) * 0.09 * furrow_mask;
@@ -608,6 +632,7 @@ void fragment() {
 	spec = mix(spec, 0.4, rut_ice);
 	rough = mix(rough, 0.3, rs_wet);
 	spec = mix(spec, 0.5, rs_wet);
+	rough = mix(rough, 0.92, rf_moss);
 
 	// 눈 표면 미세 결정 반짝임(스파클): 가까운 눈밭에서 낮은 겨울 햇빛이 결정에 반짝임
 	vec3 sparkle_col = vec3(0.0);
@@ -630,6 +655,7 @@ void fragment() {
 	micro_ao *= mix(blade_ao, 1.0, sn);
 	micro_ao *= mix(1.0, rs_n.a, rich_k * (1.0 - sn));
 	micro_ao *= rs_gao;
+	micro_ao *= rf_ao;
 
 	// 가꾸는 화면: 구역의 테두리와 칸의 금, 구역 밖을 조금 가라앉힘, 판에서 멀어질수록 안개 빛(tend_land.gdshaderinc)
 #ifdef TEND_LITE

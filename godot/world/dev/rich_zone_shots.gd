@@ -60,6 +60,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		cam.fov = float(a.get("fov", 40.0))
 		cam.far = 400.0
 		var ang := float(a.get("ang", 0.6))
+		# toward: 판 가운데(빈터) 쪽에서 물건을 봄(빽빽한 숲에서 카메라가 다른 나무의 갓 안에 들지 않게). ang 은 거기에 더하는 각
+		if bool(a.get("toward", false)):
+			ang += atan2(-t.origin.z, -t.origin.x)
 		var dist := float(a.get("dist", 3.0))
 		var at := t.origin + Vector3(0, float(a.get("look", 0.5)), 0)
 		var from := at + Vector3(cos(ang) * dist, float(a.get("h", 1.2)), sin(ang) * dist)
