@@ -1,0 +1,665 @@
+{
+ "zone": "coast",
+ "boards": 331154,
+ "neighbour_pairs": 4291913,
+ "cands": {
+  "shrink_gam": {
+   "species": {
+    "fiddler": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.8788,
+      "model_auc_min": 0.8597,
+      "rule_auc": 0.7809,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": false,
+      "levels": [
+       1
+      ],
+      "share": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "mud+": {
+        "mean": 0.012,
+        "n": 1422157,
+        "ok": true
+       },
+       "sand-": {
+        "mean": -0.0064,
+        "n": 1413859,
+        "ok": true
+       },
+       "farmflat-": {
+        "mean": -0.0012,
+        "n": 1437535,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": false,
+     "start": {
+      "model": 0.468,
+      "lit": 1.0,
+      "score": 0.468,
+      "level": 1,
+      "r": 0.92
+     },
+     "cells_to": {
+      "1": 0,
+      "2": null
+     },
+     "name": "농게",
+     "records": 115,
+     "anchor_w": 0.6969696879386902
+    },
+    "mudcrab": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.7897,
+      "model_auc_min": 0.7636,
+      "rule_auc": 0.7409,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 1799
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.7712,
+       0.2233,
+       0.0054
+      ]
+     },
+     "5": {
+      "pass": false,
+      "dirs": {
+       "mud+": {
+        "mean": 0.0209,
+        "n": 1422157,
+        "ok": true
+       },
+       "mixed+": {
+        "mean": 0.0081,
+        "n": 1462823,
+        "ok": true
+       },
+       "sand+": {
+        "mean": -0.008,
+        "n": 1413859,
+        "ok": false
+       },
+       "farmflat-": {
+        "mean": -0.0115,
+        "n": 1437535,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": false,
+     "start": {
+      "model": 0.397,
+      "lit": 1.0,
+      "score": 0.397,
+      "level": 0,
+      "r": 1.38
+     },
+     "cells_to": {
+      "1": 1,
+      "2": 7
+     },
+     "name": "칠게",
+     "records": 583,
+     "anchor_w": 0.9210110306739807
+    },
+    "sandbubbler": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.8074,
+      "model_auc_min": 0.7961,
+      "rule_auc": 0.7565,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 4716
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.0015,
+       0.9842,
+       0.0142
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "sand+": {
+        "mean": 0.0143,
+        "n": 1413859,
+        "ok": true
+       },
+       "mixed+": {
+        "mean": 0.0018,
+        "n": 1462823,
+        "ok": true
+       },
+       "mud-": {
+        "mean": -0.0103,
+        "n": 1422157,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": true,
+     "start": {
+      "model": 0.558,
+      "lit": 1.0,
+      "score": 0.558,
+      "level": 1,
+      "r": 0.61
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 10
+     },
+     "name": "엽낭게",
+     "records": 61,
+     "anchor_w": 0.5495495200157166
+    },
+    "ghostcrab": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.9464,
+      "model_auc_min": 0.9105,
+      "rule_auc": 0.9326,
+      "wins": 7
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.1398,
+       0.8602,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "sand+": {
+        "mean": 0.0133,
+        "n": 1413859,
+        "ok": true
+       },
+       "mud-": {
+        "mean": -0.0088,
+        "n": 1422157,
+        "ok": true
+       },
+       "farmflat-": {
+        "mean": -0.0017,
+        "n": 1437535,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": false,
+     "start": {
+      "model": 0.439,
+      "lit": 1.0,
+      "score": 0.439,
+      "level": 1,
+      "r": 0.84
+     },
+     "cells_to": {
+      "1": 0,
+      "2": null
+     },
+     "name": "달랑게",
+     "records": 19,
+     "anchor_w": 0.2753623127937317
+    },
+    "spoonbill": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.773,
+      "model_auc_min": 0.7479,
+      "rule_auc": 0.6571,
+      "wins": 10,
+      "strat_rule": 0.6453,
+      "strat_model": 0.7826
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 140134
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.2097,
+       0.3671,
+       0.4232
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "mud+": {
+        "mean": 0.0573,
+        "n": 1422157,
+        "ok": true
+       },
+       "farmflat-": {
+        "mean": -0.0131,
+        "n": 1437535,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": true,
+     "start": {
+      "model": 0.736,
+      "lit": 1.0,
+      "score": 0.736,
+      "level": 2,
+      "r": 0.97
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 0
+     },
+     "name": "저어새",
+     "records": 1004,
+     "anchor_w": 0.9525616765022278
+    },
+    "heron": {
+     "1": {
+      "pass": false,
+      "model_auc_mean": 0.5934,
+      "model_auc_min": 0.5659,
+      "rule_auc": 0.6034,
+      "wins": 3,
+      "strat_rule": 0.5881,
+      "strat_model": 0.5646
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 43514
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.2319,
+       0.6367,
+       0.1314
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "mud+": {
+        "mean": 0.0138,
+        "n": 1422157,
+        "ok": true
+       },
+       "farmflat-": {
+        "mean": -0.001,
+        "n": 1437535,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": false,
+     "start": {
+      "model": 0.663,
+      "lit": 1.0,
+      "score": 0.663,
+      "level": 1,
+      "r": 0.67
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 3
+     },
+     "name": "왜가리",
+     "records": 2093,
+     "anchor_w": 0.9766682386398315
+    },
+    "spoonbillsandpiper": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.9154,
+      "model_auc_min": 0.8699,
+      "rule_auc": 0.8049,
+      "wins": 10,
+      "strat_rule": 0.8033,
+      "strat_model": 0.9149
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 301992
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       1,
+       2
+      ],
+      "share": [
+       0.0,
+       0.0881,
+       0.9119
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "mixed+": {
+        "mean": 0.0026,
+        "n": 1462823,
+        "ok": true
+       },
+       "farmflat-": {
+        "mean": -0.0148,
+        "n": 1437535,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": true,
+     "start": {
+      "model": 0.872,
+      "lit": 1.0,
+      "score": 0.872,
+      "level": 2,
+      "r": 0.61
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 0
+     },
+     "name": "넓적부리도요",
+     "records": 117,
+     "anchor_w": 0.7005987763404846
+    },
+    "rugosa": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6337,
+      "model_auc_min": 0.5802,
+      "rule_auc": 0.4543,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": false,
+      "high_boards": 0
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1
+      ],
+      "share": [
+       0.9957,
+       0.0043,
+       0.0
+      ]
+     },
+     "5": {
+      "pass": false,
+      "dirs": {
+       "dune+": {
+        "mean": 0.0119,
+        "n": 1413859,
+        "ok": true
+       },
+       "farmflat-": {
+        "mean": 0.0119,
+        "n": 1437535,
+        "ok": false
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": false,
+     "start": {
+      "model": 0.405,
+      "lit": 0.0,
+      "score": 0.0,
+      "level": 0,
+      "r": 0.65
+     },
+     "cells_to": {
+      "1": 4,
+      "2": null
+     },
+     "name": "해당화",
+     "records": 113,
+     "anchor_w": 0.6932515501976013
+    },
+    "reed": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.6554,
+      "model_auc_min": 0.6229,
+      "rule_auc": 0.5207,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 32994
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.0949,
+       0.8054,
+       0.0996
+      ]
+     },
+     "5": {
+      "pass": false,
+      "dirs": {
+       "farmflat-": {
+        "mean": 0.006,
+        "n": 1437535,
+        "ok": false
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": false,
+     "start": {
+      "model": 0.597,
+      "lit": 1.0,
+      "score": 0.597,
+      "level": 1,
+      "r": 0.6
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 1
+     },
+     "name": "갈대",
+     "records": 541,
+     "anchor_w": 0.9153976440429688
+    },
+    "suaeda": {
+     "1": {
+      "pass": true,
+      "model_auc_mean": 0.722,
+      "model_auc_min": 0.702,
+      "rule_auc": 0.6317,
+      "wins": 10
+     },
+     "2": {
+      "pass": true,
+      "two_level_jumps": 0,
+      "pairs": 4291913
+     },
+     "3": {
+      "pass": true,
+      "high_boards": 102273
+     },
+     "4": {
+      "pass": true,
+      "levels": [
+       0,
+       1,
+       2
+      ],
+      "share": [
+       0.0353,
+       0.6559,
+       0.3088
+      ]
+     },
+     "5": {
+      "pass": true,
+      "dirs": {
+       "mud+": {
+        "mean": 0.0401,
+        "n": 1422157,
+        "ok": true
+       },
+       "farmflat-": {
+        "mean": -0.0107,
+        "n": 1437535,
+        "ok": true
+       }
+      }
+     },
+     "known_boards": 331154,
+     "boards": 331154,
+     "pass": true,
+     "start": {
+      "model": 0.7,
+      "lit": 1.0,
+      "score": 0.7,
+      "level": 1,
+      "r": 1.01
+     },
+     "cells_to": {
+      "1": 0,
+      "2": 1
+     },
+     "name": "칠면초",
+     "records": 172,
+     "anchor_w": 0.7747747898101807
+    }
+   },
+   "pass": 4,
+   "of": 10,
+   "seconds": 10
+  }
+ }
+}

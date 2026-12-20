@@ -28,6 +28,7 @@ COPIES = [
     ("model/export/student_field.json", "godot/data/student_field.json"),
     ("model/export/student_stream.json", "godot/data/student_stream.json"),
     ("model/export/student_forest.json", "godot/data/student_forest.json"),
+    ("model/export/student_coast.json", "godot/data/student_coast.json"),
 ]
 
 

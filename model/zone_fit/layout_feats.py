@@ -20,7 +20,8 @@ NBR = [[IDX[(c[0] + dq, c[1] + dr)] for dq, dr in DIRS if (c[0] + dq, c[1] + dr)
 RING = np.array([max(abs(q), abs(r), abs(q + r)) for q, r in CELLS]); INNER = RING <= 2; OUTER = RING == 3
 assert len(CELLS) == 37 and len(EDGES) == 90 and INNER.sum() == 19 and OUTER.sum() == 18
 SCALES = {"0.5": 0.5, "1": 1.0, "2": 2.0}   # 판의 가로(칸 일곱)가 지도에서 몇 km
-GROUP = {"coast": {"mud", "mixed", "sand", "channel"}, "forest": {"broadleaf", "conifer", "valley"}}
+GROUP = {"coast": {"mud", "mixed", "sand", "channel"}, "forest": {"broadleaf", "conifer", "valley"},
+         "field": {"water", "marsh", "reedbed"}, "stream": {"riffle", "pool", "weir"}}   # 들녘, 냇가는 12월 20일 덧붙인 계획
 
 
 def feats(G):
@@ -113,7 +114,7 @@ def map_groups(zone, lat, lon, width_km):
         la, lo = lat[a:a + 4000, None, None], lon[a:a + 4000, None, None]
         LA = la + Y[None] / 110570.0; LO = lo + X[None] / (111320.0 * np.cos(np.radians(la)))
         v = wc_sample(LA.ravel(), LO.ravel()).reshape(len(la), 37, 7)
-        g = ((v == 80) | (v == 0)) if zone == "coast" else (v == 10)   # 바닷가: 물(80), 지도 밖 바다(0)도 물가로 봄
+        g = ((v == 80) | (v == 0)) if zone == "coast" else (v == 10) if zone == "forest" else ((v == 80) | (v == 90))   # 바닷가: 물(80), 지도 밖 바다(0)도 물가로 봄
         out[a:a + 4000] = g.sum(2) >= 4; nod[a:a + 4000] = (v == 0).mean((1, 2))
     return out, nod
 

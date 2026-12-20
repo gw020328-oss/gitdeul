@@ -208,14 +208,17 @@ def stream():
 SRCS, LAND, T2L = {"forest": forest, "coast": coast, "field": field, "stream": stream}[ZONE]()
 AEF = "--aef" in sys.argv   # 위성 임베딩 선생(12월 20일, `남은 두 안 해 보기 (계획).md`의 "허락 뒤 못 박은 것")
 if AEF:
-    Z = np.load(Path.home() / "Desktop/dev/깃들/data_raw/aef/aef_2023_l128_coast.npz"); pos = {k: i for i, k in enumerate(Z["key"])}; EM = Z["emb"]
+    Z = np.load(Path.home() / f"Desktop/dev/깃들/data_raw/aef/aef_2023_l128_{ZONE}.npz"); pos = {k: i for i, k in enumerate(Z["key"])}; EM = Z["emb"]
+    if ZONE == "forest":   # 숲(12월 20일 받음): 점은 행의 자리(위경도)마다 하나
+        posll = {(round(float(a), 6), round(float(b), 6)): i for i, (a, b) in enumerate(zip(Z["lat"], Z["lon"]))}
     for s_ in SRCS:
-        s_.AE = np.array([EM[pos[f"K|{s_.name}|{r}"]] for r in range(len(s_.X))], np.float32)
+        if ZONE == "forest": s_.AE = np.array([EM[posll[(round(float(a), 6), round(float(b), 6))]] for a, b in zip(s_.lat, s_.lon)], np.float32)
+        else: s_.AE = np.array([EM[pos[f"K|{s_.name}|{r}"]] for r in range(len(s_.X))], np.float32)
         log("임베딩", s_.name, "빈 행", int(np.isnan(s_.AE[:, 0]).sum()), "/", len(s_.X))
     OV = {}; BG = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--bg=")), "random")   # random: 있음 20km 안 뿌린 점, group: 같은 무리 기록
     if BG == "group":
         Zg = np.load(Path.home() / "Desktop/dev/깃들/data_raw/aef/aef_2023_l128_bg.npz"); posg = {k: i for i, k in enumerate(Zg["key"])}; EMg = Zg["emb"]
-    for ko in ("넓적부리도요", "달랑게"):
+    for ko in (("넓적부리도요", "달랑게") if ZONE == "coast" else ()):
         pk = [k for k in Z["key"] if k.startswith(f"O|{ko}|")]
         if BG == "group":
             gk = [k for k in Zg["key"] if k.startswith(f"G|{ko}|")]
@@ -224,6 +227,80 @@ if AEF:
             bk = [k for k in Z["key"] if k.startswith(f"B|{ko}|")]; A_ = np.array([EM[pos[k]] for k in pk + bk])
         y_ = np.r_[np.ones(len(pk)), np.zeros(len(bk))]; ok_ = ~np.isnan(A_[:, 0])
         OV[ko] = (A_[ok_].astype(np.float32), y_[ok_].astype(np.float32)); log("해외", ko, "배경", BG, "있음", int(y_[ok_].sum()), "배경", int((1 - y_[ok_]).sum()))
+def tag_fit(s_, rows, nd=4):
+    """터 꼬리표(12월 20일, `선생을 학생으로 옮기기 (계획).md` 나): 임베딩 64띠를 땅 입력으로 리지(알파 1)해 남은 것의 주성분 nd개. rows 로만 맞춤"""
+    from sklearn.linear_model import Ridge
+    from sklearn.decomposition import PCA
+    L_ = s_.X[:, :len(s_.LAND) * len(s_.WU)].astype(float); A_ = s_.AE.astype(float); mu_ = np.nanmean(A_[rows], 0); A_ = np.where(np.isnan(A_), mu_, A_)
+    rg = Ridge(alpha=1.0).fit(L_[rows], A_[rows]); pc = PCA(nd, random_state=0).fit(A_[rows] - rg.predict(L_[rows]))
+    return lambda Lx, Ax: pc.transform(np.where(np.isnan(Ax), mu_, Ax) - rg.predict(Lx)).astype(np.float32)
+TAGS = "--tag4" in sys.argv; SITE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--site=")), None)
+SITES = {"강화": (37.59, 126.45), "유부도": (36.00, 126.62), "순천만": (34.86, 127.49), "지리산": (35.33, 127.73), "속리산": (36.54, 127.87), "설악산": (38.12, 128.45)}
+if TAGS:
+    for s_ in SRCS:
+        s_.X = np.c_[s_.X, np.zeros((len(s_.X), 4), np.float32)]; s_.L12 = list(s_.L12) + ["터1", "터2", "터3", "터4"]
+CEIL = "--ceiling" in sys.argv
+if CEIL:   # 가: 칸 몫으로 선생의 점수를 얼마나 맞히나(판정 없음)
+    from scipy.stats import spearmanr
+    LF = pd.read_parquet(next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--layfile=")))
+    HPC0 = dict(max_iter=120, learning_rate=0.1 if ZONE == "forest" else 0.08, max_leaf_nodes=6, l2_regularization=1.0, min_samples_leaf=40 if ZONE == "forest" else 20, random_state=0)
+    out = {}
+    for s_ in SRCS:
+        q = LF[LF.src == s_.name].set_index("row").reindex(np.arange(len(s_.X))); LAY = q[["edge_1", "cp_1"]].values.astype(float)
+        for gid, name, j in s_.targets:
+            m = np.where(s_.M[:, j])[0]; y = s_.Y[m, j]; E = s_.E[m]; es = s_.Estd_g[s_.groups[m][0]]; res_ = {k: {"rho": [], "r2": []} for k in ("land", "land+lay", "land+lay+tag")}
+            for sd in range(3):
+                f = zf.blocks(s_.lat[m], s_.lon[m], seed=sd)
+                for k in range(K):
+                    tr, te = np.where(f != k)[0], np.where(f == k)[0]
+                    if y[tr].sum() == 0 or len(te) < 5: continue
+                    T = HGC(**HPC0).fit(np.c_[s_.AE[m][tr], E[tr]], y[tr]); z = T.decision_function(np.c_[s_.AE[m], np.tile(es, (len(m), 1))])
+                    tg = tag_fit(s_, m[tr]); TG = tg(s_.X[m, :len(s_.LAND) * len(s_.WU)].astype(float), s_.AE[m].astype(float))
+                    L_ = s_.X[m, :len(s_.LAND) * len(s_.WU)]
+                    for key, X_ in (("land", L_), ("land+lay", np.c_[L_, LAY[m]]), ("land+lay+tag", np.c_[L_, LAY[m], TG])):
+                        st = HGR(max_iter=200, learning_rate=0.05, max_leaf_nodes=15, random_state=0).fit(X_[tr], z[tr]); p_ = st.predict(X_[te])
+                        res_[key]["rho"].append(float(spearmanr(p_, z[te])[0])); res_[key]["r2"].append(float(1 - ((p_ - z[te]) ** 2).sum() / (((z[te] - z[te].mean()) ** 2).sum() + 1e-12)))
+            out[name] = {k: {"rho": round(float(np.nanmean(v["rho"])), 3), "r2": round(float(np.nanmean(v["r2"])), 3)} for k, v in res_.items()}
+            log("천장", name, out[name])
+    json.dump(out, open(RES / f"teacher_ceiling_{ZONE}.json", "w"), ensure_ascii=False, indent=1); sys.exit()
+if "--sees" in sys.argv:   # 다: 선생과 터 꼬리표를 풀이 가능한 값과 견줌(재기만)
+    from scipy.stats import spearmanr
+    HPC0 = dict(max_iter=120, learning_rate=0.1 if ZONE == "forest" else 0.08, max_leaf_nodes=6, l2_regularization=1.0, min_samples_leaf=40 if ZONE == "forest" else 20, random_state=0)
+    WC = [f"{k}_{w}" for w in ("p", "1", "5") for k in ("forest", "shrub", "grass", "crop", "built", "bare", "wet", "water", "sea")] + ["flat_1", "flat_5", "f_mud", "f_mixed", "f_sand"]
+    def vars_of(s_):
+        if s_.name == "forest":
+            L = pd.read_parquet(FOREST_CACHE / "land.parquet"); ll = L.groupby(["lat", "lon"]).first()   # 행의 자리는 땅 칸의 가운데(land.parquet 의 lat, lon)
+            cols = [c for c in L.columns if c not in ("cx", "cy", "lat", "lon", "valid_1", "valid_5") and np.issubdtype(L[c].dtype, np.number)]
+            V = {c: ll.reindex(pd.MultiIndex.from_arrays([s_.lat, s_.lon]))[c].values.astype(float) for c in cols}
+        elif s_.name == "crab":
+            u = pd.read_parquet(COAST_OUT / "flat.parquet"); ix = list(u.groupby(["yr", "line"]).indices.values())
+            V = {k: np.array([np.nanmean(u[k].values[i]) for i in ix]) for k in ("moist", "organic", "lv", "dshore", "sand", "silt", "clay", "grain")}
+            for t_, nm in zip(range(3), ("mud", "mixed", "sand")): V[f"칸_{nm}"] = s_.X[:, t_]
+        else:
+            d = pd.read_parquet(COAST_OUT / ("birds_events.parquet" if s_.name == "bird" else "halophyte_units.parquet"))
+            d = d[(d.f_has == 1).values & (d.flat_1.notna().values if s_.name == "plant" else True)].reset_index(drop=True)
+            V = {k: d[k].values.astype(float) for k in WC if k in d.columns}
+        V["위도"] = s_.lat; V["경도"] = s_.lon; return V
+    def top(z, V, n=5):
+        r = {k: spearmanr(z, v, nan_policy="omit")[0] for k, v in V.items() if np.nanstd(v) > 0}
+        return [(k, round(float(x), 2)) for k, x in sorted(r.items(), key=lambda kv: -abs(kv[1]))[:n]]
+    out = {}
+    for s_ in SRCS:
+        V = vars_of(s_); nl_ = len(s_.LAND) * len(s_.WU)
+        TG = tag_fit(s_, np.arange(len(s_.X)))(s_.X[:, :nl_].astype(float), s_.AE.astype(float))
+        out[s_.name] = {"tags": {f"터{d + 1}": top(TG[:, d], V) for d in range(4)}, "teacher": {}}
+        for gid, name, j in s_.targets:
+            if ZONE == "coast" and name not in ("농게", "칠면초", "해당화", "갈대"): continue
+            m = np.where(s_.M[:, j])[0]; y = s_.Y[m, j]; E = s_.E[m]; es = s_.Estd_g[s_.groups[m][0]]; z = np.full(len(m), np.nan)
+            f = zf.blocks(s_.lat[m], s_.lon[m], seed=0)
+            for k in range(K):
+                tr, te = np.where(f != k)[0], np.where(f == k)[0]
+                if y[tr].sum() == 0 or len(te) == 0: continue
+                T = HGC(**HPC0).fit(np.c_[s_.AE[m][tr], E[tr]], y[tr]); z[te] = T.decision_function(np.c_[s_.AE[m][te], np.tile(es, (len(te), 1))])
+            Vm = {k: v[m] for k, v in V.items()}
+            out[s_.name]["teacher"][name] = {"vars": top(z, Vm, 6), "tags": [(f"터{d + 1}", round(float(spearmanr(z, TG[m, d], nan_policy="omit")[0]), 2)) for d in range(4)]}
+        log("견줌", s_.name, json.dumps(out[s_.name], ensure_ascii=False)[:1500])
+    json.dump(out, open(RES / f"teacher_sees_{ZONE}.json", "w"), ensure_ascii=False, indent=1); sys.exit()
 ONLY = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--src=")), None)   # 한 자료만 잴 때(풀을 나중에 더함)
 PTS = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--points=")), None)   # 위성 임베딩을 붙일 행의 자리를 적고 멈춤
 if PTS:
@@ -233,11 +310,15 @@ game = zf.Game(ROOT / "godot", ZONE)
 WALK = "--walk" in sys.argv or any(a.startswith("--layout=") for a in sys.argv)
 LAYOUT = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--layout=")), None)
 LAYN = ["가장자리", "큰 덩어리", "가운데-둘레"]
+LAY2 = "--lay2" in sys.argv   # 둘째 시도(12월 20일, `판의 입력 늘리기 (계획).md` "둘째 시도"): 큰 덩어리를 빼고, 둘을 자료 1~99%로 자르고, GAM 에서는 곧은 줄
 if LAYOUT:
     LF = pd.read_parquet(next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--layfile=")))
+    if LAY2:
+        LAYN = ["가장자리", "가운데-둘레"]; CLIP = np.quantile(LF[[f"edge_{LAYOUT}", f"cp_{LAYOUT}"]].values, [0.01, 0.99], axis=0)
     for s_ in SRCS:
         q = LF[LF.src == s_.name].set_index("row").reindex(np.arange(len(s_.X)))
         A_ = q[[f"edge_{LAYOUT}", f"big_{LAYOUT}", f"cp_{LAYOUT}"]].values.astype(np.float32)
+        if LAY2: A_ = np.clip(A_[:, [0, 2]], CLIP[0], CLIP[1]).astype(np.float32)
         assert not np.isnan(A_).any(), s_.name
         s_.X = np.c_[s_.X, A_]; s_.L12 = list(s_.L12) + LAYN
         log("놓임", s_.name, "축척", LAYOUT, "km", "평균", np.round(A_.mean(0), 3).tolist())
@@ -301,6 +382,7 @@ else: i0 = int(np.nonzero((B == st).all(1))[0][0]); dist = np.abs(B - st).sum(1)
 log("판 모음", len(B), "이웃 짝", len(I))
 def board_X(s):
     X_ = np.c_[SH, SH].astype(np.float32) if s.landscape else SH.astype(np.float32)
+    if LAYOUT and LAY2: return np.c_[X_, np.clip(LBF[:, [0, 2]], CLIP[0], CLIP[1])].astype(np.float32)
     return np.c_[X_, LBF] if LAYOUT else X_
 LITV = {}
 ITEMS = {a.split("=", 1)[1].split(":")[0]: int(a.split(":")[1]) for a in sys.argv if a.startswith("--items=")}   # 곁 셈: 모든 판에 아이템을 놓았다고 봄(문은 그대로)
@@ -366,6 +448,7 @@ class Gam:
         dirs = cst_land(s, self.mono)
         for i in range(X.shape[1]):
             kn = np.unique(np.quantile(X[:, i], [0, .25, .5, .75, 1]))
+            if LAY2 and LAYOUT and s.L12[i] in LAYN: kn = np.unique([X[:, i].min(), X[:, i].max()])   # 둘째 시도: 놓임은 곧은 줄 하나
             if len(kn) < 2: kn = np.array([0.0, 1.0])
             self.kn.append(kn); sign += [dirs[i]] * (len(kn) - 1)
         Bm = self.basis(X); self.emu = E.mean(0) if E.shape[1] else np.zeros(0); self.esd = E.std(0) + 1e-9 if E.shape[1] else np.zeros(0)
@@ -562,7 +645,24 @@ if DUMP:
 # ------------------------------------------------------------------ 재기
 TAG = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--tag=")), "")
 OUTF = RES / f"find_{ZONE}{TAG}.json"   # 여러 줄을 함께 돌릴 때 파일을 나눔(나중에 합침)
-EXPORT = "--export" in sys.argv; KEEP = {}   # 숲 네 종을 앱에 붙임(12월 20일): 넘은 shrink 종을 앱의 학생 파일 꼴로
+if "--teacher1" in sys.argv:   # 숲 몫의 "먼저 볼 것": 선생만으로 문 1(가린 지역 AUC가 규칙보다 높고 씨앗 열 가운데 일곱 이상). 판정 없음
+    out = {}
+    for s in SRCS:
+        for gid, name, j in s.targets:
+            m = np.where(s.M[:, j])[0]; y = s.Y[m, j]; ra = zf.auc(y, rule_of(s, gid, s.X[m])); es = estd_of(s, j); ts = []
+            for sd in SEEDS:
+                f = s.folds[sd][m]; z = np.zeros(len(m))
+                for k in range(K):
+                    tr, te = np.where(f != k)[0], np.where(f == k)[0]
+                    if len(te) == 0: continue
+                    T = HGC(**HPC).fit(np.c_[s.AE[m[tr]], s.E[m[tr]]], y[tr]); z[te] = T.decision_function(np.c_[s.AE[m[te]], np.tile(es, (len(te), 1))])
+                ts.append(zf.auc(y, z))
+            ts = np.array(ts); out[gid] = {"name": name, "teacher_auc_mean": round(float(ts.mean()), 4), "teacher_auc_min": round(float(ts.min()), 4), "rule_auc": round(float(ra), 4), "wins": int((ts > ra).sum()), "pass": bool(ts.mean() > ra and (ts > ra).sum() >= 7), "n_pos": int(y.sum())}
+            log("선생 문 1", name, out[gid])
+    json.dump(out, open(RES / f"teacher_gate1_{ZONE}.json", "w"), ensure_ascii=False, indent=1); sys.exit()
+EXPORT = "--export" in sys.argv   # 숲 네 종을 앱에 붙임(12월 20일): 넘은 shrink 종을 앱의 학생 파일 꼴로
+EXP_IDS = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--export=")), [])   # 바닷가 두 종을 앱에 붙임(12월 20일, 유부도 바탕)
+KEEP = {}
 res = json.load(open(OUTF)) if OUTF.exists() else {"zone": ZONE, "boards": int(len(B)), "neighbour_pairs": int(len(I)), "cands": {}}
 for cand in CANDS:
     tc = time.time(); out = {}
@@ -588,14 +688,20 @@ for cand in CANDS:
             f = s.folds[sd]
             for k in range(K):
                 tr, te = np.where(f != k)[0], np.where(f == k)[0]
+                if TAGS: s.X[:, -4:] = tag_fit(s, tr)(s.X[:, :len(s.LAND) * len(s.WU)].astype(float), s.AE.astype(float))
                 mdl = make(cand).fit(s, tr, tg)
                 for gid, name, j in tg:
                     oof[j][sd, te] = mdl.dec(j, s.X[te])
                     if hasattr(mdl, "dec_teacher"): oof_t[j][sd, te] = mdl.dec_teacher(j, s.X[te])
                     if hasattr(mdl, "dec_teacher_rows"): oof_t[j][sd, te] = mdl.dec_teacher_rows(j, te)
             log(cand, s.name, "씨앗", sd)
+        if TAGS:
+            tgf = tag_fit(s, np.arange(len(s.X))); s.X[:, -4:] = tgf(s.X[:, :len(s.LAND) * len(s.WU)].astype(float), s.AE.astype(float))
+            bs_ = next((x for x in SRCS if x.name == "bird"), SRCS[0]); la0, lo0 = SITES[SITE]; ib = int(np.argmin((bs_.lat - la0) ** 2 + ((bs_.lon - lo0) * np.cos(np.radians(la0))) ** 2))
+            SITE_TAG = tgf(bs_.X[[ib], :len(bs_.LAND) * len(bs_.WU)].astype(float), bs_.AE[[ib]].astype(float))[0]; log("장소", SITE, "가장 가까운 행", bs_.name, ib, round(float(bs_.lat[ib]), 3), round(float(bs_.lon[ib]), 3), "거리 km", round(float(np.hypot(bs_.lat[ib] - la0, (bs_.lon[ib] - lo0) * np.cos(np.radians(la0))) * 111.0), 1), "꼬리표", np.round(SITE_TAG, 3).tolist())
         full = make(cand).fit(s, np.arange(len(s.X)), tg)
         XBd = board_X(s)
+        if TAGS: XBd = np.c_[XBd, np.tile(SITE_TAG, (len(XBd), 1))].astype(np.float32)
         for gid, name, j in tg:
             m = s.M[:, j]; y = s.Y[m, j]; rr = rule_of(s, gid, s.X[m]); ra = zf.auc(y, rr)
             ms = np.array([zf.auc(y, oof[j][sd, m]) for sd in SEEDS]); w = int((ms > ra).sum())
@@ -603,7 +709,8 @@ for cand in CANDS:
             if getattr(s, "strata", None) is not None:
                 c1["strat_rule"] = strat_auc(s, m, y, rr); c1["strat_model"] = round(float(np.mean([strat_auc(s, m, y, oof[j][sd, m]) for sd in SEEDS])), 4)
             if hasattr(full, "dec_teacher") or hasattr(full, "dec_teacher_rows"):
-                c1["teacher_auc_mean"] = round(float(np.mean([zf.auc(y, oof_t[j][sd, m]) for sd in SEEDS])), 4)
+                ts_ = np.array([zf.auc(y, oof_t[j][sd, m]) for sd in SEEDS]); c1["teacher_auc_mean"] = round(float(ts_.mean()), 4); c1["teacher_wins"] = int((ts_ > ra).sum())
+                c1["teacher_pass"] = bool(ts_.mean() > ra and c1["teacher_wins"] >= 7)
             # 판: 순위 자름은 그 종의 학습 행(숲은 1km 칸마다 하나)
             if s.landscape:
                 cells = pd.DataFrame({"cx": s.cx[m], "cy": s.cy[m]}).drop_duplicates().index.values; Xref = s.X[m][cells]
@@ -632,7 +739,7 @@ for cand in CANDS:
                 dl = np.abs(LBF[jj] - LBF[ii])
                 why["2"] = {"jumps": int(jp.sum()), "tile_change": kinds, "layout_moved": int((dl[:, [0, 2]].max(1) > 0).sum()), "big_moved": int((dl[:, 1] > 0).sum())}
                 if LAYOUT and len(ii):
-                    XL = s.X[:, -3:]; lo_, hi_ = np.quantile(XL, 0.01, axis=0), np.quantile(XL, 0.99, axis=0)
+                    XL = s.X[:, -3:] if not LAY2 else np.c_[s.X[:, -2], np.zeros(len(s.X)), s.X[:, -1]]; lo_, hi_ = np.quantile(XL, 0.01, axis=0), np.quantile(XL, 0.99, axis=0)
                     outb = lambda q: ((LBF[q][:, [0, 2]] < lo_[[0, 2]]) | (LBF[q][:, [0, 2]] > hi_[[0, 2]])).any(1)
                     why["2"]["outside_range"] = int((outb(ii) | outb(jj)).sum())
                     why["2"]["big_jump_0.5_1"] = int(((np.minimum(LBF[ii, 1], LBF[jj, 1]) <= 0.6) & (np.maximum(LBF[ii, 1], LBF[jj, 1]) >= 0.9)).sum())
@@ -642,7 +749,7 @@ for cand in CANDS:
                     dd_ = np.r_[msc[J[up & ok_]] - msc[I[up & ok_]], msc[I[dn & ok_]] - msc[J[dn & ok_]]]; cnt_ = np.r_[B[I[up & ok_], a_], B[J[dn & ok_], a_]]
                     why.setdefault("5", {})[dkey] = {f"{lo}-{lo + 9}": (round(float(dd_[(cnt_ >= lo) & (cnt_ < lo + 10)].mean()), 4), int(((cnt_ >= lo) & (cnt_ < lo + 10)).sum())) for lo in (0, 10, 20, 30) if ((cnt_ >= lo) & (cnt_ < lo + 10)).any()}
                 jd["why"] = why
-            if LAYOUT:   # 놓는 자리의 효과(곁 값): 처음 판의 칸 개수는 그대로 두고 놓임 변수 하나만 판 모음의 10%에서 90%로 옮길 때 게임 점수의 바뀜
+            if LAYOUT and not LAY2:   # 놓는 자리의 효과(곁 값): 처음 판의 칸 개수는 그대로 두고 놓임 변수 하나만 판 모음의 10%에서 90%로 옮길 때 게임 점수의 바뀜
                 eff = {}
                 for k_, nm_ in enumerate(LAYN):
                     lo_, hi_ = np.quantile(LBF[:, k_], [0.1, 0.9]); xa = XBd[[i0]].copy(); xb = xa.copy(); xa[0, -3 + k_] = lo_; xb[0, -3 + k_] = hi_
@@ -651,6 +758,7 @@ for cand in CANDS:
                 jd["layout_effect"] = eff
             out[gid] = jd
             if EXPORT and cand == "shrink" and jd["pass"]: KEEP[gid] = dict(s=s, j=j, name=name, full=full, cuts=cuts, EX=EX, jd=jd, XBd=XBd, mono=mono_of(gid) or {})
+            if gid in EXP_IDS: KEEP[gid] = dict(s=s, j=j, name=name, full=full, cuts=cuts, EX=EX, XBd=XBd, jd=jd, mono=mono_of(gid) or {}, cand=cand, tag=(SITE_TAG.copy() if TAGS else None))
             log(cand, name, "통과" if jd["pass"] else "못 넘음", {q: jd[q]["pass"] for q in "12345"}, "AUC", c1["model_auc_mean"], "선생", c1.get("teacher_auc_mean"), "규칙", c1["rule_auc"], c1["wins"],
                 "튐", jd["2"]["two_level_jumps"], "처음", jd["start"], "칸", jd["cells_to"])
     npass = sum(1 for v in out.values() if v.get("pass"))
@@ -704,4 +812,56 @@ if EXPORT and KEEP:
     json.dump(out, open(ROOT / "model/export/student_forest.json", "w"), ensure_ascii=False, separators=(",", ":"), default=float)
     json.dump(pick, open(ROOT / "model/forest/results/forest_pick_shrink.json", "w"), ensure_ascii=False, indent=1, default=float)
     log("내보냄 끝", list(KEEP))
+if EXP_IDS and KEEP:
+    NL_ = len(LAND); U_ = np.array(sorted({a / t for t in range(1, zf.NCELL + 1) for a in range(t + 1)}))
+    def step_tree(col, vals):
+        """판에서 나올 수 있는 몫(U_)마다 vals 를 내는 나무 하나(가운데로 나눔)"""
+        nodes = []
+        def build(lo, hi):
+            k = len(nodes); nodes.append(None)
+            if lo == hi: nodes[k] = [float(vals[lo])]
+            else:
+                mid = (lo + hi) // 2; l = build(lo, mid); r = build(mid + 1, hi); nodes[k] = [col, float((U_[mid] + U_[mid + 1]) / 2), l, r]
+            return k
+        build(0, len(U_) - 1); return nodes
+    def gam_export(mdl, j, tag):
+        """수축 섞기(gam 바탕 + 문헌 규칙 곧은 줄)는 땅 입력마다 따로 더하는 꼴이라, 몫마다의 값을 계단 나무로 옮김. 터 꼬리표와 조사 조건은 상수라 바탕에 접음"""
+        F = lambda XL: mdl.dec(j, np.c_[XL, np.tile(tag, (len(XL), 1))] if tag is not None else XL)
+        base = float(F(np.zeros((1, NL_)))[0]); trees = []
+        for i in range(NL_):
+            XL = np.zeros((len(U_), NL_)); XL[:, i] = U_; trees.append(step_tree(i, F(XL) - base))
+        return {"base": base, "trees": trees}
+    sp_out = {}; pick = {"species": {}, "check": {}}; aoa = None
+    for gid, K_ in KEEP.items():
+        s_, j = K_["s"], K_["j"]; mod = gam_export(K_["full"], j, K_["tag"])
+        fo = zf.blocks(s_.lat, s_.lon); folds = []
+        for k in range(5):
+            fm_ = make(K_["cand"]).fit(s_, np.where(fo != k)[0], [(gid, K_["name"], j)]); folds.append(gam_export(fm_, j, K_["tag"]))
+        Bi = np.random.default_rng(1).choice(len(K_["XBd"]), 500, replace=False); Xb = K_["XBd"][Bi].astype(float)
+        diff = float(np.abs(zf.run_tree(mod, Xb[:, :NL_]) - K_["full"].dec(j, Xb)).max())
+        sp_out[gid] = {"name": K_["name"], "grp": s_.groups[0], "dirs": K_["mono"], "cuts": [float(c) for c in K_["cuts"]], "model": mod, "folds": folds}
+        E_ = K_["EX"]
+        if aoa is None: aoa = {k: v for k, v in E_.items() if k != "species"}; aoa["species"] = {}
+        assert all(aoa[k] == E_[k] for k in ("mu1", "sd1", "ref1")), "기록 범위의 기준점이 종마다 다름"
+        aoa["species"][gid] = E_["species"][gid]
+        pick["species"][gid] = {"name": K_["name"], "pick": K_["cand"], "candidates": {K_["cand"]: {"start": K_["jd"]["start"], "pass": bool(K_["jd"]["pass"]), "cells_to": K_["jd"]["cells_to"]}}, "export_max_diff_500_boards": float("%.2g" % diff)}
+        log("내보냄", gid, K_["name"], "판 500개 로짓 차이(파이썬 대 내보낸 나무)", "%.2g" % diff, "나무", len(mod["trees"]))
+    la0, lo0 = SITES[SITE]; bs_ = next(x for x in SRCS if x.name == "bird"); ib = int(np.argmin((bs_.lat - la0) ** 2 + ((bs_.lon - lo0) * np.cos(np.radians(la0))) ** 2))
+    out = {"zone": "coast", "version": time.strftime("%Y-%m-%d"),
+        "draft": "첫 판 (GD-57). 터 꼬리표를 더한 수축 섞기(shrink_gam): 땅 몫의 매끈한 조각 선형 바탕과 문헌 규칙을 n/(n+50)으로 섞음. 땅 입력마다 따로 더하는 꼴이라 판에서 나올 수 있는 몫마다 같은 값을 내는 나무로 옮김. 바탕 장소의 터 꼬리표와 조사 조건(표준값)은 상수라 base 에 접었음. 기준 다섯을 칸 개수 짝과 걸음 두 판 모음에서 모두 넘은 종만(reports/선생을 학생으로 옮기기 (계획).md)",
+        "source": "국가해양생태계종합조사 갯벌생태조사 2015~2023(해양수산부)의 퇴적환경과 갯벌 염생식물 정점(칠면초), 가을(9~11월) eBird 바닷가 방문(GBIF 내려받기 10.15468/dl.mkjcs3, 저어새)",
+        "site": {"name": "서천 유부도 둘레", "lat": la0, "lon": lo0, "nearestRow": {"src": "bird", "lat": round(float(bs_.lat[ib]), 4), "lon": round(float(bs_.lon[ib]), 4), "km": round(float(np.hypot(bs_.lat[ib] - la0, (bs_.lon[ib] - lo0) * np.cos(np.radians(la0))) * 111.0), 1)},
+                 "tag": {gid: [round(float(v), 6) for v in K_["tag"]] for gid, K_ in KEEP.items()}, "tagNote": "종마다 터 꼬리표 네 값(임베딩 64띠에서 땅 몫으로 설명되는 몫을 뺀 나머지의 주성분 넷). 꼬리표는 자료 무리(새, 풀)마다 그 무리의 학습 행으로 따로 맞춰 무리마다 값이 다름. 값은 장소에서 가장 가까운 새 방문 행 자리의 것. 학생 나무의 base 에 이미 접었으므로 앱은 이 값을 읽지 않음"},
+        "embedding": {"name": "AlphaEarth Foundations Satellite Embedding", "year": 2023, "level": "줄인 층 128x128(약 640 m)", "from": "Source Cooperative tge-labs/aef", "license": "CC-BY 4.0", "credit": "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind."},
+        "features": [l + "_1" for l in LAND], "land": LAND, "windows": ["1"], "tileShare": None, "stdEffort": [],
+        "stdEffortNote": "새의 조사 조건(날, 종 수)은 표준값으로 base 에 접었음. 풀은 조사 조건을 쓰지 않음", "tile2land": T2L,
+        "tileNoLand": {t: "문헌 규칙으로 남김(갯골은 조사 자료에 없음. 판의 몫을 셀 때 빠짐)" if t == "channel" else "문헌 규칙으로 남김(땅 짝 없음)" for t in game.tiles if t not in T2L}, "background5": None, "species": sp_out, "boardMode": "core", "hintRule": "literature", "litMode": "drop",
+        "aoaSp": aoa, "cutRef": "그 종의 학습 행(새는 둘레에 갯벌 정점이 있는 가을 방문, 풀은 염생식물 정점-해)의 모델 점수(로짓) 순위 (1%, 50%, 90%, 99.5%). 행의 터 꼬리표는 그 행의 것, 새의 조사 조건은 표준값"}
+    Ci = np.random.default_rng(2).choice(len(B), 40, replace=False); Xc = SH[Ci]
+    pick["check"] = {"X": Xc.tolist(), "logit": {gid: K_["full"].dec(K_["j"], np.c_[Xc, np.tile(K_["tag"], (len(Xc), 1))]).tolist() for gid, K_ in KEEP.items()},
+                     "note": "칸 개수 짝 판 모음의 판 40개(땅 몫). 로짓은 파이썬의 수축 섞기에 유부도의 터 꼬리표를 넣은 것", "site": SITE}
+    (ROOT / "model/export").mkdir(exist_ok=True); (ROOT / "model/coast/results").mkdir(parents=True, exist_ok=True)
+    json.dump(out, open(ROOT / "model/export/student_coast.json", "w"), ensure_ascii=False, separators=(",", ":"), default=float)
+    json.dump(pick, open(ROOT / "model/coast/results/coast_pick_tag.json", "w"), ensure_ascii=False, indent=1, default=float)
+    log("내보냄 끝", list(KEEP), ROOT / "model/export/student_coast.json")
 log("끝")

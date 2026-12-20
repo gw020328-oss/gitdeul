@@ -451,6 +451,19 @@
    "hare": "model",
    "goral": "rule",
    "flyingsquirrel": "rule"
+  },
+  "coast": {
+   "ghostcrab": "rule",
+   "spoonbillsandpiper": "rule",
+   "seal": "rule",
+   "rugosa": "rule",
+   "fiddler": "rule",
+   "sandbubbler": "rule",
+   "spoonbill": "model",
+   "reed": "rule",
+   "suaeda": "model",
+   "mudcrab": "rule",
+   "heron": "rule"
   }
  }
 }

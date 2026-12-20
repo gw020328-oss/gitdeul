@@ -7,6 +7,7 @@
 | `content/zones.json`, `content/species.json`, `content/news.json` | `game/demo_content/` | 복사(`python3 godot/tools/sync_data.py`). 손으로 고치지 않음 |
 | `student_field.json` | `model/export/student_field.json` | 복사 |
 | `student_forest.json` | `model/export/student_forest.json` | 복사. 숲 네 종(오소리, 노루, 다람쥐, 멧토끼)의 수축 섞기. `python model/zone_fit/find_models.py forest . shrink --export`가 만듦. 어느 종을 모델로 볼지는 `config.json`의 `modelUse.forest` |
+| `student_coast.json` | `model/export/student_coast.json` | 복사. 가을 바닷가 두 종(저어새, 칠면초)의 터 꼬리표를 더한 수축 섞기(`shrink_gam`). `python model/zone_fit/find_models.py coast . shrink_gam --aef --tag4 --site=유부도 --export=spoonbill,suaeda`가 만듦. 바탕 장소는 서천 유부도 둘레 하나. 장소의 터 꼬리표 네 값은 상수로 나무의 `base`에 접어 넣었음: 장소가 하나라 판마다 바뀌지 않고, 앱의 셈(`core/field_model.gd`)과 파일 꼴을 다른 구역과 같게 둘 수 있어서임. 네 값은 기록으로 머리의 `site.tag`에 두고 앱은 읽지 않음. 머리의 `site`, `embedding`에 장소(위경도, 가장 가까운 방문 행까지의 거리)와 임베딩의 출처(AlphaEarth Foundations Satellite Embedding 2023, CC-BY 4.0, 출처 글)를 적음. 어느 종을 모델로 볼지는 `config.json`의 `modelUse.coast` |
 | `config.json` | 웹 판 `game/demo/js/config.js`의 `GD.CFG` | 한 번 내보냄(`sync_data.py --js`). 규칙의 기준이 고도로 넘어간 뒤로는 이 파일만 고침 |
 | `words.json` | `config.js`의 낱말(`GD.TIER`, `GD.LV`, `GD.STG` 등) | 한 번 내보냄 |
 | `base.json` | `data_base.js`의 바탕 자료, `content.js`의 구역 설정(처음 땅, 걷기 시작 자리 등)과 꾸밈, `visuals.js`의 칸 높이 | 한 번 내보냄 |
