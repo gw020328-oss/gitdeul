@@ -40,6 +40,9 @@ uniform float rich_tile = 1.0;    // 그림 한 장의 크기 배율(물건 공�
 uniform vec3 roof_color : source_color = vec3(0.46, 0.17, 0.11);
 uniform float roof_snow = 0.55;   // 지붕 눈이 덮는 정도(0~1, 기왓골부터 쌓임)
 uniform float straw_k = 6.0;      // 볏짚 원통 펴기: 한 바퀴에 그림 몇 장
+// 다른 구역의 갈래(GD-46 세 구역, 12월 20일): 8 냇돌(물에 닿는 띠가 젖어 짙고 번들거림, 윗면에 이끼), 9 잎나무(껍질, 잎 덩이 층 13. 분홍 꽃은 밝기 무늬만).
+// 지붕 빛깔이 검정(0)이면 모형의 지붕 빛깔 그대로(냇가 마을 집)
+uniform float wet_level = -0.135;  // 냇돌이 젖는 물 높이(m)
 
 #include "res://world/rich_surface.gdshaderinc"
 
@@ -132,6 +135,7 @@ void fragment() {
 		vec3 tint = vec3(1.0);
 		bool use_tex = true;
 		float sat0 = sat;
+		bool mono = false;   // 빛깔 곱을 밝기만(분홍 꽃잎이 잎 층의 풀빛을 입지 않게)
 		if (rich_kind == 1 || rich_kind == 6) {
 			// 집: 기운 윗면은 지붕, 희고 밝은 면은 회벽, 푸르고 짙은 면은 지붕 끝, 잿빛은 주춧돌, 푸르고 밝으면 유리, 나머지는 판자
 			bool house = rich_kind == 1;
@@ -146,7 +150,7 @@ void fragment() {
 				layer = L_ROOF;
 				uv = uv / 1.2;
 				bump = 1.25;
-				tint = roof_color / max(c, vec3(0.02));
+				tint = dot(roof_color, vec3(1.0)) > 0.001 ? roof_color / max(c, vec3(0.02)) : vec3(1.0);
 			} else if (is_snow_v > 0.5) {
 				layer = L_SNOW;
 				uv = uv / 1.6;
@@ -194,6 +198,18 @@ void fragment() {
 			layer = is_snow_v > 0.5 ? L_SNOW : (green ? L_NEEDLE : L_BARK);
 			uv = layer == L_BARK ? vec2(uv.x / 0.55, uv.y / 1.1) : uv / 0.8;
 			bump = layer == L_NEEDLE ? 1.1 : 1.3;
+		} else if (rich_kind == 8) {
+			layer = L_STONE;
+			uv = uv / 0.75;
+			bump = 1.2;
+			tex_k = 0.9;
+		} else if (rich_kind == 9) {
+			bool blossom = c.r > c.g * 1.06 && c.r > c.b * 1.02 && lum > 0.3;
+			bool leafy = c.g > c.r * 1.02 || blossom;
+			layer = leafy ? 13.0 : L_BARK;
+			uv = leafy ? uv / 0.7 : vec2(uv.x / 0.5, uv.y / 1.0);
+			bump = blossom ? 0.5 : (leafy ? 1.0 : 1.3);
+			mono = blossom;
 		} else if (rich_kind == 7) {
 			// 비닐(곤포 랩, 비닐하우스): 감긴 주름. 빛깔은 거의 그대로, 매끈하게 번들거림
 			layer = L_SNOW;
@@ -210,6 +226,10 @@ void fragment() {
 			vec4 ta = texture(rich_alb, vec3(uv, layer));
 			vec4 tn = texture(rich_nrm, vec3(uv, layer));
 			vec3 mulc = ta.rgb * 2.0;
+			if (mono) {
+				// 꽃잎: 잎 층의 짙은 틈이 때처럼 보이지 않게 밝기 무늬를 4할만, 틈은 밝게
+				mulc = mix(vec3(1.0), vec3(max(dot(mulc, vec3(0.2126, 0.7152, 0.0722)), 0.75)), 0.4);
+			}
 			c = c * tint * mix(vec3(1.0), mulc, tex_k);
 			r_rough = rich_kind == 7 ? 0.22 + ta.a * 0.2 : ta.a;
 			r_ao = tn.a;
@@ -266,6 +286,17 @@ void fragment() {
 				c = mix(c, rope_c, rope_k);
 				nb = normalize(nb + fr.t * sin(tph) * 0.5 * rope_k * tw_aa);
 				r_rough = mix(r_rough, 0.9, rope_k);
+			}
+			// 냇돌: 물 높이 아래와 그 위 몇 cm 는 젖어 짙고 매끈함. 물 밖의 윗면에는 이끼(돌 층의 지의류 자리와 높이로 고름)
+			if (rich_kind == 8) {
+				float wy = wpos.y - wet_level;
+				float wet = 1.0 - smoothstep(0.01, 0.06 + tn.b * 0.04, wy);
+				float moss = smoothstep(0.55, 0.9, wn.y) * smoothstep(0.02, 0.1, wy) * smoothstep(0.45, 0.7, tn.b + (ta.g - 0.5) * 0.6);
+				c = mix(c, c * vec3(0.62, 0.86, 0.42), moss * 0.55);
+				c *= mix(1.0, 0.58, wet) * mix(1.0, 0.7, 1.0 - smoothstep(-0.03, 0.0, wy));
+				r_rough = mix(r_rough, 0.22, wet);
+				r_spec = mix(0.5, 0.62, wet);
+				r_rough = mix(r_rough, 0.92, moss * 0.6);
 			}
 			wnorm = normalize(m3 * nb);
 		} else {

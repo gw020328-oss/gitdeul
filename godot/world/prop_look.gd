@@ -8,8 +8,9 @@ const PROP_SHADER := preload("res://world/prop.gdshader")
 ## 촘촘한 질감(GD-0 rich): 코드로 구운 재질 그림 묶음(tools/bake_tex/rich_tex.py)
 const RICH_ALB := preload("res://assets/textures/rich/rich_alb.png")
 const RICH_NRM := preload("res://assets/textures/rich/rich_nrm.png")
-## 겨울 들녘의 물건마다 재질 갈래(prop.gdshader 의 rich_kind): 1 집(지붕 있음), 2 볏짚, 3 돌, 4 나무, 5 콘크리트 기둥, 6 나무로 짠 것(지붕 없음), 7 비닐.
-## [갈래, 그림 크기 배율, 지붕 빛깔]. 다른 구역의 물건은 넣지 않음(예전 그대로)
+## 물건마다 재질 갈래(prop.gdshader 의 rich_kind): 1 집(지붕 있음), 2 볏짚, 3 돌, 4 나무, 5 콘크리트 기둥, 6 나무로 짠 것(지붕 없음), 7 비닐(여기까지 겨울 들녘),
+## 8 냇돌, 9 잎나무(봄 냇가, GD-46 세 구역).
+## [갈래, 그림 크기 배율, 지붕 빛깔]. 표에 없는 물건은 예전 그대로
 const RICH := {
 	"farm_hut": [1, 1.0, Color("8e3a26")],
 	"bird_hide": [1, 1.0, Color("4a4f5c")],
@@ -30,6 +31,16 @@ const RICH := {
 	"sign_post": [6, 0.6, Color()],
 	"sotdae": [6, 0.7, Color()],
 	"water_gate": [6, 1.0, Color()],
+	# 봄 냇가(GD-46 세 구역): 8 냇돌, 9 잎나무. 마을 집은 지붕 빛깔을 모형 그대로(Color() 검정)
+	"river_rock": [8, 0.5, Color()],
+	"stepping_stone": [8, 0.5, Color()],
+	"pebbles": [8, 0.25, Color()],
+	"weir": [8, 0.6, Color()],
+	"fishway": [8, 0.8, Color()],
+	"willow": [9, 1.0, Color()],
+	"cherry_tree": [9, 1.0, Color()],
+	"spring_bush": [9, 0.7, Color()],
+	"village_house": [1, 1.0, Color()],
 }
 ## 볏짚 원통 펴기: 한 바퀴에 그림 몇 장(정수)
 const STRAW_K := {"straw_stack": 7.0, "straw_sheaves": 4.0}

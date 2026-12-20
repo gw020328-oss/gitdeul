@@ -9,6 +9,7 @@
 
 층 차례(셰이더의 L_* 상수와 같아야 함)
   0 기와 지붕   1 나뭇결 판자   2 회벽   3 볏짚 결   4 돌(화강암)   5 나무껍질   6 눈   7 언 흙   8 솔잎 덩이
+  9 마른 풀 포기   10 얼음 결   11 냇돌 자갈   12 잔물결   13 잎 덩이(11~13 은 봄 냇가, GD-46 세 구역)
 
 쓰는 법(저장소 맨 위에서. numpy, Pillow, scipy가 있어야 함. 같은 씨앗이라 늘 같은 그림)
   python3 godot/tools/bake_tex/rich_tex.py
@@ -38,7 +39,7 @@
     거칠기(rough) A 로. 없으면 arm 의 G, 그것도 없으면 0.8
     높이(disp)    nrm 의 B 로. 없으면 바탕색의 밝기
     틈새 그늘(ao) nrm 의 A 로. 없으면 arm 의 R, 그것도 없으면 높이에서 셈
-  tuft, ice, needle 층은 가림 값이나 코드만의 무늬라 사진을 받지 않음.
+  tuft, ice, needle, gravel, ripple, leaf 층은 가림 값이나 코드만의 무늬라 사진을 받지 않음.
   EXR 은 Pillow 가 못 읽어 건너뜀(1K 의 jpg, png 를 씀)
 """
 import os
@@ -50,7 +51,7 @@ import glob
 
 N = 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
-LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice"]
+LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice", "gravel", "ripple", "leaf"]
 # tuft, ice 는 빛깔 곱이 아니라 가림 값(셰이더가 따로 읽음. 아래 tuft(), ice() 의 설명)
 
 # 바깥 사진 재질의 자리(--ext): 층 이름 -> 재질 이름(Poly Haven CC0 의 이름. 받을지는 아직 정하지 않음)
@@ -556,6 +557,137 @@ def ice():
     return a, n
 
 
+# ---------------------------------------------------------------- 봄 냇가(GD-46 세 구역, 12월 20일). 들녘의 열한 층 뒤에 붙임(앞 층은 그대로)
+
+def gravel():
+    """냇돌 자갈(냇가의 물가와 냇바닥. 땅 셰이더가 0.9m에 한 장). 물에 닳아 둥근 자갈이 빽빽하고 사이에 모래.
+    돌마다 잿빛, 누런빛, 붉은 밤빛, 짙은 점판암, 흰 차돌이 섞임. 빛깔 곱(평균 1)"""
+    r = rng(121)
+    xs, ys = grid()
+    n_st = 520
+    pts = []
+    tries = 0
+    while len(pts) < n_st and tries < 80000:
+        tries += 1
+        px, py = r.random(), r.random()
+        rad = 0.013 + r.random() ** 1.8 * 0.05
+        ok = True
+        for (qx, qy, qr, _, _) in pts:
+            dx = min(abs(px - qx), 1 - abs(px - qx))
+            dy = min(abs(py - qy), 1 - abs(py - qy))
+            if dx * dx + dy * dy < ((rad + qr) * 0.74) ** 2:
+                ok = False
+                break
+        if ok:
+            pts.append((px, py, rad, r.random() * np.pi, 0.62 + r.random() * 0.38))
+    h = np.zeros((N, N), dtype=np.float32)
+    col = np.zeros((N, N, 3), dtype=np.float32)
+    rock = np.zeros((N, N), dtype=np.float32)
+    tones = [np.array(t) for t in ([1.0, 1.0, 1.0], [1.12, 1.03, 0.86], [1.1, 0.88, 0.76], [0.62, 0.64, 0.68], [1.32, 1.3, 1.24], [0.9, 0.92, 0.88])]
+    tw = np.array([0.3, 0.22, 0.14, 0.16, 0.06, 0.12])
+    for (cx, cy, rad, ang, sq) in pts:
+        dx = xs - cx
+        dx = dx - np.round(dx)
+        dy = ys - cy
+        dy = dy - np.round(dy)
+        ca, sa = np.cos(ang), np.sin(ang)
+        u = (dx * ca + dy * sa) / rad
+        v = (-dx * sa + dy * ca) / (rad * sq)
+        d2 = u * u + v * v
+        dome = np.sqrt(np.clip(1 - d2, 0, 1)) * (0.6 + rad * 8.0)
+        sel = dome > h
+        t = tones[r.choice(len(tones), p=tw)] * (0.88 + r.random() * 0.24)
+        h = np.where(sel, dome, h)
+        col = np.where(sel[..., None], t, col)
+        rock = np.maximum(rock, (d2 < 1.0).astype(np.float32))
+    sand_n = fft_noise(122, beta=0.6, lo=60, hi=256)
+    speck = fft_noise(123, beta=0.0, lo=120, hi=256)
+    big = fft_noise(124, beta=2.4, lo=1, hi=12)
+    h = h / max(h.max(), 1e-6)
+    sand = 1 - rock
+    hh = h * 0.85 + sand * (sand_n * 0.08) + big * 0.1
+    # 돌 겉의 잔 알갱이와 가장자리의 그늘
+    col = col * (0.94 + (speck[..., None] - 0.5) * 0.18)
+    col = col * (0.82 + 0.18 * np.clip(h, 0, 1) ** 0.5)[..., None]
+    sandc = np.array([0.95, 0.88, 0.74]) * (0.78 + sand_n[..., None] * 0.3)
+    col = col * rock[..., None] + sandc * sand[..., None] * 0.8
+    rough = 0.5 + sand * 0.4 + (1 - h) * 0.08
+    ao = ao_from_height(hh, 5, 2.6)
+    return pack(col, rough, hh, 9.0, ao=ao)
+
+
+def ripple():
+    """잔물결(냇물. 물 셰이더가 흐르는 쪽으로 흘려 0.7m, 2.3m 두 크기로 읽음). 가림 값.
+    alb: R 물살 거품(흰 거품 줄과 방울), G 잔결 높이, B 쓰지 않음(0.5), A 0.5
+    nrm: RG 법선(바람과 물살의 잔물결. 0.8~6cm 결이 여러 쪽으로 겹침), B 높이, A 1"""
+    r = rng(131)
+    # 잔물결: 여러 크기의 결이 고르게 섞인 잡음(쪽이 없음. 사인 결을 겹치면 멀리서 천 무늬처럼 되풀이가 보였음).
+    # 마루를 조금 뾰족하게(물결은 골이 넓고 마루가 좁음)
+    h = fft_noise(131, beta=1.2, lo=8, hi=30) * 0.78 + fft_noise(136, beta=0.8, lo=30, hi=80) * 0.22
+    h = (h - h.min()) / (h.max() - h.min())
+    h = h ** 1.35
+    fine = fft_noise(132, beta=1.2, lo=40, hi=200)
+    hh = h * 0.92 + fine * 0.08
+    hh = (hh - hh.min()) / (hh.max() - hh.min())
+    # 거품: 성긴 방울 무리와 흐름 쪽(세로)으로 늘인 줄
+    f1, f2, idx = voronoi(133, 90)
+    bub = np.clip(1.0 - f1 / 0.02, 0, 1) * (cell_rand(idx, 134, 90) < 0.55)
+    streak = fft_noise(135, beta=1.6, lo=2, hi=60, aniso=(1.0, 5.0))
+    foam = np.clip((streak - 0.55) / 0.2, 0, 1) * 0.7 + bub * 0.5
+    foam = np.clip(foam * (0.6 + fine * 0.8), 0, 1)
+    nx, ny, _ = normal_from_height(hh, 14.0)
+    a = np.dstack([foam, hh, np.full((N, N), 0.5), np.full((N, N), 0.5)])
+    n = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, hh, np.ones((N, N))])
+    return a.astype(np.float32), n.astype(np.float32)
+
+
+def leaf():
+    """잎 덩이(버드나무, 벚나무, 봄 덤불. 물건 셰이더가 0.7m에 한 장). 가늘고 긴 잎이 가지에서 아래로 늘어진 다발이 겹침.
+    잎마다 밝기와 연두, 짙은 풀빛이 갈리고 가운데 잎맥이 밝음. 빛깔 곱(평균 1)"""
+    r = rng(141)
+    S = 2
+    M = N * S
+    im = Image.new("RGB", (M, M), (0, 0, 0))
+    hm = Image.new("L", (M, M), 0)
+    d = ImageDraw.Draw(im)
+    dh = ImageDraw.Draw(hm)
+    for _ in range(1500):
+        cx, cy = r.random(), r.random()
+        a = np.pi * 0.5 + (r.random() - 0.5) * 1.4
+        L = 0.035 + r.random() * 0.04
+        W = L * (0.16 + r.random() * 0.08)
+        v = 0.45 + r.random() * 0.55
+        hue = r.random()
+        cr = np.array([0.88, 1.08, 0.7]) if hue < 0.45 else (np.array([1.08, 1.06, 0.72]) if hue < 0.8 else np.array([0.8, 0.98, 0.82]))
+        rgb = tuple(int(np.clip(x * v * 150, 0, 255)) for x in cr)
+        hv = int(80 + v * 175)
+        ux, uy = np.cos(a), np.sin(a)
+        px, py = -uy, ux
+        poly = []
+        for t in np.linspace(0, 1, 9):
+            w = W * np.sin(np.pi * t) ** 0.8
+            poly.append((cx + ux * L * t + px * w, cy + uy * L * t + py * w))
+        for t in np.linspace(1, 0, 9):
+            w = W * np.sin(np.pi * t) ** 0.8
+            poly.append((cx + ux * L * t - px * w, cy + uy * L * t - py * w))
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                pp = [((x + ox) * M, (y + oy) * M) for (x, y) in poly]
+                d.polygon(pp, fill=rgb)
+                dh.polygon(pp, fill=hv)
+                vein = [((cx + ox) * M, (cy + oy) * M), ((cx + ux * L * 0.9 + ox) * M, (cy + uy * L * 0.9 + oy) * M)]
+                d.line(vein, fill=tuple(min(255, int(c * 1.25)) for c in rgb), width=1)
+    im = im.resize((N, N), Image.BILINEAR)
+    hm = hm.resize((N, N), Image.BILINEAR)
+    c = np.asarray(im, dtype=np.float32) / 150.0
+    h = np.asarray(hm, dtype=np.float32) / 255.0
+    gap = (h < 0.05)[..., None]
+    c = np.where(gap, np.array([0.3, 0.34, 0.26]), c)
+    h = h * 0.8 + fft_noise(142, beta=2.4, lo=2, hi=40) * 0.2
+    rough = 0.62 + (1 - h) * 0.25
+    return pack(c, rough, h, 7.0, ao=ao_from_height(h, 4, 2.6))
+
+
 # ---------------------------------------------------------------- 뭉게구름 띠
 
 CW, CH = 4096, 384
@@ -828,7 +960,8 @@ def main():
         sys.exit("--ext 폴더가 없음: %s" % ext)
     os.makedirs(out, exist_ok=True)
     makers = {"roof": roof, "wood": wood, "plaster": plaster, "straw": straw, "stone": stone,
-              "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice}
+              "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice,
+              "gravel": gravel, "ripple": ripple, "leaf": leaf}
     albs, nrms = [], []
     for nm in LAYERS:
         got = None
