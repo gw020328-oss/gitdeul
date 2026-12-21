@@ -9,6 +9,8 @@
 
 층 차례(셰이더의 L_* 상수와 같아야 함)
   0 기와 지붕   1 나뭇결 판자   2 회벽   3 볏짚 결   4 돌(화강암)   5 나무껍질   6 눈   7 언 흙   8 솔잎 덩이
+  9 마른 풀 포기   10 얼음 결   11 냇돌 자갈   12 잔물결   13 잎 덩이(11~13 은 봄 냇가, GD-46 세 구역)
+  14 모래   15 갯벌 펄   16 갯바위(14~16 은 가을 바닷가)   17 낙엽   18 이끼(17~18 은 여름 숲)
 
 쓰는 법(저장소 맨 위에서. numpy, Pillow, scipy가 있어야 함. 같은 씨앗이라 늘 같은 그림)
   python3 godot/tools/bake_tex/rich_tex.py
@@ -38,7 +40,7 @@
     거칠기(rough) A 로. 없으면 arm 의 G, 그것도 없으면 0.8
     높이(disp)    nrm 의 B 로. 없으면 바탕색의 밝기
     틈새 그늘(ao) nrm 의 A 로. 없으면 arm 의 R, 그것도 없으면 높이에서 셈
-  tuft, ice, needle 층은 가림 값이나 코드만의 무늬라 사진을 받지 않음.
+  tuft, ice, needle, gravel, ripple, leaf 층은 가림 값이나 코드만의 무늬라 사진을 받지 않음.
   EXR 은 Pillow 가 못 읽어 건너뜀(1K 의 jpg, png 를 씀)
 """
 import os
@@ -50,7 +52,7 @@ import glob
 
 N = 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "rich")
-LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice"]
+LAYERS = ["roof", "wood", "plaster", "straw", "stone", "bark", "snow", "soil", "needle", "tuft", "ice", "gravel", "ripple", "leaf", "sand", "mud", "searock", "litter", "moss"]
 # tuft, ice 는 빛깔 곱이 아니라 가림 값(셰이더가 따로 읽음. 아래 tuft(), ice() 의 설명)
 
 # 바깥 사진 재질의 자리(--ext): 층 이름 -> 재질 이름(Poly Haven CC0 의 이름. 받을지는 아직 정하지 않음)
@@ -556,6 +558,340 @@ def ice():
     return a, n
 
 
+# ---------------------------------------------------------------- 봄 냇가(GD-46 세 구역, 12월 20일). 들녘의 열한 층 뒤에 붙임(앞 층은 그대로)
+
+def gravel():
+    """냇돌 자갈(냇가의 물가와 냇바닥. 땅 셰이더가 0.9m에 한 장). 물에 닳아 둥근 자갈이 빽빽하고 사이에 모래.
+    돌마다 잿빛, 누런빛, 붉은 밤빛, 짙은 점판암, 흰 차돌이 섞임. 빛깔 곱(평균 1)"""
+    r = rng(121)
+    xs, ys = grid()
+    n_st = 520
+    pts = []
+    tries = 0
+    while len(pts) < n_st and tries < 80000:
+        tries += 1
+        px, py = r.random(), r.random()
+        rad = 0.013 + r.random() ** 1.8 * 0.05
+        ok = True
+        for (qx, qy, qr, _, _) in pts:
+            dx = min(abs(px - qx), 1 - abs(px - qx))
+            dy = min(abs(py - qy), 1 - abs(py - qy))
+            if dx * dx + dy * dy < ((rad + qr) * 0.74) ** 2:
+                ok = False
+                break
+        if ok:
+            pts.append((px, py, rad, r.random() * np.pi, 0.62 + r.random() * 0.38))
+    h = np.zeros((N, N), dtype=np.float32)
+    col = np.zeros((N, N, 3), dtype=np.float32)
+    rock = np.zeros((N, N), dtype=np.float32)
+    tones = [np.array(t) for t in ([1.0, 1.0, 1.0], [1.12, 1.03, 0.86], [1.1, 0.88, 0.76], [0.62, 0.64, 0.68], [1.32, 1.3, 1.24], [0.9, 0.92, 0.88])]
+    tw = np.array([0.3, 0.22, 0.14, 0.16, 0.06, 0.12])
+    for (cx, cy, rad, ang, sq) in pts:
+        dx = xs - cx
+        dx = dx - np.round(dx)
+        dy = ys - cy
+        dy = dy - np.round(dy)
+        ca, sa = np.cos(ang), np.sin(ang)
+        u = (dx * ca + dy * sa) / rad
+        v = (-dx * sa + dy * ca) / (rad * sq)
+        d2 = u * u + v * v
+        dome = np.sqrt(np.clip(1 - d2, 0, 1)) * (0.6 + rad * 8.0)
+        sel = dome > h
+        t = tones[r.choice(len(tones), p=tw)] * (0.88 + r.random() * 0.24)
+        h = np.where(sel, dome, h)
+        col = np.where(sel[..., None], t, col)
+        rock = np.maximum(rock, (d2 < 1.0).astype(np.float32))
+    sand_n = fft_noise(122, beta=0.6, lo=60, hi=256)
+    speck = fft_noise(123, beta=0.0, lo=120, hi=256)
+    big = fft_noise(124, beta=2.4, lo=1, hi=12)
+    h = h / max(h.max(), 1e-6)
+    sand = 1 - rock
+    hh = h * 0.85 + sand * (sand_n * 0.08) + big * 0.1
+    # 돌 겉의 잔 알갱이와 가장자리의 그늘
+    col = col * (0.94 + (speck[..., None] - 0.5) * 0.18)
+    col = col * (0.82 + 0.18 * np.clip(h, 0, 1) ** 0.5)[..., None]
+    sandc = np.array([0.95, 0.88, 0.74]) * (0.78 + sand_n[..., None] * 0.3)
+    col = col * rock[..., None] + sandc * sand[..., None] * 0.8
+    rough = 0.5 + sand * 0.4 + (1 - h) * 0.08
+    ao = ao_from_height(hh, 5, 2.6)
+    return pack(col, rough, hh, 9.0, ao=ao)
+
+
+def ripple():
+    """잔물결(냇물. 물 셰이더가 흐르는 쪽으로 흘려 0.7m, 2.3m 두 크기로 읽음). 가림 값.
+    alb: R 물살 거품(흰 거품 줄과 방울), G 잔결 높이, B 쓰지 않음(0.5), A 0.5
+    nrm: RG 법선(바람과 물살의 잔물결. 0.8~6cm 결이 여러 쪽으로 겹침), B 높이, A 1"""
+    r = rng(131)
+    # 잔물결: 여러 크기의 결이 고르게 섞인 잡음(쪽이 없음. 사인 결을 겹치면 멀리서 천 무늬처럼 되풀이가 보였음).
+    # 마루를 조금 뾰족하게(물결은 골이 넓고 마루가 좁음)
+    h = fft_noise(131, beta=1.2, lo=8, hi=30) * 0.78 + fft_noise(136, beta=0.8, lo=30, hi=80) * 0.22
+    h = (h - h.min()) / (h.max() - h.min())
+    h = h ** 1.35
+    fine = fft_noise(132, beta=1.2, lo=40, hi=200)
+    hh = h * 0.92 + fine * 0.08
+    hh = (hh - hh.min()) / (hh.max() - hh.min())
+    # 거품: 성긴 방울 무리와 흐름 쪽(세로)으로 늘인 줄
+    f1, f2, idx = voronoi(133, 90)
+    bub = np.clip(1.0 - f1 / 0.02, 0, 1) * (cell_rand(idx, 134, 90) < 0.55)
+    streak = fft_noise(135, beta=1.6, lo=2, hi=60, aniso=(1.0, 5.0))
+    foam = np.clip((streak - 0.55) / 0.2, 0, 1) * 0.7 + bub * 0.5
+    foam = np.clip(foam * (0.6 + fine * 0.8), 0, 1)
+    nx, ny, _ = normal_from_height(hh, 14.0)
+    a = np.dstack([foam, hh, np.full((N, N), 0.5), np.full((N, N), 0.5)])
+    n = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, hh, np.ones((N, N))])
+    return a.astype(np.float32), n.astype(np.float32)
+
+
+def leaf():
+    """잎 덩이(버드나무, 벚나무, 봄 덤불. 물건 셰이더가 0.7m에 한 장). 가늘고 긴 잎이 가지에서 아래로 늘어진 다발이 겹침.
+    잎마다 밝기와 연두, 짙은 풀빛이 갈리고 가운데 잎맥이 밝음. 빛깔 곱(평균 1)"""
+    r = rng(141)
+    S = 2
+    M = N * S
+    im = Image.new("RGB", (M, M), (0, 0, 0))
+    hm = Image.new("L", (M, M), 0)
+    d = ImageDraw.Draw(im)
+    dh = ImageDraw.Draw(hm)
+    for _ in range(1500):
+        cx, cy = r.random(), r.random()
+        a = np.pi * 0.5 + (r.random() - 0.5) * 1.4
+        L = 0.035 + r.random() * 0.04
+        W = L * (0.16 + r.random() * 0.08)
+        v = 0.45 + r.random() * 0.55
+        hue = r.random()
+        cr = np.array([0.88, 1.08, 0.7]) if hue < 0.45 else (np.array([1.08, 1.06, 0.72]) if hue < 0.8 else np.array([0.8, 0.98, 0.82]))
+        rgb = tuple(int(np.clip(x * v * 150, 0, 255)) for x in cr)
+        hv = int(80 + v * 175)
+        ux, uy = np.cos(a), np.sin(a)
+        px, py = -uy, ux
+        poly = []
+        for t in np.linspace(0, 1, 9):
+            w = W * np.sin(np.pi * t) ** 0.8
+            poly.append((cx + ux * L * t + px * w, cy + uy * L * t + py * w))
+        for t in np.linspace(1, 0, 9):
+            w = W * np.sin(np.pi * t) ** 0.8
+            poly.append((cx + ux * L * t - px * w, cy + uy * L * t - py * w))
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                pp = [((x + ox) * M, (y + oy) * M) for (x, y) in poly]
+                d.polygon(pp, fill=rgb)
+                dh.polygon(pp, fill=hv)
+                vein = [((cx + ox) * M, (cy + oy) * M), ((cx + ux * L * 0.9 + ox) * M, (cy + uy * L * 0.9 + oy) * M)]
+                d.line(vein, fill=tuple(min(255, int(c * 1.25)) for c in rgb), width=1)
+    im = im.resize((N, N), Image.BILINEAR)
+    hm = hm.resize((N, N), Image.BILINEAR)
+    c = np.asarray(im, dtype=np.float32) / 150.0
+    h = np.asarray(hm, dtype=np.float32) / 255.0
+    gap = (h < 0.05)[..., None]
+    c = np.where(gap, np.array([0.3, 0.34, 0.26]), c)
+    h = h * 0.8 + fft_noise(142, beta=2.4, lo=2, hi=40) * 0.2
+    rough = 0.62 + (1 - h) * 0.25
+    return pack(c, rough, h, 7.0, ao=ao_from_height(h, 4, 2.6))
+
+
+# ---------------------------------------------------------------- 가을 바닷가(GD-46 세 구역, 12월 20일). 냇가의 세 층 뒤에 붙임
+
+def _dots(r, n, rmin, rmax, sq=1.0):
+    """이음매 없이 둥근 점 n 개를 찍음. (높이 돔, 점 번호 마스크)"""
+    xs, ys = grid()
+    h = np.zeros((N, N), dtype=np.float32)
+    idx = np.full((N, N), -1, dtype=np.int32)
+    for i in range(n):
+        cx, cy = r.random(), r.random()
+        rad = rmin + r.random() ** 2 * (rmax - rmin)
+        dx = xs - cx
+        dx = dx - np.round(dx)
+        dy = ys - cy
+        dy = dy - np.round(dy)
+        d2 = (dx * dx + dy * dy * sq) / (rad * rad)
+        dome = np.sqrt(np.clip(1 - d2, 0, 1))
+        sel = dome > h
+        h = np.where(sel, dome, h)
+        idx = np.where(sel & (dome > 0), i, idx)
+    return h, idx
+
+
+def sand():
+    """모래(바닷가의 마른 모래와 젖은 모래. 땅 셰이더가 0.8m에 한 장). 고운 알갱이, 검은 광물 알, 조개껍데기 부스러기, 잔자갈. 빛깔 곱(평균 1)"""
+    r = rng(151)
+    grain = fft_noise(152, beta=0.2, lo=120, hi=256)
+    mid = fft_noise(153, beta=1.4, lo=8, hi=80)
+    big = fft_noise(154, beta=2.6, lo=1, hi=10)
+    speck = (fft_noise(155, beta=0.0, lo=160, hi=256) > 0.82).astype(np.float32)
+    shell_h, shell_i = _dots(r, 70, 0.004, 0.012, sq=2.2)
+    shell = (shell_h > 0.05).astype(np.float32)
+    shell_c = rng(156).random(70)
+    peb_h, peb_i = _dots(r, 30, 0.004, 0.01)
+    peb = (peb_h > 0.05).astype(np.float32)
+    val = 0.95 + (grain - 0.5) * 0.45 + (mid - 0.5) * 0.16 + (big - 0.5) * 0.1 - speck * 0.45
+    col = np.ones((N, N, 3), dtype=np.float32) * val[..., None]
+    sc = np.where(shell_i >= 0, shell_c[np.clip(shell_i, 0, 69)], 0.0)[..., None]
+    shell_col = np.where(sc > 0.6, np.array([1.32, 1.22, 1.14]), np.where(sc > 0.3, np.array([1.25, 1.1, 1.05]), np.array([0.7, 0.68, 0.72])))
+    col = col * (1 - shell[..., None]) + shell_col * (0.85 + shell_h[..., None] * 0.25) * shell[..., None]
+    col = col * (1 - peb[..., None]) + np.array([0.72, 0.7, 0.68]) * (0.8 + peb_h[..., None] * 0.4) * peb[..., None]
+    h = mid * 0.45 + grain * 0.25 + big * 0.15 + shell_h * 0.3 + peb_h * 0.4
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.85 - shell * 0.25
+    return pack(col, rough, h, 6.0, ao=ao_from_height(h, 3, 1.6))
+
+
+def mud():
+    """갯벌 펄(땅 셰이더가 1.4m에 한 장). 물이 빠진 매끈한 펄에 갯지렁이 똥 무더기, 게 구멍, 가는 물길, 얕은 고임. 빛깔 곱(평균 1).
+    A(거칠기)는 낮은 곳(물이 고인 곳)이 매끈함"""
+    r = rng(161)
+    xs, ys = grid()
+    swell = fft_noise(162, beta=2.8, lo=1, hi=14)
+    fine = fft_noise(163, beta=1.0, lo=30, hi=200)
+    # 가는 물길: 잡음의 등고선(가지 친 물길처럼 휘어짐)
+    rv = fft_noise(164, beta=2.2, lo=2, hi=30)
+    rill = np.clip(1.0 - np.abs(rv - 0.5) / 0.018, 0, 1) * (fft_noise(165, beta=2.0, lo=1, hi=12) > 0.45)
+    # 갯지렁이 똥 무더기: 작은 둥근 무더기에 가는 고리 결
+    cast_h, cast_i = _dots(r, 55, 0.006, 0.014)
+    coil = 0.75 + 0.25 * np.sin(np.arctan2(ys, xs) * 0 + cast_h * 18.0)
+    # 게 구멍: 작고 짙은 점과 둘레의 흙 알갱이
+    hole_h, hole_i = _dots(r, 90, 0.0025, 0.005)
+    hole = (hole_h > 0.05).astype(np.float32)
+    ring_h, _ = _dots(rng(166), 90, 0.005, 0.009)
+    h = swell * 0.6 + fine * 0.08 + cast_h * coil * 0.25 - rill * 0.12 - hole * 0.35
+    h = (h - h.min()) / (h.max() - h.min())
+    pool = np.clip((0.32 - swell) / 0.1, 0, 1)
+    val = 0.96 + (fine - 0.5) * 0.12 + (swell - 0.5) * 0.12 - pool * 0.15 + cast_h * 0.12 - hole * 0.6 - rill * 0.18
+    col = np.ones((N, N, 3), dtype=np.float32) * val[..., None]
+    col = col * (1 - (cast_h > 0.05)[..., None] * 0.0) * np.array([1.0, 1.0, 1.0])
+    rough = np.clip(0.55 - pool * 0.35 + (cast_h > 0.05) * 0.3 + fine * 0.1, 0.1, 1.0)
+    return pack(col, rough, h, 7.0, ao=ao_from_height(h, 4, 2.0))
+
+
+def searock():
+    """갯바위(물범 바위, 바닷가 바위. 물건 셰이더가 0.9m에 한 장). 층이 진 퇴적암의 결과 금, 따개비 무리, 바위 굴 껍데기, 짙은 해조 얼룩.
+    빛깔 곱(평균 1). nrm 의 B(높이)로 셰이더가 따개비와 해조를 아래쪽에 모음"""
+    r = rng(171)
+    xs, ys = grid()
+    warp = fft_noise(172, beta=2.4, lo=1, hi=10)
+    strata = np.sin((ys * 14.0 + warp * 2.2) * np.pi * 2) * 0.5 + 0.5
+    lump = fft_noise(173, beta=2.4, lo=2, hi=40)
+    f1, f2, idx = voronoi(174, 26)
+    crack = np.clip(1.0 - (f2 - f1) / 0.003, 0, 1) * (cell_rand(idx, 175, 26) < 0.45) * (fft_noise(178, beta=2.0, lo=2, hi=20) > 0.4)
+    bar_h, bar_i = _dots(r, 1300, 0.003, 0.009)
+    cluster = fft_noise(176, beta=2.2, lo=2, hi=20)
+    bar = (bar_h > 0.05) * (cluster > 0.46)
+    barnacle = bar_h * bar
+    algae = np.clip((fft_noise(177, beta=2.0, lo=2, hi=30) - 0.6) / 0.12, 0, 1) * (1 - bar)
+    val = 0.92 + (lump - 0.5) * 0.25 + (strata - 0.5) * 0.12 - crack * 0.45
+    col = np.ones((N, N, 3), dtype=np.float32) * val[..., None]
+    col = col * (1 - algae[..., None] * 0.6) + algae[..., None] * np.array([0.42, 0.4, 0.3]) * 0.6
+    bcol = np.array([1.3, 1.26, 1.18]) * (0.75 + barnacle[..., None] * 0.35)
+    # 따개비 가운데의 짙은 입
+    mouth = (bar_h > 0.94) * bar
+    bcol = bcol * (1 - mouth[..., None] * 0.6)
+    col = col * (1 - bar[..., None]) + bcol * bar[..., None]
+    h = lump * 0.45 + strata * 0.15 - crack * 0.3 + barnacle * 0.35 - mouth * 0.15
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.78 - algae * 0.3 + bar * 0.1
+    return pack(col, rough, h, 9.0)
+
+
+# ---------------------------------------------------------------- 여름 숲(GD-46 세 구역, 12월 20일). 바닷가의 세 층 뒤에 붙임
+
+def _leaf_poly(cx, cy, a, L, W, k=0.8, lobes=0):
+    """잎 한 장의 꼴(가운데 줄을 따라 너비가 sin 으로 부풂. lobes 가 있으면 가장자리가 물결짐(참나무 잎))"""
+    ux, uy = np.cos(a), np.sin(a)
+    px, py = -uy, ux
+    pts = []
+    ts = np.linspace(0, 1, 13)
+    for t in ts:
+        w = W * np.sin(np.pi * t) ** k * (1.0 + (0.28 * np.sin(t * np.pi * 2 * lobes) if lobes else 0.0))
+        pts.append((cx + ux * L * t + px * w, cy + uy * L * t + py * w))
+    for t in ts[::-1]:
+        w = W * np.sin(np.pi * t) ** k * (1.0 + (0.28 * np.sin(t * np.pi * 2 * lobes) if lobes else 0.0))
+        pts.append((cx + ux * L * t - px * w, cy + uy * L * t - py * w))
+    return pts
+
+
+def litter():
+    """숲 바닥의 낙엽(땅 셰이더가 1.1m에 한 장). 지난해의 갈잎(참나무, 서어나무)이 겹겹이 쌓이고 사이로 짙은 흙, 잔가지, 솔잎이 비침.
+    여름이라 맨 위에는 갓 떨어진 푸른 잎이 드문드문. 빛깔 곱(평균 1)"""
+    r = rng(181)
+    S = 2
+    M = N * S
+    im = Image.new("RGB", (M, M), (0, 0, 0))
+    hm = Image.new("L", (M, M), 0)
+    d = ImageDraw.Draw(im)
+    dh = ImageDraw.Draw(hm)
+    n_leaf = 1250
+    for i in range(n_leaf):
+        cx, cy = r.random(), r.random()
+        a = r.random() * np.pi * 2
+        L = 0.05 + r.random() * 0.06
+        W = L * (0.26 + r.random() * 0.12)
+        lobes = 4 if r.random() < 0.5 else 0
+        layer_t = i / n_leaf
+        v = 0.55 + r.random() * 0.4 + layer_t * 0.15
+        q = r.random()
+        if layer_t > 0.92 and q < 0.3:
+            cr = np.array([0.86, 0.98, 0.64])     # 갓 떨어진 푸른 잎
+        elif q < 0.45:
+            cr = np.array([1.12, 0.92, 0.66])    # 누런 갈잎
+        elif q < 0.8:
+            cr = np.array([1.0, 0.8, 0.6])       # 밤빛 갈잎
+        else:
+            cr = np.array([0.86, 0.72, 0.6])     # 삭은 잿빛 갈잎
+        rgb = tuple(int(np.clip(x * v * 150, 0, 255)) for x in cr)
+        hv = int(40 + layer_t * 170 + r.random() * 40)
+        poly = _leaf_poly(cx, cy, a, L, W, 0.75, lobes)
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                pp = [((x + ox) * M, (y + oy) * M) for (x, y) in poly]
+                d.polygon(pp, fill=rgb)
+                dh.polygon(pp, fill=hv)
+                vein = [((cx + ox) * M, (cy + oy) * M), ((cx + np.cos(a) * L * 0.92 + ox) * M, (cy + np.sin(a) * L * 0.92 + oy) * M)]
+                d.line(vein, fill=tuple(int(c * 0.78) for c in rgb), width=2)
+    # 잔가지와 솔잎(가늘고 짙은 줄)
+    for _ in range(90):
+        cx, cy = r.random(), r.random()
+        a = r.random() * np.pi * 2
+        L = 0.02 + r.random() * (0.1 if r.random() < 0.3 else 0.03)
+        wpx = 3 if L > 0.05 else 1
+        col = (int(150 * 0.55), int(150 * 0.42), int(150 * 0.32))
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                seg = [((cx + ox) * M, (cy + oy) * M), ((cx + np.cos(a) * L + ox) * M, (cy + np.sin(a) * L + oy) * M)]
+                d.line(seg, fill=col, width=wpx)
+                dh.line(seg, fill=235, width=wpx)
+    im = im.resize((N, N), Image.BILINEAR)
+    hm = hm.resize((N, N), Image.BILINEAR)
+    c = np.asarray(im, dtype=np.float32) / 150.0
+    h = np.asarray(hm, dtype=np.float32) / 255.0
+    gap = (h < 0.03)[..., None]
+    c = np.where(gap, np.array([0.42, 0.34, 0.27]), c)
+    h = h * 0.75 + fft_noise(182, beta=2.2, lo=2, hi=40) * 0.25
+    # 겹친 잎 아래는 그늘
+    ao = ao_from_height(h, 5, 2.8)
+    rough = 0.78 + (1 - h) * 0.15
+    return pack(c, rough, h, 8.0, ao=ao)
+
+
+def moss():
+    """이끼 방석(바위 윗면과 숲 바닥의 이끼 덩이. 0.6m에 한 장). 작은 둥근 방석이 빽빽이 붙고, 방석마다 끝이 밝은 잔 포자체 털.
+    짙은 풀빛과 새 연두가 섞임. 빛깔 곱(평균 1)"""
+    r = rng(191)
+    cush, ci = _dots(r, 1400, 0.008, 0.03)
+    cc = rng(192).random(1400)
+    fine = fft_noise(193, beta=0.4, lo=90, hi=256)
+    mid = fft_noise(194, beta=1.6, lo=10, hi=60)
+    tips = (fft_noise(195, beta=0.0, lo=150, hi=256) > 0.78).astype(np.float32)
+    tone = np.where(ci >= 0, cc[np.clip(ci, 0, 1399)], 0.5)[..., None]
+    base = np.where(tone > 0.6, np.array([0.92, 1.12, 0.66]), np.where(tone > 0.25, np.array([0.8, 1.0, 0.62]), np.array([0.98, 1.02, 0.62])))
+    val = (0.8 + cush[..., None] * 0.3 + (fine[..., None] - 0.5) * 0.4 + (mid[..., None] - 0.5) * 0.15)
+    col = base * val + tips[..., None] * np.array([0.25, 0.3, 0.1]) * cush[..., None]
+    gap = (cush < 0.04)[..., None]
+    col = np.where(gap, col * 0.72, col)
+    h = cush * 0.6 + fine * 0.25 + mid * 0.15
+    h = (h - h.min()) / (h.max() - h.min())
+    rough = 0.9 - tips * 0.1
+    return pack(col, rough, h, 7.0, ao=ao_from_height(h, 4, 2.4))
+
+
 # ---------------------------------------------------------------- 뭉게구름 띠
 
 CW, CH = 4096, 384
@@ -828,7 +1164,10 @@ def main():
         sys.exit("--ext 폴더가 없음: %s" % ext)
     os.makedirs(out, exist_ok=True)
     makers = {"roof": roof, "wood": wood, "plaster": plaster, "straw": straw, "stone": stone,
-              "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice}
+              "bark": bark, "snow": snow, "soil": soil, "needle": needle, "tuft": tuft, "ice": ice,
+              "gravel": gravel, "ripple": ripple, "leaf": leaf,
+              "sand": sand, "mud": mud, "searock": searock,
+              "litter": litter, "moss": moss}
     albs, nrms = [], []
     for nm in LAYERS:
         got = None

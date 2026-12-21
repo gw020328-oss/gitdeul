@@ -8,8 +8,9 @@ const PROP_SHADER := preload("res://world/prop.gdshader")
 ## 촘촘한 질감(GD-0 rich): 코드로 구운 재질 그림 묶음(tools/bake_tex/rich_tex.py)
 const RICH_ALB := preload("res://assets/textures/rich/rich_alb.png")
 const RICH_NRM := preload("res://assets/textures/rich/rich_nrm.png")
-## 겨울 들녘의 물건마다 재질 갈래(prop.gdshader 의 rich_kind): 1 집(지붕 있음), 2 볏짚, 3 돌, 4 나무, 5 콘크리트 기둥, 6 나무로 짠 것(지붕 없음), 7 비닐.
-## [갈래, 그림 크기 배율, 지붕 빛깔]. 다른 구역의 물건은 넣지 않음(예전 그대로)
+## 물건마다 재질 갈래(prop.gdshader 의 rich_kind): 1 집(지붕 있음), 2 볏짚, 3 돌, 4 나무, 5 콘크리트 기둥, 6 나무로 짠 것(지붕 없음), 7 비닐(여기까지 겨울 들녘),
+## 8 냇돌, 9 잎나무(봄 냇가), 10 갯바위(가을 바닷가), 11 숲 바위(이끼 갓은 이끼 층, 여름 숲. GD-46 세 구역).
+## [갈래, 그림 크기 배율, 지붕 빛깔]. 표에 없는 물건은 예전 그대로
 const RICH := {
 	"farm_hut": [1, 1.0, Color("8e3a26")],
 	"bird_hide": [1, 1.0, Color("4a4f5c")],
@@ -30,6 +31,35 @@ const RICH := {
 	"sign_post": [6, 0.6, Color()],
 	"sotdae": [6, 0.7, Color()],
 	"water_gate": [6, 1.0, Color()],
+	# 봄 냇가(GD-46 세 구역): 8 냇돌, 9 잎나무. 마을 집은 지붕 빛깔을 모형 그대로(Color() 검정)
+	"river_rock": [8, 0.5, Color()],
+	"stepping_stone": [8, 0.5, Color()],
+	"pebbles": [8, 0.25, Color()],
+	"weir": [8, 0.6, Color()],
+	"fishway": [8, 0.8, Color()],
+	"willow": [9, 1.0, Color()],
+	"cherry_tree": [9, 1.0, Color()],
+	"spring_bush": [9, 0.7, Color()],
+	"village_house": [1, 1.0, Color()],
+	# 가을 바닷가(GD-46 세 구역): 곰솔은 나무(4), 갯바위 10, 나무 말뚝과 틀은 나무로 짠 것(6)
+	"black_pine": [4, 1.0, Color()],
+	"sea_rock": [10, 1.0, Color()],
+	"seal_rock": [10, 1.0, Color()],
+	"mud_stakes": [6, 0.6, Color()],
+	"sand_fence": [6, 0.6, Color()],
+	"farm_frame": [6, 0.8, Color()],
+	"mud_sled": [6, 0.7, Color()],
+	# 여름 숲(GD-46 세 구역): 활엽수와 덤불은 잎나무(잎 덩이와 껍질), 바늘잎나무와 죽은 나무, 그루터기는 나무(솔잎 덩이와 껍질), 바위는 숲 바위
+	"oak_tree": [9, 1.0, Color()],
+	"hornbeam_tree": [9, 1.0, Color()],
+	"forest_bush": [9, 0.7, Color()],
+	"red_pine": [4, 1.0, Color()],
+	"fir_tree": [4, 1.0, Color()],
+	"dead_tree": [4, 1.0, Color()],
+	"stump": [4, 0.6, Color()],
+	"mossy_rock": [11, 1.0, Color()],
+	"stone_cairn": [11, 0.6, Color()],
+	"nest_box": [6, 0.5, Color()],
 }
 ## 볏짚 원통 펴기: 한 바퀴에 그림 몇 장(정수)
 const STRAW_K := {"straw_stack": 7.0, "straw_sheaves": 4.0}

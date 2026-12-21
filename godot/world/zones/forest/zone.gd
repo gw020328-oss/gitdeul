@@ -54,8 +54,15 @@ func light_keys() -> Array:
 	return ForestLight.KEYS
 
 
+## 촘촘한 질감(GD-46 세 구역): 지평선의 큰 뭉게구름 띠(숲 틈과 빈터에서 보임), 먼 산이 겹마다 푸르게 흐려짐(far_land 의 air_*)
 func env_values() -> Dictionary:
-	return ForestLight.ENV.duplicate()
+	var e: Dictionary = ForestLight.ENV.duplicate()
+	e["cloud_bank"] = 1.0
+	e["air_blue"] = 0.7
+	e["air_boost"] = 0.4
+	e["air_near"] = 26.0
+	e["mtn_snow_k"] = 0.0
+	return e
 
 
 func looks() -> Dictionary:
@@ -83,7 +90,13 @@ func terrain_params(_t: Terrain) -> Dictionary:
 	# GD-0 세 구역의 땅: 풀밭은 들녘의 풀 깔개를 새 풀빛으로(thatch), 숲 바닥은 낙엽과 이끼와 흙(zone_floor 1, 꼭짓점 알파가 풀이 덮는 정도).
 	# 너른 들은 먼 들 셰이더 그대로(plain_ground. 폰 걷는 화면의 값을 늘리지 않게)
 	return {"ruts": 0.0, "warm_tint": WARM, "cool_tint": COOL, "detail": 1.5, "thatch": 1.0, "plain_ground": false, "straw_lite": 0.0, "zone_floor": 1.0,
-		"thatch_tone0": Vector3(0.84, 0.96, 0.82), "thatch_tone1": Vector3(1.08, 1.04, 0.74), "thatch_lo": 0.6, "thatch_hi": 1.28}
+		"thatch_tone0": Vector3(0.84, 0.96, 0.82), "thatch_tone1": Vector3(1.08, 1.04, 0.74), "thatch_lo": 0.6, "thatch_hi": 1.28,
+		# 촘촘한 질감(GD-46 세 구역, 12월 20일): 가까운 땅(16~36m 안). 숲 바닥은 낙엽(층 17)과 이끼 방석(층 18), 드러난 흙은 흙 층을 옅게.
+		# 풀밭은 들녘의 풀 포기 층을 반쯤만 섞고 빛깔은 여름의 짙은 풀빛과 새 잎(냇가보다 짙고 덜 누렇게)
+		"rich_ground": 1.0, "rich_forest": 1.0, "rich_soil_pow": 0.6, "rich_soil_tone": Vector3(0.92, 0.8, 0.66),
+		"rich_litter_tone": Vector3(1.0, 0.97, 0.92),
+		"rich_tuft_dark": Vector3(0.6, 0.76, 0.56), "rich_tuft_light": Vector3(0.9, 1.06, 0.6), "rich_tuft_pale": Vector3(1.04, 1.0, 0.74),
+		"rich_soil_mix": 0.2, "rich_soil_dark": 0.8, "rich_blade": Vector2(0.8, 1.2), "rich_foot": 0.3, "rich_tuft_k": 0.5}
 
 
 # ---------------------------------------------------------------- 땅의 바닥 (GD-0 세 구역의 땅)
@@ -348,7 +361,9 @@ func far(s: Scatter, bag: Dictionary) -> void:
 ## GD-0 look-soft: 가꾸는 화면에서 하늘빛이 비쳐 옅은 잿빛 파랑으로 떠서 하늘 비침 0.5(0.7 에서), 얕은 물을 조금 풀빛으로
 func water(_t: Terrain) -> Dictionary:
 	return {"ring_ice": false, "sky_mix": 0.5, "wind": 0.7, "deep_color": Color(0.14, 0.30, 0.28), "shallow_color": Color(0.40, 0.50, 0.36),
-		"reflect_tint": Color(0.22, 0.36, 0.20, 0.6)}
+		"reflect_tint": Color(0.22, 0.36, 0.20, 0.6),
+		# 촘촘한 질감(GD-46 세 구역): 가까운 물에 잔물결 층(폰 낮음은 world.gd 가 끔)
+		"rich_ripple": 1.0, "rich_alb": PropLook.RICH_ALB, "rich_nrm": PropLook.RICH_NRM}
 
 
 # ---------------------------------------------------------------- 빛줄기

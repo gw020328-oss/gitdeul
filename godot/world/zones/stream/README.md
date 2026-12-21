@@ -5,6 +5,7 @@
 - 주인: 냇가 세션(G12). 시험은 `tests/test_world_zone_stream*.gd`
 - 지금(12월 6일): `zone.gd`(`StreamZone`)가 G2의 구역 약속(`world/zones/README.md`)대로 땅에 끼워져 있음. 게임의 구역은 `godot/data/release.json`이 정하므로 냇가는 시험과 찍기 장면에서만 섬
 - 12월 19일(GD-0 look-soft, 참고 Bellwater): 물빛을 탁한 풀빛으로(`StreamLooks.WATER_SHALLOW` 80a690, `WATER_DEEP` 2c5a54), `brook_water.gdshader`의 하늘 비침 0.7에서 0.5, 물결 세기 0.18과 0.6에서 0.13과 0.45. 풀 깔개를 덜 누렇게, 결의 대비를 낮춤(`terrain_params`). 노출 0.94(`env_values`). 풀 포기는 땅 빛깔을 4.5할 이어받음(`PropLook.GROUND`)
+- 12월 20일(GD-46 촘촘한 질감 세 구역의 냇가): 들녘의 재질 그림 묶음(`assets/textures/rich`)에 냇돌 자갈(11), 잔물결(12), 잎 덩이(13)를 붙여 냇가에도 씀. 땅은 `terrain_params`의 `rich_*`(가까운 땅의 봄 풀 포기와 흙, 물가와 냇바닥의 냇돌 자갈, 물에 닿는 젖은 띠, 둑 비탈의 흙), 물은 `brook_water.gdshader`의 `rich_on`(잔물결 층을 흐르는 쪽으로 흘림, 여울의 물살 거품), 하늘과 먼 산은 `env_values`(뭉게구름 띠, 푸른 공기, 산의 눈 없음), 물건은 `PropLook.RICH`(냇돌 8, 잎나무 9, 마을 집 1). 폰 낮음은 모두 끔(품질 단계의 rich). 찍기 묶음은 `rich_stream`(`world/dev/rich_zone_shots.gd`)
 - 물건: 그림 방향 세션의 `assets/props/stream/*.glb` 12개(b053ee3)를 흩뿌림에 씀
 - 찍기: `tools/shots/sets.json`의 `stream` 묶음(`python3 godot/tools/shots/run.py --set=stream --out=...`). 카메라 자리는 `계획.md`의 자리를 미터로 바꾼 것(눈은 땅이나 물 위 1.35m)
 

@@ -1,8 +1,10 @@
 # 촘촘한 질감 시안(GD-0 rich)의 재질 그림
 
-견줌용 시안(가지 `test/GD-0-rich-claude`)의 그림. 1.1에는 넣지 않음.
+촘촘한 질감(GD-0 rich 시안, GD-46)의 재질 그림. 물건(`world/prop.gdshader`), 땅(`world/terrain_body.gdshaderinc`), 냇물(`world/zones/stream/brook_water.gdshader`)이 함께 씀.
 
-- `rich_alb.png`, `rich_nrm.png`: 512x512 열한 층을 세로로 이은 묶음(Texture2DArray). 굽는 법과 층의 차례는 `godot/tools/bake_tex/rich_tex.py`의 맨 위 설명
+- `rich_alb.png`, `rich_nrm.png`: 512x512 열아홉 층을 세로로 이은 묶음(Texture2DArray). 굽는 법과 층의 차례는 `godot/tools/bake_tex/rich_tex.py`의 맨 위 설명
+- 0~10은 겨울 들녘, 11~13(냇돌 자갈, 잔물결, 잎 덩이)은 봄 냇가, 14~16(모래, 갯벌 펄, 갯바위)은 가을 바닷가, 17~18(낙엽, 이끼 방석)은 여름 숲(GD-46 세 구역, 12월 20일). 새 층은 모두 코드로 구웠고 뒤에 붙였으므로 앞 층은 화소까지 같음
+- 들인 크기(VRAM 압축, 밉맵 포함): 한 장에 6,641,828바이트, 둘이 약 13.3MB(열한 층 3,845,284바이트씩 약 7.7MB, 열네 층 4,893,988바이트씩 약 9.8MB, 열일곱 층 5,942,692바이트씩 약 11.9MB). 한 층에 두 장을 합쳐 약 0.7MB
 - `rich_cloud.png`: 지평선의 뭉게구름 띠. 코드로 구움
 
 ## 사진 재질

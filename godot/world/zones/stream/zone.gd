@@ -30,6 +30,15 @@ func ridges() -> Array:
 func env_values() -> Dictionary:
 	var e := super()
 	e["exposure"] = 0.94
+	# 촘촘한 질감(GD-46 세 구역): 지평선의 큰 뭉게구름 띠(sky.gdshader 의 bank_amt), 먼 산이 겹마다 푸르게 흐려짐(far_land 의 air_*).
+	# 봄이라 산의 눈은 없음(mtn_snow_k 0, 또렷한 봉우리 눈 mtn_crisp 도 끔). 빛깔은 들녘보다 덜 짙게(봄의 연한 빛)
+	e["cloud_bank"] = 1.0
+	e["air_blue"] = 0.8
+	e["air_boost"] = 0.45
+	e["air_near"] = 26.0
+	e["mtn_snow_k"] = 0.0
+	e["sat"] = 1.08
+	e["curve"] = 0.3
 	return e
 
 
@@ -175,7 +184,12 @@ func _dress(c: Color, grass: float, x: float, z: float) -> Color:
 ## GD-0 look-soft: 풀 깔개를 덜 누렇게(tone1 1.1, 1.06, 0.72 에서)와 결의 대비를 낮춰(0.62~1.26 에서) 융단처럼 고르게
 func terrain_params(_t2: Terrain) -> Dictionary:
 	return {"ruts": 0.0, "thatch": 1.0, "plain_ground": false, "straw_lite": 0.0, "zone_floor": 2.0, "bloom": 1.0,
-		"thatch_tone0": Vector3(0.84, 0.99, 0.8), "thatch_tone1": Vector3(1.02, 1.07, 0.74), "thatch_lo": 0.7, "thatch_hi": 1.2}
+		"thatch_tone0": Vector3(0.84, 0.99, 0.8), "thatch_tone1": Vector3(1.02, 1.07, 0.74), "thatch_lo": 0.7, "thatch_hi": 1.2,
+		# 촘촘한 질감(GD-46 세 구역): 가까운 땅에 봄 풀 포기(짙은 풀빛, 새 연두, 지난해의 마른 풀), 그 사이의 젖은 흙,
+		# 물가와 냇바닥의 냇돌 자갈, 물에 닿는 젖은 띠, 둑 비탈의 흙(terrain_body 의 rich_*). 폰 낮음은 world.gd 가 끔
+		"rich_ground": 1.0, "rich_stream": 1.0, "rich_soil_pow": 0.7, "rich_soil_tone": Vector3(0.95, 0.82, 0.66),
+		"rich_tuft_dark": Vector3(0.66, 0.78, 0.6), "rich_tuft_light": Vector3(0.95, 1.05, 0.55), "rich_tuft_pale": Vector3(1.12, 1.0, 0.72),
+		"rich_soil_mix": 0.2, "rich_soil_dark": 0.82, "rich_blade": Vector2(0.8, 1.22), "rich_foot": 0.3, "rich_tuft_k": 0.5}
 
 
 # ---------------------------------------------------------------- 물
@@ -216,7 +230,8 @@ func fish_look(x_m: float, z_m: float, y_m: float) -> Dictionary:
 
 func build_extra(world: Node3D, parent: Node3D) -> void:
 	_world = world
-	_water_mat = StreamWater.material(str(world.get("tier")) != "phone_low")
+	var wt: Dictionary = world.get("wt") if world.get("wt") is Dictionary else {}
+	_water_mat = StreamWater.material(str(world.get("tier")) != "phone_low", bool(wt.get("rich", false)))
 	_board_water = null
 	_ring_water = null
 	_rebuild_water(parent, true)

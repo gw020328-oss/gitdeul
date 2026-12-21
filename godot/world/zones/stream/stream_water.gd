@@ -14,8 +14,13 @@ const U := 2.7
 const FISH_VISIBLE_DEPTH_M := 0.6
 
 ## 물의 재질 하나(판과 둘레가 함께 씀). caustics 가 거짓이면 어른거리는 빛을 끔(폰 낮음)
-static func material(caustics := true) -> ShaderMaterial:
+static func material(caustics := true, rich := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
+	if rich:
+		# 촘촘한 질감(GD-46 세 구역): 잔물결 층(12)을 흐르는 쪽으로 흘림. 폰 낮음은 끔(품질 단계의 rich)
+		m.set_shader_parameter("rich_on", 1.0)
+		m.set_shader_parameter("rich_alb", PropLook.RICH_ALB)
+		m.set_shader_parameter("rich_nrm", PropLook.RICH_NRM)
 	m.shader = SHADER
 	m.set_shader_parameter("ripple", ripple_texture())
 	m.set_shader_parameter("wave_nm", WaterTex.normal_map())
