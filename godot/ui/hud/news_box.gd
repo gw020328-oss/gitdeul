@@ -3,6 +3,8 @@ extends VBoxContainer
 ## 오늘의 소식(웹 판 #news)과 손님(#guest). 왼쪽, 위 띠 아래. 오늘 온 이웃을 줄로 보이고 오늘 적었거나 지켜본 이웃에 눈 기호(GD-46).
 ## PC: 펼친 종이 한 장(머리를 누르면 접힘). 폰: 접힌 단추(새 기호와 온 이웃 수)만, 누르면 펼침.
 ## 손님이 기다리면 손님 종이는 접지 않음(정할 일이라서).
+## 글 줄인 화면(UiToolBar.compact_on, GD-67): PC도 접힌 단추(새 기호와 온 이웃 수)로 시작함. 펼친 종이에는 눈 기호와 이름, "1 / 3"만 두고
+##   "누가 왔어요" 문장과 이웃마다의 귀띔은 한 겹 뒤로(줄을 누르면 그 줄의 귀띔이 열리고 닫힘, PC는 올려놓아도 나옴). 남는 문장은 소식 한 줄뿐
 
 var ui: GameUi
 var m: Dictionary
@@ -85,12 +87,26 @@ func _open() -> bool:
 	# 집 안에서는 처음에 서랍을 접어 둠(방의 왼쪽 벽과 난로를 가리지 않게). 누르면 펼침. 밖의 펼친 상태는 그대로 둠
 	if ui.in_room():
 		return bool(ui.state.get("news_room_open", false))
-	return bool(ui.state.news_open) if ui.is_phone() else bool(ui.state.news_pc_open)
+	if ui.is_phone():
+		return bool(ui.state.news_open)
+	# 글 줄인 화면의 PC는 따로 셈(처음은 접힘). 글 꼴로 돌리면 1.0처럼 펼친 종이
+	if UiToolBar.compact_on():
+		return bool(ui.state.get("news_pc_c_open", false))
+	return bool(ui.state.news_pc_open)
+
+
+## 접힌 단추 꼴(새 기호와 수)인가: 폰, 또는 글 줄인 화면
+func _small_head() -> bool:
+	return ui.is_phone() or UiToolBar.compact_on()
 
 
 func _toggle() -> void:
 	if ui.in_room():
 		ui.state.news_room_open = not bool(ui.state.get("news_room_open", false))
+		ui.refresh()
+		return
+	if not ui.is_phone() and UiToolBar.compact_on():
+		ui.state.news_pc_c_open = not bool(ui.state.get("news_pc_c_open", false))
 		ui.refresh()
 		return
 	if ui.is_phone():
@@ -124,7 +140,7 @@ func refresh() -> void:
 	var seen_key := Num.js_str(s.year) + "-" + Num.js_str(s.day) + "-" + zid
 	if open:
 		ui.state.news_seen = seen_key
-	if ui.is_phone():
+	if _small_head():
 		head_btn.text = Num.js_str(came.size()) if came.size() > 0 and str(ui.state.get("news_seen", "")) != seen_key else ""
 		head_btn.tooltip_text = "오늘의 소식"
 	else:
@@ -132,6 +148,8 @@ func refresh() -> void:
 	card.visible = open
 	who.text = (Text.josa(ui.name_list(came, 3), "이/가") + " 왔어요") if came.size() > 0 else "아무도 오지 않았어요"
 	who.tooltip_text = ", ".join(PackedStringArray(came.map(func(id): return Game.content.sp[id].name)))
+	# 글 줄인 화면: 온 이웃은 아래 줄에 이름으로 다 있으니 문장을 숨김. 아무도 안 왔을 때만 그 한 줄
+	who.visible = not UiToolBar.compact_on() or came.is_empty()
 	_came_rows(came, zid)
 	# 소식 줄 앞의 단계 기호(머무는 이웃, 깃든 이웃)
 	for c in line_box.get_children():
@@ -166,6 +184,7 @@ func _came_rows(came: Array, zid: String) -> void:
 		came_box.remove_child(c)
 		c.queue_free()
 	came_box.visible = came.size() > 0
+	var small := UiToolBar.compact_on()
 	var s: Dictionary = Game.state
 	var seen := 0
 	for id in came:
@@ -189,9 +208,32 @@ func _came_rows(came: Array, zid: String) -> void:
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r.add_child(hint)
+		if small:
+			# 귀띔은 한 겹 뒤로: 올려놓으면 풀이, 누르면 그 줄만 열고 닫음(폰은 올려놓기가 없음)
+			var key := "news_hint_" + str(id)
+			hint.visible = bool(ui.state.get(key, false))
+			r.tooltip_text = str(sp.name) + " · " + hint.text
+			r.mouse_filter = Control.MOUSE_FILTER_STOP
+			r.gui_input.connect(func(ev: InputEvent):
+				if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+					ui.state[key] = not bool(ui.state.get(key, false))
+					hint.visible = bool(ui.state[key])
+					r.accept_event())
 		came_box.add_child(r)
 	if came.size() > 0:
-		var sum := UiKit.label("오늘 본 이웃 " + str(seen) + " / " + str(came.size()), "Small", NotebookTheme.C.ink_2)
+		var sum: Control
+		if small:
+			# 눈 기호와 "1 / 3"
+			sum = UiKit.hbox(float(m.gap) * 0.5)
+			var ic := UiKit.icon("eye", float(m.icon) * 0.7, NotebookTheme.C.ink_2)
+			ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sum.add_child(ic)
+			sum.add_child(UiKit.label(str(seen) + " / " + str(came.size()), "Small", NotebookTheme.C.ink_2))
+			sum.tooltip_text = "오늘 본 이웃 " + str(seen) + " / " + str(came.size())
+			sum.mouse_filter = Control.MOUSE_FILTER_PASS
+		else:
+			sum = UiKit.label("오늘 본 이웃 " + str(seen) + " / " + str(came.size()), "Small", NotebookTheme.C.ink_2)
+			sum.tooltip_text = sum.text
 		sum.name = "SeenCount"
 		came_box.add_child(sum)
 

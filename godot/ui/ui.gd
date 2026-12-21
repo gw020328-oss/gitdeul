@@ -43,6 +43,8 @@ var year_end: UiYearEnd
 var credits: UiCredits
 var ending: UiEnding
 var name_spot: UiNameSpot
+## 주인공 꾸미기(GD-67). 설정 창의 단추로 엶
+var look_dlg: UiLook
 var map: UiMap
 ## 사진첩(G10의 창). 이 판이 사진첩을 둘 때만(Game.release.album)
 var album: UiAlbum
@@ -313,6 +315,10 @@ func relayout() -> void:
 	name_spot.name = "NameSpot"
 	root.add_child(name_spot)
 	name_spot.setup(self, m, mg)
+	look_dlg = UiLook.new()
+	look_dlg.name = "Look"
+	root.add_child(look_dlg)
+	look_dlg.setup(self, m, mg)
 	map = UiMap.new()
 	map.name = "Map"
 	root.add_child(map)
@@ -329,7 +335,7 @@ func relayout() -> void:
 	intro.name = "Intro"
 	root.add_child(intro)
 	intro.setup(self, m, mg)
-	for sh in [dex, settings, year_end, credits, ending, name_spot, map, album, zone_open, intro]:
+	for sh in [dex, settings, year_end, credits, ending, name_spot, look_dlg, map, album, zone_open, intro]:
 		(sh as UiSheet).closed.connect(_next_queued)
 
 	fade = ColorRect.new()

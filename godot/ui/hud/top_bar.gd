@@ -2,6 +2,8 @@ class_name UiTopBar
 extends Control
 ## 위 띠(웹 판 #topbar): 왼쪽 위 화면 바꾸기 단추, 구역과 날, 하루의 때, 돈. 오른쪽에 잠자리와 창 단추.
 ## 폰: 구역 이름은 빼고 기호만, 날은 손글씨, 단추는 기호만(잠자리만 글을 붙임).
+## 글 줄인 화면(UiToolBar.compact_on, GD-67): PC도 구역 이름과 때 이름(새벽, 낮...)을 빼고 기호(구역 기호, 해/달, 시계 막대)만. 이름은 올려놓으면 나옴.
+##   잠자리 단추는 폰처럼 "잠자리" 한 낱말
 
 var ui: GameUi
 var m: Dictionary
@@ -124,7 +126,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	right.name = "Right"
 	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(right)
-	sleep_btn = UiKit.button("잠자리" if phone else "잠자리에 들기", "moon", m)
+	sleep_btn = UiKit.button("잠자리" if phone or UiToolBar.compact_on() else "잠자리에 들기", "moon", m)
 	sleep_btn.name = "SleepButton"
 	sleep_btn.tooltip_text = "오늘의 결산을 보고 잠들어요 (Z)"
 	sleep_btn.pressed.connect(func(): ui.open_settlement(false))
@@ -165,6 +167,12 @@ func refresh() -> void:
 	day.tooltip_text = Num.js_str(s.year) + "해째 " + str(z.season) + " · " + Num.js_str(s.day) + "일째 / " + Num.js_str(Game.cfg.yearDays)
 	phase.text = str(ph.name)
 	sun.texture = UiKit.tex("moon" if ph.id in ["dusk", "night"] else "sun")
+	# 글 줄인 화면: 이름은 한 겹 뒤로(구역 기호, 해/달에 올려놓으면 나옴)
+	var small := UiToolBar.compact_on()
+	ttl.visible = not ui.is_phone() and not small
+	phase.visible = not small
+	sun.tooltip_text = str(ph.name)
+	sun.mouse_filter = Control.MOUSE_FILTER_PASS
 	money.text = Num.js_str(s.money)
 	var L = s.today.get("income") if s.get("today") != null else null
 	var tip := "돈"
@@ -182,7 +190,8 @@ func refresh() -> void:
 	# 구역 기호와 빛(구역을 넘어가면 바뀜)
 	zmark.texture = UiKit.tex(UiKit.ZONE_ICON.get(zid, "hex"))
 	zmark.self_modulate = NotebookTheme.zone_color(zid)
-	zmark.tooltip_text = str(z.name)
+	zmark.tooltip_text = str(z.name) + keeper
+	zmark.mouse_filter = Control.MOUSE_FILTER_PASS
 	if screen_btns.has("map"):
 		(screen_btns.map as Button).visible = ui.map_available()
 	if team_tag != null:

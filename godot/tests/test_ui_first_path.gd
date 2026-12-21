@@ -259,6 +259,9 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	await _glyphs("둘째 아침")
 	ok(tut.said().contains("머묾"), "세 단계 안내: " + tut.said())
 	for g in UiTutorialWords.GLYPHS:
+		# PC에서만 보이는 기호(글쇠 안내)는 손가락으로 밟는 이 길에서는 안 배움
+		if bool(g.get("pc_only", false)) and UiLayout.touch():
+			continue
 		ok(str(g.key) in taught, "기호를 한 번 배움: " + str(g.key))
 		ok(Num.truthy(game.state.tut.g.get(str(g.key))), "배운 기호를 저장: " + str(g.key))
 	tut.act_btn.pressed.emit()
@@ -270,7 +273,7 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ok(Num.truthy(game.state.tut.done), "안내가 끝남")
 	ok(not tut.visible or tut.skip_btn.visible == false, "안내 줄이 내려감")
 	tut.frame(0.1)
-	ok(not UiToolBar.compact_on(), "끝나면 칸 칩은 스위치의 기본값대로")
+	eq(UiToolBar.compact_on(), UiToolBar.compact, "끝나면 칸 칩은 스위치의 기본값대로(GD-67부터 켬)")
 	_done()
 	return true
 
