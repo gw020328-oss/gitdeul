@@ -56,6 +56,10 @@ func title() -> String:
 ## 지금 값을 받아 엶. 빈 값이면 첫 값. 받은 값이 견본에 없는 빛깔이어도 그대로 지니고(표시만 없음) 바꾸지 않음
 func open_with(v: Dictionary) -> void:
 	look = Store.fill_look(v)
+	# PC는 작은 창(한 장면 뒤 내용 높이에 맞춤). 큰 창의 높이는 견본 줄의 높이가 정해지기 전에 재여 화면의 30%로 낮아져
+	# 가방 칸이 굴림 아래로 숨었음. 폰은 화면을 채우는 큰 창 그대로
+	compact = ui != null and not ui.is_phone()
+	compact_w = 0.5
 	open()
 
 

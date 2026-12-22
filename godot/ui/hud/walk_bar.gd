@@ -161,6 +161,16 @@ func card_spot(w, cs: Vector2, vp: Vector2) -> Vector2:
 	else:
 		p = Vector2(head.x - cs.x * 0.5, head.y - 14.0 - g - cs.y)
 	p = p.clamp(lo, hi)
+	# 위 가운데의 알림 카드 묶음(아침 소식, "걷는 법" 같은 안내)과 겹치면(PC에서 카드가 알림 뒤에 숨었음)
+	# 먼저 묶음의 옆(이웃이 있는 쪽)으로, 옆에 자리가 없으면 묶음 아래로. 아래로만 내리면 바로 밑의 이웃을 덮음
+	var tr := _toasts_rect()
+	if tr.has_area() and Rect2(p, cs).intersects(tr):
+		var hx := head.x if head.x != INF else p.x + cs.x * 0.5
+		var sx := tr.end.x + g if hx >= tr.get_center().x else tr.position.x - g - cs.x
+		var q := Vector2(sx, p.y).clamp(lo, hi)
+		if Rect2(q, cs).intersects(tr):
+			q = Vector2(p.x, tr.end.y + g).clamp(lo, hi)
+		p = q
 	var body := avatar_rect(w)
 	if body.has_area() and Rect2(p, cs).intersects(body):
 		var cx := head.x if head.x != INF else vp.x * 0.5
@@ -174,6 +184,19 @@ func card_spot(w, cs: Vector2, vp: Vector2) -> Vector2:
 		if Rect2(p, cs).intersects(br):
 			p.x = clampf(br.position.x - g - cs.x, lo.x, hi.x)
 	return p
+
+
+## 알림 카드 묶음(UiToasts)에서 보이는 카드들을 합친 화면 네모. 묶음 상자 자체는 화면 아래까지 길어서 카드만 셈. 카드가 없으면 빈 네모
+func _toasts_rect() -> Rect2:
+	var t: Control = ui.toasts if ui != null and is_instance_valid(ui.toasts) else null
+	if t == null or not t.is_visible_in_tree():
+		return Rect2()
+	var r := Rect2()
+	for c in t.get_children():
+		if c is Control and (c as Control).is_visible_in_tree() and (c as Control).size.y > 0.0:
+			var cr := (c as Control).get_global_rect()
+			r = cr if not r.has_area() else r.merge(cr)
+	return r
 
 
 ## 바라보는 이웃의 머리 위 세모의 끝(화면). 없거나 카메라 뒤면 INF

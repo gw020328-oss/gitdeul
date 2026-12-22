@@ -72,15 +72,26 @@ static func decorate(b: Button, zid: String, tile_id: String, m: Dictionary, hos
 	# 문장 하나: 올려놓으면(PC 풀이) 또는 길게 누르면(폰 말풍선)
 	var line := str(t.get("goodFor", "")).trim_suffix(".")
 	line = (str(t.get("name", "")) + ": " + line + ".") if line != "" else str(t.get("name", ""))
-	b.tooltip_text = line
+	# 돈이 모자란 칩(UiToolBar._chip의 meta "poor")은 풀이 끝줄의 까닭("… 모자라요")을 남김
+	var poor := ""
+	if b.has_meta("poor"):
+		poor = "\n" + b.tooltip_text.get_slice("\n", b.tooltip_text.get_slice_count("\n") - 1)
+	b.tooltip_text = line + poor
 	b.set_meta("line", line)
+	# 길게 누르기 타이머는 칩의 자식 Timer로 둠: 0.5초 안에 칩이나 화면이 지워지면 타이머도 함께 지워져
+	# 지워진 칩과 도구 줄을 붙잡은 채 불리지 않음(SceneTreeTimer는 남아서 "Lambda capture ... was freed" 오류 줄을 냄)
 	b.button_down.connect(func():
 		b.set_meta("long", false)
-		var tm := b.get_tree().create_timer(LONG_SEC)
+		var tm := Timer.new()
+		tm.one_shot = true
+		tm.wait_time = LONG_SEC
+		b.add_child(tm)
 		tm.timeout.connect(func():
-			if is_instance_valid(b) and b.button_pressed:
+			tm.queue_free()
+			if b.button_pressed:
 				b.set_meta("long", true)
-				show_balloon(b, line, m, host)))
+				show_balloon(b, line, m, host))
+		tm.start())
 	b.button_up.connect(func(): hide_balloon(host))
 
 
