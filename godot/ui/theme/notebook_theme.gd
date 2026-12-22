@@ -97,7 +97,7 @@ static func card_radius(m: Dictionary) -> int:
 ## 종이 판(웹 판 .card). 테두리 빛(edge)에 뜻이 있는 판(도감의 이웃 빛, 이름 짓기의 깃듦 빛)이 씀.
 ## GD-46(AI 티 걷기): 둥글고 부드러운 그림자의 웹 카드 대신, 모서리가 거의 각진 종이에 오른쪽 아래로 붙은 얇은 그림자.
 ## 줄 빛(line) 테두리는 그리지 않음(종이의 가장자리로 충분). 뜻이 있는 테두리 빛은 그대로 그림.
-## 결이 있는 종이는 UiPaper.box(테마의 Card, Sheet가 씀)
+## 찢은 종이는 UiShape.torn(테마의 Card, Sheet가 씀)
 static func card(m: Dictionary, bg: Color = C.paper, edge: Color = C.line) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(bg, bg.a * CARD_ALPHA)
@@ -122,10 +122,14 @@ static func _box(m: Dictionary, bg: Color, edge: Color, bw: int, shadow: bool = 
 	sb.bg_color = bg
 	sb.border_color = edge
 	sb.set_border_width_all(bw)
-	# GD-46: 꼬리표(두꺼운 종이를 자른 것)처럼 거의 각지고, 아래 테가 조금 두꺼움
-	sb.set_corner_radius_all(maxi(1, int(round(float(m.radius) * 0.3))))
-	if bw > 0:
-		sb.border_width_bottom = bw + maxi(1, int(bw * 0.5 + 0.5))
+	# GD-46: 네모 칸 대신 왼쪽 두 귀를 비스듬히 자른 꼬리표(corner_detail 1 이면 둥긂 대신 잘림)
+	sb.corner_detail = 1
+	var cut := int(float(m.btn) * 0.3)
+	sb.corner_radius_top_left = cut
+	sb.corner_radius_bottom_left = cut
+	sb.corner_radius_top_right = maxi(1, int(m.radius * 0.3))
+	sb.corner_radius_bottom_right = maxi(1, int(m.radius * 0.3))
+	sb.anti_aliasing = true
 	var p := float(m.gap)
 	sb.content_margin_left = p
 	sb.content_margin_right = p
@@ -138,19 +142,29 @@ static func _box(m: Dictionary, bg: Color, edge: Color, bw: int, shadow: bool = 
 	return sb
 
 
-## 도장 단추(GD-46): 거의 각진 굵은 테. 테 굵기는 보통 단추의 두 배
-static func _stamp(m: Dictionary, bg: Color, edge: Color, bw: int) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = edge
-	sb.set_border_width_all(maxi(2, bw * 2))
-	sb.set_corner_radius_all(1)
+## 강조 단추(GD-46): 초록 먹을 묻혀 한 번 그은 붓 자국
+static func _ink(m: Dictionary, bg: Color) -> UiShape:
+	var sb := UiShape.brush(m, bg, 14)
+	sb.cap_k = 0.4
+	sb.hair = 0.3
 	var p := float(m.gap)
-	sb.content_margin_left = p * 1.2
-	sb.content_margin_right = p * 1.2
+	sb.content_margin_left = p * 2.0
+	sb.content_margin_right = p * 2.2
 	sb.content_margin_top = p * 0.4
 	sb.content_margin_bottom = p * 0.4
-	sb.anti_aliasing = true
+	return sb
+
+
+## 적는 칸(GD-46): 네모 테 없이 밑줄만
+static func _line_edit(m: Dictionary, col: Color, bw: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(C.paper_hi, 0.5)
+	sb.border_color = col
+	sb.border_width_bottom = bw + 1
+	sb.content_margin_left = float(m.gap)
+	sb.content_margin_right = float(m.gap)
+	sb.content_margin_top = float(m.gap) * 0.4
+	sb.content_margin_bottom = float(m.gap) * 0.4
 	return sb
 
 
@@ -167,7 +181,7 @@ static func build(m: Dictionary) -> Theme:
 	for st in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
 		var sb: StyleBox
 		match st:
-			"normal": sb = _box(m, C.paper, C.line, bw)
+			"normal": sb = _box(m, C.paper_2, C.paper_2.lerp(C.line, 0.55), bw)
 			"hover": sb = _box(m, C.paper_hi, C.ink_2, bw)
 			"pressed", "hover_pressed": sb = _box(m, C.paper_hi, C.ink, bw + 1, true)
 			"disabled": sb = _box(m, C.paper_2, C.line, bw)
@@ -182,25 +196,30 @@ static func build(m: Dictionary) -> Theme:
 	t.set_constant("h_separation", "Button", int(m.gap * 0.7))
 	t.set_constant("icon_max_width", "Button", int(m.icon))
 
-	# 강조 단추(결산의 "잠자리에 들기"). GD-46: 꽉 찬 초록 네모(웹 단추) 대신 종이에 눌러 찍은 도장.
-	# 굵은 초록 테, 초록 글, 바탕은 종이에 초록 잉크가 옅게 밴 빛. 누르면 잉크가 꽉 참
+	# 강조 단추(결산의 "잠자리에 들기"). GD-46: 꽉 찬 초록 네모(웹 단추) 대신 초록 붓 자국에 종이빛 글
 	t.add_type("Primary")
 	t.set_type_variation("Primary", "Button")
-	t.set_stylebox("normal", "Primary", _stamp(m, Color(C.accent, 0.1), C.accent, bw))
-	t.set_stylebox("hover", "Primary", _stamp(m, Color(C.accent, 0.18), C.accent, bw))
-	t.set_stylebox("pressed", "Primary", _stamp(m, C.accent, C.accent_edge, bw))
-	t.set_stylebox("hover_pressed", "Primary", _stamp(m, C.accent, C.accent_edge, bw))
-	t.set_stylebox("disabled", "Primary", _stamp(m, Color(C.paper_2, 0.6), Color(C.accent, 0.4), bw))
-	for k in ["font_color", "font_hover_color", "font_focus_color", "icon_normal_color", "icon_hover_color", "icon_focus_color"]:
-		t.set_color(k, "Primary", C.accent_edge)
-	for k in ["font_pressed_color", "font_hover_pressed_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+	t.set_stylebox("normal", "Primary", _ink(m, C.accent))
+	t.set_stylebox("hover", "Primary", _ink(m, C.accent.lightened(0.08)))
+	t.set_stylebox("pressed", "Primary", _ink(m, C.accent_edge))
+	t.set_stylebox("hover_pressed", "Primary", _ink(m, C.accent_edge))
+	t.set_stylebox("disabled", "Primary", _ink(m, Color(C.accent, 0.35)))
+	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color",
+			"icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_hover_pressed_color"]:
 		t.set_color(k, "Primary", C.accent_ink)
 
-	# 고른 칩(웹 판 .chip.sel): 먹빛 굵은 테. GD-46: 옆 그림자 대신 테이프 빛을 바탕에 붙임(수첩에 붙인 종이테이프)
+	# 고른 칩(웹 판 .chip.sel). GD-46: 굵은 테 대신 형광펜처럼 붓으로 한 번 칠함
 	t.add_type("ChipOn")
 	t.set_type_variation("ChipOn", "Button")
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		t.set_stylebox(st, "ChipOn", _box(m, Color(C.tape, 0.95).lerp(C.paper_hi, 0.35), C.ink, bw + 1))
+		var on := UiShape.brush(m, Color(C.lv_mid_bg.lerp(C.tape, 0.45), 1.0), 17)
+		on.cap_k = 0.25
+		on.hair = 0.0
+		on.content_margin_left = float(m.gap)
+		on.content_margin_right = float(m.gap)
+		on.content_margin_top = float(m.gap) * 0.4
+		on.content_margin_bottom = float(m.gap) * 0.4
+		t.set_stylebox(st, "ChipOn", on)
 
 	# 수첩에 적은 줄 같은 칩(GD-46, 도구 줄의 고르지 않은 칸 칩): 상자 없이 글과 견본만. 올려놓거나 누르면 종이가 살짝 밝아짐.
 	# 고른 칩은 ChipOn(테이프). 칸마다 상자가 되풀이되던 것(꼬리표 알약)을 걷음
@@ -213,20 +232,6 @@ static func build(m: Dictionary) -> Theme:
 	t.set_stylebox("hover_pressed", "Slip", _box(m, Color(C.tape, 0.6), C.line, 0))
 	t.set_stylebox("disabled", "Slip", slip)
 
-	# 색인 탭(GD-46, 소식 단추): 종이 판의 위에 붙어 튀어나온 탭. 테두리 없이 종이빛, 위 모서리만 조금 둥긂
-	t.add_type("Tab")
-	t.set_type_variation("Tab", "Button")
-	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var tb := _box(m, Color(C.paper_hi if st.begins_with("hover") else C.paper, 0.94), C.line, 0)
-		tb.corner_radius_bottom_left = 0
-		tb.corner_radius_bottom_right = 0
-		tb.set_corner_radius(CORNER_TOP_LEFT, maxi(2, int(m.radius * 0.6)))
-		tb.set_corner_radius(CORNER_TOP_RIGHT, maxi(2, int(m.radius * 0.6)))
-		# 탭의 아래 테: 접혀 있을 때 종이가 끝나는 자리(얇은 먹 줄)
-		tb.border_color = Color(C.ink_2, 0.25)
-		tb.border_width_bottom = maxi(1, int(m.border))
-		t.set_stylebox(st, "Tab", tb)
-
 	# 기호만 있는 단추(위 띠)
 	t.add_type("Flat")
 	t.set_type_variation("Flat", "Button")
@@ -235,14 +240,14 @@ static func build(m: Dictionary) -> Theme:
 	t.set_stylebox("pressed", "Flat", _box(m, C.paper_2, C.line, bw))
 	t.set_stylebox("disabled", "Flat", StyleBoxEmpty.new())
 
-	# 종이 판. GD-46: 결이 있는 종이(UiPaper). 테두리 없이 종이의 가장자리와 붙은 그림자로 장면과 나뉨
+	# 종이 판. GD-46: 네모 카드 대신 손으로 찢은 종이(UiShape.TORN)
 	t.set_stylebox("panel", "PanelContainer", UiShape.torn(m, C.paper, 3))
 	t.add_type("Card")
 	t.set_type_variation("Card", "PanelContainer")
 	t.set_stylebox("panel", "Card", UiShape.torn(m, C.paper, 5))
 	t.add_type("Sheet")
 	t.set_type_variation("Sheet", "PanelContainer")
-	var sheet := UiPaper.box(m, C.paper, 0.97)   # 긴 글을 읽는 창은 거의 안 비침
+	var sheet := UiShape.torn(m, C.paper, 9, 0.98)   # 긴 글을 읽는 창은 거의 안 비침
 	sheet.content_margin_left = float(m.pad)
 	sheet.content_margin_right = float(m.pad)
 	sheet.content_margin_top = float(m.pad) * 0.7
@@ -251,7 +256,12 @@ static func build(m: Dictionary) -> Theme:
 	# 고른 줄(웹 판 .row.on)
 	t.add_type("RowOn")
 	t.set_type_variation("RowOn", "PanelContainer")
-	var ro := _box(m, C.paper_hi, C.line, bw, true)
+	# GD-46: 상자 안의 상자이던 것을 옅은 물감 번짐으로
+	var ro := UiShape.torn(m, C.paper_2, 12, 0.85)
+	ro.edge = Color(0, 0, 0, 0)
+	ro.shadow = Color(0, 0, 0, 0)
+	ro.content_margin_left = float(m.gap)
+	ro.content_margin_right = float(m.gap)
 	ro.content_margin_top = float(m.gap) * 0.6
 	ro.content_margin_bottom = float(m.gap) * 0.6
 	t.set_stylebox("panel", "RowOn", ro)
@@ -323,13 +333,13 @@ static func build(m: Dictionary) -> Theme:
 	t.set_constant("scrollbar_v_separation", "ScrollContainer", int(m.gap * 0.5))
 
 	# 마우스를 올리면 뜨는 풀이(PC)
-	t.set_stylebox("panel", "TooltipPanel", UiPaper.box(m, C.paper_hi, 1.0))
+	t.set_stylebox("panel", "TooltipPanel", UiShape.torn(m, C.paper_hi, 4, 1.0))
 	t.set_color("font_color", "TooltipLabel", C.ink)
 	t.set_font_size("font_size", "TooltipLabel", int(m.small))
 
 	# 이름 짓기 같은 입력 칸(G11이 씀)
-	t.set_stylebox("normal", "LineEdit", _box(m, C.paper_hi, C.line, bw))
-	t.set_stylebox("focus", "LineEdit", _box(m, C.paper_hi, C.ink, bw + 1))
+	t.set_stylebox("normal", "LineEdit", _line_edit(m, Color(C.ink_2, 0.5), bw))
+	t.set_stylebox("focus", "LineEdit", _line_edit(m, C.ink, bw + 1))
 	t.set_color("font_color", "LineEdit", C.ink)
 	# 빈 칸의 안내 글(설정의 "지킴이"). 고도 기본값은 거의 안 보여서 ink_2를 옅게
 	t.set_color("font_placeholder_color", "LineEdit", Color(C.ink_2, 0.6))

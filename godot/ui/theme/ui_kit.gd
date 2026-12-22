@@ -123,19 +123,21 @@ static func stamp(kind: String, m: Dictionary, variation: String = "Small") -> C
 	var col: Color = {"model": NotebookTheme.C.b_model, "literature": NotebookTheme.C.b_lit, "temp": NotebookTheme.C.b_temp, "game": NotebookTheme.C.b_game}.get(kind, NotebookTheme.C.ink_2)
 	var pc := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 1, 1, 0.35)
+	# GD-46: 알약 꼬리표 대신 색연필 밑줄. 살짝 기울임(칸이 자리를 맞춰도 남는 offset_transform 으로)
+	sb.bg_color = Color(1, 1, 1, 0)
 	sb.border_color = col
-	sb.set_border_width_all(maxi(1, int(m.border)))
-	sb.set_corner_radius_all(2)
-	sb.content_margin_left = float(m.gap) * 0.5
-	sb.content_margin_right = float(m.gap) * 0.5
+	sb.border_width_bottom = maxi(2, int(m.border) + 1)
+	sb.content_margin_left = float(m.gap) * 0.3
+	sb.content_margin_right = float(m.gap) * 0.3
 	sb.content_margin_top = 1
 	sb.content_margin_bottom = 1
 	pc.add_theme_stylebox_override("panel", sb)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := label(str(words.get(kind, kind)), variation, col)
 	pc.add_child(l)
-	pc.rotation_degrees = NotebookTheme.TILT
+	pc.offset_transform_enabled = true
+	pc.offset_transform_rotation = deg_to_rad(NotebookTheme.TILT * 1.6)
+	pc.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
 	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return pc
 
@@ -192,11 +194,16 @@ class Meter:
 		var bw := size.x / 3.6
 		var col: Color = [C.lvm_low, C.lvm_mid, C.lvm_high][clampi(lv, 0, 2)]
 		var hs := [h * 0.375, h * 0.69, h]
+		var list := []
 		for i in 3:
 			var on := i <= lv
 			var x := i * (bw + bw * 0.3)
 			var c2: Color = col if on else Color(C.line, 0.55)
-			draw_rect(Rect2(x, h - hs[i], bw, hs[i]), c2)
+			# GD-46: 신호 세기 같은 네모 막대 대신 연필로 비스듬히 그은 획 셋(뜻과 빛깔은 그대로)
+			var p0 := Vector2(x + bw * 0.4, h - bw * 0.45)
+			var p1 := Vector2(x + bw * 0.4 + hs[i] * 0.16, h - hs[i] + bw * 0.45)
+			list.append([p0, p1, bw * 0.8, c2])
+		UiShape.strokes(get_canvas_item(), list)
 
 
 ## 편안함 막대(GD-63, 웹 판 .cf): 가는 줄을 편안함만큼 채우고, 머묾이 되는 자리에 눈금을 세움. 오른쪽 끝이 깃듦.

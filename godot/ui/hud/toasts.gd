@@ -45,7 +45,7 @@ func _place() -> void:
 	# GD-46: 종이 띠는 글 길이만큼만(짧은 글에 긴 칸이 남지 않게). 눌러 펼친 것은 다 씀
 	for c in get_children():
 		var hd := c.find_child("Msg", true, false) as Label
-		if hd == null or not ui.is_phone():
+		if hd == null:
 			continue
 		var held: bool = c.get_meta("hold", false)
 		c.size_flags_horizontal = Control.SIZE_FILL if held else Control.SIZE_SHRINK_CENTER

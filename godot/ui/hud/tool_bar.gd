@@ -45,9 +45,9 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	theme_type_variation = "Card"
 	# GD-46: 네모 판 대신 넓은 붓으로 한 번 그은 자국
 	var sb := UiShape.brush(m, Color(NotebookTheme.C.paper, 0.93), 71)
-	sb.cap_k = 0.32
-	sb.content_margin_left = float(m.gap) * 1.8
-	sb.content_margin_right = float(m.gap) * 1.8
+	sb.cap_k = 0.24
+	sb.content_margin_left = float(m.gap) * 1.1
+	sb.content_margin_right = float(m.gap) * 1.1
 	sb.content_margin_top = float(m.gap) * 0.7
 	sb.content_margin_bottom = float(m.gap) * 0.7
 	sb.grow = Vector2(0.0, float(m.gap) * 0.3)
@@ -258,6 +258,7 @@ func _mark_tab(b: Button) -> void:
 			sb.disc = float(m.btn) * 0.8
 			sb.side = -1
 			sb.content_margin_left = (sb.disc - float(m.icon)) * 0.5
+			b.add_theme_constant_override("h_separation", int((sb.disc - float(m.icon)) * 0.5 + float(m.gap) * 0.4))
 		b.add_theme_stylebox_override(st, sb)
 
 
@@ -286,10 +287,11 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
 			b.add_theme_color_override(k, C_POOR)
 		b.tooltip_text += "\n" + TendText.poor_text(float(price), float(Game.state.money))
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.disabled = off
 	var s := UiKit.Swatch.new(sw, float(m.icon) * 0.62)
 	b.add_child(s)
-	b.text = "      " + b.text if ui.is_phone() else "     " + b.text
+	b.text = "    " + b.text if ui.is_phone() else "     " + b.text
 	s.position = Vector2(float(m.gap) * 0.8, (float(m.btn) - s.custom_minimum_size.y) * 0.5)
 	if not tool.is_empty():
 		b.pressed.connect(func():

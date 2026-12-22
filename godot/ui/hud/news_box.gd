@@ -43,7 +43,8 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	card.name = "NewsCard"
 	card.theme_type_variation = "Card"
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.custom_minimum_size.x = float(m.news_w)
+	# GD-46: 글 줄인 화면은 이름과 한 줄뿐이라 종이를 좁힘(장면을 덜 가림)
+	card.custom_minimum_size.x = float(m.news_w) * (0.72 if UiToolBar.compact_on() else 1.0)
 	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(card)
 	var v := UiKit.vbox(float(m.gap) * 0.6)

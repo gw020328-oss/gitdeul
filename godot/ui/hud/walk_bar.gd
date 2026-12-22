@@ -410,20 +410,11 @@ func _fold_button(text: String, fold: bool) -> Button:
 	return b
 
 
-## 키 모양(웹 판 kbd)
+## 글쇠 이름(웹 판 kbd). GD-46: 네모 칸 없이 굵은 글자로만
 func _kbd(text: String) -> Control:
-	var pc := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = NotebookTheme.C.paper
-	sb.border_color = NotebookTheme.C.line
-	sb.set_border_width_all(maxi(1, int(m.border)))
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = float(m.gap) * 0.5
-	sb.content_margin_right = float(m.gap) * 0.5
-	pc.add_theme_stylebox_override("panel", sb)
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.add_child(UiKit.label(text, "Key"))
-	return pc
+	var l := UiKit.label(text, "Key", NotebookTheme.C.ink)
+	l.add_theme_font_override("font", NotebookTheme.font("title"))
+	return l
 
 
 ## 바라보기의 차오르는 막대

@@ -6,7 +6,7 @@ extends StyleBox
 ##   DISC   둥근 종이 한 점(기호 단추). 기호 쪽 끝에만 그리고 글은 바탕 없이 곁에 둠(disc, side)
 ##   RING   연필로 두른 동그라미(고른 갈래)
 ##   HALO   바탕 없이 기호 둘레에 종이빛 번짐만(tex 를 둘레로 여러 번 옅게)
-## 그림 파일과 셰이더를 쓰지 않고 다시 그릴 때만 점 수십 개로 그림(폰에서 가볍게). 꼴은 seed 로 정해져 크기가 같으면 늘 같음.
+## 그림 파일과 셰이더를 쓰지 않고 삼각형 수백 개로 그림. 만든 꼴은 크기마다 기억해 다시 셈하지 않음(폰에서 가볍게). 꼴은 seed 로 정해져 크기가 같으면 늘 같음.
 ## 고도가 duplicate() 할 때 값이 따라오게 모두 @export 로 둠(UiTileIcons 가 바탕을 베껴 여백을 고침)
 
 ##   WASH   바탕 없는 글 뒤의 종이빛 번짐만(가장자리가 풀어져 네모로 안 보임)
@@ -21,6 +21,8 @@ enum { BRUSH, TORN, DISC, RING, HALO, WASH }
 @export var shadow := Color(0, 0, 0, 0)
 ## BRUSH: 끝이 둥글게 마르는 길이(높이의 몇 배)
 @export var cap_k := 0.55
+## BRUSH: 끝의 붓털이 삐져나온 정도(0이면 없음)
+@export var hair := 1.0
 ## DISC: 지름과 자리(-1 왼쪽, 0 가운데, 1 오른쪽). 지름이 0이면 짧은 변
 @export var disc := 0.0
 @export var side := 0
@@ -76,53 +78,96 @@ func _fill(ci: RID, pts: PackedVector2Array, c: Color, off: Vector2 = Vector2.ZE
 		RenderingServer.canvas_item_add_polyline(ci, l, PackedColorArray([Color(c, c.a * 0.8)]), 1.5, true)
 
 
+## 만든 꼴(점과 삼각형)을 크기마다 기억함. 같은 크기로 다시 그릴 때 셈하지 않게. 알림처럼 크기가 자주 바뀌면 비우고 새로
+var _cache := {}
+
+
+func _mesh(key: Array, build: Callable) -> Array:
+	if not _cache.has(key):
+		if _cache.size() >= 8:
+			_cache.clear()
+		_cache[key] = build.call()
+	return _cache[key]
+
+
+## [점, 삼각형, 둘레]를 그림. 고도의 다각형 쪼개기는 점이 많으면 느려서(창 하나에 18ms) 삼각형을 직접 엮어 넘김
+func _put(ci: RID, me: Array, at: Vector2, c: Color, smooth_edge: bool = true) -> void:
+	RenderingServer.canvas_item_add_set_transform(ci, Transform2D(0.0, at))
+	RenderingServer.canvas_item_add_triangle_array(ci, me[1], me[0], PackedColorArray([c]))
+	if smooth_edge and c.a > 0.6:
+		RenderingServer.canvas_item_add_polyline(ci, me[2], PackedColorArray([Color(c, c.a * 0.8)]), 1.5, true)
+	RenderingServer.canvas_item_add_set_transform(ci, Transform2D.IDENTITY)
+
+
+## 위아래 선(점 수가 같고 x 도 같음) 사이를 엮음
+static func _strip(idx: PackedInt32Array, a0: int, b0: int, n: int) -> void:
+	for i in n - 1:
+		idx.append_array([a0 + i, a0 + i + 1, b0 + i + 1, a0 + i, b0 + i + 1, b0 + i])
+
+
 ## 찢은 종이: 큰 물결(손이 간 자리)과 잔 결(섬유)을 더함. inset 은 안으로 들어간 만큼
-func _torn_pts(r: Rect2, inset: float) -> PackedVector2Array:
-	var a := minf(rough, minf(r.size.x, r.size.y) * 0.16)
-	var step := maxf(3.0, rough * 0.7)
-	var pts := PackedVector2Array()
-	var w := r.size.x
-	var h := r.size.y
-	var nx := maxi(4, int(w / step))
-	var ny := maxi(4, int(h / step))
-	var off := func(line: int, d: float) -> float:
-		return inset + a * (_n(line, d / (rough * 14.0)) * 1.5 + _n(line + 10, d / (rough * 1.1)) * 0.5)
-	# 모서리는 비스듬히 뜯김
-	var c0 := a * 2.2
-	for i in nx + 1:
-		var x := lerpf(c0, w - c0, float(i) / nx)
-		pts.append(r.position + Vector2(x, off.call(1, x)))
-	for i in ny + 1:
-		var y := lerpf(c0, h - c0, float(i) / ny)
-		pts.append(r.position + Vector2(w - off.call(2, y) * 1.3, y))
-	for i in nx + 1:
-		var x := lerpf(w - c0, c0, float(i) / nx)
-		pts.append(r.position + Vector2(x, h - off.call(3, x)))
-	for i in ny + 1:
-		var y := lerpf(h - c0, c0, float(i) / ny)
-		pts.append(r.position + Vector2(off.call(4, y) * 1.3, y))
-	return pts
+func _torn_mesh(w: float, h: float, inset: float) -> Array:
+	# 변이 들어가는 만큼은 많아야 2.5a(옆은 3.25a), 모서리는 3.5a. 작은 칸에서도 선이 엇갈리지 않게 a 를 묶음
+	var a := minf(rough, minf(w, h) * 0.12)
+	var ins := minf(inset, a * 0.5)
+	var c0 := a * 3.5
+	var step := maxf(4.0, rough * 1.1)
+	var nx := clampi(int(w / step), 4, 180) + 1
+	var ny := clampi(int(h / step), 4, 100) + 1
+	var top := PackedVector2Array()
+	var bot := PackedVector2Array()
+	var lf := PackedVector2Array()
+	var rt := PackedVector2Array()
+	var li := PackedVector2Array()
+	var ri := PackedVector2Array()
+	for i in nx:
+		var x := lerpf(c0, w - c0, float(i) / (nx - 1))
+		top.append(Vector2(x, _off(1, x, a, ins)))
+		bot.append(Vector2(x, h - _off(3, x, a, ins)))
+	for i in ny:
+		var y := lerpf(c0, h - c0, float(i) / (ny - 1))
+		lf.append(Vector2(_off(4, y, a, ins) * 1.3, y))
+		li.append(Vector2(c0, y))
+		ri.append(Vector2(w - c0, y))
+		rt.append(Vector2(w - _off(2, y, a, ins) * 1.3, y))
+	var pts := top + bot + lf + li + ri + rt
+	var idx := PackedInt32Array()
+	var L := nx * 2
+	_strip(idx, 0, nx, nx)
+	_strip(idx, L, L + ny, ny)
+	_strip(idx, L + ny * 2, L + ny * 3, ny)
+	# 비스듬한 네 귀
+	idx.append_array([0, L + ny, L, nx, L + ny * 2 - 1, L + ny - 1])
+	idx.append_array([nx - 1, L + ny * 2, L + ny * 3, nx * 2 - 1, L + ny * 3 - 1, L + ny * 4 - 1])
+	bot.reverse()
+	lf.reverse()
+	var line := top + rt + bot + lf
+	line.append(line[0])
+	return [pts, idx, line]
+
+
+func _off(line: int, d: float, a: float, ins: float) -> float:
+	return ins + a * (_n(line, d / (rough * 14.0)) * 1.5 + _n(line + 10, d / (rough * 1.1)) * 0.5)
 
 
 func _torn(ci: RID, r: Rect2) -> void:
-	var outer := _torn_pts(r, 0.0)
-	if shadow.a > 0.0:
-		_fill(ci, outer, shadow, Vector2(1.0, 2.0) * maxf(1.0, rough / 4.0))
-	# 찢긴 자리의 속살(밝은 테)이 먼저, 그 위에 종이
-	if edge.a > 0.0:
-		_fill(ci, outer, edge)
-		_fill(ci, _torn_pts(r, rough * 0.35), color)
-	else:
-		_fill(ci, outer, color)
-
-
-## 붓 자국: 가운데가 도톰하고 두 끝이 둥글게 마르며, 끝에 붓털 자국 몇 가닥
-func _brush(ci: RID, r: Rect2) -> void:
 	var w := r.size.x
 	var h := r.size.y
+	var outer := _mesh([TORN, w, h, 0, rough], _torn_mesh.bind(w, h, 0.0))
+	if shadow.a > 0.0:
+		_put(ci, outer, r.position + Vector2(1.0, 2.0) * maxf(1.0, rough / 4.0), shadow)
+	# 찢긴 자리의 속살(밝은 테)이 먼저, 그 위에 종이
+	if edge.a > 0.0:
+		_put(ci, outer, r.position, edge)
+		_put(ci, _mesh([TORN, w, h, 1, rough], _torn_mesh.bind(w, h, rough * 0.35)), r.position, color, false)
+	else:
+		_put(ci, outer, r.position, color)
+
+
+func _brush_mesh(w: float, h: float) -> Array:
 	var cap := minf(h * cap_k, w * 0.25)
 	var a := minf(rough, h * 0.14)
-	var n := maxi(8, int(w / maxf(6.0, rough * 1.6)))
+	var n := clampi(int(w / maxf(6.0, rough * 1.6)), 16, 160)
 	var top := PackedVector2Array()
 	var bot := PackedVector2Array()
 	for i in n + 1:
@@ -135,22 +180,34 @@ func _brush(ci: RID, r: Rect2) -> void:
 		# 손이 지나간 완만한 휨
 		var bend := (_n(5, x / (h * 2.6)) - 0.5) * a * 1.4
 		var hh := h * 0.5 * (0.12 + 0.88 * k)
-		top.append(r.position + Vector2(x, h * 0.5 - hh + a * _n(6, x / (h * 0.7)) + bend))
-		bot.append(r.position + Vector2(x, h * 0.5 + hh - a * _n(7, x / (h * 0.55)) + bend))
-	bot.reverse()
-	var pts := top
-	pts.append_array(bot)
-	_fill(ci, pts, color)
-	# 마른 붓털: 오른쪽 끝에서 길게, 왼쪽 끝에서 짧게
-	for i in 7:
+		top.append(Vector2(x, h * 0.5 - hh + a * k * _n(6, x / (h * 0.7)) + bend))
+		bot.append(Vector2(x, h * 0.5 + hh - a * k * _n(7, x / (h * 0.55)) + bend))
+	var idx := PackedInt32Array()
+	_strip(idx, 0, n + 1, n + 1)
+	var pts := top + bot
+	# 마른 붓털: 오른쪽 끝에서 길게, 왼쪽 끝에서 짧게. 끝이 뾰족한 세모로 함께 엮어 한 번에 그림
+	for i in (7 if hair > 0.0 else 0):
 		var y := h * (0.2 + 0.6 * float(i) / 6.0)
-		var l := h * (0.12 + 0.4 * _h(8, i))
-		var th := maxf(1.5, h * 0.045 * (0.5 + _h(9, i)))
+		var l := h * (0.12 + 0.4 * _h(8, i)) * hair
+		var th := maxf(1.5, h * 0.05 * (0.5 + _h(9, i)))
 		var x1 := w - cap * (0.35 + 0.35 * absf(float(i) / 3.0 - 1.0))
-		var c := Color(color, color.a * 0.75)
-		RenderingServer.canvas_item_add_line(ci, r.position + Vector2(x1, y), r.position + Vector2(w + l * 0.35, y - a * 0.4), c, th, true)
+		var at := pts.size()
+		pts.append_array([Vector2(x1, y - th), Vector2(w + l * 0.5, y - a * 0.4), Vector2(x1, y + th)])
+		idx.append_array([at, at + 1, at + 2])
 		if i % 2 == 0:
-			RenderingServer.canvas_item_add_line(ci, r.position + Vector2(cap * 0.5, y), r.position + Vector2(-l * 0.12, y + a * 0.3), c, th, true)
+			pts.append_array([Vector2(cap * 0.5, y - th), Vector2(-l * 0.2, y + a * 0.3), Vector2(cap * 0.5, y + th)])
+			idx.append_array([at + 3, at + 4, at + 5])
+	bot.reverse()
+	var line := top + bot
+	line.append(line[0])
+	return [pts, idx, line]
+
+
+## 붓 자국: 가운데가 도톰하고 두 끝이 둥글게 마르며, 끝에 붓털 자국 몇 가닥
+func _brush(ci: RID, r: Rect2) -> void:
+	var w := r.size.x
+	var h := r.size.y
+	_put(ci, _mesh([BRUSH, w, h, cap_k, rough, hair], _brush_mesh.bind(w, h)), r.position, color)
 
 
 func _disc_at(r: Rect2) -> Array:
@@ -181,27 +238,74 @@ func _disc(ci: RID, r: Rect2) -> void:
 		var x: float = at[0].x - float(side) * (at[1] + rough * 1.4 + text_size.x * 0.5)
 		_wash(ci, Vector2(x, r.get_center().y))
 	var pts := _round_pts(at[0], rad, rad * 0.035, 11)
+	var acc := [PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
 	if shadow.a > 0.0:
-		_fill(ci, pts, shadow, Vector2(1.0, 2.0) * maxf(1.0, rough / 4.0))
-	_fill(ci, pts, color)
+		var c2: Vector2 = at[0] + Vector2(1.0, 2.0) * maxf(1.0, rough / 4.0)
+		_fan(_round_pts(c2, rad - 1.0, rad * 0.035, 11), _round_pts(c2, rad + 2.0, rad * 0.035, 11), c2, shadow, acc)
+	_fan(pts, _round_pts(at[0], rad + 1.2, rad * 0.035, 11), at[0], color, acc)
+	_flush(ci, acc)
 	if edge.a > 0.0:
 		_loop(ci, at[0], rad * 0.99, edge, maxf(1.5, rough * 0.5))
 
 
-## 글 뒤의 번짐: 납작한 동그라미를 겹겹이 옅게 쌓아 가장자리가 풀어지게
+## 가운데 c 의 부채꼴 하나와 바깥으로 풀리는 고리. 한 번에 그림. pts 는 둘레, out 은 풀린 끝의 둘레
+static func _fan(pts: PackedVector2Array, out: PackedVector2Array, c: Vector2, col: Color, acc: Array) -> void:
+	var at: int = acc[0].size()
+	var n := pts.size()
+	acc[0].append(c)
+	acc[1].append(col)
+	for i in n:
+		acc[0].append(pts[i])
+		acc[1].append(col)
+	for i in n:
+		acc[0].append(out[i])
+		acc[1].append(Color(col, 0.0))
+	for i in n:
+		var j := (i + 1) % n
+		acc[2].append_array([at, at + 1 + i, at + 1 + j])
+		acc[2].append_array([at + 1 + i, at + 1 + n + i, at + 1 + n + j, at + 1 + i, at + 1 + n + j, at + 1 + j])
+
+
+static func _flush(ci: RID, acc: Array) -> void:
+	RenderingServer.canvas_item_add_triangle_array(ci, acc[2], acc[0], acc[1])
+
+
+## 연필 획 여럿을 한 번에 그림. 획은 [시작, 끝, 굵기, 빛깔]
+static func strokes(ci: RID, list: Array) -> void:
+	var acc := [PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+	for q in list:
+		var p0: Vector2 = q[0]
+		var p1: Vector2 = q[1]
+		var rad := float(q[2]) * 0.5
+		var base := (p1 - p0).angle() + PI * 0.5
+		var a := PackedVector2Array()
+		var b := PackedVector2Array()
+		for i in 12:
+			# 앞 여섯 점은 시작 쪽 반원, 뒤 여섯 점은 끝 쪽 반원
+			var t := base + PI * float(i if i < 6 else i - 1) / 5.0
+			var c := p0 if i < 6 else p1
+			a.append(c + Vector2.from_angle(t) * maxf(0.5, rad - 0.5))
+			b.append(c + Vector2.from_angle(t) * (rad + 0.7))
+		_fan(a, b, (p0 + p1) * 0.5, q[3], acc)
+	_flush(ci, acc)
+
+
+## 글 뒤의 번짐: 글 자리는 고르게 옅고 바깥으로 풀려 가장자리가 안 보임
 func _wash(ci: RID, c: Vector2) -> void:
 	if text_size.x <= 0.0:
 		return
 	var half := text_size * 0.5
-	for i in 7:
-		var g := rough * (3.0 - 0.55 * i)
-		var pts := PackedVector2Array()
-		for k in 36:
-			var t := TAU * k / 36.0
-			# 네모와 동그라미의 사이(초타원)
-			var v := Vector2(signf(cos(t)) * pow(absf(cos(t)), 0.6), signf(sin(t)) * pow(absf(sin(t)), 0.75))
-			pts.append(c + v * (half + Vector2(g, g * 0.55)))
-		_fill(ci, pts, Color(NotebookTheme.C.paper_hi, 0.13))
+	var a := PackedVector2Array()
+	var b := PackedVector2Array()
+	for k in 36:
+		var t := TAU * k / 36.0
+		# 네모와 동그라미의 사이(초타원)
+		var v := Vector2(signf(cos(t)) * pow(absf(cos(t)), 0.6), signf(sin(t)) * pow(absf(sin(t)), 0.75))
+		a.append(c + v * half)
+		b.append(c + v * (half + Vector2(rough * 3.0, rough * 1.8)))
+	var acc := [PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+	_fan(a, b, c, Color(NotebookTheme.C.paper_hi, 0.6), acc)
+	_flush(ci, acc)
 
 
 func _ring(ci: RID, r: Rect2) -> void:
@@ -241,7 +345,7 @@ static func _new(m: Dictionary, kind: int, c: Color, s: int) -> UiShape:
 	sb.shape = kind
 	sb.color = c
 	sb.seed_n = s
-	sb.rough = 8.0 if m.get("kind") == UiLayout.PHONE else 4.0
+	sb.rough = 6.5 if m.get("kind") == UiLayout.PHONE else 4.0
 	var p := float(m.gap)
 	sb.content_margin_left = p * 1.6
 	sb.content_margin_right = p * 1.6
