@@ -1,5 +1,5 @@
 {
-	"_안내": "만든 사람과 출처 화면의 자료. 줄을 바꾸려면 이 파일만 고침(ui/dialogs/credits/credits.gd 가 읽음). 비운 칸과 on 이 false 인 줄은 화면에 안 나옴.",
+	"_안내": "만든 사람과 출처 화면의 자료. 줄을 바꾸려면 이 파일만 고침(ui/dialogs/credits/credits.gd 가 읽음). 비운 칸과 on 이 false 인 줄은 화면에 안 나옴. 배경 음악의 곡 줄은 music.file(data/music.json)의 title, artist, license, source 를 그대로 읽으므로 여기 적지 않음.",
 	"team": {
 		"title": "만든 사람",
 		"lines": [
@@ -13,6 +13,10 @@
 			"GBIF.org (23 November 2026) GBIF Occurrence Download https://doi.org/10.15468/dl.mkjcs3",
 			"eBird를 비롯해 GBIF에 모인 관찰 기록이에요. CC BY 4.0."
 		]
+	},
+	"music": {
+		"title": "배경 음악",
+		"file": "res://data/music.json"
 	},
 	"models": [
 		{

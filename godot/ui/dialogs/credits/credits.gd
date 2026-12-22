@@ -3,19 +3,47 @@ extends UiSheet
 ## 만든 사람과 출처(출시 계획 6장). 설정에서 들어감.
 ## 줄은 credits.json 에서 읽음(동물 모형의 줄은 모형을 무엇으로 갈지 정해지면 그 파일만 고침).
 ## 담는 것: 만든 사람, AI가 배운 기록(GBIF), 이웃 이야기의 출처(열린 구역 이웃의 story.sources, badgesSources),
-## 동물 모형, 글꼴 셋(OFL), 고도 엔진(MIT)과 그 안의 라이브러리 알림(접음)
+## 배경 음악(data/music.json 의 곡마다 이름, 만든 이, 이용 허락, 출처. 두 곳에 적지 않게 그 파일을 바로 읽음), 동물 모형, 글꼴 셋(OFL), 고도 엔진(MIT)과 그 안의 라이브러리 알림(접음)
 
 const DATA := "res://ui/dialogs/credits/credits.json"
 
 var _open := {}
 
 
+## credits.json 에 배경 음악의 줄(music_lines)을 "music_lines" 로 더해 돌려줌(글꼴과 판의 글 시험이 이것을 훑음)
 static func data() -> Dictionary:
 	var f := FileAccess.open(DATA, FileAccess.READ)
 	if f == null:
 		return {}
 	var d = JSON.parse_string(f.get_as_text())
-	return d if d is Dictionary else {}
+	if not (d is Dictionary):
+		return {}
+	d["music_lines"] = music_lines(d)
+	return d
+
+
+## 배경 음악의 곡마다 한 줄: "곡 이름, 만든 이. 이용 허락. 출처 주소". 값은 music.json 그대로(같은 곡은 한 번만)
+static func music_lines(d: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var path := str(d.get("music", {}).get("file", ""))
+	if path == "" or not FileAccess.file_exists(path):
+		return out
+	var j = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (j is Dictionary) or not (j.get("zones") is Dictionary):
+		return out
+	for zid in j.zones:
+		var t = j.zones[zid]
+		if not (t is Dictionary) or str(t.get("title", "")) == "":
+			continue
+		var line := str(t.title)
+		if str(t.get("artist", "")) != "":
+			line += ", " + str(t.artist)
+		for k in ["license", "source"]:
+			if str(t.get(k, "")) != "":
+				line += ". " + str(t[k])
+		if not (line in out):
+			out.append(line)
+	return out
 
 
 func title() -> String:
@@ -34,6 +62,14 @@ func _fill(b: VBoxContainer) -> void:
 	var sl := UiKit.para(" · ".join(src), "Small")
 	sl.name = "StorySources"
 	b.add_child(sl)
+	# 배경 음악
+	var ml: PackedStringArray = d.get("music_lines", PackedStringArray())
+	if not ml.is_empty():
+		_head(b, str(d.get("music", {}).get("title", "배경 음악")))
+		for i in ml.size():
+			var p := UiKit.para(ml[i], "Small")
+			p.name = "Music_%d" % i
+			b.add_child(p)
 	# 동물 모형
 	_head(b, "모형")
 	for mo in d.get("models", []):
