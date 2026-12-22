@@ -329,7 +329,14 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bb.tooltip_text = "예보가 무엇을 보고 나왔는지 따로 띄워 봐요"
 	bb.pressed.connect(func(): open_basis(str(ui.state.sel_sp)))
-	v.add_child(bb)
+	if phone:
+		# 폰은 머리 줄의 접기 단추 앞에 둠(GD-67): 맨 아래 한 줄을 통째로 쓰면 글 줄인 칸 칩(기호 줄만큼 높음) 위에서
+		# 굴림 칸이 고른 줄보다 짧아져 계획 설명이 잘렸음(test_ui_ai_plan_note)
+		bb.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hd.add_child(bb)
+		hd.move_child(bb, close.get_index())
+	else:
+		v.add_child(bb)
 	# 줄들의 높이에 맞추되 화면을 넘지 않게(넘으면 굴림)
 	var want := rows_box.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = 0.0

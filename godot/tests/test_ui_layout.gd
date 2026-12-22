@@ -188,8 +188,10 @@ func test_폰은_접고_PC는_펼침() -> bool:
 	ok(not ui.top.ttl.visible, "폰: 구역 이름은 빼고 기호만")
 	await _cfg(UiLayout.PC, Vector2i(1920, 1080), false, Game.INPUT_PC, Game.MODE_TEND)
 	ok(ui.ai.sheet.visible and not ui.ai.tab.visible, "PC: AI는 펼침")
-	ok(ui.news.card.visible, "PC: 소식은 펼침")
-	ok(ui.top.ttl.visible, "PC: 구역 이름")
+	# 글 줄인 화면(GD-67 기본)이면 PC도 소식은 접힌 단추, 구역 이름은 기호만. 글 꼴이면 1.0대로 펼침과 이름
+	var small := UiToolBar.compact_on()
+	eq(ui.news.card.visible, not small, "PC: 소식은 글 꼴이면 펼침, 글 줄인 화면이면 접힘")
+	eq(ui.top.ttl.visible, not small, "PC: 구역 이름은 글 꼴에서만")
 	_done()
 	return true
 

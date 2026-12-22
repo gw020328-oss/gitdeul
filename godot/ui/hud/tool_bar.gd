@@ -22,8 +22,9 @@ static var _decor_told := false
 const CARE_TOLD := "칸에 놓는 물건이에요. 종류마다 하나만 놓아도 이 구역 이웃 모두가 날마다 더 편안해져요. 도구를 고르면 하는 일과 놓을 곳이 떠요."
 ## 이번에 켠 뒤로 돌봄 풀이를 띄웠는가
 static var _care_told := false
-## "글 줄인 화면" 초안 스위치(기본 꺼짐). 켜면 칸 칩 아래에 아이콘 한 줄(UiTileIcons). 실행할 때 -- --compact-ui 로도 켬
-static var compact := false
+## "글 줄인 화면" 스위치. 1.1부터 기본으로 켬(GD-67). 켜면 칸 칩 아래에 아이콘 한 줄(UiTileIcons)이 붙고 칸의 문장은 한 겹 뒤로 감.
+## 끄는 길: 실행할 때 -- --full-ui (글을 다 보이던 1.0의 화면). 시험은 이 값을 바꿔 봄
+static var compact := true
 const TABS := [["tile", "칸", "hex"], ["care", "돌봄", "sprout"], ["earn", "벌이", "coin"], ["decor", "꾸밈", "flower"]]
 
 var ui: GameUi
@@ -274,9 +275,13 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 	return b
 
 
-## 글 줄인 화면이 켜졌는가(스위치 또는 실행 인자)
+## 글 줄인 화면이 켜졌는가(스위치 또는 실행 인자). -- --full-ui 가 있으면 늘 꺼짐. -- --compact-ui 는 예전 인자라 그대로 받음
+## 소식 줄(news_box.gd), 위 띠(top_bar.gd), 걷는 화면 아래 줄(walk_bar.gd)도 이것 하나를 봄
 static func compact_on() -> bool:
-	return compact or tut_compact or "--compact-ui" in OS.get_cmdline_user_args()
+	var args := OS.get_cmdline_user_args()
+	if "--full-ui" in args:
+		return false
+	return compact or tut_compact or "--compact-ui" in args
 
 
 ## 첫 아침(튜토리얼) 동안 켬(UiTutorial._compact). 칸 칩 아래 기호를 튜토리얼에서 배우게(GD-46). compact 의 기본값은 그대로

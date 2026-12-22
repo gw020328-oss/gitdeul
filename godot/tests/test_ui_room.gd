@@ -34,6 +34,7 @@ func test_방_안에서는_걷는_줄과_안내를_감춤() -> bool:
 		ui.tutorial.start(false)
 		ui.state.news_open = true
 		ui.state.news_pc_open = true
+		ui.state.news_pc_c_open = true  # 글 줄인 화면(GD-67 기본)의 PC 소식 펼침
 		ui.refresh()
 		await frames(3)
 		ok(ui.walkbar.visible, kind + ": 밖에서는 걷는 아래 줄이 보임")

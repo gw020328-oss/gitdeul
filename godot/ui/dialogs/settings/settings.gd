@@ -63,6 +63,16 @@ func _fill(b: VBoxContainer) -> void:
 	confirm_reset = false
 	_head(b, "걷는 방식")
 	_seg(b, "WalkMode", [[Settings.WALK_TAP, "누른 곳으로 걷기"], [Settings.WALK_STICKS, "막대로 걷기"]], Game.settings.walk_mode(), func(v): Game.settings.set_value("controls/walk_mode", v))
+	# 1인칭으로 걷기(GD-67): 켜고 끄는 단추 하나. 처음은 꺼짐(3인칭 중간 시점). 값은 기기 설정 controls/walk_first
+	var fp := WalkMode.first_person()
+	var fb := UiKit.button("1인칭으로 걷기", "", m, "ChipOn" if fp else "")
+	fb.name = "WalkFirst"
+	fb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	fb.set_meta("on", fp)
+	fb.pressed.connect(func():
+		set_first_person(not WalkMode.first_person())
+		rebuild())
+	b.add_child(fb)
 	_head(b, "그래픽")
 	var q: String = Game.quality_tier()
 	_seg(b, "Quality", QUALITY_PHONE if ui.is_phone() else QUALITY_PC, q, func(v):
@@ -93,6 +103,12 @@ func _fill(b: VBoxContainer) -> void:
 	nb.name = "Names"
 	nb.pressed.connect(_names)
 	nh.add_child(nb)
+	# 주인공 꾸미기(GD-67). 창은 겹쳐 띄우지 않으므로 설정을 닫고 엶
+	var lb := UiKit.button("주인공 꾸미기", "", m)
+	lb.name = "Dress"  # "Look"은 둘러보는 빠르기 줄의 이름
+	lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	lb.pressed.connect(open_look)
+	b.add_child(lb)
 	_head(b, "안내")
 	b.add_child(UiKit.para("첫 아침 안내를 다시 볼 수 있어요. 지금 하던 판은 그대로 두고, 들녘의 새벽으로 돌아가 한 번 더 밟아요.", "Small"))
 	var tb := UiKit.button("첫 아침 다시 보기", "", m)
@@ -264,6 +280,32 @@ func _seg(b: VBoxContainer, nm: String, opts: Array, cur: String, cb: Callable) 
 			cb.call(v)
 			rebuild())
 		h.add_child(btn)
+
+
+## "1인칭으로 걷기"를 켜고 끔. 걷는 화면이 있으면 그쪽(set_first_person)이 설정에 쓰고 곧바로 따름. 없으면(시험 등) 설정에만 씀
+func set_first_person(on: bool) -> void:
+	var w = ui.walk_node()
+	if w != null and w.has_method("set_first_person"):
+		w.set_first_person(on)
+	elif Game.settings != null:
+		Game.settings.set_value(WalkMode.FIRST_KEY, on)
+
+
+## 꾸미기 창을 지금 값으로 엶. 받는 쪽은 걷는 화면의 set_look(모형에 입히고 저장). 걷는 화면이 없으면 저장에만(Game.store.set_avatar_look)
+func open_look() -> void:
+	var dlg: UiLook = ui.look_dlg
+	if dlg == null:
+		return
+	close()
+	for c in dlg.picked.get_connections():
+		dlg.picked.disconnect(c.callable)
+	var w = ui.walk_node()
+	if w != null and w.has_method("set_look"):
+		dlg.picked.connect(w.set_look)
+		dlg.open_with(w.get_look())
+	else:
+		dlg.picked.connect(func(l: Dictionary): Game.store.set_avatar_look(l))
+		dlg.open_with(Game.store.avatar_look())
 
 
 func _edit(parent: Control, nm: String, val: String, ph: String, mx: int) -> LineEdit:

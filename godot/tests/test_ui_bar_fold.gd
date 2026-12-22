@@ -96,6 +96,12 @@ func test_걷기_띠를_접어도_걷는_조작은_그대로() -> bool:
 		(main.get_node("Modes/Walk") as WalkMode).switch.finish()
 		ui.relayout()
 		await frames(2)
+		if not touch and UiToolBar.compact_on() and UiWalkBar.tut_done():
+			# 글 줄인 화면(GD-67): 첫 아침을 마친 PC는 글쇠 안내가 접힌 채로 시작함. 이 시험은 펼친 데서 접고 펴 봄
+			ok(ui.walkbar.hint.find_child("Key_WASD", true, false) == null, kind + ": 첫 아침을 마쳤으면 글쇠 안내는 접혀 시작")
+			_fold(ui.walkbar.hint).pressed.emit()
+			await frames(2)
+			ok(ui.walkbar.hint.find_child("Key_WASD", true, false) != null, kind + ": 펴면 글쇠 기호")
 		var holder: Control = ui.walkbar.buttons if touch else ui.walkbar.hint
 		ok(holder.visible, kind + ": 걷는 아래 줄")
 		if touch:
@@ -119,7 +125,9 @@ func test_걷기_띠를_접어도_걷는_조작은_그대로() -> bool:
 		if touch:
 			ok(holder.find_child("Sit", true, false) != null, kind + ": 펴면 앉기 단추가 돌아옴")
 		else:
-			ok(not holder.find_children("*", "Label", true, false).filter(func(l): return (l as Label).text == "걷기").is_empty(), kind + ": 펴면 글쇠 안내가 돌아옴")
+			# 글 줄인 화면(GD-67 기본)은 낱말 대신 기호라 글쇠 칸(Key_WASD)을 찾음. 글 꼴이면 "걷기" 낱말
+			var back: bool = holder.find_child("Key_WASD", true, false) != null if UiToolBar.compact_on() else not holder.find_children("*", "Label", true, false).filter(func(l): return (l as Label).text == "걷기").is_empty()
+			ok(back, kind + ": 펴면 글쇠 안내가 돌아옴")
 		await _done()
 	return true
 

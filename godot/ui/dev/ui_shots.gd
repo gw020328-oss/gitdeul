@@ -197,6 +197,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 				await tree.process_frame
 				await tree.process_frame
 				ui.settings.scroll.scroll_vertical = 100000
+		"look":
+			# 주인공 꾸미기 창(GD-67): 설정의 "주인공 꾸미기" 단추와 같은 길로 엶
+			ui.settings.open_look()
 		"credits":
 			ui.credits.open()
 		"ending":

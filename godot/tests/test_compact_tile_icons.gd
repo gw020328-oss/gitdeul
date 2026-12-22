@@ -1,5 +1,5 @@
 extends TestCase
-## 글 줄인 화면 초안(GD-46): 기본은 꺼짐(지금 그대로), 켜면 칸 칩에 아이콘 한 줄과 문장 하나(goodFor)
+## 글 줄인 화면(GD-46 초안, GD-67에서 기본으로 켬): 끄면 1.0 그대로, 켜면 칸 칩에 아이콘 한 줄과 문장 하나(goodFor). 시험마다 끝에 기본값(켬)으로 되돌림
 
 var game: Node
 var main: Node
@@ -32,7 +32,7 @@ func test_꺼져_있으면_지금_그대로() -> bool:
 	ok(not c.has_meta("compact"), "아이콘 줄 표시가 없음")
 	ok(c.find_child("Icons", true, false) == null, "아이콘 노드가 없음")
 	ok(c.tooltip_text == TendText.tile_desc("field", "paddy"), "풀이는 지금 그대로")
-	UiToolBar.compact = false
+	UiToolBar.compact = true
 	return true
 
 
@@ -48,7 +48,7 @@ func test_켜면_아이콘_한_줄() -> bool:
 	var t: Dictionary = game.content.zone("field").tile.paddy
 	ok(c.tooltip_text.contains(str(t.goodFor).trim_suffix(".")), "올려놓으면 goodFor 문장")
 	ok(not c.tooltip_text.contains("\n"), "문장은 하나")
-	UiToolBar.compact = false
+	UiToolBar.compact = true
 	return true
 
 
@@ -59,5 +59,5 @@ func test_말풍선이_뜨고_닫힘() -> bool:
 	ok(ui.tools.get_parent().get_node_or_null("Balloon") != null, "말풍선이 뜸")
 	UiTileIcons.hide_balloon(ui.tools)
 	ok(ui.tools.get_parent().get_node_or_null("Balloon") == null, "떼면 닫힘")
-	UiToolBar.compact = false
+	UiToolBar.compact = true
 	return true
