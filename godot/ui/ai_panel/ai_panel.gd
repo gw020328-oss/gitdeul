@@ -324,7 +324,7 @@ func _fill_sheet(zid: String, z: Dictionary, n: Dictionary, rows: Array) -> void
 	# 줄 안의 단추 위에 손가락을 대고 밀어도 굴림 칸이 밀리게(GD-46)
 	UiKit.let_scroll(rows_box)
 	# 근거 보기: 따로 뜨는 창(3차 회의 민영). 상자 안에서 펼치지 않음(작은 폰에서 상자가 눌리고 닫는 법이 분명하지 않았음)
-	var bb := UiKit.button("근거 보기", "", m, "Flat")
+	var bb := UiKit.button("까닭 보기", "", m, "Flat")
 	bb.name = "Basis"
 	bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bb.tooltip_text = "예보가 무엇을 보고 나왔는지 따로 띄워 봐요"
@@ -386,7 +386,7 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	l1.add_child(sp)
 	var mt := UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter))
 	mt.name = "Meter"
-	mt.tooltip_text = "올 가능성: " + ("아직 모름" if r.silent else str(Game.content.words.LV[int(r.L)]))
+	mt.tooltip_text = "예보: " + ("아직 모름" if r.silent else str(Game.content.words.LV[int(r.L)]))
 	l1.add_child(mt)
 	# 편안함 막대(GD-63): 만난 뒤부터 깃들기 전까지만 보임. 눈금이 머묾, 오른쪽 끝이 깃듦.
 	# 이름 줄과 한 묶음(Head)으로 첫 칸에 둠: 줄의 둘째 칸은 그대로 "할 것 한 문장"
@@ -506,7 +506,7 @@ func _why_of(r: Dictionary, id: String, n: Dictionary) -> String:
 	if r.unk or r.usp:
 		return "이런 땅은 본 적이 없어요."
 	if r.silent:
-		return "아직 내용 자료가 없어요." if r.stub else "관찰 기록이 없어서 예보가 아직 몰라요."
+		return "아직 이야기가 없어요." if r.stub else "관찰 기록이 없어서 예보가 아직 몰라요."
 	return Game.rules.why(id, n)
 
 
@@ -613,9 +613,9 @@ func _contrib_detail(rest: Array, bars: Array, note: String) -> Control:
 			nm.add_child(UiKit.label(str(b.name) + (" 늘어" if str(b.change) == "more" else " 줄어"), "Small"))
 			# 문헌 방향이 있는 땅: 작은 글로(근거 도장은 폭이 커서 폰에서 막대를 밀어냄)
 			if bool(b.get("lit", false)):
-				var lt := UiKit.label("문헌", "Small", NotebookTheme.C.b_lit)
+				var lt := UiKit.label("연구", "Small", NotebookTheme.C.b_lit)
 				lt.name = "Lit"
-				lt.tooltip_text = "이 땅의 방향은 문헌(겨울 철새 서식지 조사)과 같게 묶여 있어요"
+				lt.tooltip_text = "겨울 철새를 조사한 연구와 같은 쪽으로 봐요"
 				nm.add_child(lt)
 			grid.add_child(nm)
 			var bar := ContribBar.new(up, float(b.len), col, float(m.small))
@@ -702,7 +702,7 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 	box.add_child(bar)
 	var go := UiKit.button("계획 세우기", "", m, "Primary" if _plan.res == null else "")
 	go.name = "PlanGo"
-	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 고침을 찾아요. 판은 바뀌지 않아요"
+	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 길을 찾아요. 땅은 바뀌지 않아요"
 	go.disabled = _plan.busy
 	go.pressed.connect(func(): _ask_plan(zid, id))
 	bar.add_child(go)
@@ -773,7 +773,7 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 static func plan_note_lines() -> Array:
 	return [
 		"가진 돈 안에서 부를 칸을 예보가 찾아요.",
-		"판과 돈은 그대로, 칸은 직접 칠해요.",
+		"땅과 돈은 그대로, 칸은 직접 칠해요.",
 		"방금 칠한 것은 되돌릴 수 있어요.",
 	]
 
@@ -832,7 +832,7 @@ static func plan_lines(res: Dictionary, zid: String, id: String, has_hint: bool 
 		var k := str(plan_budget())
 		match str(res.get("reason", "")):
 			"already_high":
-				out.append(Text.josa(nm, "은/는") + " 지금도 올 가능성이 '" + str(LV[2]) + "'이에요. 바꾸지 않아도 돼요.")
+				out.append(nm + " 예보는 지금도 '" + str(LV[2]) + "'이에요. 바꾸지 않아도 돼요.")
 			"out_of_range":
 				out.append("지금 땅은 기록에 없는 모습이라 계획을 말할 수 없어요.")
 			"no_gain":
@@ -846,7 +846,7 @@ static func plan_lines(res: Dictionary, zid: String, id: String, has_hint: bool 
 		return out
 	var b := int(me.get("before", 0))
 	var a := int(me.get("after", b))
-	out.append("지금 " + Text.josa(nm, "은/는") + " 올 가능성이 '" + str(LV[b]) + "'이에요.")
+	out.append("지금 " + nm + " 예보는 '" + str(LV[b]) + "'이에요.")
 	# 같은 칸으로 바뀌는 것은 묶음: "풀밭 1칸과 숲 1칸을 물로, 숲 1칸을 습지로"
 	var by_to := {}
 	for mv in res.get("moves", []):
@@ -985,7 +985,7 @@ func fill_basis(b: VBoxContainer, id: String) -> void:
 			if r.id == id:
 				b.add_child(_basis_species(r, zid, z, n))
 				break
-	var zh := UiKit.label("이 구역의 판단", "Note", NotebookTheme.C.ink_2)
+	var zh := UiKit.label("이 구역의 예보", "Note", NotebookTheme.C.ink_2)
 	zh.name = "ZoneHead"
 	b.add_child(zh)
 	b.add_child(_basis(zid, n))
@@ -1001,7 +1001,7 @@ func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) ->
 	var lv := UiKit.hbox(float(m.gap) * 0.6)
 	lv.name = "Levels"
 	lv.add_child(UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter)))
-	lv.add_child(UiKit.label("올 가능성 " + ("모름" if r.silent else str(LV[int(r.L)])) + " · 머묾 " + ("모름" if r.silent else str(LV[int(r.SL)])), ""))
+	lv.add_child(UiKit.label("예보 " + ("모름" if r.silent else str(LV[int(r.L)])) + " · 머묾 " + ("모름" if r.silent else str(LV[int(r.SL)])), ""))
 	for k in _sp_basis(id, zid):
 		lv.add_child(UiKit.stamp(k, m))
 	v.add_child(lv)
@@ -1060,15 +1060,15 @@ func _basis(zid: String, n: Dictionary) -> Control:
 	var lst: Array = care.list
 	v.add_child(UiKit.para("돌봄: " + (", ".join(PackedStringArray(lst)) if lst.size() > 0 else "아직 없음") + ". 돌봄이 있으면 온 이웃이 더 편히 머물러요.", "Small"))
 	if zid == "field" and Game.rules.fm != null:
-		v.add_child(UiKit.para("올 가능성은 모델이 판단해요. 두루미는 잠잘 물가가 있는지를 문헌 규칙으로 더해요. 돌봄과 물꼬는 문헌 규칙, 돈과 불청객은 게임 규칙이에요.", "Small"))
+		v.add_child(UiKit.para("예보는 사람들이 새를 본 기록에서 배웠어요. 두루미는 연구에 나온 대로 잠잘 물가도 봐요. 돌봄과 물꼬는 연구를 따랐고, 돈과 불청객은 게임 규칙이에요.", "Small"))
 	elif Game.rules.model(zid) != null:
 		v.add_child(UiKit.para(model_basis_text(zid), "Small"))
 	else:
-		v.add_child(UiKit.para("오고 머무는 판단은 문헌에서 옮긴 규칙이 해요. 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요.", "Small"))
+		v.add_child(UiKit.para("누가 오고 머물지는 연구에 나온 대로 내다봐요. 돈의 크기와 흔적이 얼마나 자주 생기는지는 게임 규칙이에요.", "Small"))
 	var keys := UiKit.hbox(float(m.gap) * 0.4)
 	for i in 3:
 		keys.add_child(UiKit.Meter.new(i, false, float(m.meter)))
-	keys.add_child(UiKit.label("올 가능성 낮음, 보통, 높음", "Small"))
+	keys.add_child(UiKit.label("예보 낮음, 보통, 높음", "Small"))
 	v.add_child(keys)
 	return v
 
@@ -1099,11 +1099,11 @@ static func model_basis_text(zid: String) -> String:
 			off.append(it.name)
 	var s := ""
 	if mo.size() > 0:
-		s = Text.josa(", ".join(mo), "은/는") + " 올 가능성을 모델이 둘레의 땅(" + ", ".join(on) + ")으로 판단"
-		s += ("하고, " + Text.josa(", ".join(off), "은/는") + " 문헌 규칙으로 더해요.") if off.size() > 0 else "해요."
+		s = Text.josa(", ".join(mo), "은/는") + " 관찰 기록으로 둘레의 땅(" + ", ".join(on) + ")을 "
+		s += ("보고, " + Text.josa(", ".join(off), "은/는") + " 연구에 나온 대로 더해 내다봐요.") if off.size() > 0 else "보고 내다봐요."
 	if ru.size() > 0:
-		s += (" " if s != "" else "") + Text.josa(", ".join(ru), "은/는") + " 문헌 규칙이 판단해요."
-	return s + " 돈의 숫자와 흔적이 생기는 빈도는 게임 규칙이에요."
+		s += (" " if s != "" else "") + Text.josa(", ".join(ru), "은/는") + " 연구에 나온 대로 내다봐요."
+	return s + " 돈의 크기와 흔적이 얼마나 자주 생기는지는 게임 규칙이에요."
 
 
 func _on_busy(zid: String, sp: String) -> void:

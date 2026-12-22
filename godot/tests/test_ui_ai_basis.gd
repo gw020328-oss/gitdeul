@@ -89,7 +89,7 @@ func _run(kind: String, size: Vector2i, tag: String) -> void:
 	await _wait_busy()
 	await _press_basis()
 	ok(ui.ai.basis.visible, tag + ": 두루미의 근거 창")
-	eq(UiKit.plain(ui.ai.basis.title_lbl.text), "두루미 판단의 근거", tag + ": 제목")
+	eq(UiKit.plain(ui.ai.basis.title_lbl.text), "두루미 예보의 까닭", tag + ": 제목")
 	ok(ui.ai.basis.find_child("BasisSp", true, false) != null, tag + ": 두루미의 몫")
 	ok(ui.ai.basis.find_child("Levels", true, false) != null, tag + ": 올 가능성과 머묾")
 	_in_screen(tag + " 두루미")

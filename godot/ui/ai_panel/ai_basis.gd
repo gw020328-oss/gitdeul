@@ -12,8 +12,8 @@ var sp_id := ""
 
 func title() -> String:
 	if sp_id != "" and Game.content.sp.has(sp_id):
-		return str(Game.content.sp[sp_id].name) + " 판단의 근거"
-	return "예보의 근거"
+		return str(Game.content.sp[sp_id].name) + " 예보의 까닭"
+	return "예보의 까닭"
 
 
 func _fill(b: VBoxContainer) -> void:
