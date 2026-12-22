@@ -1,9 +1,9 @@
 {
   "_안내": "배경 음악 자료(GD-46). 구역 id 마다 한 줄. file 은 곡 파일의 자리(res://assets/audio/music/ 아래 ogg), volume 은 크기(0~1), title 곡 이름, artist 만든 사람, license 이용 허락, source 출처 주소. file 이 비었거나 파일이 없으면 그 구역은 조용함. audio/music.gd 가 읽고, 길잡이는 audio/README.md 의 배경 음악 절. 나영이 채움",
   "zones": {
-    "field": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""},
-    "stream": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""},
-    "forest": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""},
-    "coast": {"file": "", "volume": 0.3, "title": "", "artist": "", "license": "", "source": ""}
+    "field": {"file": "res://assets/audio/music/field_freezing_cold.ogg", "volume": 0.3, "title": "It's Getting Freezing Cold", "artist": "MouthlessGames", "license": "CC BY 3.0", "source": "https://opengameart.org/content/snowy-cozyness-calm-pianoguitar"},
+    "stream": {"file": "res://assets/audio/music/stream_bluebonnet.ogg", "volume": 0.3, "title": "Bluebonnet (in B major, looped)", "artist": "Kistol", "license": "CC0", "source": "https://opengameart.org/content/bluebonnet"},
+    "forest": {"file": "res://assets/audio/music/forest_village.ogg", "volume": 0.3, "title": "lvl 2 - the village", "artist": "Yanni Ziangos a.k.a. YannZ", "license": "CC BY 4.0", "source": "https://opengameart.org/content/indie-meditations-free-music-pack"},
+    "coast": {"file": "res://assets/audio/music/coast_forget_me_not.ogg", "volume": 0.3, "title": "Forget Me Not (in F major, looped)", "artist": "Kistol", "license": "CC0", "source": "https://opengameart.org/content/forget-me-not"}
   }
 }

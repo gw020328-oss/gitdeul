@@ -84,11 +84,17 @@ func test_자료가_비어도_게임이_뜸() -> bool:
 	return true
 
 
-func test_지금_자료는_네_구역의_빈_줄() -> bool:
+func test_지금_자료는_네_구역마다_곡이_있음() -> bool:
 	var d := MusicPlayer.load_data()
 	for z in ["field", "stream", "forest", "coast"]:
 		ok(d.has(z), "구역 줄 " + z)
-		eq(str(d.get(z, {}).get("file", "x")), "", z + ": 아직 곡이 없음")
+		var e: Dictionary = d.get(z, {})
+		var file := str(e.get("file", ""))
+		ok(file.begins_with("res://assets/audio/music/" + z + "_") and file.ends_with(".ogg"), z + ": 곡 자리와 이름 규칙")
+		ok(MusicPlayer.load_stream(file) is AudioStreamOggVorbis, z + ": 곡이 ogg 로 읽힘")
+		for k in ["title", "artist", "license", "source"]:
+			ok(str(e.get(k, "")) != "", z + ": " + k + " 칸이 참")
+		ok(str(e.get("license", "")) in ["CC0", "CC BY 3.0", "CC BY 4.0"], z + ": 이용 허락은 CC0 나 CC BY")
 	return true
 
 
