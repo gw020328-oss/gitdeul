@@ -122,11 +122,24 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(spacer)
 
-	right = UiKit.hbox(m.gap)
+	# 오른쪽 단추들은 종이 한 장(RightPaper) 위에 상자 없이 얹음(GD-46: 네모 단추 넷이 웹의 도구 줄처럼 늘어서던 것).
+	# 누르는 크기는 그대로(btn). 잠자리는 그 종이 위의 도장(Primary)
+	var strip := PanelContainer.new()
+	strip.name = "RightPaper"
+	var ssb := UiPaper.box(m, NotebookTheme.C.paper)
+	ssb.content_margin_left = float(m.gap) * 0.4
+	ssb.content_margin_right = float(m.gap) * 0.4
+	ssb.content_margin_top = 0
+	ssb.content_margin_bottom = 0
+	strip.add_theme_stylebox_override("panel", ssb)
+	strip.mouse_filter = Control.MOUSE_FILTER_STOP
+	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(strip)
+	right = UiKit.hbox(float(m.gap) * 0.3)
 	right.name = "Right"
 	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(right)
-	sleep_btn = UiKit.button("잠자리" if phone or UiToolBar.compact_on() else "잠자리에 들기", "moon", m)
+	strip.add_child(right)
+	sleep_btn = UiKit.button("잠자리" if phone or UiToolBar.compact_on() else "잠자리에 들기", "moon", m, "Primary")
 	sleep_btn.name = "SleepButton"
 	sleep_btn.tooltip_text = "오늘의 결산을 보고 잠들어요 (Z)"
 	sleep_btn.pressed.connect(func(): ui.open_settlement(false))
@@ -135,7 +148,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	for sid in [["album", "cam", "사진첩 (P)"], ["map", "map", "지도 (T)"], ["dex", "book", "도감 (B)"], ["settings", "set", "설정"]]:
 		if not ui.screens.has(sid[0]):
 			continue
-		var b := UiKit.button("", sid[1], m, "")
+		var b := UiKit.button("", sid[1], m, "Flat")
 		b.name = "Screen_" + sid[0]
 		b.tooltip_text = sid[2]
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER

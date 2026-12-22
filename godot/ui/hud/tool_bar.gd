@@ -238,7 +238,7 @@ func _swatch(tool: Dictionary) -> Color:
 
 func _sep() -> Control:
 	var s := ColorRect.new()
-	s.color = NotebookTheme.C.line
+	s.color = Color(NotebookTheme.C.ink_2, 0.35)
 	s.custom_minimum_size = Vector2(maxf(1.0, float(m.border)), float(m.btn) * 0.6)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -248,7 +248,8 @@ func _sep() -> Control:
 func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, off: bool = false, price = null) -> Button:
 	var cur := _tool()
 	var on: bool = not tool.is_empty() and cur.get("t") == tool.get("t") and cur.get("id") == tool.get("id")
-	var b := UiKit.button(label + ("  " + em if em != "" and not ui.is_phone() else ""), "", m, "ChipOn" if on else "")
+	# GD-46: 고르지 않은 칩은 상자 없이(Slip, 수첩에 적은 줄), 고른 칩만 테이프(ChipOn)
+	var b := UiKit.button(label + ("  " + em if em != "" and not ui.is_phone() else ""), "", m, "ChipOn" if on else "Slip")
 	if price != null:
 		_price(b, price)
 	b.name = "Chip_" + str(tool.get("id", tool.get("t", "")))

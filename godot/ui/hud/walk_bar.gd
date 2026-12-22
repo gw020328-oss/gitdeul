@@ -20,6 +20,8 @@ var ui: GameUi
 var m: Dictionary
 var _mg: Rect2
 var buttons: VBoxContainer
+## 오른쪽 아래 단추들 뒤의 종이 한 장(GD-46: 단추마다 상자이던 것을 종이 한 장 위의 줄로). 누름은 받지 않음(전과 같이 틈은 땅으로)
+var buttons_paper: Panel
 var hint: PanelContainer
 var status: Label
 var fold_btn: Button
@@ -36,7 +38,13 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	name = "WalkBar"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	buttons = UiKit.vbox(float(m.gap) * 1.2)
+	buttons_paper = Panel.new()
+	buttons_paper.name = "ButtonsPaper"
+	buttons_paper.add_theme_stylebox_override("panel", UiPaper.box(m, NotebookTheme.C.paper))
+	buttons_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buttons_paper.visible = false
+	add_child(buttons_paper)
+	buttons = UiKit.vbox(float(m.gap) * 0.3)
 	buttons.name = "Buttons"
 	add_child(buttons)
 	hint = PanelContainer.new()
@@ -303,14 +311,14 @@ func refresh() -> void:
 		buttons.position = vp - Vector2(_mg.size.x, _mg.size.y) - buttons.get_combined_minimum_size()
 	elif buttons.visible:
 		var bw := float(m.walk_btn) if float(m.walk_btn) > 0 else float(m.btn) * 1.4
-		var bs := UiKit.button("일어서기" if sit else "기다리기", "eye", m, "ChipOn" if sit else "")
+		var bs := UiKit.button("일어서기" if sit else "기다리기", "eye", m, "ChipOn" if sit else "Slip")
 		bs.name = "Sit"
 		bs.custom_minimum_size = Vector2(bw * 2.0, bw)
 		bs.pressed.connect(func():
 			w.set_sit(not w.sit)
 			refresh())
 		buttons.add_child(bs)
-		var bb := UiKit.button("쌍안경 내리기" if binoc else "쌍안경", "", m, "ChipOn" if binoc else "")
+		var bb := UiKit.button("쌍안경 내리기" if binoc else "쌍안경", "", m, "ChipOn" if binoc else "Slip")
 		bb.name = "Binoc"
 		bb.custom_minimum_size = Vector2(bw * 2.0, bw)
 		bb.pressed.connect(func():
@@ -318,19 +326,20 @@ func refresh() -> void:
 			refresh())
 		buttons.add_child(bb)
 		if bool(w.get("cam_ready")):
-			var bc := UiKit.button("사진기", "cam", m, "ChipOn" if bool(w.cam_on) else "")
+			var bc := UiKit.button("사진기", "cam", m, "ChipOn" if bool(w.cam_on) else "Slip")
 			bc.name = "Camera"
 			bc.custom_minimum_size = Vector2(bw * 2.0, bw)
 			bc.pressed.connect(func():
 				w.set_cam(not w.cam_on)
 				refresh())
 			buttons.add_child(bc)
-		# 장면 위에 바로 놓이므로 바탕이 있는 단추로(글이 풀숲에 묻히지 않게)
-		fold_btn = _fold_button("접기", true, "")
+		# 종이 위의 마지막 줄(작게)
+		fold_btn = _fold_button("접기", true, "Slip")
 		fold_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 		buttons.add_child(fold_btn)
 		buttons.reset_size()
 		buttons.position = vp - Vector2(_mg.size.x, _mg.size.y) - buttons.get_combined_minimum_size()
+	_paper()
 	var keys_folded := _keys_folded()
 	var small := UiToolBar.compact_on()
 	if hint.visible and keys_folded:
@@ -381,6 +390,16 @@ func refresh() -> void:
 	status.size = ss
 	status.position = Vector2((vp.x - ss.x) * 0.5, above - ss.y)
 	_card()
+
+
+## 단추 줄 뒤의 종이를 단추 줄에 맞춤(펴진 단추 줄일 때만)
+func _paper() -> void:
+	var on := buttons.visible and buttons.get_child_count() > 1
+	buttons_paper.visible = on
+	if on:
+		var pad := float(m.gap) * 0.4
+		buttons_paper.position = buttons.position - Vector2(pad, pad)
+		buttons_paper.size = buttons.get_combined_minimum_size() + Vector2(pad, pad) * 2.0
 
 
 ## 접기 단추(펴진 띠의 끝)와 펴기 단추(접힌 띠의 전부)

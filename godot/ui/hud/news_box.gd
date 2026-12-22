@@ -30,7 +30,8 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	position = Vector2(mg.position.x, mg.position.y + float(m.top_h) + float(m.gap) * 1.5)
 	var phone := ui.is_phone()
 
-	head_btn = UiKit.button("오늘의 소식", "bird", m)
+	# 소식 단추는 소식 종이의 색인 탭(GD-46). 펼치면 종이에 붙음(refresh 의 separation)
+	head_btn = UiKit.button("오늘의 소식", "bird", m, "Tab")
 	head_btn.name = "NewsButton"
 	head_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	head_btn.pressed.connect(_toggle)
@@ -146,6 +147,7 @@ func refresh() -> void:
 	else:
 		head_btn.text = "오늘의 소식"
 	card.visible = open
+	add_theme_constant_override("separation", 0 if open else int(m.gap))
 	who.text = (Text.josa(ui.name_list(came, 3), "이/가") + " 왔어요") if came.size() > 0 else "아무도 오지 않았어요"
 	who.tooltip_text = ", ".join(PackedStringArray(came.map(func(id): return Game.content.sp[id].name)))
 	# 글 줄인 화면: 온 이웃은 아래 줄에 이름으로 다 있으니 문장을 숨김. 아무도 안 왔을 때만 그 한 줄
