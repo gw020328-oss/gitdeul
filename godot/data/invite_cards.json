@@ -1,9 +1,14 @@
 {
-  "_안내": "도감의 '이렇게 하면 찾아와요' 카드 자료(GD-46). 꼴은 godot/data/README.md의 표. likes와 dislikes는 content/species.json의 같은 종의 likes, dislikes에서 칸 id만 센 것(strong)부터 옮김. source는 그 종의 예보를 무엇이 내는가(model 또는 rule). tools/invite_cards/pick.gd 가 다시 씀. 지금은 세 종만 있고 나머지는 나영이 채움",
+  "_안내": "도감의 '이렇게 하면 찾아와요' 카드 자료(GD-46). 꼴은 godot/data/README.md의 표. likes와 dislikes는 content/species.json의 같은 종의 likes, dislikes에서 칸 id만 센 것(strong)부터 옮김. source는 그 종의 예보를 무엇이 내는가(model 또는 rule). tools/invite_cards/pick.gd 가 다시 씀. species.json의 모든 종이 듦",
   "species": {
-    "wfgoose": {
-      "likes": ["paddy", "water"],
-      "dislikes": ["greenhouse"],
+    "crane": {
+      "likes": ["paddy", "marsh"],
+      "dislikes": ["greenhouse", "wood"],
+      "source": "model"
+    },
+    "stork": {
+      "likes": ["marsh", "paddy"],
+      "dislikes": ["greenhouse", "wood"],
       "source": "model"
     },
     "swan": {
@@ -11,9 +16,169 @@
       "dislikes": ["wood", "greenhouse"],
       "source": "model"
     },
+    "kestrel": {
+      "likes": ["grass"],
+      "dislikes": ["greenhouse"],
+      "source": "model"
+    },
+    "beangoose": {
+      "likes": ["paddy", "water", "reedbed"],
+      "dislikes": ["greenhouse"],
+      "source": "model"
+    },
+    "wfgoose": {
+      "likes": ["paddy", "water"],
+      "dislikes": ["greenhouse"],
+      "source": "model"
+    },
+    "mallard": {
+      "likes": ["water", "marsh", "paddy"],
+      "dislikes": ["greenhouse"],
+      "source": "model"
+    },
     "eoreumchi": {
       "likes": ["riffle", "pool", "bankwood"],
       "dislikes": ["weir", "village", "farm"],
+      "source": "rule"
+    },
+    "gamdol": {
+      "likes": ["riffle"],
+      "dislikes": ["weir", "village"],
+      "source": "rule"
+    },
+    "otter": {
+      "likes": ["bankwood"],
+      "dislikes": ["village", "weir"],
+      "source": "rule"
+    },
+    "mandarin": {
+      "likes": ["bankwood"],
+      "dislikes": ["village"],
+      "source": "rule"
+    },
+    "ssogari": {
+      "likes": ["pool", "riffle"],
+      "dislikes": [],
+      "source": "model"
+    },
+    "ayu": {
+      "likes": ["riffle"],
+      "dislikes": ["weir"],
+      "source": "model"
+    },
+    "pirami": {
+      "likes": ["riffle", "village"],
+      "dislikes": [],
+      "source": "model"
+    },
+    "galgyeoni": {
+      "likes": ["pool", "riffle", "bankwood"],
+      "dislikes": [],
+      "source": "model"
+    },
+    "beodeulchi": {
+      "likes": ["bankwood", "pool"],
+      "dislikes": [],
+      "source": "model"
+    },
+    "goral": {
+      "likes": ["rock", "broadleaf"],
+      "dislikes": ["clearing"],
+      "source": "rule"
+    },
+    "flyingsquirrel": {
+      "likes": ["conifer", "broadleaf"],
+      "dislikes": ["clearing"],
+      "source": "rule"
+    },
+    "scopsowl": {
+      "likes": ["broadleaf"],
+      "dislikes": ["clearing"],
+      "source": "rule"
+    },
+    "hawkowl": {
+      "likes": ["broadleaf", "conifer"],
+      "dislikes": ["clearing"],
+      "source": "rule"
+    },
+    "badger": {
+      "likes": ["broadleaf", "rock"],
+      "dislikes": ["clearing"],
+      "source": "model"
+    },
+    "roedeer": {
+      "likes": ["clearing", "broadleaf"],
+      "dislikes": [],
+      "source": "model"
+    },
+    "chipmunk": {
+      "likes": ["broadleaf", "rock"],
+      "dislikes": [],
+      "source": "model"
+    },
+    "redsquirrel": {
+      "likes": ["conifer", "broadleaf"],
+      "dislikes": [],
+      "source": "rule"
+    },
+    "hare": {
+      "likes": ["clearing"],
+      "dislikes": [],
+      "source": "model"
+    },
+    "ghostcrab": {
+      "likes": ["sand"],
+      "dislikes": ["mud", "farmflat"],
+      "source": "rule"
+    },
+    "spoonbillsandpiper": {
+      "likes": ["mud", "mixed"],
+      "dislikes": ["farmflat"],
+      "source": "rule"
+    },
+    "seal": {
+      "likes": [],
+      "dislikes": ["farmflat"],
+      "source": "rule"
+    },
+    "rugosa": {
+      "likes": ["dune"],
+      "dislikes": ["farmflat"],
+      "source": "rule"
+    },
+    "fiddler": {
+      "likes": ["mud"],
+      "dislikes": ["sand", "farmflat"],
+      "source": "rule"
+    },
+    "sandbubbler": {
+      "likes": ["sand", "mixed"],
+      "dislikes": ["mud"],
+      "source": "rule"
+    },
+    "spoonbill": {
+      "likes": ["mud", "channel"],
+      "dislikes": ["farmflat"],
+      "source": "model"
+    },
+    "reed": {
+      "likes": ["mud", "mixed"],
+      "dislikes": ["farmflat"],
+      "source": "rule"
+    },
+    "suaeda": {
+      "likes": ["mud"],
+      "dislikes": ["farmflat"],
+      "source": "model"
+    },
+    "mudcrab": {
+      "likes": ["mud", "mixed", "sand"],
+      "dislikes": ["farmflat"],
+      "source": "rule"
+    },
+    "heron": {
+      "likes": ["channel", "mud"],
+      "dislikes": ["farmflat"],
       "source": "rule"
     }
   }
