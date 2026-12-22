@@ -42,6 +42,19 @@ func _place() -> void:
 		y = _mg.position.y
 	custom_minimum_size.x = w
 	size.x = w
+	# GD-46: 종이 띠는 글 길이만큼만(짧은 글에 긴 칸이 남지 않게). 눌러 펼친 것은 다 씀
+	for c in get_children():
+		var hd := c.find_child("Msg", true, false) as Label
+		if hd == null or not ui.is_phone():
+			continue
+		var held: bool = c.get_meta("hold", false)
+		c.size_flags_horizontal = Control.SIZE_FILL if held else Control.SIZE_SHRINK_CENTER
+		var pad: float = c.get_theme_stylebox("panel").get_minimum_size().x
+		if int(c.get_meta("stage", 0)) > 0:
+			pad += float(m.stg) * 1.3 + float(m.gap)
+		var fs := hd.get_theme_font_size("font_size")
+		var tw := hd.get_theme_font("font").get_string_size(UiKit.plain(hd.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0
+		hd.custom_minimum_size.x = 1.0 if held else maxf(1.0, minf(tw, w - pad))
 	position = Vector2(x, y)
 
 
@@ -50,6 +63,8 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 	var card := PanelContainer.new()
 	card.name = "Toast"
 	card.theme_type_variation = "Card"
+	# GD-46: 알림마다 다르게 찢긴 종이 띠
+	card.add_theme_stylebox_override("panel", UiShape.torn(m, NotebookTheme.C.paper_hi, 60 + hash(msg) % 40))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.set_meta("msg", msg)
 	card.set_meta("sub", sub)
@@ -75,7 +90,7 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 		head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		head.custom_minimum_size.x = 1
 		# 두 줄이 위 띠 줄의 높이 안에 들게 위아래 여백을 줄임
-		var sb := get_theme_stylebox("panel", "Card")
+		var sb := card.get_theme_stylebox("panel")
 		if sb != null:
 			sb = sb.duplicate()
 			sb.content_margin_top = minf(sb.content_margin_top, float(m.gap) * 0.5)
@@ -122,7 +137,8 @@ func push(msg: String, sub: String = "", ms: int = 0, kind: String = "", stage: 
 				sl.visible = true
 				card.set_meta("hold", true)
 			else:
-				_kill(card))
+				_kill(card)
+			_place())
 	var mx := int(m.toasts)
 	while get_child_count() > mx:
 		var c := get_child(0)

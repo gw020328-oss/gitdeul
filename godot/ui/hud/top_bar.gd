@@ -37,7 +37,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	var phone := ui.is_phone()
 	var h := float(m.btn)
 
-	var row := UiKit.hbox(m.gap)
+	var row := UiKit.hbox(float(m.gap) * 1.4)
 	row.name = "Row"
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(row)
@@ -52,12 +52,22 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 		mode_btn.text += "  M"
 	mode_btn.pressed.connect(_toggle_mode)
 	mode_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# GD-46: 네모 칸 대신 둥근 종이 한 점에 기호, 글은 바탕 없이 곁에
+	UiShape.style_round(mode_btn, m, h * 0.88, -1)
+	mode_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.add_child(mode_btn)
 
 	# 구역, 날, 때, 돈을 담은 종이 한 장
 	info = PanelContainer.new()
 	info.name = "Info"
 	info.theme_type_variation = "Card"
+	# GD-46: 날, 때, 돈은 붓으로 한 번 그은 종이빛 자국 위에
+	var isb := UiShape.brush(m, Color(NotebookTheme.C.paper, 0.93), 21)
+	isb.content_margin_left = float(m.gap) * 2.2
+	isb.content_margin_right = float(m.gap) * 2.6
+	isb.content_margin_top = 0
+	isb.content_margin_bottom = 0
+	info.add_theme_stylebox_override("panel", isb)
 	info.mouse_filter = Control.MOUSE_FILTER_STOP
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	info.custom_minimum_size.y = h
@@ -122,23 +132,11 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(spacer)
 
-	# 오른쪽 단추들은 종이 한 장(RightPaper) 위에 상자 없이 얹음(GD-46: 네모 단추 넷이 웹의 도구 줄처럼 늘어서던 것).
-	# 누르는 크기는 그대로(btn). 잠자리는 그 종이 위의 도장(Primary)
-	var strip := PanelContainer.new()
-	strip.name = "RightPaper"
-	var ssb := UiPaper.box(m, NotebookTheme.C.paper)
-	ssb.content_margin_left = float(m.gap) * 0.4
-	ssb.content_margin_right = float(m.gap) * 0.4
-	ssb.content_margin_top = 0
-	ssb.content_margin_bottom = 0
-	strip.add_theme_stylebox_override("panel", ssb)
-	strip.mouse_filter = Control.MOUSE_FILTER_STOP
-	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(strip)
+	# 오른쪽의 창 단추는 바탕 없이 기호만 장면 위에(GD-46). 기호 둘레에 종이빛 번짐. 누르는 크기는 그대로(btn)
 	right = UiKit.hbox(float(m.gap) * 0.3)
 	right.name = "Right"
 	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	strip.add_child(right)
+	row.add_child(right)
 	sleep_btn = UiKit.button("잠자리" if phone or UiToolBar.compact_on() else "잠자리에 들기", "moon", m, "Primary")
 	sleep_btn.name = "SleepButton"
 	sleep_btn.tooltip_text = "오늘의 결산을 보고 잠들어요 (Z)"
@@ -152,6 +150,7 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 		b.name = "Screen_" + sid[0]
 		b.tooltip_text = sid[2]
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UiShape.style_halo(b, m)
 		var id: String = sid[0]
 		b.pressed.connect(func(): ui.open_screen(id))
 		right.add_child(b)
@@ -258,7 +257,8 @@ class UiClock:
 			var b := float(p.until)
 			draw_rect(Rect2(w * a, 0, w * (b - a), h), cols.get(p.id, C.line))
 			a = b
-		draw_rect(Rect2(0, 0, w, h), C.line, false, 1.0)
+		# 네모 테 대신 밑의 연필 줄 하나(GD-46)
+		draw_line(Vector2(-2, h + 2), Vector2(w + 2, h + 1), Color(C.ink_2, 0.6), 2.0, true)
 		var x := w * clampf(at, 0.0, 1.0)
 		var nw := maxf(3.0, h * 0.4)
 		draw_rect(Rect2(x - nw * 0.5, -h * 0.45, nw, h * 1.9), C.accent if sleep else C.ink)

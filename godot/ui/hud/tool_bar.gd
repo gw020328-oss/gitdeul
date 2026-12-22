@@ -43,6 +43,15 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	_mg = mg
 	name = "ToolBar"
 	theme_type_variation = "Card"
+	# GD-46: 네모 판 대신 넓은 붓으로 한 번 그은 자국
+	var sb := UiShape.brush(m, Color(NotebookTheme.C.paper, 0.93), 71)
+	sb.cap_k = 0.32
+	sb.content_margin_left = float(m.gap) * 1.8
+	sb.content_margin_right = float(m.gap) * 1.8
+	sb.content_margin_top = float(m.gap) * 0.7
+	sb.content_margin_bottom = float(m.gap) * 0.7
+	sb.grow = Vector2(0.0, float(m.gap) * 0.3)
+	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
@@ -116,7 +125,9 @@ func refresh() -> void:
 		# 꾸밈 갈래는 놓을 것이 있는 구역에만
 		if tb[0] == "decor" and Game.content.zone(ui.zone_id()).get("decor", []).is_empty():
 			continue
-		var b := UiKit.button("" if phone else tb[1], tb[2], m, "ChipOn" if ui.state.tab == tb[0] else "Flat")
+		var b := UiKit.button("" if phone else tb[1], tb[2], m, "Flat")
+		if ui.state.tab == tb[0]:
+			_mark_tab(b)
 		b.name = "Tab_" + tb[0]
 		b.tooltip_text = TAB_TIPS.get(tb[0], tb[1])
 		if phone:
@@ -151,7 +162,7 @@ func refresh() -> void:
 	row.add_child(_sep())
 	# 되돌리기와 바뀐 칸 수
 	var t = _tend()
-	undo_btn = UiKit.button("되돌리기", "", m)
+	undo_btn = UiKit.button("되돌리기", "", m, "Slip")
 	undo_btn.name = "Undo"
 	undo_btn.tooltip_text = "마지막 붓을 되돌려요 (Ctrl+Z)"
 	undo_btn.disabled = t == null or not t.can_undo()
@@ -234,6 +245,20 @@ func _swatch(tool: Dictionary) -> Color:
 		"item":
 			return NotebookTheme.C.coin.lightened(0.35)
 	return Color("d9bf6a")
+
+
+## 고른 갈래: 네모 테 대신 연필로 두른 동그라미(GD-46)
+func _mark_tab(b: Button) -> void:
+	for st in UiShape.STATES:
+		var sb := UiShape.pencil(m, NotebookTheme.C.ink, Color(NotebookTheme.C.tape, 0.45), 51)
+		if ui.is_phone():
+			sb.disc = float(m.btn) * 0.74
+		else:
+			# PC는 기호 옆에 글이 있어 기호에만 두름
+			sb.disc = float(m.btn) * 0.8
+			sb.side = -1
+			sb.content_margin_left = (sb.disc - float(m.icon)) * 0.5
+		b.add_theme_stylebox_override(st, sb)
 
 
 func _sep() -> Control:

@@ -236,10 +236,10 @@ static func build(m: Dictionary) -> Theme:
 	t.set_stylebox("disabled", "Flat", StyleBoxEmpty.new())
 
 	# 종이 판. GD-46: 결이 있는 종이(UiPaper). 테두리 없이 종이의 가장자리와 붙은 그림자로 장면과 나뉨
-	t.set_stylebox("panel", "PanelContainer", UiPaper.box(m, C.paper))
+	t.set_stylebox("panel", "PanelContainer", UiShape.torn(m, C.paper, 3))
 	t.add_type("Card")
 	t.set_type_variation("Card", "PanelContainer")
-	t.set_stylebox("panel", "Card", UiPaper.box(m, C.paper))
+	t.set_stylebox("panel", "Card", UiShape.torn(m, C.paper, 5))
 	t.add_type("Sheet")
 	t.set_type_variation("Sheet", "PanelContainer")
 	var sheet := UiPaper.box(m, C.paper, 0.97)   # 긴 글을 읽는 창은 거의 안 비침
