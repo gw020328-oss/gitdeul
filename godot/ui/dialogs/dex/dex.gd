@@ -205,10 +205,10 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 	var bv := "" if ui.is_phone() else "Small"
 	var bl := UiKit.hbox(float(m.gap) * 0.5)
 	bl.name = "Basis"
-	bl.add_child(UiKit.label("올", bv))
+	bl.add_child(UiKit.label("올지", bv))
 	for kk in ui.ai._sp_basis(sp.id, _zid()):
 		bl.add_child(UiKit.stamp(kk, m, bv))
-	bl.add_child(UiKit.label("머묾", bv))
+	bl.add_child(UiKit.label("머물지", bv))
 	bl.add_child(UiKit.stamp("model", m, bv))
 	bl.add_child(UiKit.stamp("literature", m, bv))
 	det.add_child(bl)
@@ -230,6 +230,11 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 				det.add_child(_story(sp))
 	if k < 2:
 		det.add_child(UiKit.para("실제 이야기는 머묾을 적으면 열려요.", "Small"))
+
+
+## 저장에 적힌 글을 쉬운 말로(GD-46). 저장의 꼴은 웹 판과 같아야 해서 저장은 그대로 두고 보일 때만 바꿈. 앞 판에서 적은 까닭에도 옛말이 남아 있음
+static func _plain(t: String) -> String:
+	return t.replace("모델이 둘레의 땅으로 판단해요", "예보는 둘레의 땅을 보고 내다봐요").replace("모델은 ", "예보는 ").replace("오기 쉽다고 봐요", "잘 온다고 봐요").replace("번 바꿈, 아이템 ", "번 바꿈, 돌봄 ")
 
 
 func _rec(info: Array, i: int) -> Dictionary:
@@ -282,11 +287,11 @@ func _cell(sp: Dictionary, i: int, info: Array, scenes: Array) -> Control:
 	v.add_child(more)
 	if _open.get(key, false):
 		if i < 3:
-			v.add_child(UiKit.para(("온 까닭 " if i == 1 else "머문 까닭 ") + str(r.get("why", "")), "Small"))
+			v.add_child(UiKit.para(("온 까닭 " if i == 1 else "머문 까닭 ") + _plain(str(r.get("why", ""))), "Small"))
 			v.add_child(UiKit.para("그날의 내 땅 " + str(r.get("land", "")), "Small"))
 		else:
 			v.add_child(UiKit.para("깃들기까지 " + Num.js_str(r.get("days", 0)) + "일", "Small"))
-			v.add_child(UiKit.para("그동안 내가 한 일 " + str(r.get("did", "")), "Small"))
+			v.add_child(UiKit.para("그동안 내가 한 일 " + _plain(str(r.get("did", ""))), "Small"))
 	return pc
 
 

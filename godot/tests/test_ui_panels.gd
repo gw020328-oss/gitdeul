@@ -176,7 +176,7 @@ func test_고른_이웃의_까닭과_귀띔() -> bool:
 	var stamps := PackedStringArray()
 	for c in ui.ai.find_children("*", "Label", true, false):
 		stamps.append(UiKit.plain((c as Label).text))
-	ok("모델" in stamps, "근거 도장: 모델")
+	ok("관찰 기록" in stamps, "근거 도장: 관찰 기록")
 	_done()
 	return true
 

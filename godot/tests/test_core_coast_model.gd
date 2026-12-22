@@ -124,5 +124,5 @@ func test_근거_글() -> bool:
 	for id in MODEL:
 		var w: String = Game.rules.why(id, START)
 		print("  ", id, ": ", w)
-		ok(w.begins_with("모델은 둘레에 펄이 많을수록 오기 쉽다고 봐요."), id + "의 까닭은 묶은 방향")
+		ok(w.begins_with("예보는 둘레에 펄이 많을수록 잘 온다고 봐요."), id + "의 까닭은 묶은 방향")
 	return true

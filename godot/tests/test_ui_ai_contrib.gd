@@ -172,7 +172,7 @@ func _run(kind: String, size: Vector2i) -> void:
 		await _open(id)
 		var c: Dictionary = await _order(tag + " 처음 " + id, id)
 		if bool(c.get("shown", false)):
-			eq(c.lines[0], "처음 땅과 견주어 판단을 크게 바꾼 땅은 아직 없어요.", tag + " 처음 " + id + ": 첫 줄")
+			eq(c.lines[0], "처음 땅과 견주어 예보를 크게 바꾼 땅은 아직 없어요.", tag + " 처음 " + id + ": 첫 줄")
 			eq(c.bars.size(), 0, tag + " 처음 " + id + ": 막대 없음")
 		_head_visible(tag + " 처음 " + id, id)
 	# 2) 보통 판: 습지와 물을 칠해 올린 땅과 내린 땅이 다 있는 종을 찾음

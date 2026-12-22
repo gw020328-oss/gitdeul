@@ -337,7 +337,7 @@ func _too_much(sp: Dictionary, n: Dictionary) -> Variant:
 
 func generic_why(sp: Dictionary, n: Dictionary) -> String:
 	if sp.stub:
-		return "아직 내용 자료가 없는 이웃이에요."
+		return "아직 이야기가 없는 이웃이에요."
 	var lk = lacking(sp, n)
 	var dk = _too_much(sp, n)
 	var s := ""
@@ -505,10 +505,10 @@ func model_why(id: String) -> String:
 			down.append(z.tile[t].name)
 	var s := ""
 	if up.size() > 0:
-		s = "모델은 둘레에 " + Text.josa(", ".join(up), "이/가") + " 많을수록 오기 쉽다고 봐요."
+		s = "예보는 둘레에 " + Text.josa(", ".join(up), "이/가") + " 많을수록 잘 온다고 봐요."
 	if down.size() > 0:
-		s += (" " if s != "" else "") + "모델은 " + Text.josa(", ".join(down), "이/가") + " 많으면 덜 온다고 봐요."
-	return s if s != "" else "모델이 둘레의 땅으로 판단해요."
+		s += (" " if s != "" else "") + "예보는 " + Text.josa(", ".join(down), "이/가") + " 많으면 덜 온다고 봐요."
+	return s if s != "" else "예보는 둘레의 땅을 보고 내다봐요."
 
 
 func _fname(t: String) -> String:
@@ -533,7 +533,7 @@ func parts(id: String, n: Dictionary) -> String:
 	for t in FieldModel.PAINT:
 		if fm.likes(id, t):
 			out.append(_fname(t) + " " + Num.js_str(g(n, t)) + "칸")
-	return ", ".join(out) if out.size() > 0 else "바라는 칸을 모델이 따로 꼽지 않았어요"
+	return ", ".join(out) if out.size() > 0 else "바라는 칸을 예보가 따로 꼽지 않았어요"
 
 
 ## 돌봄이 얼마나 돼 있는가(0~1). 푯말, 가림막, 쉴 자리, 남겨 둔 먹이
@@ -676,7 +676,7 @@ func hint_text(id: String, h: Dictionary, zone_id: String = "") -> String:
 	var sp: Dictionary = content.sp[id]
 	var z: Dictionary = content.zone(zone_id if zone_id != "" else String(sp.zone))
 	var to: String = content.words.LV[int(h.L) + 1]
-	var end := Text.josa(sp.name, "이/가") + " 올 가능성이 '" + to + "'으로 올라가요."
+	var end: String = sp.name + " 예보가 '" + to + "'으로 올라가요."
 	var T: String = h.T
 	if T[0] == "@":
 		var it: Dictionary = z.item[T.substr(1)]
@@ -702,13 +702,13 @@ func _base_explain(zone_id: String, id: String, n: Dictionary) -> String:
 	if unknown(zone_id, n):
 		return "이런 땅은 관찰 기록에 거의 없어요. 그래서 예보는 짐작하지 않고 모른다고 말해요."
 	if silent(id):
-		return Text.josa(sp.name, "은/는") + (" 아직 내용 자료가 없어요." if sp.stub else " 관찰 기록이 없어서 예보가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.")
+		return Text.josa(sp.name, "은/는") + (" 아직 이야기가 없어요." if sp.stub else " 관찰 기록이 없어서 예보가 아직 몰라요. 흔적을 찾으면 조금 더 알 수 있어요.")
 	var L := level(score(id, n))
 	var detail: String = z.aiDetail
 	if traced:
 		detail = "lack" if detail == "unknown" else "count"
 	if L == 2:
-		return Text.josa(sp.name, "이/가") + " 올 가능성이 높아요. 그래도 매번 오는 건 아니에요. 머물게 하려면 조용히 지켜보고 돌봄 아이템을 놓아 보세요."
+		return Text.josa(sp.name, "이/가") + " 잘 올 것 같아요. 그래도 매번 오는 건 아니에요. 머물게 하려면 조용히 지켜보고 돌봄을 놓아 보세요."
 	var s := ""
 	if detail == "count":
 		var h = hint(id, n, zone_id)

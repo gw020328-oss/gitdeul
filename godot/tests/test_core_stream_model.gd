@@ -82,7 +82,7 @@ func test_고르는_자료대로() -> bool:
 	var rule_only := rl.score("ayu", only)
 	rl.set_model("stream", FieldModel.shared_at(FieldModel.STREAM_PATH))
 	eq(rl.score("ayu", only), rule_only, "땅으로 셀 칸이 없는 판은 규칙")
-	ok(rl.why("ayu", n).begins_with("모델은"), "까닭은 모델의 방향 (%s)" % rl.why("ayu", n))
+	ok(rl.why("ayu", n).begins_with("예보는"), "까닭은 모델의 방향 (%s)" % rl.why("ayu", n))
 	return true
 
 

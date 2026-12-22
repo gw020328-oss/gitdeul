@@ -35,9 +35,9 @@
   "sprout": "싹"
  },
  "BASIS": {
-  "model": "모델",
-  "literature": "문헌 규칙",
-  "temp": "문헌 규칙",
+  "model": "관찰 기록",
+  "literature": "연구",
+  "temp": "연구",
   "game": "게임 규칙"
  },
  "KEEPER": {
