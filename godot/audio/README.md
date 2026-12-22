@@ -1,6 +1,6 @@
 # audio
 
-소리. 웹 판 `game/demo/js/audio.js`(50줄)를 옮김. 주인은 G6. 소리 파일을 쓰지 않고 시작할 때 한 번 합성해 두었다가 틀기만 함(`SoundBank`). 내려받은 것이 없음.
+소리. 웹 판 `game/demo/js/audio.js`(50줄)를 옮김. 주인은 G6. 효과음은 소리 파일을 쓰지 않고 시작할 때 한 번 합성해 두었다가 틀기만 함(`SoundBank`). 내려받은 것은 배경 음악 곡 넷뿐(아래 "배경 음악" 절).
 
 ## 무엇이 언제 나는가
 
@@ -66,9 +66,22 @@ godot --headless --path godot --script res://audio/dev/export_wavs.gd -- --out=/
 
 ## 배경 음악(GD-46, 나영)
 
-12월 19일 규원이 정함: 나영이 배경 음악을 먼저 맡음. 곡은 나영이 고른 추천 넷(겨울 들녘 Long Winter, 봄 냇가 Minimalistic Flute and Strings Tune, 여름 숲 Birds Wind and Synth V2, 가을 바닷가 lvl 6 the beach).
+12월 19일 규원이 정함: 나영이 배경 음악을 먼저 맡음. 12월 22일 나영이 곡을 다시 정함(1.1, GD-69). 여름 숲의 처음 후보(Birds Wind and Synth V2)는 새소리 앰비언트라 노래가 아니어서 뺌.
 
-지금은 뼈대만 있고 곡이 없어서 아무 소리도 안 남. 위의 소리(바람, 발소리, 울음, 톡, 찰칵)는 그대로임.
+| 구역 | 파일 | 곡, 만든 사람 | 이용 허락 | 출처 |
+|---|---|---|---|---|
+| 겨울 들녘 `field` | `field_freezing_cold.ogg` (1.2MB, 1분 12초) | It's Getting Freezing Cold (묶음 "Snowy Cozyness"), MouthlessGames | CC BY 3.0 | https://opengameart.org/content/snowy-cozyness-calm-pianoguitar |
+| 봄 냇가 `stream` | `stream_bluebonnet.ogg` (2.7MB, 1분 49초, 반복판) | Bluebonnet (B장조, looped), Kistol | CC0 | https://opengameart.org/content/bluebonnet |
+| 여름 숲 `forest` | `forest_village.ogg` (0.9MB, 1분 28초) | lvl 2 - the village, Yanni Ziangos (YannZ) | CC BY 4.0 | https://opengameart.org/content/indie-meditations-free-music-pack |
+| 가을 바닷가 `coast` | `coast_forget_me_not.ogg` (3.2MB, 2분 4초, 반복판) | Forget Me Not (F장조, looped), Kistol | CC0 | https://opengameart.org/content/forget-me-not |
+
+- 봄과 가을은 같은 만든 사람(Kistol)의 장조 반복판
+- 받은 파일을 바꾼 것: 넷 모두 원래 ogg라 다시 누르지 않고 소리만 꺼냄(여름 곡에 붙어 있던 표지 그림을 뺌). 봄과 가을 곡은 이음매 없이 돌게 만든 반복판이라 가져오기 설정에서 반복(loop)을 켬(`stream_bluebonnet.ogg.import`, `coast_forget_me_not.ogg.import`)
+- CC BY 곡 둘은 게임 안 출처 화면에 문구가 있어야 함
+  - 겨울: "It's Getting Freezing Cold" by MouthlessGames, CC BY 3.0, https://opengameart.org/content/snowy-cozyness-calm-pianoguitar (쪽에 정해진 문구가 없어 곡 이름, 만든 사람, 허락, 주소를 적음)
+  - 여름: "Music by Yanni Ziangos a.k.a. YannZ CC BY 4.0"
+
+위의 소리(바람, 발소리, 울음, 톡, 찰칵)는 그대로임.
 
 | 파일 | 하는 일 |
 |---|---|
