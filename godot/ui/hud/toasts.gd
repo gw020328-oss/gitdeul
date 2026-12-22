@@ -54,6 +54,11 @@ func _place() -> void:
 			pad += float(m.stg) * 1.3 + float(m.gap)
 		var fs := hd.get_theme_font_size("font_size")
 		var tw := hd.get_theme_font("font").get_string_size(UiKit.plain(hd.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0
+		# 풀이(sub)가 보이면 그 폭도 셈. 제목 폭으로만 좁히면 긴 풀이가 길쭉하게 쌓여 장면과 누름을 가림
+		var sl := c.find_child("Sub", true, false) as Label
+		if sl != null and sl.visible:
+			var ss := sl.get_theme_font_size("font_size")
+			tw = maxf(tw, sl.get_theme_font("font").get_string_size(UiKit.plain(sl.text), HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x + 6.0)
 		hd.custom_minimum_size.x = 1.0 if held else maxf(1.0, minf(tw, w - pad))
 	position = Vector2(x, y)
 
