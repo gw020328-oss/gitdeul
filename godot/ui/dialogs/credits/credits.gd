@@ -2,7 +2,7 @@ class_name UiCredits
 extends UiSheet
 ## 만든 사람과 출처(출시 계획 6장). 설정에서 들어감.
 ## 줄은 credits.json 에서 읽음(동물 모형의 줄은 모형을 무엇으로 갈지 정해지면 그 파일만 고침).
-## 담는 것: 만든 사람, AI가 배운 기록(GBIF), 이웃 이야기의 출처(열린 구역 이웃의 story.sources, badgesSources),
+## 담는 것: 만든 사람, 예보가 배운 기록(이 판에 든 구역마다), 이웃 이야기의 출처(열린 구역 이웃의 story.sources, badgesSources),
 ## 배경 음악(data/music.json 의 곡마다 이름, 만든 이, 이용 허락, 출처. 두 곳에 적지 않게 그 파일을 바로 읽음), 동물 모형, 글꼴 셋(OFL), 고도 엔진(MIT)과 그 안의 라이브러리 알림(접음)
 
 const DATA := "res://ui/dialogs/credits/credits.json"
@@ -10,7 +10,7 @@ const DATA := "res://ui/dialogs/credits/credits.json"
 var _open := {}
 
 
-## credits.json 에 배경 음악의 줄(music_lines)을 "music_lines" 로 더해 돌려줌(글꼴과 판의 글 시험이 이것을 훑음)
+## credits.json 에 배경 음악의 줄(music_lines)을 "music_lines" 로 더하고, 예보가 배운 기록은 이 판에 든 구역의 줄만 남겨 돌려줌(글꼴과 판의 글 시험이 이것을 훑음)
 static func data() -> Dictionary:
 	var f := FileAccess.open(DATA, FileAccess.READ)
 	if f == null:
@@ -19,7 +19,19 @@ static func data() -> Dictionary:
 	if not (d is Dictionary):
 		return {}
 	d["music_lines"] = music_lines(d)
+	if d.get("records") is Dictionary:
+		d.records["lines"] = record_lines(d.records)
+		d.records.erase("zones")
 	return d
+
+
+## 예보가 배운 기록의 줄: 이 판에 든 구역의 것만 구역 차례로(들녘만 든 판에는 다른 구역의 이름이 나오지 않음)
+static func record_lines(rec: Dictionary) -> Array:
+	var out := []
+	for zid in Release.ALL_ZONES:
+		if Game.release.has_zone(zid):
+			out.append_array(rec.get("zones", {}).get(zid, []))
+	return out
 
 
 ## 배경 음악의 곡마다 한 줄: "곡 이름, 만든 이. 이용 허락. 출처 주소". 값은 music.json 그대로(같은 곡은 한 번만)
