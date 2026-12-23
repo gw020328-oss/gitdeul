@@ -219,7 +219,8 @@ def cut_weights(q, sp, bone_no):
         if "side" in s:
             f = f * (q[:, 0] * s["side"] > 0)
         if "z" in s:
-            f = f * step(q[:, 2] - s["z"][0], s["soft"] * 0.5) * step(s["z"][1] - q[:, 2], s["soft"] * 0.5)
+            z = q[:, 2] + s.get("lean", 0) * (abs(q[:, 0]) - abs(s["at"][0]))
+            f = f * step(z - s["z"][0], s["soft"] * 0.5) * step(s["z"][1] - z, s["soft"] * 0.5)
         up = s.get("from", sp["body"])
         W[nm] = W[up] * f
         W[up] = W[up] * (1 - f)
@@ -419,6 +420,7 @@ def main():
     blob = colours(rgb, e, sp)
     if sp.get("eyes"):
         q, tri, blob, J, W = add_eyes(q, tri, blob, J, W, sp)
+        size = q.max(0) - q.min(0)         # 눈자루 끝의 눈처럼 상자 밖으로 나온 만큼도 적음
     share = np.bincount(blob, minlength=len(sp["blobs"])) / len(blob)
     print("받은 그림의 빛깔: " + "  ".join("%s %d%%" % (h, round(s * 100)) for h, s in palette(rgb)))
     print("덩이: " + "  ".join("%s %d%%" % (b[0], round(s * 100)) for b, s in zip(sp["blobs"], share)))

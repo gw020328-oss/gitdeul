@@ -90,3 +90,26 @@ func test_출처_화면에는_들어온_종만() -> bool:
 	eq(UiCredits.model_names(mo), "두루미, 수달 모형", "수달만 붙음")
 	ActorModels.clear_cache()
 	return true
+
+
+func test_달랑게는_서로_겹쳐_서지_않음() -> bool:
+	var root := _root()
+	var w: Object = root.land.world
+	if w.get("zone") == null:
+		w = CrabWorld.new()
+		root.land = ActorLand.new(w)
+	for n in [1, 2, 6]:
+		w.zone = {"crab_holes": {"0,0": range(n).map(func(k: int) -> Vector2: return Vector2(k * 0.8, 0.0))}}
+		root.list.clear()
+		var crabs: Array = []
+		for i in 3:
+			crabs.append(root.spawn_one("ghostcrab", "crab", "burrower", "0,0", i, 2))
+		for i in 3:
+			for j in i:
+				ok(crabs[i].p.distance_to(crabs[j].p) > 0.28, "구멍 %d개: %d 와 %d 사이 %.2fm" % [n, i, j, crabs[i].p.distance_to(crabs[j].p)])
+	return true
+
+
+class CrabWorld:
+	extends ActorsFakeWorld
+	var zone: Variant = null

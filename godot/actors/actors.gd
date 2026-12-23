@@ -225,11 +225,20 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	if mv == "burrower":
 		var holes := land.crab_holes(cell)
 		if not holes.is_empty():
-			var h: Variant = holes[(i + int(r.next() * holes.size())) % holes.size()]
+			var at := i + int(r.next() * holes.size())
+			var h: Variant = holes[at % holes.size()]
 			var hv := Vector2(h.x, h.y if h is Vector2 else h.z)
-			a.p = hv
+			var mates := 0  # 그 구멍을 먼저 차지한 달랑게의 수
+			if sp_id == "ghostcrab":  # 둘이 한 자리에 서면 받은 모형에서는 눈 넷 달린 게로 보임. 빈 구멍을 차례로 찾음
+				for k in holes.size():
+					h = holes[(at + k) % holes.size()]
+					hv = Vector2(h.x, h.y if h is Vector2 else h.z)
+					mates = list.filter(func(o: Actor) -> bool: return o.sp == sp_id and o.spot.distance_to(hv) < 0.3).size()
+					if mates == 0:
+						break
+			a.p = hv + Vector2.from_angle(2.4 * mates) * (0.5 if mates > 0 else 0.0)  # 구멍이 모자라면 곁에 떨어져 섬
 			a.spot = hv
-			a.tgt = hv
+			a.tgt = a.p
 	elif mv == "lounger":
 		var rocks := _free_rocks(land.seal_spots(), c)
 		if not rocks.is_empty():

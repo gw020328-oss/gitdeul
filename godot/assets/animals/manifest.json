@@ -422,6 +422,46 @@
    },
    "forward": "+Z"
   },
+  "ghostcrab_meshy_color.glb": {
+   "id": "ghostcrab",
+   "role": "meshy_color",
+   "kind": "crab",
+   "stage": null,
+   "tris": 2980,
+   "bytes": 144536,
+   "height": 0.0215,
+   "length": 0.0434,
+   "width": 0.0525,
+   "ground": 0.0,
+   "surfaces": 1,
+   "bones": 32,
+   "clips": {
+    "idle": 3.05,
+    "feed": 8.9,
+    "alert": 3.0,
+    "move": 0.45,
+    "rest": 3.0
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "모랫빛 등과 다리",
+     "color": "#d9caa3",
+     "share": 0.815
+    },
+    {
+     "name": "먹빛(눈)",
+     "color": "#15130f",
+     "share": 0.132
+    },
+    {
+     "name": "눈의 반짝임",
+     "color": "#f4efe4",
+     "share": 0.053
+    }
+   ]
+  },
   "goral.glb": {
    "id": "goral",
    "role": "simple",
@@ -1165,6 +1205,46 @@
     "fly": 0.1
    },
    "forward": "+Z"
+  },
+  "spoonbillsandpiper_meshy_color.glb": {
+   "id": "spoonbillsandpiper",
+   "role": "meshy_color",
+   "kind": "bird",
+   "stage": null,
+   "tris": 3480,
+   "bytes": 164396,
+   "height": 0.1417,
+   "length": 0.2059,
+   "width": 0.081,
+   "ground": 0.0,
+   "surfaces": 1,
+   "bones": 24,
+   "clips": {
+    "idle": 6.5,
+    "feed": 7.85,
+    "alert": 7.4,
+    "move": 0.5667,
+    "rest": 5.7
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "갈색 등과 날개",
+     "color": "#8b7d69",
+     "share": 0.356
+    },
+    {
+     "name": "흰 배와 얼굴",
+     "color": "#f0ede4",
+     "share": 0.267
+    },
+    {
+     "name": "먹빛(부리, 다리, 눈)",
+     "color": "#2a2a2a",
+     "share": 0.378
+    }
+   ]
   },
   "ssogari.glb": {
    "id": "ssogari",
