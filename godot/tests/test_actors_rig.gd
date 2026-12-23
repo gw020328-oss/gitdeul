@@ -136,6 +136,24 @@ func test_달랑게는_돌아다니다_겹치지_않고_숨어도_다시_나옴(
 	return true
 
 
+func test_얼굴_그림에_몸이_잘리지_않음() -> bool:
+	for sp in ActorCfg.MESHY_RIG:
+		if not ActorModels.has_rig(sp):
+			continue
+		var p := UiPortrait.make(sp, 120.0)
+		add_node(p)
+		var inst := p.find_child("Model", true, false) as Node3D
+		var pts := PackedVector3Array()
+		for n in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := n as MeshInstance3D
+			for k in m.mesh.get_surface_count():
+				pts.append_array(m.global_transform * (m.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		var cam := p.find_children("*", "Camera3D", true, false)[0] as Camera3D
+		var b := UiPortrait.frame_box(cam, pts)
+		ok(Rect2(-1, -1, 2, 2).encloses(b), "%s 그림 안 자리 %s" % [sp, b])
+	return true
+
+
 class CrabWorld:
 	extends ActorsFakeWorld
 	var zone: Variant = null

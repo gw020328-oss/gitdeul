@@ -51,6 +51,8 @@ func _build() -> void:
 	vp.add_child(cam)
 	var at := Vector3(0, h * 0.55 + size * 0.25, dist)
 	cam.transform = Transform3D(Basis.looking_at(Vector3(0, h * 0.45, 0) - at, Vector3.UP), at)   # 아직 나무 밖이라 look_at 대신
+	if ActorModels.has_rig(sp_id):
+		_fit(cam, vp.get_node("Model") as Node3D)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-40, 30, 0)
 	sun.light_energy = 1.2
@@ -64,3 +66,42 @@ func _build() -> void:
 	e.ambient_light_energy = 0.7
 	env.environment = e
 	vp.add_child(env)
+
+
+## 받은 모형(뼈대에 묶은 여섯)은 뿔과 다리가 키와 길이로 어림한 틀을 넘기도 함. 넘칠 때만 가운데로 옮기고 물러나 몸 전체를 담음
+const EDGE := 0.9
+
+
+static func _fit(cam: Camera3D, inst: Node3D) -> void:
+	var pts := PackedVector3Array()
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		var t := m.transform
+		var up := m.get_parent() as Node3D
+		while up != null:
+			t = up.transform * t
+			up = up.get_parent() as Node3D if up != inst else null
+		for k in m.mesh.get_surface_count():
+			pts.append_array(t * (m.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	if pts.is_empty():
+		return
+	var b := frame_box(cam, pts)
+	if maxf(maxf(absf(b.position.x), absf(b.end.x)), maxf(absf(b.position.y), absf(b.end.y))) <= EDGE:
+		return
+	for i in 4:  # 가까운 데와 먼 데가 달리 움직이므로 몇 번 되풀이해 맞춤
+		var d := -(cam.transform.affine_inverse() * (inst.transform.origin)).z
+		var c := b.get_center() * d * tan(deg_to_rad(cam.fov * 0.5))
+		cam.transform.origin += cam.transform.basis * Vector3(c.x, c.y, d * maxf(0.0, maxf(b.size.x, b.size.y) * 0.5 / EDGE - 1.0))
+		b = frame_box(cam, pts)
+
+
+## 점들이 그림 안에서 차지하는 자리(가운데가 0, 네 변이 -1 과 1)
+static func frame_box(cam: Camera3D, pts: PackedVector3Array) -> Rect2:
+	var inv := cam.transform.affine_inverse()
+	var k := 1.0 / tan(deg_to_rad(cam.fov * 0.5))
+	var out := Rect2()
+	for i in pts.size():
+		var q := inv * pts[i]
+		var s := Vector2(q.x, q.y) * k / -q.z
+		out = Rect2(s, Vector2.ZERO) if i == 0 else out.expand(s)
+	return out
