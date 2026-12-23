@@ -207,6 +207,101 @@ def bind(q, tri, src_p, src_j, lo, hi, soft):
     return np.where(ww > 0, bones[o], 0), ww, lb, bones, len(np.unique(c)), iters
 
 
+def cut_weights(q, sp, bone_no):
+    """표의 관절(joints)로 나눈 무게. (뼈 번호 넷, 무게 넷)"""
+    def step(d, w):
+        t = np.clip(d / w + 0.5, 0, 1)
+        return t * t * (3 - 2 * t)
+    W = {sp["body"]: np.ones(len(q))}
+    for nm, s in sp["joints"].items():
+        d = np.array(s["dir"], float)
+        f = step((q - np.array(s.get("cut", s["at"]))) @ (d / np.linalg.norm(d)), s["soft"])
+        if "side" in s:
+            f = f * (q[:, 0] * s["side"] > 0)
+        if "z" in s:
+            f = f * step(q[:, 2] - s["z"][0], s["soft"] * 0.5) * step(s["z"][1] - q[:, 2], s["soft"] * 0.5)
+        up = s.get("from", sp["body"])
+        W[nm] = W[up] * f
+        W[up] = W[up] * (1 - f)
+    names = list(W)
+    M = np.stack([W[k] for k in names], 1)
+    o = np.argsort(-M, axis=1, kind="stable")[:, :4]
+    ww = np.take_along_axis(M, o, 1)
+    ww[ww < 0.01] = 0
+    ww /= ww.sum(1, keepdims=True)
+    return np.where(ww > 0, np.array([bone_no[k] for k in names])[o], 0), ww
+
+
+def quat_mat(q):
+    x, y, z, w = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def quat_mul(a, b):
+    x1, y1, z1, w1 = np.moveaxis(np.asarray(a, float), -1, 0)
+    x2, y2, z2, w2 = np.moveaxis(np.asarray(b, float), -1, 0)
+    return np.stack([w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2, w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2, w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2], -1)
+
+
+def refit(nodes, clips, sp):
+    """관절을 받은 몸의 자리로 옮김. nodes 와 clips 를 고치고 뼈마다의 쉬는 자리(역행렬)를 냄.
+    clips: {이름: {(마디, 갈래): (때, 값)}}. 돌림은 간단한 모형의 것 그대로(calm, rest 만 고침)"""
+    no = {n["name"]: i for i, n in enumerate(nodes)}
+    par = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+    old = {i: np.array(n.get("translation", [0, 0, 0]), float) for i, n in enumerate(nodes)}
+    world = {}
+
+    def walk(i, up):
+        n = nodes[i]
+        j = sp["joints"].get(n["name"])
+        if j:
+            n["translation"] = [round(float(v), 6) for v in (np.linalg.inv(up) @ np.array([*j["at"], 1.0]))[:3]]
+        m = np.eye(4)
+        m[:3, :3] = quat_mat(n.get("rotation", [0, 0, 0, 1])) * np.array(n.get("scale", [1, 1, 1]))
+        m[:3, 3] = n.get("translation", [0, 0, 0])
+        world[i] = up @ m
+        for c in n.get("children", []):
+            walk(c, world[i])
+    walk(0, np.eye(4))
+    rest_q = {i: np.array(n.get("rotation", [0, 0, 0, 1]), float) for i, n in enumerate(nodes)}
+    conj = np.array([-1, -1, -1, 1])
+    for name, ch in clips.items():
+        for (i, path), (t, v) in list(ch.items()):
+            if path == "translation":
+                ch[i, path] = (t, v - old[i] + np.array(nodes[i].get("translation", [0, 0, 0])))
+            k = sp.get("calm", {}).get(name, {}).get(nodes[i]["name"])
+            if path == "rotation" and k is not None:
+                d = quat_mul(v, rest_q[i] * conj)
+                d *= np.where(d[:, 3:] < 0, -1, 1)
+                a = np.arccos(np.clip(d[:, 3:], -1, 1))
+                ax = d[:, :3] / np.maximum(np.sin(a), 1e-9)
+                ch[i, path] = (t, quat_mul(np.concatenate([ax * np.sin(a * k), np.cos(a * k)], 1), rest_q[i]))
+        if not sp.get("legs"):
+            continue
+        # 몸을 낮추면 다리의 관절도 그만큼 낮추고 다리를 줄여 발을 땅에 둠(간단한 모형은 발이 땅에서 뜸)
+        mid = par[no[sp["body"]]]
+        up = world[par[mid]][1, 1]
+        base = np.array(nodes[mid].get("translation", [0, 0, 0]), float)
+        t, v = ch.get((mid, "translation"), (np.zeros(1), base[None]))
+        r = sp.get("rest") if name == "rest" else None
+        if r:
+            v = np.repeat((base - [0, r["drop"] / up, 0])[None], len(t), 0)
+        ch[mid, "translation"] = (t, v)
+        drop = max(0.0, float((base[1] - v[:, 1]).min())) * up
+        for leg in sp["legs"]:
+            i = no[leg]
+            at = np.array(nodes[i]["translation"], float)
+            ch[i, "translation"] = (np.zeros(1), (at - [0, drop / up, 0])[None])
+            fold = (r or {}).get("legs", {}).get(leg)
+            tall = sp["joints"][leg]["at"][1]
+            ch[i, "scale"] = (np.zeros(1), np.array([[1, 1 if fold else (tall - drop) / tall, 1]]))
+            if fold:
+                h = np.radians(fold) / 2
+                ch[i, "rotation"] = (np.zeros(1), np.array([[np.sin(h), 0, 0, np.cos(h)]]))
+    return {i: np.linalg.inv(w) for i, w in world.items()}
+
+
 def normals(q, tri):
     f = np.cross(q[tri[:, 1]] - q[tri[:, 0]], q[tri[:, 2]] - q[tri[:, 0]])
     n = np.zeros_like(q)
@@ -262,11 +357,16 @@ def main():
     for i, nm in enumerate(["폭이", "키가", "길이가"]):
         if abs(size[i] / want[i] - 1) > 0.02:
             warn.append("%s 간단한 모형과 다름: %.3f m, 간단한 모형 %.3f m" % (nm, size[i], want[i]))
-    J, W, lb, bones, shells, iters = bind(q, tri, S, SJ, lo, hi, sp["soft"])
     e = weld_edges(tri)
-    lost = [int(b) for i, b in enumerate(bones) if not (lb == i).any()]
-    if lost:
-        warn.append("꼭짓점을 못 받은 뼈: %s" % ", ".join("n%d" % (b) for b in lost))
+    skin = copy.deepcopy(r.j["skins"][0])
+    if sp.get("joints"):
+        J, W = cut_weights(q, sp, {r.j["nodes"][i]["name"]: k for k, i in enumerate(skin["joints"])})
+        shells, iters = len(np.unique(islands(len(q), e))), 0
+    else:
+        J, W, lb, bones, shells, iters = bind(q, tri, S, SJ, lo, hi, sp["soft"])
+        lost = [int(b) for i, b in enumerate(bones) if not (lb == i).any()]
+        if lost:
+            warn.append("꼭짓점을 못 받은 뼈: %s" % ", ".join("n%d" % (b) for b in lost))
     blob = colours(rgb, e, sp)
     share = np.bincount(blob, minlength=len(sp["blobs"])) / len(blob)
     print("받은 그림의 빛깔: " + "  ".join("%s %d%%" % (h, round(s * 100)) for h, s in palette(rgb)))
@@ -293,19 +393,25 @@ def main():
     g.nodes = copy.deepcopy(r.j["nodes"])
     kind = g.nodes[0]["extras"]["gd_kind"]
     g.nodes[0]["extras"].update(gd_height=round(float(size[1]), 4), gd_length=round(float(size[2]), 4), gd_width=round(float(size[0]), 4))
-    skin = copy.deepcopy(r.j["skins"][0])
-    skin["inverseBindMatrices"] = g.accessor(r.acc(skin["inverseBindMatrices"]), FLOAT, "MAT4")
-    g.skins = [skin]
-    clips = {}
+    moves = {}
     for a in r.j["animations"]:
         if a["name"].startswith("fly"):
             continue                        # 접은 날개는 펼 수 없음. 날 때는 간단한 모형으로 바꿔 끼움
-        ch = []
+        ch = moves[a["name"].replace("-loop", "")] = {}
         for c in a["channels"]:
             s = a["samplers"][c["sampler"]]
-            ch.append((c["target"]["node"], c["target"]["path"], r.acc(s["input"])[:, 0], r.acc(s["output"])))
-        add_animation(g, a["name"], ch)
-        clips[a["name"].replace("-loop", "")] = round(float(max(c[2][-1] for c in ch)), 4)
+            ch[c["target"]["node"], c["target"]["path"]] = (r.acc(s["input"])[:, 0], r.acc(s["output"]))
+    ibm = r.acc(skin["inverseBindMatrices"])
+    if sp.get("joints"):
+        inv = refit(g.nodes, moves, sp)
+        ibm = np.stack([inv[i].T.reshape(-1) for i in skin["joints"]])
+    skin["inverseBindMatrices"] = g.accessor(ibm, FLOAT, "MAT4")
+    g.skins = [skin]
+    clips = {}
+    for name, m in moves.items():
+        ch = [(i, path, t, v) for (i, path), (t, v) in m.items()]
+        add_animation(g, name + "-loop", ch)
+        clips[name] = round(float(max(c[2][-1] for c in ch)), 4)
     data = g.pack(extras={"gd_source": "meshy_in"})
     fname = sp_id + "_meshy_color.glb"
     os.makedirs(out, exist_ok=True)

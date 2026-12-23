@@ -211,6 +211,7 @@ func test_물범이_바위에_묻히지도_뜨지도_않음() -> bool:
 	root.set_process(false)  # 재는 동안 스스로 자세를 바꾸지 않게
 	for i in 2:
 		var a := root.spawn_one("seal", "mammal", "lounger", "0,0", i, 2)
+		eq(not a.rig.is_empty(), root.meshy_on and ActorModels.has_rig("seal"), "받은 모형이 있으면 그것으로 잼")
 		for low: bool in [true, false]:
 			w.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0) if low else Tide.level(2, 0.4 * 420.0, 420.0)
 			var tops := {}

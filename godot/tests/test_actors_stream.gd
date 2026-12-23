@@ -224,10 +224,28 @@ func test_수달은_놀라면_물로_들어가_잠수하고_조용하면_다시_
 
 func test_수달이_물에서는_등만_물낯_위() -> bool:
 	var root := _rig()
+	root.meshy_on = false  # 간단한 모형
 	var o := root.spawn_one("otter", "mammal", "amphibian", "0,0", 0, 2)
 	o.p = STREAM
 	o.place()
 	ok(absf(o.position.y - (o.land.water_y - o.size * 0.3)) < 0.02, "물에서는 몸이 잠겨 등만 보임")
+	o.p = Vector2(-10.0, 0.0)
+	o.place()
+	ok(absf(o.position.y - o.land.sample(-10.0, 0.0)) < 0.05, "뭍에서는 땅 위")
+	return true
+
+
+## 받은 모형은 몸통이 더 두꺼워(등 높이 0.30m) 더 깊이 가라앉음. 얕은 물에서는 바닥을 디딤
+func test_받은_수달도_물에서는_등만_물낯_위() -> bool:
+	var root := _rig()
+	root.meshy_on = true
+	var o := root.spawn_one("otter", "mammal", "amphibian", "0,0", 0, 2)
+	ok(not o.rig.is_empty(), "받은 모형")
+	o.p = STREAM
+	o.place()
+	var back := o.position.y + 0.30 - o.land.water_y
+	ok(back > 0.05 and back < 0.2, "등이 물낯 위로 조금 나옴(%.2f m)" % back)
+	ok(o.position.y > o.land.sample(o.p.x, o.p.y) - 0.02, "바닥에 묻히지 않음")
 	o.p = Vector2(-10.0, 0.0)
 	o.place()
 	ok(absf(o.position.y - o.land.sample(-10.0, 0.0)) < 0.05, "뭍에서는 땅 위")

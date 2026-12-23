@@ -243,6 +243,8 @@ func place() -> void:
 		y = _fish_y(wy)
 	elif move == "amphibian" and land.is_water(p.x, p.y, 0.03 * U):
 		y = wy - size * 0.3 + sin(clock * 1.5) * 0.003 * U  # 물에서는 등만 물낯 위
+		if not rig.is_empty():
+			y = maxf(y + size * 0.3 - float(ActorCfg.RIG_SINK.get(sp, size * 0.3)), land.sample(p.x, p.y) - 0.003 * U)  # 얕으면 바닥을 디딤
 	elif move == "lounger":
 		var lie := _lie()
 		y = lie.x - 0.003 * U

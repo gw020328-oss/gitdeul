@@ -2,7 +2,7 @@ extends RefCounted
 ## 구역 하나의 화면(HUD, AI 판단 표 등)과 걷는 화면의 이웃 한 마리를 한 장면에 차림(G8, 12월 7일). tools/shots/sets.json 의 r1207 묶음이 "setup"으로 부름.
 ## 차례: (1) 화면 틀(G7 ui_shots.gd)이 구역을 열고 그 구역에 가서 화면 틀을 맞춤 (2) 바닷가면 물때를 붙박음(바닷가 세션의 coast_shot_setup.gd, 화면 틀은 둠)
 ##       (3) sp가 있으면 그 이웃을 cell에 세우고, 걷는 사람을 dist 떨어진 자리에 세워 그 이웃을 바라보게 함(actors/dev/walk_shots.gd와 같은 길)
-## args: ui_shots의 것(layout, input, notch, zones, here, open) 그대로 + tide(low, high, mid) + sp(이웃 id), cell(이웃이 설 칸 열쇠. "auto"면 판의 도착 규칙이 고르고, pool처럼 칸 종류 이름이면 그 종류의 첫 칸), stage(0 들름, 1 머묾, 2 깃듦), dist(m), ang(도), binoc
+## args: ui_shots의 것(layout, input, notch, zones, here, open) 그대로 + tide(low, high, mid) + sp(이웃 id), cell(이웃이 설 칸 열쇠. "auto"면 판의 도착 규칙이 고르고, pool처럼 칸 종류 이름이면 그 종류의 첫 칸), stage(0 들름, 1 머묾, 2 깃듦), dist(m), ang(도), binoc, view(3인칭 near, mid, high), phase(참이면 이웃이 나오는 때로), off(시선을 옆으로 트는 각), up(이웃의 발에서 이만큼 m 위를 봄), tight(나무에 붙어 서도 됨)
 ## 사람의 설정 파일과 저장은 건드리지 않음(도구 실행은 저장을 쓰지 않고 UiLayout.override_*를 씀).
 
 const COAST_SETUP := "res://world/zones/coast/dev/coast_shot_setup.gd"
@@ -70,6 +70,11 @@ func _neighbor(main: Node, scene: Dictionary) -> void:
 			push_warning("그 종류의 칸이 없음: " + cell)
 		cell = found if found != "" else "0,0"
 	Z.here[sp] = {"cell": cell}
+	if bool(a.get("phase", false)):  # 이웃이 나오는 때로 맞춤(밤에만 나오는 하늘다람쥐 등은 아침이면 서지 않음)
+		game.state.clock = game.sim.phase_start(str(game.content.sp[sp].dayPart[0])) + 5.0
+		game.sim.reset_phase()
+		game.state.rec[sp] = maxi(1, int(game.state.rec.get(sp, 0)))  # 흔적부터 만나는 종(수달, 산양 등)은 적은 뒤에야 모습이 보임
+		game.state.seen[sp] = true
 	game.state.met[sp] = true
 	game.state.comfort[sp] = [0, 0, float(game.cfg.comfort.stay), float(game.cfg.comfort.settle)][int(a.get("stage", 2))]
 	game.state.tut.done = true
@@ -92,7 +97,7 @@ func _neighbor(main: Node, scene: Dictionary) -> void:
 	for i in 48:
 		var ang := deg_to_rad(float(a.get("ang", 45.0))) + TAU * i / 48.0
 		var p := target.p + Vector2(cos(ang), sin(ang)) * dist
-		if w.body.ok_spot(p.x, p.y) and w.world.hide_at(p.x, p.y) == "" and _clear_of_solids(w, p) and _sees(w, p, target.p):
+		if w.body.ok_spot(p.x, p.y) and w.world.hide_at(p.x, p.y) == "" and (bool(a.get("tight", false)) or _clear_of_solids(w, p) and _sees(w, p, target.p)):
 			best = p
 			break
 	if best == Vector2.INF:
@@ -103,7 +108,12 @@ func _neighbor(main: Node, scene: Dictionary) -> void:
 	w.yaw = atan2(-d.x, -d.y)
 	w.pitch = -0.05
 	w.eye_y = w.body.ground(best.x, best.y) + w.cfg.eye
+	if a.has("off"):  # 이웃의 높이를 보고 옆으로 off 도 틂(3인칭에서 사람 몸에 가리지 않게)
+		w.yaw += deg_to_rad(float(a["off"]))
+		w.pitch = atan2(target.global_position.y + float(a.get("up", 0.25)) - w.eye_y, dist)
 	w.step(0.0)
+	if str(a.get("view", "")) != "":
+		w.set_third(str(a["view"]))
 	if bool(a.get("binoc", false)):
 		w.set_binoc(true)
 

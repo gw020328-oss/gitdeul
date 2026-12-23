@@ -1,6 +1,7 @@
 """glb 여럿의 다섯 몸짓을 한 장에 세워 견줌. 화면 없는 블렌더로 그림(창이 안 뜸).
 
     blender -b --factory-startup --python-exit-code 1 --python meshy_compare.py -- 나올.png 가.glb 나.glb ...
+    맨 앞에 --pair 를 붙이면 서 있는 모습만 크게 나란히
     줄 = glb, 칸 = idle, feed(가장 깊은 때 둘), alert, move(반 걸음 둘), rest
 """
 import math
@@ -10,8 +11,12 @@ import bpy
 import mathutils
 import numpy as np
 
-out, *files = sys.argv[sys.argv.index("--") + 1:]
+args = sys.argv[sys.argv.index("--") + 1:]
+PAIR = args[0] == "--pair"
+out, *files = args[1:] if PAIR else args
 SHOTS = [("idle", 0.0), ("feed", 0.25), ("feed", 0.6), ("alert", 0.5), ("move", 0.25), ("move", 0.75), ("rest", 0.5)]
+if PAIR:
+    SHOTS = SHOTS[:1]
 sc = bpy.context.scene
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
@@ -58,16 +63,19 @@ for row, f in enumerate(files):
     for o in new:
         bpy.data.objects.remove(o)
 gx, gz = big * 1.2, big * 1.2
+if PAIR:
+    frozen = [(0, row, me) for row, _, me in frozen]
 for row, col, me in frozen:
     o = bpy.data.objects.new("s", me)
     sc.collection.objects.link(o)
     o.matrix_world = mathutils.Matrix.Translation((col * gx, 0, -row * gz)) @ mathutils.Matrix.Rotation(math.radians(62), 4, "Z")
-W, H = len(SHOTS) * gx, len(files) * gz
+COLS, ROWS = (len(files), 1) if PAIR else (len(SHOTS), len(files))
+W, H = COLS * gx, ROWS * gz * (1.05 if PAIR else 1)
 cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
 sc.collection.objects.link(cam)
 cam.data.type, cam.data.ortho_scale = "ORTHO", max(W, H)
 el = math.radians(12)
-mid = mathutils.Vector(((len(SHOTS) - 1) * gx / 2, 0, -(len(files) - 1) * gz / 2 + big * 0.38))
+mid = mathutils.Vector(((COLS - 1) * gx / 2, 0, -(ROWS - 1) * gz / 2 + big * 0.38))
 cam.data.clip_end = 1000
 cam.location = mid + mathutils.Vector((0, -math.cos(el), math.sin(el))) * big * 20
 cam.data.clip_start = 0.001

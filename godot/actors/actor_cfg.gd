@@ -48,6 +48,8 @@ const MESHY_H := {"crane": [0.56, 0.54, 0.5], "stork": [0.43], "swan": [0.273, 0
 ## 받은 Meshy 모형을 간단한 모형의 뼈대에 묶은 종(tools/bake/meshy_in.sh). 파일(<id>_meshy_color.glb)이 있는 종만 바뀌고, 없으면 간단한 모형 그대로.
 ## 뼈대와 몸짓이 간단한 모형과 같아서 크기, 자리, 움직임은 모두 간단한 모형의 길을 그대로 씀(위의 셋과 다름)
 const MESHY_RIG := ["otter", "goral", "flyingsquirrel", "ghostcrab", "spoonbillsandpiper", "seal"]
+## 받은 모형이 물에 뜰 때 가라앉는 깊이(m). 몸매가 간단한 모형과 달라 따로 둠. 등이 물 위로 나오는 높이(12cm쯤)는 같음
+const RIG_SINK := {"otter": 0.19}
 ## Meshy 의 무늬: "color" 빛깔 덩이(가볍고 폰에 알맞음), "tex" 무늬 그림. 어느 쪽을 쓸지는 규원이 고름(assets/animals/README.md)
 const MESHY_LOOK := "color"
 ## 불러올 수 없는 모형 자리에 서는 임시 덩어리의 키(미터)와 빛깔. 웹 판 BLOB
