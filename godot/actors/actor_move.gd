@@ -196,6 +196,9 @@ static func update_gone(a: Actor, dt: float, P: Dictionary) -> void:
 	# 구멍이나 바위가 아직 물에 잠겼으면(바닷가 밀물) 나오지 않고 기다림
 	if a.back <= 0.0 and (a.move == "burrower" and a.land.covered(a.spot) or a.move == "lounger" and a.hole != Vector2.ZERO and a.land.covered(a.hole, 0.05)):
 		a.back = 0.5
+	# 구멍 위에 다른 달랑게가 서 있으면 비킬 때까지 기다림(겹쳐 나오지 않게)
+	if a.back <= 0.0 and a.move == "burrower" and not GaitBurrower.mates(a, a.spot, 0.3).is_empty():
+		a.back = 0.5
 	if a.back <= 0.0:
 		a.returns = false
 		a.gone = false

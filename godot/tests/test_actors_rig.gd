@@ -110,6 +110,32 @@ func test_달랑게는_서로_겹쳐_서지_않음() -> bool:
 	return true
 
 
+func test_달랑게는_돌아다니다_겹치지_않고_숨어도_다시_나옴() -> bool:
+	var root := _root()
+	var w := CrabWorld.new()
+	w.zone = {"crab_holes": {"0,0": [Vector2.ZERO, Vector2(0.8, 0.0)]}}
+	root.land = ActorLand.new(w)
+	var crabs: Array = []
+	for i in 5:
+		crabs.append(root.spawn_one("ghostcrab", "crab", "burrower", "0,0", i, 3))
+	var near := INF
+	var walked := 0
+	for f in 6000:
+		var scare := f >= 3000 and f < 3100
+		root.update(1.0 / 30.0, {"on": true, "x": 0.0, "z": 0.0, "still": 0.0} if scare else NOBODY)
+		if f == 3099:
+			ok(crabs.any(func(a: Actor) -> bool: return a.gone), "사람이 오면 숨음")
+		for i in 5:
+			walked += int(crabs[i].mode == "move")
+			for j in i:
+				if not crabs[i].gone and not crabs[j].gone and crabs[i].state != "hide" and crabs[j].state != "hide":
+					near = minf(near, crabs[i].p.distance_to(crabs[j].p))
+	ok(near > 0.25, "가장 가까울 때 %.2fm" % near)
+	ok(walked > 1000, "여전히 돌아다님 %d" % walked)
+	ok(not crabs.any(func(a: Actor) -> bool: return a.gone), "모두 다시 나옴")
+	return true
+
+
 class CrabWorld:
 	extends ActorsFakeWorld
 	var zone: Variant = null
