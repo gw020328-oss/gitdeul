@@ -84,6 +84,11 @@ var fixed_level := NAN
 var crab_holes := {}
 ## 물범이 눕는 바위 자리(미터)와 바라볼 방향(라디안)
 var seal_spots: Array[Vector3] = []
+## 물범 바위의 놓인 자리(미터)와 겉 모양. rock_top 이 씀
+var _seal_rocks: Array[Transform3D] = []
+var _seal_rock_tris: TriangleMesh
+## 물범이 눕는 자리: 바위 가운데에서 평평한 윗면의 가운데까지(바위의 긴 쪽 x, 짧은 쪽 z. 미터)
+const SEAL_LIE := Vector3(0.12, 0.0, 0.12)
 
 
 func light_keys() -> Array:
@@ -447,6 +452,8 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 	var t := s.terrain
 	var zr := t.zone_r
 	seal_spots.clear()
+	_seal_rocks.clear()
+	_seal_rock_tris = (s.meshes["seal_rock"] as Mesh).generate_triangle_mesh() if s.meshes.has("seal_rock") else null
 	# 먼 마을: 동쪽 들 끝에 농막 다섯 채
 	var rr := WorldNoise.NoiseRng.new(77 + 5)
 	var v := CoastField.village(t.field_r)
@@ -469,7 +476,10 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 		var yaw := PI * 0.5 + zz * 0.1
 		s.bag_put(bag, "seal_rock", p.x, s.h_at(p) - 0.01, p.y, yaw, Vector3.ONE)
 		s.ring_solids.append(Vector3(p.x * U, p.y * U, 1.3))
-		seal_spots.append(Vector3(p.x * U, p.y * U, yaw))  # (x, z, 방향) 미터. 이웃(actors)이 읽는 꼴
+		var rock := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, s.h_at(p) - 0.01, p.y) * U)
+		_seal_rocks.append(rock)
+		var lie := rock * SEAL_LIE
+		seal_spots.append(Vector3(lie.x, lie.z, yaw + PI * 0.5))  # (x, z, 방향) 미터. 이웃(actors)이 읽는 꼴. 몸을 바위의 긴 쪽에 맞춤
 	# 갯바위와 뻘배, 어구 더미
 	var rs := WorldNoise.NoiseRng.new(4242)
 	for i in 3:
@@ -483,6 +493,20 @@ func extras(s: Scatter, bag: Dictionary) -> void:
 	# 모래밭 위 소금 더미 하나
 	var sp := Vector2(zr + 0.6, 2.6)
 	s.bag_put(bag, "salt_pile", sp.x, s.h_at(sp) - 0.01, sp.y, 0.8, Vector3.ONE * 0.9)
+
+
+## 그 자리(미터)의 물범 바위 윗면 높이. 바위 밖이면 NAN. 이웃(ActorLand.rock_top)이 물범을 바위 위에 올릴 때 읽음
+func rock_top(x: float, z: float) -> float:
+	if _seal_rock_tris == null:
+		return NAN
+	for rock in _seal_rocks:
+		if Vector2(rock.origin.x, rock.origin.z).distance_to(Vector2(x, z)) > 1.7:
+			continue
+		var inv := rock.affine_inverse()
+		var hit := _seal_rock_tris.intersect_ray(inv * Vector3(x, rock.origin.y + 5.0, z), Vector3.DOWN)
+		if not hit.is_empty():
+			return (rock * (hit["position"] as Vector3)).y
+	return NAN
 
 
 ## 들 너머의 먼 해송 숲: 동쪽(뭍)에만

@@ -205,6 +205,7 @@ func place() -> void:
 	var wy := land.water_y
 	var y: float
 	var roll := 0.0
+	var tilt := pitch
 	if meshy and sp == "swan":
 		y = wy - 0.1 * h + sin(clock * 1.3) * 0.003 * U
 		roll = sin(clock * 0.9) * 0.012
@@ -229,13 +230,37 @@ func place() -> void:
 		y = _fish_y(wy)
 	elif move == "amphibian" and land.is_water(p.x, p.y, 0.03 * U):
 		y = wy - size * 0.3 + sin(clock * 1.5) * 0.003 * U  # 물에서는 등만 물낯 위
+	elif move == "lounger":
+		var lie := _lie()
+		y = lie.x - 0.003 * U
+		tilt = lie.y
 	else:
 		y = maxf(land.sample(p.x, p.y), wy - 0.01 * U if move == "plant" else -9.0) - 0.003 * U
 	position = Vector3(p.x, y + alt, p.y)
-	rotation = Vector3(pitch, yaw, 0.0)
+	rotation = Vector3(tilt, yaw, 0.0)
 	y0 = y
 	if move == "swim":
 		_tint_fish()
+
+
+## 누운 몸(물범)이 놓일 높이와 앞뒤 기울기(높이, 라디안). 몸을 따라 다섯 자리에서 바위 윗면(없으면 땅)을 재어
+## 그 기울기에 배를 맞추고, 볼록한 데가 배를 뚫지 않게 가장 높은 곳까지 올림
+func _lie() -> Vector2:
+	var fwd := Vector2(sin(yaw), cos(yaw))
+	var at: Array[float] = [-0.5, -0.25, 0.0, 0.25, 0.5]
+	var hs: Array[float] = []
+	var mean := 0.0
+	var slope := 0.0
+	for s in at:
+		var q := p + fwd * s
+		var top := land.rock_top(q.x, q.y)
+		hs.append(land.sample(q.x, q.y) if is_nan(top) else top)
+		mean += hs[-1] / at.size()
+		slope += s * hs[-1] / 0.625  # 0.625 = 자리들의 제곱의 합
+	var lift := 0.0
+	for k in at.size():
+		lift = maxf(lift, hs[k] - (mean + slope * at[k]))
+	return Vector2(mean + lift, -atan(slope))
 
 
 ## 물빛에 묻힌 물고기: land.fish_look 의 tint 를 amount 만큼 섞은 빛깔을 모형 재질에 곱함(재질은 이웃마다 복제해 바꿈).

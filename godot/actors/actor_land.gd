@@ -125,6 +125,12 @@ func seal_spots() -> Array:
 	return []
 
 
+## 물범 바위의 윗면 높이(m). 바위 밖이거나 땅이 내놓지 않으면 NAN
+func rock_top(x: float, z: float) -> float:
+	var zn: Variant = world.get("zone") if world != null else null
+	return zn.rock_top(x, z) if zn != null and zn.has_method("rock_top") else NAN
+
+
 ## 그 자리가 지금 물에 잠겼는가(밀물에 구멍이나 바위가 잠김)
 func covered(p: Vector2, min_depth: float = 0.03) -> bool:
 	return depth(p.x, p.y) > min_depth
