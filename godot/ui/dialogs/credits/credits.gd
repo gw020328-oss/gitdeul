@@ -22,15 +22,17 @@ static func data() -> Dictionary:
 	if d.get("records") is Dictionary:
 		d.records["lines"] = record_lines(d.records)
 		d.records.erase("zones")
+		d.records.erase("all")
 	return d
 
 
-## 예보가 배운 기록의 줄: 이 판에 든 구역의 것만 구역 차례로(들녘만 든 판에는 다른 구역의 이름이 나오지 않음)
+## 예보가 배운 기록의 줄: 이 판에 든 구역의 것만 구역 차례로, 그 뒤에 늘 나오는 줄(all)(들녘만 든 판에는 다른 구역의 이름이 나오지 않음)
 static func record_lines(rec: Dictionary) -> Array:
 	var out := []
 	for zid in Release.ALL_ZONES:
 		if Game.release.has_zone(zid):
 			out.append_array(rec.get("zones", {}).get(zid, []))
+	out.append_array(rec.get("all", []))
 	return out
 
 
