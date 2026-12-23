@@ -6,6 +6,7 @@ extends PanelContainer
 ## 칩마다 한 번에 드는 돈을 숫자와 동전 기호로 붙임(폰, PC 모두. 고르기 전에 값이 보이게). 칠하는 동안과 칠한 뒤에는 되돌리기 옆에 이번 붓에 쓴 돈.
 ## 왼쪽 끝의 '접기'를 누르면 띠가 단추 하나(Fold)로 줄고, 든 도구 이름만 작게 남음. 다시 누르면 펴짐(GameUi.set_bars_folded).
 
+const MARK_K := 1.05  # 칸 기호의 크기(배치의 icon 의 배)
 const C_POOR := Color("9a3b2c")
 ## 갈래 단추의 풀이(무엇을 하는 갈래인지)
 const TAB_TIPS := {
@@ -200,9 +201,9 @@ func _fill_folded(row: HBoxContainer) -> void:
 	fold_btn.name = "Fold"
 	fold_btn.tooltip_text = "도구 칸을 다시 펴요."
 	if nm != "":
-		var s := UiKit.Swatch.new(_swatch(cur), float(m.icon) * 0.62)
+		var s := _mark(cur, _swatch(cur))
 		fold_btn.add_child(s)
-		fold_btn.text = "      " + fold_btn.text
+		fold_btn.text = _room(s) + fold_btn.text
 		s.position = Vector2(float(m.gap) * 0.8, (float(m.btn) - s.custom_minimum_size.y) * 0.5)
 	fold_btn.pressed.connect(func(): ui.set_bars_folded(false))
 	row.add_child(fold_btn)
@@ -289,9 +290,9 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 		b.tooltip_text += "\n" + TendText.poor_text(float(price), float(Game.state.money))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.disabled = off
-	var s := UiKit.Swatch.new(sw, float(m.icon) * 0.62)
+	var s := _mark(tool, sw)
 	b.add_child(s)
-	b.text = "    " + b.text if ui.is_phone() else "     " + b.text
+	b.text = _room(s) + b.text
 	s.position = Vector2(float(m.gap) * 0.8, (float(m.btn) - s.custom_minimum_size.y) * 0.5)
 	if not tool.is_empty():
 		b.pressed.connect(func():
@@ -301,6 +302,21 @@ func _chip(tool: Dictionary, sw: Color, label: String, em: String, tip: String, 
 				return
 			pick(tool))
 	return b
+
+
+## 칩과 접힌 단추 앞의 견본. 칸이면 칸 기호(GD-68), 아니면 빛깔 육각형
+func _mark(tool: Dictionary, sw: Color) -> UiKit.Swatch:
+	var id := str(tool.get("id", ""))
+	if str(tool.get("t", "")) == "tile" and UiTileIcons.has_mark(id):
+		return UiTileIcons.Mark.new(id, sw, float(m.icon) * MARK_K)
+	return UiKit.Swatch.new(sw, float(m.icon) * 0.62)
+
+
+## 견본이 앉을 만큼 글 앞에 두는 빈칸
+func _room(s: Control) -> String:
+	if s is UiTileIcons.Mark:
+		return "      " if ui.is_phone() else "       "
+	return "    " if ui.is_phone() else "     "
 
 
 ## 글 줄인 화면이 켜졌는가(스위치 또는 실행 인자). -- --full-ui 가 있으면 늘 꺼짐. -- --compact-ui 는 예전 인자라 그대로 받음

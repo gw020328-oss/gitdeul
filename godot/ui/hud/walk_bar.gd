@@ -16,8 +16,8 @@ const HIDE_STATUS := {
 	"tree_hide": "나무 위 관찰대 · 이웃이 알아채지 않아요",
 }
 
-## 쌍안경 기호(GD-46에 그림). 기호 폴더(ui/theme/icons)는 민영의 몫이라 여기에 둠
-const BINOC := preload("res://ui/theme/binoc.svg")
+## 쌍안경 기호. 민영의 그림(GD-68). GD-46에 그린 ui/theme/binoc.svg 는 규원이 고를 때까지 남겨 둠
+const BINOC := preload("res://ui/theme/icons/binoculars.svg")
 
 var ui: GameUi
 var m: Dictionary

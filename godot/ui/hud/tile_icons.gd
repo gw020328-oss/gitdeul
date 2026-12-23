@@ -3,13 +3,13 @@ extends RefCounted
 ## "글 줄인 화면" 초안(GD-46, 글자를 줄이고 아이콘으로). 칸 고르는 칩 아래에 아이콘 한 줄을 붙임.
 ##   좋아하는 이웃(종류 기호, 넷까지, 넘치면 +n)과 위 세모, 꺼리는 이웃과 아래 세모, 돈 되는 칸이면 동전. 드는 돈은 칩의 숫자 그대로.
 ##   글은 없애지 않고 한 겹 뒤로: PC는 올려놓으면, 폰은 길게 누르면 그 땅의 문장(goodFor)이 말풍선으로 나옴.
-## 자료는 species.json의 likes, dislikes와 zones.json의 tile(money, goodFor)을 그대로 읽음. 새 그림은 없음(위쪽 줄의 기호를 자리표시로 씀).
+## 자료는 species.json의 likes, dislikes와 zones.json의 tile(money, goodFor)을 그대로 읽음. 칸 기호(Mark)와 이웃 종류 기호는 민영의 그림(GD-68).
 ## 뜻 표: 작업_설명서/글자_줄이기_아이콘_뜻.md
 
 const MAX := 4
 const LONG_SEC := 0.45
-## 이웃 종류마다 자리표시 기호(ui/theme/icons). 진짜 그림은 나중에(이웃마다의 작은 그림)
-const KIND_ICON := {"bird": "bird", "fish": "drop", "mammal": "track", "crab": "wave", "plant": "flower"}
+## 이웃 종류마다의 기호(ui/theme/icons). 조개(kind_shell)는 자료에 조개인 이웃이 없어 잇지 않음
+const KIND_ICON := {"bird": "bird", "fish": "kind_fish", "mammal": "kind_mammal", "crab": "kind_crab", "plant": "kind_plant"}
 const C_UP := Color("4f7a45")
 const C_DOWN := Color("9a3b2c")
 
@@ -156,6 +156,43 @@ static func hide_balloon(host: Control) -> void:
 	if old != null:
 		old.get_parent().remove_child(old)
 		old.queue_free()
+
+
+## 칸 기호(tile_<id>.svg)가 있는가
+static func has_mark(tile_id: String) -> bool:
+	return ResourceLoader.exists(UiKit.ICON_DIR + "tile_" + tile_id + ".svg")
+
+
+## 칸 견본: 칸 빛깔의 물감 자국 위에 칸 기호(GD-68). 기호가 없는 칸은 UiKit.Swatch 를 그대로 씀
+class Mark:
+	extends UiKit.Swatch
+	const DARK := 0.42  # 바탕이 이보다 어두우면 먹빛 기호가 묻혀서, 이만큼까지 종이빛을 섞음
+	var tile := ""
+
+	func _init(tile_id: String = "", c: Color = Color.GRAY, s: float = 24.0) -> void:
+		super(c, s)
+		tile = tile_id
+		custom_minimum_size = Vector2(s, s)
+
+	## 기호 뒤의 빛깔
+	func ground() -> Color:
+		var c := color
+		for i in 10:
+			if c.get_luminance() >= DARK:
+				break
+			c = c.lerp(NotebookTheme.C.paper, 0.1)
+		return c
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5
+		var pts := PackedVector2Array()
+		for i in 20:
+			var a := TAU * i / 20.0
+			pts.append(c + Vector2(cos(a), sin(a)) * r * (0.98 + 0.05 * sin(a * 3.0 + 0.7) + 0.03 * cos(a * 5.0)))
+		draw_colored_polygon(pts, ground())
+		var s := r * 1.62
+		draw_texture_rect(UiKit.tex("tile_" + tile), Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, NotebookTheme.C.ink)
 
 
 ## 위(좋아함) 또는 아래(꺼림) 세모

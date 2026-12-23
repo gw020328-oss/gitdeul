@@ -61,3 +61,23 @@ func test_말풍선이_뜨고_닫힘() -> bool:
 	ok(ui.tools.get_parent().get_node_or_null("Balloon") == null, "떼면 닫힘")
 	UiToolBar.compact = true
 	return true
+
+
+## 칸 칩의 견본은 칸 기호(GD-68). 이름 글자와 칸 빛깔은 그대로, 기호가 없는 것은 육각형 견본
+func test_칸_기호와_이웃_종류_기호() -> bool:
+	await _boot(true)
+	var c := _chip()
+	var mk: UiTileIcons.Mark = null
+	for n in c.get_children():
+		if n is UiTileIcons.Mark:
+			mk = n
+	ok(mk != null, "논 칩에 칸 기호")
+	if mk != null:
+		eq(mk.tile, "paddy", "논 기호")
+		eq(mk.color, ui.swatch("paddy"), "칸 빛깔은 그대로")
+	ok(c.text.contains("논"), "이름 글자는 그대로")
+	ok(not UiTileIcons.has_mark("no_such_tile"), "그림이 없는 칸은 육각형 견본")
+	for k in UiTileIcons.KIND_ICON:
+		ok(ResourceLoader.exists(UiKit.ICON_DIR + UiTileIcons.KIND_ICON[k] + ".svg"), k + " 기호 파일")
+	UiToolBar.compact = true
+	return true
