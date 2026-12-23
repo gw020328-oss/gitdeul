@@ -49,6 +49,8 @@ var perches := {}
 var clearings := {}
 ## 앉을 자리의 가지 방향(라디안): 칸 열쇠 -> [float], perches 와 같은 차례. 구역이 줄 때만 있음
 var perch_yaw := {}
+## 줄기에 매달릴 자리: 칸 열쇠 -> [Transform3D(미터). y 축이 줄기의 바깥, z 축이 위]. 구역(숲)이 줄 때만 있음
+var clings := {}
 var counts := {}
 
 
@@ -189,6 +191,7 @@ func build_all() -> void:
 	ring_solids.clear()
 	perches.clear()
 	perch_yaw.clear()
+	clings.clear()
 	counts.clear()
 	board_root = Node3D.new()
 	board_root.name = "Board"
@@ -268,6 +271,8 @@ func _cleared(k: String, list: Array) -> Array:
 	if perches.has(k):
 		perches[k] = ps2
 		perch_yaw[k] = ys2
+	if clings.has(k):
+		clings[k] = (clings[k] as Array).filter(func(t: Transform3D) -> bool: return not near.call(Vector2(t.origin.x, t.origin.z)))
 	return out
 
 

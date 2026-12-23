@@ -127,6 +127,40 @@ func test_하늘다람쥐는_사람에게서_가장_먼_나무로_미끄러짐()
 	return true
 
 
+func test_하늘다람쥐는_줄기에_매달리고_옮길_때만_활공함() -> bool:
+	var root := _rig()
+	var up := Basis(Vector3(0, 0, 1).cross(Vector3.UP), Vector3(0, 0, 1), Vector3.UP)
+	var spots := [Transform3D(up, Vector3(3, 2, 3)), Transform3D(up.rotated(Vector3.UP, 1.0), Vector3(-6, 1.5, 2))]
+	(root.land.world.scatter as ActorsFakeWorld.FakeScatter).clings = {"0,0": spots}
+	var s := _bird(root, "flyingsquirrel", 2)
+	ok(s.cling >= 0, "줄기에 매달림")
+	var from: int = s.cling
+	root.update(DT, NOBODY)
+	ok(s.mode == "cling", "쥐는 몸짓(%s)" % s.mode)
+	near(s.basis.z.y, 1.0, 1e-4, "머리가 위로")
+	near(s.basis.y.dot((spots[from] as Transform3D).basis.y), 1.0, 1e-4, "배가 줄기 쪽")
+	var me := s.p + Vector2(1.0, 0.0)
+	root.update(DT, _P(me.x, me.y))
+	eq(s.state, "hop", "놀라면 옮김")
+	var lain := 1.0
+	var jump := 0.0
+	var was := s.position
+	for i in 100:
+		root.update(DT, NOBODY)
+		if s.state == "hop":
+			lain = minf(lain, absf(s.basis.z.y))
+		jump = maxf(jump, s.position.distance_to(was))
+		was = s.position
+	ok(lain < 0.35, "가운데에서는 몸을 눕혀 활공 (%.2f)" % lain)
+	ok(jump < 1.0, "자리가 튀지 않음 (%.2fm)" % jump)
+	eq(s.cling, 1 - from, "다른 줄기에 매달림")
+	near(s.basis.z.y, 1.0, 1e-4, "다시 머리가 위로")
+	var o := _bird(root, "scopsowl", 2)
+	eq(o.cling, -1, "올빼미는 가지에 앉은 그대로")
+	ok(o.perches.size() == 4, "올빼미의 자리는 그대로")
+	return true
+
+
 func test_노루는_얼어붙었다가_달아남() -> bool:
 	var root := _rig()
 	var r := root.spawn_one("roedeer", "mammal", "ground", "0,0", 0, 2)

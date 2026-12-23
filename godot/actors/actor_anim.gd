@@ -5,7 +5,7 @@ extends RefCounted
 ## 이름이 바뀔 때 0.25초에 걸쳐 섞고, 빠르기(걷는 빠르기에 맞춘 move 의 속도)는 TimeScale 한 마디로 곱함.
 
 const XFADE := 0.25
-const FALLBACK := {"rest": "idle", "fly": "move", "feed": "idle", "alert": "idle", "move": "idle", "idle": "idle"}
+const FALLBACK := {"rest": "idle", "fly": "move", "feed": "idle", "alert": "idle", "move": "idle", "idle": "idle", "cling": "idle", "cling_alert": "alert"}
 
 var tree: AnimationTree
 var playback: AnimationNodeStateMachinePlayback

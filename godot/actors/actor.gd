@@ -72,6 +72,8 @@ var fear := 0.0  # 사람이 달아나는 거리 안에 있은 시간(얼어붙�
 var phase := 0.0  # 갈래마다 쓰는 시계(달리다 멈추기, 물때 등)
 var hop := {}  # 가지에서 가지로 옮기는 중(x0, z0, y0, x1, z1, y1, t, dur)
 var perches: Array = []  # 앉을 수 있는 나무 자리(Vector3)
+var clings: Array = []  # 줄기에 매달릴 자리(Transform3D). perches 와 같은 차례. 비면 가지에 앉음
+var cling := -1  # 지금(옮기는 중이면 떠나온) 매달린 자리의 번호
 var hole := Vector2.ZERO  # 게의 구멍
 
 var cfg: ActorCfg
@@ -234,6 +236,9 @@ func place() -> void:
 		return
 	if not is_nan(base_y) and (state == "fly" or state == "land"):
 		y = base_y
+	elif cling >= 0:
+		_place_cling()
+		return
 	elif not is_nan(perch_y):
 		y = perch_y
 	elif move == "floater":
@@ -256,6 +261,30 @@ func place() -> void:
 	y0 = y
 	if move == "swim":
 		_tint_fish()
+
+
+## 줄기의 k 째 자리에 매달림
+func hold(k: int) -> void:
+	cling = k
+	var t: Transform3D = clings[k]
+	p = Vector2(t.origin.x, t.origin.z)
+	perch_y = t.origin.y
+	yaw = atan2(-t.basis.y.x, -t.basis.y.z)
+
+
+## 줄기에 매달린 몸: 배는 줄기에, 머리는 위로. 옮기는 동안(hop)에는 처음과 끝의 다섯째 몫에서 활공하는 몸과 섞음
+func _place_cling() -> void:
+	var t: Transform3D = clings[cling]
+	var w := 1.0
+	if not hop.is_empty():
+		var u := float(hop.t) / float(hop.dur)
+		w = 1.0 - smoothstep(0.0, 0.2, u) if u < 0.5 else smoothstep(0.8, 1.0, u)
+		if u >= 0.5:
+			t = clings[int(hop.k)]
+	var fly_q := Quaternion.from_euler(Vector3(pitch, yaw, 0.0))
+	quaternion = fly_q.slerp(t.basis.get_rotation_quaternion(), w)
+	position = Vector3(p.x, perch_y, p.y) + t.basis.y * (ActorCfg.CLING_LIFT * model_scale * w)
+	y0 = perch_y
 
 
 ## 누운 몸(물범)이 놓일 높이와 앞뒤 기울기(높이, 라디안). 몸을 따라 다섯 자리에서 바위 윗면(없으면 땅)을 재어

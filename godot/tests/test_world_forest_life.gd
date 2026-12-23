@@ -58,16 +58,18 @@ func test_나무에_앉는_이웃은_숲의_나무_위에_섬() -> bool:
 	var a: Actor = list[0]
 	ok(a.move in ["perch", "glider"], "나무에 앉는 이웃(%s)" % a.move)
 	var world: Object = root.land.world
-	# 칸이나 이웃 칸의 앉을 자리 가운데 하나여야 함
-	var spots: Array = world.scatter.perches.get(a.cell, [])
+	# 하늘다람쥐는 칸이나 이웃 칸의 줄기에 매달림: 배는 줄기에, 머리는 위로
+	var spots: Array = world.scatter.clings.get(a.cell, [])
 	for nk in WorldHex.neighbors(a.cell):
-		spots = spots + world.scatter.perches.get(nk, [])
-	var hit := false
-	for v: Vector3 in spots:
-		if absf(v.x - a.p.x) < 0.01 and absf(v.z - a.p.y) < 0.01:
-			hit = true
-			near(a.perch_y, v.y, 0.01, "가지 높이")
-	ok(hit, "앉은 자리가 숲 나무의 앉을 자리(%d곳 가운데)" % spots.size())
+		spots = spots + world.scatter.clings.get(nk, [])
+	ok(a.cling >= 0, "줄기에 매달림")
+	var t: Transform3D = a.clings[a.cling]
+	ok(spots.has(t), "매달린 자리가 숲 나무의 줄기(%d곳 가운데)" % spots.size())
+	near(a.perch_y, t.origin.y, 0.01, "매달린 높이")
+	ok(a.position.distance_to(t.origin) < 0.02, "줄기 겉에 붙음")
+	ok(a.global_basis.z.y > 0.95, "머리가 위로")
+	ok(a.global_basis.y.dot(t.basis.y) > 0.99, "등이 줄기 바깥으로")
+	eq(a.mode, "cling", "줄기를 쥐는 몸짓") if a.ticks > 0 else ok(true, "아직 안 셈함")
 	ok(a.perch_y > 1.0, "땅에서 뜬 높이 %.2f" % a.perch_y)
 	_restore()
 	return true

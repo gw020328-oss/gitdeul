@@ -33,7 +33,8 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 		ActorMove.warn(a, P)
 		a.state = "alert"
 		var to := ActorMove.person(P) - a.p
-		ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y), dt, 3.0)
+		if a.cling < 0:  # 매달린 몸은 돌지 않고 고개만 듦
+			ActorMove.turn(a, ActorMove.face_yaw(to.x, to.y), dt, 3.0)
 	else:
 		if a.state == "alert":
 			a.state = "idle"
@@ -51,10 +52,14 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			elif r < 0.5:
 				a.state = "look"
 				a.t = 1.5 + a.rand() * 1.5
-				a.yaw += (a.rand() - 0.5) * 2.0
+				var by := (a.rand() - 0.5) * 2.0
+				if a.cling < 0:
+					a.yaw += by
 			else:
 				a.state = "rest" if a.stage >= 2 else "idle"
 	a.mode = "alert" if a.state == "alert" or a.state == "look" else ("rest" if a.state == "rest" else "idle")
+	if a.cling >= 0:
+		a.mode = "cling_alert" if a.mode == "alert" else "cling"
 	a.mode_speed = 1.0
 
 
@@ -87,7 +92,7 @@ static func _start_hop(a: Actor, t: Vector3) -> void:
 	var from := a.p
 	var dist := from.distance_to(Vector2(t.x, t.z))
 	var speed := OWL_SPEED if a.move == "perch" else GLIDE_SPEED
-	a.hop = {"x0": from.x, "z0": from.y, "y0": a.perch_y if not is_nan(a.perch_y) else a.y0, "x1": t.x, "z1": t.z, "y1": t.y, "t": 0.0, "dur": maxf(0.8, dist / speed)}
+	a.hop = {"x0": from.x, "z0": from.y, "y0": a.perch_y if not is_nan(a.perch_y) else a.y0, "x1": t.x, "z1": t.z, "y1": t.y, "t": 0.0, "dur": maxf(0.8, dist / speed), "k": a.perches.find(t)}
 	a.state = "hop"
 	a.mode = "fly" if a.move == "perch" else "move"
 	a.mode_speed = 1.0
@@ -116,3 +121,5 @@ static func _hop(a: Actor, dt: float) -> void:
 		a.state = "idle"
 		a.t = 4.0 + a.rand() * 4.0
 		a.pitch = 0.0
+		if a.cling >= 0:
+			a.hold(int(h.k))

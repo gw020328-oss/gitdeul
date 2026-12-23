@@ -56,6 +56,13 @@ func perches(cell: String) -> Array:
 	return []
 
 
+## 줄기에 매달릴 자리들(칸 열쇠). 숲의 나무에만 있음. Transform3D: 자리는 줄기의 겉, y 축은 바깥, z 축은 위
+func clings(cell: String) -> Array:
+	if world != null and world.get("scatter") != null and world.scatter.get("clings") != null:
+		return world.scatter.clings.get(cell, [])
+	return []
+
+
 ## 물의 깊이(m). 물이 아니면 0
 func depth(x: float, z: float) -> float:
 	return maxf(0.0, water_y - sample(x, z))

@@ -99,6 +99,7 @@ func test_판의_칸의_나무와_앉을_자리() -> bool:
 	var tiles := t.tiles
 	var oak := 0
 	var fir := 0
+	var clings := 0
 	for key in tiles:
 		var c := t.board_cell(key)
 		var tile: String = tiles[key]
@@ -117,6 +118,11 @@ func test_판의_칸의_나무와_앉을_자리() -> bool:
 			eq(nper, 0, "계곡엔 앉을 자리 없음")
 		elif tile == "clearing":
 			ok(nsol >= 5, "벤 자리는 그루터기가 막음")
+		for v: Transform3D in c["clings"]:
+			clings += 1
+			ok(v.basis.is_finite() and absf(v.basis.determinant() - 1.0) < 1e-3 and v.basis.z.y > 0.97, "매달릴 자리는 바로 선 몸 %s" % key)
+			ok(v.origin.y > 0.12 * 2.7 + 0.25, "꼬리가 땅에 안 닿는 높이 %.2f" % v.origin.y)
+	ok(clings >= 60, "줄기에 매달릴 자리 %d" % clings)
 	ok(oak >= 15, "활엽 칸 %d" % oak)
 	eq(fir, 1, "침엽 칸 하나(처음 땅)")
 	# 같은 칸은 늘 같은 모습

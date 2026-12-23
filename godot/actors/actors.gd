@@ -253,6 +253,8 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 			a.p = Vector2(tr.x, tr.z)
 			a.perch_y = tr.y
 			a.yaw = r.next() * TAU
+		if mv == "glider":
+			_cling(a, cell)
 	if ActorCfg.SCHOOL.has(sp_id):  # 무리 짓는 물고기는 같은 칸의 첫째를 따름
 		for o in list:
 			if o.sp == sp_id and o.cell == cell and o != a:
@@ -264,6 +266,19 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	list.append(a)
 	a.place()
 	return a
+
+
+## 하늘다람쥐는 가지에 앉지 않고 줄기에 매달림. 매달릴 자리도 앉을 자리처럼 그 칸, 없으면 이웃 칸에서 찾음. 없으면 가지에 앉은 그대로
+func _cling(a: Actor, cell: String) -> void:
+	var cs := land.clings(cell)
+	for nk in WorldHex.neighbors(cell):
+		if cs.is_empty():
+			cs = land.clings(nk)
+	if cs.is_empty():
+		return
+	a.clings = cs.duplicate()
+	a.perches = cs.map(func(t: Transform3D) -> Vector3: return t.origin)
+	a.hold(int(a.rand() * cs.size()))
 
 
 ## 아직 다른 물범이 안 쓰는 바위 자리 가운데 칸 가운데에서 가까운 순서(칸이 없는 바위도 씀)

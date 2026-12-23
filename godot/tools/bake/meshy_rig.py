@@ -299,6 +299,13 @@ def refit(nodes, clips, sp):
             if fold:
                 h = np.radians(fold) / 2
                 ch[i, "rotation"] = (np.zeros(1), np.array([[np.sin(h), 0, 0, np.cos(h)]]))
+    # 줄기를 쥐고 매달린 몸짓: 서 있는 몸짓에 다리의 돌림만 바꿈(발을 가운데로 모으고 앞발은 위, 뒷발은 아래로 뻗음)
+    if sp.get("cling"):
+        for new, base in (("cling", "idle"), ("cling_alert", "alert")):
+            clips[new] = dict(clips[base])
+            for leg, (reach, grip) in sp["cling"].items():
+                x, z = np.radians([reach, grip]) / 2
+                clips[new][no[leg], "rotation"] = (np.zeros(1), quat_mul([0, 0, np.sin(z), np.cos(z)], [np.sin(x), 0, 0, np.cos(x)])[None])
     return {i: np.linalg.inv(w) for i, w in world.items()}
 
 

@@ -49,6 +49,8 @@ const MESHY_H := {"crane": [0.56, 0.54, 0.5], "stork": [0.43], "swan": [0.273, 0
 ## 뼈대와 몸짓이 간단한 모형과 같아서 크기, 자리, 움직임은 모두 간단한 모형의 길을 그대로 씀(위의 셋과 다름)
 const MESHY_RIG := ["otter", "goral", "flyingsquirrel", "ghostcrab", "spoonbillsandpiper", "seal"]
 ## 받은 모형이 물에 뜰 때 가라앉는 깊이(m). 몸매가 간단한 모형과 달라 따로 둠. 등이 물 위로 나오는 높이(12cm쯤)는 같음
+## 줄기에 매달린 하늘다람쥐의 발바닥 면을 줄기 겉에서 띄우는 높이(m, 모형 배율 1). 줄기가 둥글어 발은 옆구리 쪽에서 닿으므로 음수로 당김
+const CLING_LIFT := -0.003
 const RIG_SINK := {"otter": 0.19}
 ## Meshy 의 무늬: "color" 빛깔 덩이(가볍고 폰에 알맞음), "tex" 무늬 그림. 어느 쪽을 쓸지는 규원이 고름(assets/animals/README.md)
 const MESHY_LOOK := "color"

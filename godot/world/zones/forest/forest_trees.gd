@@ -10,6 +10,7 @@ extends RefCounted
 ##   var ring := t.ring_cell(key)         # 둘레의 한 칸 (판 밖의 칸 열쇠)
 ##
 ## 앉을 자리(perches)는 Vector3(미터)이고 yaws 는 같은 차례의 가지 방향(라디안, 가지의 방향은 xz 에서 (cos yaw, -sin yaw), 나무를 Basis(UP, yaw)로 돌린 것과 같음).
+## 줄기에 매달릴 자리(clings)는 Transform3D(미터): 자리는 줄기의 겉, y 축은 줄기에서 바깥, z 축은 줄기를 따라 위. 하늘다람쥐가 씀
 
 const U := 2.7
 ## 같은 이름의 대역 물건(forest_props.gd)이거나 들녘의 glb(stone_big, stone_small, bird_hide, pavilion)
@@ -18,12 +19,18 @@ const OAK := "oak_tree"
 const HORNBEAM := "hornbeam_tree"
 const PINES := ["red_pine", "fir_tree"]
 ## 모형(배율 1)의 줄기 반지름과 앉을 자리(미터). 앉을 자리가 없으면 잎 가운데 쪽으로 어림
+## cling 은 줄기에 매달리는 자리(모형의 미터와 도): 몸 가운데의 높이 h, 그 높이의 줄기 가운데 c(x, z)와 반지름 r, 줄기가 뻗은 쪽 up,
+## 가지와 잎이 몸에 안 걸리는 쪽 ang(x 에서 z 로). 전나무는 잎이 낮게 드리워 매달릴 빈 줄기가 없음(skirt 는 그 잎의 반지름)
 const TREE := {
-	"oak_tree": {"trunk": 0.3, "perch": Vector3(1.45, 2.64, -0.11), "height": 6.99},
-	"hornbeam_tree": {"trunk": 0.22, "perch": Vector3(0.9, 2.4, 0.0), "height": 8.01},
-	"red_pine": {"trunk": 0.25, "perch": Vector3.ZERO, "height": 7.72},
-	"fir_tree": {"trunk": 0.25, "perch": Vector3.ZERO, "height": 7.5},
-	"dead_tree": {"trunk": 0.2, "perch": Vector3(0.66, 2.98, -0.37), "height": 4.56},
+	"oak_tree": {"trunk": 0.3, "perch": Vector3(1.45, 2.64, -0.11), "height": 6.99,
+		"cling": {"h": 2.2, "c": Vector2(0.047, -0.025), "r": 0.247, "up": Vector3(0.105, 0.993, -0.047), "ang": [100, 120, 180, 200, 240, 260]}},
+	"hornbeam_tree": {"trunk": 0.22, "perch": Vector3(0.9, 2.4, 0.0), "height": 8.01,
+		"cling": {"h": 1.6, "c": Vector2(-0.002, -0.004), "r": 0.218, "up": Vector3.UP, "ang": [80, 120, 160, 200, 240, 280]}},
+	"red_pine": {"trunk": 0.25, "perch": Vector3.ZERO, "height": 7.72,
+		"cling": {"h": 2.2, "c": Vector2(0.126, -0.065), "r": 0.193, "up": Vector3(0.128, 0.990, -0.062), "ang": [0, 40, 80, 120, 160, 330]}},
+	"fir_tree": {"trunk": 0.25, "skirt": 1.4, "perch": Vector3.ZERO, "height": 7.5},
+	"dead_tree": {"trunk": 0.2, "perch": Vector3(0.66, 2.98, -0.37), "height": 4.56,
+		"cling": {"h": 2.6, "c": Vector2(0.036, -0.045), "r": 0.228, "up": Vector3(-0.05, 0.997, -0.053), "ang": [40, 80, 120, 160, 200, 240, 280]}},
 }
 ## 판의 나무는 칸(폭 2.9m)에 맞춰 줄임(판은 5km 풍경을 줄여 그린 것). 둘레의 나무는 모형 그대로의 키
 const BOARD_K := 0.32
@@ -92,15 +99,42 @@ func _tree(out: Dictionary, nm: String, p: Vector2, yaw: float, s: float, col: C
 		var off := Basis(Vector3.UP, yaw) * (pr * s)
 		out["perches"].append(Vector3(p.x * U + off.x, h * U + off.y, p.y * U + off.z))
 		out["yaws"].append(yaw)
+	if spec.has("skirt"):
+		out["skirts"].append(Vector3(p.x * U, p.y * U, float(spec["skirt"]) * s))
+	var cl: Dictionary = spec.get("cling", {})
+	if cl.is_empty():
+		return
+	var turn := Basis(Vector3.UP, yaw)
+	var up: Vector3 = (cl["up"] as Vector3).normalized()
+	var root := Vector3(p.x * U, (h - 0.01) * U, p.y * U)
+	for deg in cl["ang"]:
+		var o := Vector3(cos(deg_to_rad(deg)), 0.0, sin(deg_to_rad(deg)))
+		o = (o - up * o.dot(up)).normalized()
+		var at := (Vector3(cl["c"].x, cl["h"], cl["c"].y) + o * float(cl["r"])) * s
+		out["clings"].append(Transform3D(turn * Basis(o.cross(up), o, up), root + turn * at))
+
+
+## 다른 줄기나 바위에 바짝 붙거나 전나무 잎 속에 드는 매달릴 자리를 뺌(몸이 걸리거나 안 보임)
+func _free_clings(out: Dictionary) -> void:
+	out["clings"] = (out["clings"] as Array[Transform3D]).filter(func(t: Transform3D) -> bool:
+		var body := t.origin + t.basis.y * 0.15
+		for v: Vector3 in out["solids"]:
+			var d := Vector2(v.x, v.y).distance_to(Vector2(body.x, body.z))
+			if d < v.z + 0.12:
+				return false
+		for v: Vector3 in out["skirts"]:
+			if Vector2(v.x, v.y).distance_to(Vector2(body.x, body.z)) < v.z + 0.1:
+				return false
+		return true)
 
 
 func _empty() -> Dictionary:
-	return {"list": [], "solids": [] as Array[Vector3], "perches": [] as Array[Vector3], "yaws": [] as Array[float]}
+	return {"list": [], "solids": [] as Array[Vector3], "perches": [] as Array[Vector3], "yaws": [] as Array[float], "clings": [] as Array[Transform3D], "skirts": [] as Array[Vector3]}
 
 
 # ---------------------------------------------------------------- 판의 칸
 
-## 판 칸 하나의 물건. 반환: {list, solids, perches, yaws}
+## 판 칸 하나의 물건. 반환: {list, solids, perches, yaws, clings}
 func board_cell(key: String) -> Dictionary:
 	var out := _empty()
 	var tile: String = tiles.get(key, ForestLooks.FALLBACK)
@@ -184,6 +218,7 @@ func board_cell(key: String) -> Dictionary:
 	if it.get("pathblock", false):
 		_put(list, "path_block", c, _h(c) - 0.01, 0.4, Vector3.ONE * 0.8)
 		out["solids"].append(Vector3(c.x * U, c.y * U, 0.9))
+	_free_clings(out)
 	return out
 
 
@@ -200,7 +235,7 @@ func _ferns(list: Array, key: String, r: WorldNoise.NoiseRng, n: int, size: floa
 
 # ---------------------------------------------------------------- 둘레의 칸
 
-## 둘레의 들 한 칸(판 밖의 칸 열쇠). 반환: {list, solids, perches, yaws}. 숲 가장자리와 안쪽에 나무, 덤불, 고사리
+## 둘레의 들 한 칸(판 밖의 칸 열쇠). 반환: {list, solids, perches, yaws, clings}. 숲 가장자리와 안쪽에 나무, 덤불, 고사리
 func ring_cell(key: String) -> Dictionary:
 	var out := _empty()
 	var c := WorldHex.center_k(key)
@@ -254,6 +289,7 @@ func ring_cell(key: String) -> Dictionary:
 			var s := 0.8 + r.next() * 0.5
 			_put(list, "fern", p, _h(p) - 0.005, r.next() * TAU, Vector3(s, s * (0.8 + r.next() * 0.4), s), _tone(r, 0.2))
 			stats["ferns"] += 1
+	_free_clings(out)
 	return out
 
 

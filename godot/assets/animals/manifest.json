@@ -320,7 +320,7 @@
    "kind": "mammal",
    "stage": null,
    "tris": 4478,
-   "bytes": 205524,
+   "bytes": 224180,
    "height": 0.1159,
    "length": 0.2759,
    "width": 0.1421,
@@ -332,7 +332,9 @@
     "feed": 6.3,
     "alert": 3.7,
     "move": 0.6167,
-    "rest": 3.1
+    "rest": 3.1,
+    "cling": 7.4,
+    "cling_alert": 3.7
    },
    "forward": "+Z",
    "received": true,
