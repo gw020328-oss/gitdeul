@@ -319,6 +319,48 @@ def colours(rgb, e, sp):
     return vote(own[at], e, len(sp["blobs"]), sp["smooth"], keep=keep)
 
 
+def add_eyes(q, tri, blob, J, W, sp):
+    """표의 eyes 자리에 둥근 눈을 얹음. 꼭짓점 빛깔만으로는 성긴 그물에서 눈이 모나게 나옴.
+    받은 그림의 눈 둘레는 다른 덩이로 지우고, 받은 눈알보다 조금 큰 공의 앞쪽만 같은 그물에 더함. 뼈는 가장 가까운 꼭짓점의 것"""
+    ey, SEG = sp["eyes"], 20
+    parts = [[q], [tri], [blob.copy()], [J], [W]]
+    count = len(q)
+
+    def cap(mid, n, r, deg, rings, b, like):
+        """공(mid, r)에서 n 쪽으로 deg 도까지의 겉"""
+        nonlocal count
+        u = np.cross([0, 1, 0], n)
+        u /= np.linalg.norm(u)
+        v = np.cross(n, u)
+        ang = np.arange(SEG) / SEG * 2 * np.pi
+        pts = [mid + n * r]
+        for t in np.radians(deg) * np.arange(1, rings + 1) / rings:
+            pts += list(mid + r * (n * np.cos(t) + np.sin(t) * (np.cos(ang)[:, None] * u + np.sin(ang)[:, None] * v)))
+        f = [[0, 1 + i, 1 + (i + 1) % SEG] for i in range(SEG)]
+        for a in range(1, 1 + (rings - 1) * SEG, SEG):
+            for i in range(SEG):
+                j = (i + 1) % SEG
+                f += [[a + i, a + SEG + i, a + SEG + j], [a + i, a + SEG + j, a + j]]
+        for lst, x in zip(parts, (np.array(pts), np.array(f) + count, np.full(len(pts), b), np.repeat(J[[like]], len(pts), 0), np.repeat(W[[like]], len(pts), 0))):
+            lst.append(x)
+        count += len(pts)
+
+    for side in (1, -1):
+        flip = np.array([side, 1, 1])
+        c, n = np.array(ey["at"], float) * flip, np.array(ey["dir"], float) * flip
+        n /= np.linalg.norm(n)
+        d = np.linalg.norm(q - c, axis=1)
+        parts[2][0][(d < ey["wipe"]) & np.isin(blob, ey["gone"])] = ey["skin"]
+        like = nearest((c + n * ey["r"])[None], q)[0][0]
+        cap(c, n, ey["r"], ey["deg"], 5, ey["dark"], like)
+        if "shine" in ey:
+            # 반짝임: 위 앞쪽에 작은 점 하나
+            m = n + np.array([0, 0.42, 0.30])
+            m /= np.linalg.norm(m)
+            cap(c + m * ey["r"] * 0.85, m, ey["r"] * 0.2, 90, 2, ey["shine"], like)
+    return [np.concatenate(x) for x in parts]
+
+
 def palette(rgb, k=8):
     """받은 그림의 빛깔을 k 덩이로 줄여 (빛깔, 몫). 표의 셋째 칸을 고를 때 봄"""
     x = lab(rgb)
@@ -368,6 +410,8 @@ def main():
         if lost:
             warn.append("꼭짓점을 못 받은 뼈: %s" % ", ".join("n%d" % (b) for b in lost))
     blob = colours(rgb, e, sp)
+    if sp.get("eyes"):
+        q, tri, blob, J, W = add_eyes(q, tri, blob, J, W, sp)
     share = np.bincount(blob, minlength=len(sp["blobs"])) / len(blob)
     print("받은 그림의 빛깔: " + "  ".join("%s %d%%" % (h, round(s * 100)) for h, s in palette(rgb)))
     print("덩이: " + "  ".join("%s %d%%" % (b[0], round(s * 100)) for b, s in zip(sp["blobs"], share)))

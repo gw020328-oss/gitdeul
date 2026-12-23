@@ -2,20 +2,23 @@
 
     blender -b --factory-startup --python-exit-code 1 --python meshy_compare.py -- 나올.png 가.glb 나.glb ...
     맨 앞에 --pair 를 붙이면 서 있는 모습만 크게 나란히
+    --face=x,y,z,반지름 을 붙이면 그 자리(미터, 게임의 축)를 둘레로 얼굴만 크게: 칸 = 정면, 비스듬히, 옆
     줄 = glb, 칸 = idle, feed(가장 깊은 때 둘), alert, move(반 걸음 둘), rest
 """
 import math
 import sys
 
+import bmesh
 import bpy
 import mathutils
 import numpy as np
 
 args = sys.argv[sys.argv.index("--") + 1:]
 PAIR = args[0] == "--pair"
-out, *files = args[1:] if PAIR else args
+FACE = [float(v) for v in args[0][7:].split(",")] if args[0].startswith("--face=") else None
+out, *files = args[1:] if PAIR or FACE else args
 SHOTS = [("idle", 0.0), ("feed", 0.25), ("feed", 0.6), ("alert", 0.5), ("move", 0.25), ("move", 0.75), ("rest", 0.5)]
-if PAIR:
+if PAIR or FACE:
     SHOTS = SHOTS[:1]
 sc = bpy.context.scene
 for o in list(bpy.data.objects):
@@ -62,20 +65,34 @@ for row, f in enumerate(files):
         frozen.append((row, col, me))
     for o in new:
         bpy.data.objects.remove(o)
+if FACE:
+    big = FACE[3] * 2
 gx, gz = big * 1.2, big * 1.2
 if PAIR:
     frozen = [(0, row, me) for row, _, me in frozen]
+TURN = [62] * len(SHOTS)
+if FACE:
+    TURN = [0, 45, 90]
+    for _, _, me in frozen:         # 얼굴 밖은 잘라 이웃 칸을 안 가리게
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        far = [v for v in bm.verts if (v.co - mathutils.Vector((FACE[0], -FACE[2], FACE[1]))).length > FACE[3] * 1.15]
+        bmesh.ops.delete(bm, geom=far, context="VERTS")
+        bm.to_mesh(me)
+        bm.free()
+    frozen = [(row, i, me) for row, _, me in frozen for i in range(3)]
 for row, col, me in frozen:
     o = bpy.data.objects.new("s", me)
     sc.collection.objects.link(o)
-    o.matrix_world = mathutils.Matrix.Translation((col * gx, 0, -row * gz)) @ mathutils.Matrix.Rotation(math.radians(62), 4, "Z")
-COLS, ROWS = (len(files), 1) if PAIR else (len(SHOTS), len(files))
+    o.matrix_world = mathutils.Matrix.Translation((col * gx, 0, -row * gz)) @ mathutils.Matrix.Rotation(math.radians(62 if PAIR else TURN[col]), 4, "Z") @ mathutils.Matrix.Translation(
+        (-FACE[0], FACE[2], -FACE[1]) if FACE else (0, 0, 0))
+COLS, ROWS = (len(files), 1) if PAIR else (len(TURN), len(files))
 W, H = COLS * gx, ROWS * gz * (1.05 if PAIR else 1)
 cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
 sc.collection.objects.link(cam)
 cam.data.type, cam.data.ortho_scale = "ORTHO", max(W, H)
 el = math.radians(12)
-mid = mathutils.Vector(((COLS - 1) * gx / 2, 0, -(ROWS - 1) * gz / 2 + big * 0.38))
+mid = mathutils.Vector(((COLS - 1) * gx / 2, 0, -(ROWS - 1) * gz / 2 + (0 if FACE else big * 0.38)))
 cam.data.clip_end = 1000
 cam.location = mid + mathutils.Vector((0, -math.cos(el), math.sin(el))) * big * 20
 cam.data.clip_start = 0.001
