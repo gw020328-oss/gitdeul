@@ -81,6 +81,9 @@ godot/tools/bake/meshy_in.sh otter <받은 폴더>/otter.glb
 - 앞을 틀리게 찾으면 `--yaw=도`. 게임에 넣지 않고 보기만 하려면 `--out=폴더`
 - 몸매가 간단한 모형과 많이 다르면(고개를 높이 든 수달과 물범 등) 표의 `joints`에 관절 자리와 나누는 면을 적음. 안 적으면 가까운 조각으로 묶는데, 고개를 숙일 때 머리가 늘어남. 값은 크기를 맞춘 뒤의 미터임
 - 크기는 몸길이(표의 `fit`)로 맞춤. 고개를 든 모형은 키가 간단한 모형보다 커짐. 물에 뜨는 수달은 가라앉는 깊이를 `ActorCfg.RIG_SINK`에 둠
+- 눈이 모나거나 얼룩지면 표의 `eyes`에 눈알의 자리와 반지름을 적음. 받은 그림의 눈을 지우고 둥근 눈을 같은 그물에 얹음(여섯 가운데 물범만 안 씀)
+- 얼굴을 크게 보기: `blender -b --factory-startup --python godot/tools/bake/meshy_compare.py -- --face=x,y,z,반지름 나올.png 가.glb` (정면, 비스듬히, 옆)
+- 하늘다람쥐만 표의 `cling`으로 줄기를 쥐는 몸짓(`cling`, `cling_alert`)이 더 있음. 매달리는 자리는 `world/zones/forest/forest_trees.gd`의 `cling`
 - 게임 그림은 `python3 godot/tools/shots/run.py --set meshy_six --idle=0`
 - 뼈의 짜임과 돌림은 간단한 모형의 것 그대로임. 그래서 간단한 모형을 다시 구우면 이 명령도 다시 돌림. 받은 파일은 저장소에 없으니 `bake.sh`는 이 모형들을 지우지 않음
 - `fly`는 뺌. 접은 날개를 펼 수 없어, 도요는 날 때 간단한 모형으로 바꿔 끼우고 내려앉으면 되돌림(`Actor.wear_rig`)
