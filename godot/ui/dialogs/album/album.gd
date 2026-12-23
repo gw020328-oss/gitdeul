@@ -50,7 +50,10 @@ func _fill(b: VBoxContainer) -> void:
 	b.add_child(cards)
 	for sp: Dictionary in GameUi.shown_species(_zid()):
 		cards.add_child(_card(sp))
-	b.add_child(UiKit.para("V 로 사진기를 들고 누르거나 Space 로 찍어요. 별은 셋이에요. 알맞은 거리, 몸 전체가 담긴 구도, 그 단계에서만 보이는 몸짓. 이웃이 나를 알아채면 몸짓 별이 붙지 않고, 놀라 달아나면 사진을 망쳐요. 종마다 가장 좋은 한 장이 도감 표지가 돼요.", "Small"))
+	# 손가락에는 글쇠가 없음. 걷는 화면의 사진기 단추(walk_bar.gd)와 사진기의 둥근 셔터(photo_rig.gd, 글 없이 그림만)를 말함
+	var how := "걷기 화면에서 '사진기'를 누르면 사진기를 들어요. 오른쪽 둥근 단추를 누르면 찍어요." if UiLayout.touch() else "V 로 사진기를 들고 누르거나 Space 로 찍어요."
+	b.add_child(UiKit.para(how + " 별은 셋이에요. 알맞은 거리, 몸 전체가 담긴 구도, 그 단계에서만 보이는 몸짓. 이웃이 나를 알아채면 몸짓 별이 붙지 않고, 놀라 달아나면 사진을 망쳐요. 종마다 가장 좋은 한 장이 도감 표지가 돼요.", "Small"))
+	(b.get_child(-1) as Control).name = "Help"
 
 
 # ---------------------------------------------------------------- 렌즈
