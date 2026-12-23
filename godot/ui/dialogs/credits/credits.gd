@@ -75,7 +75,7 @@ func _fill(b: VBoxContainer) -> void:
 	for mo in d.get("models", []):
 		if not bool(mo.get("on", true)):
 			continue
-		b.add_child(UiKit.para(str(mo.get("what", "")) + ": " + str(mo.get("line", "")) + (" " + str(mo.url) if str(mo.get("url", "")) != "" else ""), "Small"))
+		b.add_child(UiKit.para(model_names(mo) + ": " + str(mo.get("line", "")) + (" " + str(mo.url) if str(mo.get("url", "")) != "" else ""), "Small"))
 	# 글꼴: 이름, 라이선스, 저작권 줄(OFL.txt 의 첫머리), 줄였는지. 라이선스 전문은 글꼴마다 접음
 	_head(b, "글꼴")
 	var ofl := {}
@@ -157,3 +157,12 @@ func _fold(b: VBoxContainer, key: String, head: String, text: String) -> void:
 
 func buttons() -> Array:
 	return [make_button("닫기", close)]
+
+
+## 모형 줄의 이름. received 의 종은 받은 모형 파일이 들어온 것만 뒤에 붙음
+static func model_names(mo: Dictionary) -> String:
+	var what := str(mo.get("what", ""))
+	for id in mo.get("received", []):
+		if ActorModels.has_rig(str(id)) and Game.content != null and Game.content.sp.has(id):
+			what = what.trim_suffix(" 모형") + ", " + str(Game.content.sp[id].name) + " 모형"
+	return what

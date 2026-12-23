@@ -22,6 +22,8 @@
 		{
 			"on": true,
 			"what": "두루미, 황새, 큰고니 모형",
+			"_received": "모형 파일이 들어온 종만 what 의 이름 뒤에 저절로 붙음(tools/bake/meshy_in.sh)",
+			"received": ["otter", "goral", "flyingsquirrel", "ghostcrab", "spoonbillsandpiper", "seal"],
 			"line": "Model created with Meshy – CC BY 4.0 License",
 			"url": "https://www.meshy.ai"
 		},

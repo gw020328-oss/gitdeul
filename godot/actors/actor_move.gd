@@ -156,6 +156,7 @@ static func start_land(a: Actor) -> void:
 	a.base_y = a.y0
 	a.state = "land"
 	a.mode = "fly"
+	a.wear_rig(false)
 	a.p = Vector2(a.land_info.x0, a.land_info.z0)
 	a.alt = float(a.land_info.h)
 	a.visible = false
@@ -183,6 +184,7 @@ static func upd_land(a: Actor, dt: float) -> void:
 		a.alt = 0.0
 		a.pitch = 0.0
 		a.land_info = {}
+		a.wear_rig(true)
 
 
 ## 날아가 버린 이웃: 가만히 서 있거나 멀리 떨어져 있으면 제자리로 돌아와 내려앉음
