@@ -37,8 +37,8 @@ func _col(a: WalkAvatar, part: String) -> Color:
 
 
 func test_임시_모형의_조각과_처음_빛깔() -> bool:
-	var a := WalkAvatar.new()
-	ok(not a.from_model or WalkAvatar.find_model(WalkAvatar.MODEL_DIR) != "", "블렌더 모형이 없으면 임시 모형")
+	var a := WalkAvatar.new(null, false)
+	ok(not a.from_model, "블렌더 모형이 없으면 임시 모형")
 	eq(WalkAvatar.PARTS, ["hat", "coat", "bag"], "조각 셋")
 	eq(a.look, FIRST, "처음 값")
 	for p in WalkAvatar.PARTS:
@@ -364,5 +364,50 @@ func test_블렌더_모형의_동작을_틂() -> bool:
 	w.remove_child(a)
 	a.free()
 	_clear_stand_in()
+	_done(w)
+	return true
+
+
+## 저장소의 지킴이 모형(assets/person, GD-68): 약속한 조각과 동작이 있고, 서고 걷고 앉을 때 발이나 몸이 땅에 닿음
+func test_저장소의_지킴이_모형() -> bool:
+	if WalkAvatar.find_model(WalkAvatar.MODEL_DIR) == "":
+		return true
+	var w: WalkMode = await _rig()
+	var a := WalkAvatar.new()
+	a.top_level = true
+	w.add_child(a)
+	ok(a.from_model, "glb 를 씀")
+	for p in WalkAvatar.PARTS:
+		ok(a.mats.has(p), p + " 재질 칸")
+	a.set_look({"coat": "#336699"})
+	eq(_col(a, "coat"), Color.html("336699"), "옷만 바뀜")
+	ok(_same(_col(a, "hat"), Color.html(FIRST.hat)), "모자는 그대로")
+	var sk := a.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var pts := WalkAvatar._bone_points(sk)
+	for c in [["idle", false, 0.0], ["move", true, 0.0], ["rest", false, 1.0]]:
+		w.moving = c[1]
+		w.move_dir = Vector2(0, -1) if c[1] else Vector2.ZERO
+		w.sit_k = c[2]
+		for i in 60:
+			a.step(w, Vector3.ZERO, DT)
+		eq(a.anim_name(), c[0], "동작 " + c[0])
+		a._anim.play(c[0], 0.0)
+		a._anim.advance(0.5)
+		var worst := 0.0
+		for i in 10:
+			a._anim.seek(a._anim.current_animation_length * i / 10.0, true)
+			a.step(w, Vector3.ZERO, 0.0)
+			a._root.rotation = Vector3.ZERO  # 걷기의 기울기는 빼고 봄
+			var low := INF
+			for b: int in pts:
+				var x := a.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(b)
+				for q: Vector3 in pts[b]:
+					low = minf(low, (x * q).y)
+			worst = maxf(worst, absf(low))
+		ok(worst < 0.01, "%s: 가장 낮은 곳이 땅에서 1cm 안(%.3f)" % [c[0], worst])
+	w.moving = false
+	w.sit_k = 0.0
+	w.remove_child(a)
+	a.free()
 	_done(w)
 	return true

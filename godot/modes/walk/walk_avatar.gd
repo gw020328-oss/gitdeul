@@ -19,6 +19,8 @@ const SLOTS := {"hat": "person_hat", "coat": "person_coat", "bag": "person_bag"}
 const ANIMS := {"idle": "idle", "walk": "move", "run": "move", "sit": "rest"}
 ## 뛸 때 move 를 트는 빠르기 배율
 const RUN_ANIM := 1.6
+## 동작마다 가장 낮은 곳의 높이를 재는 번수(한 바퀴를 나눈 수). 발이 땅에서 뜬 만큼 몸을 내림
+const FLOOR_N := 16
 const SKIN := Color(0.93, 0.80, 0.68)
 const BOOT := Color(0.25, 0.21, 0.19)
 const TURN := 8.0  # 가는 쪽으로 몸을 돌리는 빠르기(1/초)
@@ -43,14 +45,16 @@ var _root: Node3D
 var _foot: Array[Node3D] = []
 var _arm: Array[Node3D] = []
 var _anim: AnimationPlayer
+## 동작 이름 -> 때마다의 가장 낮은 곳(m, FLOOR_N 개). 처음 한 장면에서 한 번 잼(_measure_floor)
+var _floor := {}
 
 
-## scene 을 주면 그 모형을(시험), 아니면 MODEL_DIR 에 glb 가 있으면 그것을, 없으면 임시 모형을 지음
-func _init(scene: PackedScene = null) -> void:
+## scene 을 주면 그 모형을(시험), 아니면 MODEL_DIR 에 glb 가 있으면 그것을, 없으면 임시 모형을 지음. find 가 거짓이면 glb 를 찾지 않음(임시 모형의 시험)
+func _init(scene: PackedScene = null, find: bool = true) -> void:
 	_root = Node3D.new()
 	_root.name = "Body"
 	add_child(_root)
-	if scene == null:
+	if scene == null and find:
 		scene = load_model(find_model(MODEL_DIR))
 	if scene != null:
 		_build_model(scene)
@@ -164,7 +168,13 @@ func step(walk, at: Vector3, dt: float, fp: float = 0.0) -> void:
 	_root.rotation = Vector3(-0.07 * _mv - 0.16 * _run + 0.1 * sit_k, 0.0, sin(ph) * 0.09 * _mv)
 	_root.scale = Vector3(1.0, 1.0 + breath * 0.012, 1.0)
 	if _anim != null:
+		if _floor.is_empty():
+			_measure_floor()
 		_play(pose, walk)
+		# 앉는 동작이 몸을 기대므로 코드로는 더 기대지 않음(뻗은 발이 들림). 숨도 동작의 것만
+		_root.rotation.x = (-0.07 * _mv - 0.16 * _run) * (1.0 - sit_k)
+		_root.scale = Vector3.ONE
+		_root.position = Vector3(0.0, -_float_y(sit_k), 0.0)
 		return
 	for i in 2:
 		var s := 1.0 if i == 0 else -1.0
@@ -195,8 +205,88 @@ func _play(want: String, walk) -> void:
 		if want == "run":
 			k *= RUN_ANIM
 	_anim.speed_scale = k
-	# 동작이 몸을 움직이므로 코드의 흔들림은 걷기의 기울기만 남김
-	_root.position = Vector3.ZERO
+
+
+## 지금 동작에서 발(앉으면 몸)이 땅에서 뜬 만큼(m). 걷기와 앉기를 섞는 만큼 섞음
+func _float_y(sit_k: float) -> float:
+	var y := _floor_at("idle") * (1.0 - _mv) + _floor_at("move") * _mv
+	return lerpf(y, _floor_at("rest"), sit_k)
+
+
+func _floor_at(nm: String) -> float:
+	var f: PackedFloat32Array = _floor.get(nm, PackedFloat32Array())
+	if f.is_empty():
+		return 0.0
+	var t := 0.0
+	if _anim.current_animation == nm:
+		t = _anim.current_animation_position / maxf(0.001, _anim.current_animation_length) * f.size()
+	var i := int(t)
+	return lerpf(f[i % f.size()], f[(i + 1) % f.size()], t - i)
+
+
+## 동작마다 가장 낮은 꼭짓점의 높이를 잼. 뼈를 따라 움직이는 그물만 봄. 뼈마다 서로 다른 꼭짓점만 모아 셈을 줄임
+func _measure_floor() -> void:
+	for nm: String in ["idle", "move", "rest"]:
+		_floor[nm] = PackedFloat32Array()
+	var sks := _root.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty() or not is_inside_tree():
+		return
+	var sk := sks[0] as Skeleton3D
+	var pts := _bone_points(sk)
+	if pts.is_empty():
+		return
+	var to_root := _root.global_transform.affine_inverse() * sk.global_transform
+	for nm: String in _floor:
+		if not _anim.has_animation(nm):
+			continue
+		var f := PackedFloat32Array()
+		var long := _anim.get_animation(nm).length
+		_anim.play(nm, 0.0)
+		for i in FLOOR_N:
+			_anim.seek(long * i / FLOOR_N, true)
+			var low := INF
+			for b: int in pts:
+				var x := to_root * sk.get_bone_global_pose(b)
+				var up := Vector3(x.basis.x.y, x.basis.y.y, x.basis.z.y)
+				for p: Vector3 in pts[b]:
+					low = minf(low, up.dot(p) + x.origin.y)
+			f.append(low)
+		_floor[nm] = f
+	_anim.stop()
+
+
+## 뼈 번호 -> 그 뼈를 가장 크게 따르는 꼭짓점들(뼈의 자리에서 본 것)
+static func _bone_points(sk: Skeleton3D) -> Dictionary:
+	var seen := {}
+	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null or not (mi.mesh is ArrayMesh):
+			continue
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			if arr[Mesh.ARRAY_BONES] == null or arr[Mesh.ARRAY_WEIGHTS] == null:
+				continue
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bs: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var per := bs.size() / vs.size()
+			for v in vs.size():
+				var best := v * per
+				for k in range(1, per):
+					if ws[v * per + k] > ws[best]:
+						best = v * per + k
+				var bind := bs[best]
+				var bone := mi.skin.get_bind_bone(bind)
+				if bone < 0:
+					bone = sk.find_bone(mi.skin.get_bind_name(bind))
+				if bone < 0:
+					continue
+				if not seen.has(bone):
+					seen[bone] = {}
+				seen[bone][mi.skin.get_bind_pose(bind) * vs[v]] = true
+	var out := {}
+	for b: int in seen:
+		out[b] = PackedVector3Array(seen[b].keys())
+	return out
 
 
 # ---------------------------------------------------------------- 짓기
