@@ -43,7 +43,24 @@ func _initialize() -> void:
 		printerr("FAIL 돌린 시험 파일이 없음")
 	# 건너뛴 시험이 있을 때만 줄 맨 끝에 덧붙임(맥에서는 없어서 줄이 그대로임. 이 줄을 읽는 쪽이 앞부분만 보아도 같음)
 	print("결과: 파일 %d, 시험 %d, 확인 %d 통과, %d 실패%s" % [files_run, tests_run, passed, failed, (", 건너뜀 %d" % skipped) if skipped > 0 else ""])
+	await _let_audio_go()
 	quit(1 if failed > 0 else 0)
+
+
+## 소리 스레드가 멈춘 소리를 놓을 때까지 기다림. 플레이어 노드를 지워도 재생은 소리 스레드가 다음에 섞을 때(0.1초쯤 뒤)에야 놓임.
+## 마지막 시험이 main.tscn을 지운 직후 끝내면 음악과 바람 소리가 남아 "resources still in use at exit" 오류 줄이 가끔 났음.
+## 섞기를 한 번만 지나도 놓이지만 넉넉히 세 번을 기다림. 소리 장치가 섞지 않으면 3초 뒤 그냥 끝냄
+func _let_audio_go() -> void:
+	await process_frame   # queue_free로 지운 노드가 먼저 사라지게
+	var mixes := 0
+	var last := AudioServer.get_time_since_last_mix()
+	var until := Time.get_ticks_msec() + 3000
+	while mixes < 3 and Time.get_ticks_msec() < until:
+		OS.delay_msec(1)
+		var now := AudioServer.get_time_since_last_mix()
+		if now < last:
+			mixes += 1
+		last = now
 
 
 func _find(dir: String) -> Array[String]:
