@@ -82,7 +82,7 @@ func test_고르는_자료대로() -> bool:
 	var rule_only := rl.score("ayu", only)
 	rl.set_model("stream", FieldModel.shared_at(FieldModel.STREAM_PATH))
 	eq(rl.score("ayu", only), rule_only, "땅으로 셀 칸이 없는 판은 규칙")
-	ok(rl.why("ayu", n).begins_with("모델은"), "까닭은 모델의 방향 (%s)" % rl.why("ayu", n))
+	ok(rl.why("ayu", n).begins_with("예보는"), "까닭은 모델의 방향 (%s)" % rl.why("ayu", n))
 	return true
 
 
@@ -134,8 +134,8 @@ func test_근거_글은_셈에_드는_칸만() -> bool:
 		print("  게임의 냇가 모델이 없어 글은 건너뜀")
 		return true
 	var s := UiAiPanel.model_basis_text("stream")
-	ok(s.contains("모델이 둘레의 땅(물가 숲, 논밭, 마을, 보)으로 판단하고, 여울, 깊은 물, 물고기 길은 문헌 규칙으로 더해요."), "모델 땅과 문헌 몫 (%s)" % s)
+	ok(s.contains("관찰 기록으로 둘레의 땅(물가 숲, 논밭, 마을, 보)을 보고, 여울, 깊은 물, 물고기 길은 연구에 나온 대로 더해 내다봐요."), "모델 땅과 문헌 몫 (%s)" % s)
 	for w in ["둔치", "정자", "쉴 자리", "물가 풀숲"]:
 		ok(not s.contains(w), w + "는 셈에 없어 적지 않음")
-	ok(s.contains("어름치, 감돌고기, 수달, 원앙은 문헌 규칙이 판단해요."), "규칙 종")
+	ok(s.contains("어름치, 감돌고기, 수달, 원앙은 연구에 나온 대로 내다봐요."), "규칙 종")
 	return true

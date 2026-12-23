@@ -109,7 +109,7 @@ func test_장_다섯() -> bool:
 	await frames(1)
 	tut.frame(0.1)
 	eq(int(Game.state.tut.fc), 1, "두루미를 고름")
-	ok(tut.said().contains("모델") and tut.said().contains("문헌 규칙"), "모델과 문헌 규칙: " + tut.said())
+	ok(tut.said().contains("관찰 기록") and tut.said().contains("연구"), "관찰 기록과 연구: " + tut.said())
 	await _card_ok("4장 근거")
 	ok(tut.coach.target != null and str(tut.coach.target.name) == "Basis", "근거 보기에 고리")
 	(tut.coach.target as Button).pressed.emit()

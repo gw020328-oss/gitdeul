@@ -59,4 +59,25 @@ static func line(dr, zid: String, policy: String, seed: int, d: int, res: String
 			continue
 		sc[sp.id] = [Num.bits(rules.score(sp.id, n)), Num.bits(rules.stay_score(sp.id, n, zid)), rules.unknown_sp(sp.id, n)]
 		ex[sp.id] = rules.explain(zid, sp.id, n)
-	return Num.js_json({"z": zid, "p": policy, "s": seed, "d": d, "r": res, "st": st, "S": dr.store.S, "sc": sc, "ex": ex})
+	return web_words(Num.js_json({"z": zid, "p": policy, "s": seed, "d": d, "r": res, "st": st, "S": dr.store.S, "sc": sc, "ex": ex}))
+
+
+## 고도 판만 쉬운 말로 바꾼 글(GD-46)을 웹 판의 말로 되돌려 견줌. 숫자와 나머지 글은 그대로 견주어짐
+const WEB_WORDS := {
+	"예보는 그대로임": "가능성의 단계는 그대로임",
+	" 잘 올 것 같아요. 그래도": " 올 가능성이 높아요. 그래도",
+	"지켜보고 돌봄을 놓아": "지켜보고 돌봄 아이템을 놓아",
+}
+
+
+static func web_words(s: String) -> String:
+	for k in WEB_WORDS:
+		s = s.replace(k, WEB_WORDS[k])
+	# "두루미 예보가 오름" -> "두루미가 올 가능성이 오름"
+	var re := RegEx.create_from_string("(\\S) 예보가 (오름|내림|')")
+	var out := ""
+	var at := 0
+	for m in re.search_all(s):
+		out += s.substr(at, m.get_start() - at) + Text.josa(m.get_string(1), "이/가") + " 올 가능성이 " + m.get_string(2)
+		at = m.get_end()
+	return out + s.substr(at)

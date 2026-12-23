@@ -65,7 +65,7 @@ func test_까닭_한_줄이_두_번_나오지_않음() -> bool:
 				continue
 			# 상자의 줄: 올 가능성과 머묾의 낱말, 기여표, 까닭(귀띔이 있을 때), 모름의 뒷말은 없음
 			var rt := "\n".join(_texts(row))
-			ok(not rt.contains("올 가능성") and not rt.contains("머묾 "), zid + " " + str(sp.name) + ": 상자에 가능성 낱말이 없음\n" + rt)
+			ok(not rt.contains("예보 ") and not rt.contains("머묾 "), zid + " " + str(sp.name) + ": 상자에 가능성 낱말이 없음\n" + rt)
 			for nm in ["Contrib", "Why", "Unknown", "Tradeoff", "Explain", "More"]:
 				ok(row.find_child(nm, true, false) == null, zid + " " + str(sp.name) + ": 상자에 " + nm + "이 없음")
 			ui.ai.open_basis(sp.id)

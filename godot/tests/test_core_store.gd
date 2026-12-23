@@ -2,6 +2,8 @@ extends TestCase
 ## 저장(설계 9장): 웹 판에서 내보낸 저장을 그대로 읽고, 같은 상태로 이어 함. 파일 쓰기와 .bak.
 
 const PATH := "user://test_core_save.json"
+## 결산의 글은 고도 판만 쉬운 말로 바꿈(GD-46). 웹 판의 말로 되돌려 견줌
+const Dump := preload("res://tools/golden/dump.gd")
 
 
 func _setup() -> Dictionary:
@@ -88,7 +90,7 @@ func _scenario(o: Dictionary) -> Array:
 		if sim.next_morning() == "yearEnd":
 			res.append(sim.year_summary())
 			sim.new_year()
-		days.append(Num.js_json({"res": res, "S": st.S}).sha256_text())
+		days.append(Dump.web_words(Num.js_json({"res": res, "S": st.S})).sha256_text())
 	sim.hash_suffix = ""
 	return days
 

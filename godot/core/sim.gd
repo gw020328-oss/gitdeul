@@ -601,11 +601,11 @@ func settlement() -> Dictionary:
 				down.append(sp.name)
 		var parts := PackedStringArray()
 		if up.size() > 0:
-			parts.append("내일 " + Text.josa(Text.join_names(up), "이/가") + " 올 가능성이 오름")
+			parts.append("내일 " + Text.join_names(up) + " 예보가 오름")
 		if down.size() > 0:
-			parts.append(Text.josa(Text.join_names(down), "이/가") + " 올 가능성이 내림")
+			parts.append(Text.join_names(down) + " 예보가 내림")
 		var j := ". ".join(parts)
-		return j if j != "" else "가능성의 단계는 그대로임"
+		return j if j != "" else "예보는 그대로임"
 	var by_to := {}
 	for k in T.paint:
 		var p: PackedStringArray = k.split("|")

@@ -143,7 +143,7 @@ func test_이유마다_한_줄() -> bool:
 	var nm := str(game.content.sp[id].name)
 	var n: Dictionary = game.rules.counts("field")
 	var cases := {
-		"already_high": "지금도 올 가능성이",
+		"already_high": "예보는 지금도",
 		"out_of_range": "기록에 없는 모습이라 계획을 말할 수 없어요",
 		"no_gain": "3칸 안에서, 가진 돈으로는 " + Text.josa(nm, "을/를") + " 부를 길이 없어요",
 		"no_valid": "부를 길은 있지만, 그러면 다른 이웃이 내려가요",
@@ -163,7 +163,7 @@ func test_이유마다_한_줄() -> bool:
 		"moves": [{"from": "wood", "to": "paddy", "n": 2}, {"from": "grass", "to": "marsh", "n": 1}],
 		"species": {id: {"before": 0, "after": 1}, other: {"before": 0, "after": 1}, "mallard": {"before": 2, "after": 2}}}
 	var L: Array = UiAiPanel.plan_lines(res, "field", id)
-	eq(L[0], "지금 " + Text.josa(nm, "은/는") + " 올 가능성이 '낮음'이에요.", "지금")
+	eq(L[0], "지금 " + nm + " 예보는 '낮음'이에요.", "지금")
 	eq(L[1], "숲 2칸을 논으로, 풀밭 1칸을 습지로 바꾸면 '보통'으로 올라요.", "바꾸면")
 	eq(L[2], "돈이 9 들어요.", "드는 돈")
 	eq(L[3], str(game.content.sp[other].name) + "도 '보통'으로 함께 올라요.", "함께 오르는 이웃")

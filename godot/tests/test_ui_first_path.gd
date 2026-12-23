@@ -230,7 +230,7 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ui.ai.basis.close()
 	await frames(1)
 	tut.frame(0.1)
-	ok(tut.said().contains("문헌 규칙"), "모델과 문헌 규칙: " + tut.said())
+	ok(tut.said().contains("연구"), "관찰 기록과 연구: " + tut.said())
 	tut.act_btn.pressed.emit()
 	tut.frame(0.1)
 	ok(tut.said().contains("귀띔"), "귀띔 읽기")
