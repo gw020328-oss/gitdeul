@@ -159,10 +159,13 @@ func buttons() -> Array:
 	return [make_button("닫기", close)]
 
 
-## 모형 줄의 이름. received 의 종은 받은 모형 파일이 들어온 것만 뒤에 붙음
+## 모형 줄의 이름. received 의 종은 이 판에 든 이웃(Game.visible_species)이고 받은 모형 파일이 들어온 것만 뒤에 붙음
 static func model_names(mo: Dictionary) -> String:
 	var what := str(mo.get("what", ""))
+	var names := {}
+	for sp in Game.visible_species():
+		names[str(sp.id)] = str(sp.name)
 	for id in mo.get("received", []):
-		if ActorModels.has_rig(str(id)) and Game.content != null and Game.content.sp.has(id):
-			what = what.trim_suffix(" 모형") + ", " + str(Game.content.sp[id].name) + " 모형"
+		if names.has(str(id)) and ActorModels.has_rig(str(id)):
+			what = what.trim_suffix(" 모형") + ", " + str(names[str(id)]) + " 모형"
 	return what
