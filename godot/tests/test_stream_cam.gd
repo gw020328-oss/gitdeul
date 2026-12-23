@@ -68,7 +68,7 @@ func test_수중_카메라_자리() -> bool:
 	eq(cam.open_i, 0, "첫 카메라의 창이 열림")
 	ok(cam._layer.visible, "물속 창이 보임")
 	ok(StreamCam.told, "처음 한 번 안내")
-	ok(cam._title.text.begins_with("수중 카메라 · "), "창 머리에 곁의 칸 이름 (%s)" % cam._title.text)
+	ok(cam._title.text.begins_with("물속 카메라 · "), "창 머리에 곁의 칸 이름 (%s)" % cam._title.text)
 	# 렌즈는 물속
 	var lens: Vector3 = cam._cam.transform.origin
 	ok(lens.y < cam.land.wl * Terrain.U, "렌즈는 물낯 아래 (%.2f)" % lens.y)

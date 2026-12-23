@@ -68,8 +68,10 @@ func test_결산_창의_줄은_규칙의_글과_같음() -> bool:
 	# 웹 판 ui.js 와 같은 글(화면이 덧붙이는 말)
 	var web := _web_ui()
 	ok(web != "", "웹 판 ui.js 를 읽음")
-	for w in ["일째의 결산", "오늘 한 일", "달라진 것", "둘러보기만 했어요", "땅은 그대로예요", "높아도 매번 오지는 않아요. 예보는 가능성이에요. ", "오늘 돈 ", "잠자리에 들기", "조금 더 있기"]:
+	for w in ["일째의 결산", "오늘 한 일", "달라진 것", "둘러보기만 했어요", "땅은 그대로예요", "오늘 돈 ", "잠자리에 들기", "조금 더 있기"]:
 		ok(web.contains(w), "웹 판에 있는 글: " + w)
+	# 이 문장은 1.1에서 고도 판만 쉬운 말로 바꿔 웹 판과 견주지 않음
+	ok(ui.settlement.shown_note.begins_with("예보가 높아도 매번 오지는 않아요. "), "처음 한 번 하는 말: " + ui.settlement.shown_note)
 	ok(ui.settlement.shown_note.ends_with("오늘 돈 " + ("+" if float(st.moneyDelta) >= 0 else "") + Num.js_str(st.moneyDelta)), "오늘 돈")
 	ok(ui.settlement.get_node_or_null("Sheet") != null and ui.settlement.find_child("Stay", true, false) == null, "밤이 깊어 연 결산은 '조금 더 있기'가 없음")
 	ui.settlement.close()

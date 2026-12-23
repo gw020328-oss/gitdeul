@@ -16,7 +16,7 @@ const TAB_TIPS := {
 	"decor": "꾸밈: 보호구역을 내 손으로 꾸며요. " + DECOR_TOLD,
 }
 ## 꾸밈 갈래의 풀이(처음 열 때 알림, 갈래 단추 풀이)
-const DECOR_TOLD := "서식지 요소(초록)는 가까이 머무는 이웃을 조금 더 편안하게 해요. 꾸밈(갈색)은 보기만 좋아요. 이웃의 예보와는 상관이 없어요."
+const DECOR_TOLD := "이웃을 돕는 꾸밈(초록)은 가까이 머무는 이웃을 조금 더 편안하게 해요. 나머지 꾸밈(갈색)은 보기만 좋아요. 이웃의 예보와는 상관이 없어요."
 const C_HABITAT := Color("7c9a58")
 const C_DECOR := Color("b08a5e")
 static var _decor_told := false
