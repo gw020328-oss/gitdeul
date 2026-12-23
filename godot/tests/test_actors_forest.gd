@@ -161,6 +161,21 @@ func test_하늘다람쥐는_줄기에_매달리고_옮길_때만_활공함() ->
 	return true
 
 
+func test_매달릴_자리가_하나뿐인_칸이면_이웃_칸으로도_활공함() -> bool:
+	var root := _rig()
+	var up := Basis(Vector3(0, 0, 1).cross(Vector3.UP), Vector3(0, 0, 1), Vector3.UP)
+	var next: String = WorldHex.neighbors("0,0")[2]
+	(root.land.world.scatter as ActorsFakeWorld.FakeScatter).clings = {
+		"0,0": [Transform3D(up, Vector3(3, 2, 3))], next: [Transform3D(up, Vector3(-6, 1.5, 2)), Transform3D(up, Vector3(-5, 1.5, 4))]}
+	var s := _bird(root, "flyingsquirrel", 2)
+	eq(s.clings.size(), 3, "이웃 칸의 자리까지")
+	eq(s.cling, 0, "처음에는 제 칸의 줄기에")
+	eq((root.land.clings("0,0") as Array).size(), 1, "땅의 표는 그대로")
+	root.update(DT, _P(s.p.x + 1.0, s.p.y))
+	eq(s.state, "hop", "놀라면 옮김")
+	return true
+
+
 func test_노루는_얼어붙었다가_달아남() -> bool:
 	var root := _rig()
 	var r := root.spawn_one("roedeer", "mammal", "ground", "0,0", 0, 2)

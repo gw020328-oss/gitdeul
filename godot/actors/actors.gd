@@ -279,15 +279,16 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 
 ## 하늘다람쥐는 가지에 앉지 않고 줄기에 매달림. 매달릴 자리도 앉을 자리처럼 그 칸, 없으면 이웃 칸에서 찾음. 없으면 가지에 앉은 그대로
 func _cling(a: Actor, cell: String) -> void:
-	var cs := land.clings(cell)
+	var cs := land.clings(cell).duplicate()
+	var own := cs.size()
 	for nk in WorldHex.neighbors(cell):
-		if cs.is_empty():
-			cs = land.clings(nk)
+		if cs.size() < 2:  # 바늘잎나무 칸은 잎이 줄기를 가려 자리가 하나뿐일 때가 많음. 이웃 칸까지 봐야 옮겨 갈 데가 있음
+			cs.append_array(land.clings(nk))
 	if cs.is_empty():
 		return
-	a.clings = cs.duplicate()
+	a.clings = cs
 	a.perches = cs.map(func(t: Transform3D) -> Vector3: return t.origin)
-	a.hold(int(a.rand() * cs.size()))
+	a.hold(int(a.rand() * (own if own > 0 else cs.size())))
 
 
 ## 아직 다른 물범이 안 쓰는 바위 자리 가운데 칸 가운데에서 가까운 순서(칸이 없는 바위도 씀)
