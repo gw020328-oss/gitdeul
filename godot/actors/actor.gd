@@ -48,6 +48,7 @@ var mode_speed := 1.0
 
 # --- 모형
 var meshy := false  # 그림에서 만든 무거운 모형인가
+var rig := {}  # 간단한 뼈대에 묶은 Meshy 모형(ActorModels.info). 없으면 빈 사전. meshy 는 거짓인 채로 간단한 모형처럼 움직임
 var swapped := false  # 날아오르며 간단한 모형으로 바꿨는가
 var h := 0.0  # 그림에서 만든 모형의 키(m). 간단한 모형이면 0
 var size := 0.0  # 몸의 크기(m)
@@ -184,8 +185,20 @@ func _no_shadow(n: Node) -> void:
 		_no_shadow(c)
 
 
+## 뼈대에 묶은 Meshy 모형(rig)은 날개를 못 폄. 날 때(on 거짓)는 간단한 모형으로, 내려앉으면(on 참) 다시 바꿔 끼움. 크기는 같음
+func wear_rig(on: bool) -> void:
+	if rig.is_empty():
+		return
+	var info: Dictionary = rig if on else ActorModels.info(ActorModels.path_for(sp, false))
+	if not pending.is_empty():
+		pending.info = info  # 아직 안 세웠으면 세울 것만 바꿈
+	elif model != null and model.scene_file_path != (info.scene as PackedScene).resource_path:
+		set_model(info, model_scale, anim != null)
+
+
 ## 날아오르는 순간 그림에서 만든 모형을 같은 종의 간단한 모형으로 바꿈. 선 키를 맞춤
 func swap_to_simple() -> void:
+	wear_rig(false)
 	if not meshy:
 		return
 	var info := ActorModels.info(ActorModels.path_for(sp, false))

@@ -293,7 +293,7 @@ func _roomy(a: Actor, px: float, pz: float) -> bool:
 
 ## 모형과 크기를 정함. 그림에서 만든 모형은 웹 판의 배율(키)에 맞추고, 간단한 모형은 작은 이웃이 보이도록 키움
 func _model(a: Actor) -> void:
-	var use_meshy := meshy_on and not board_zone and ActorModels.has_meshy(a.sp)
+	var use_meshy := meshy_on and not board_zone and ActorCfg.MESHY_H.has(a.sp) and ActorModels.has_meshy(a.sp)
 	if use_meshy:
 		var info := ActorModels.info(ActorModels.path_for(a.sp, true))
 		var hs: Array = ActorCfg.MESHY_H[a.sp]
@@ -314,6 +314,9 @@ func _model(a: Actor) -> void:
 		sc = maxf(sc, minf(0.55 * U / sz, 1.6))
 	a.size = maxf(hgt, 0.03) * sc
 	a.pending = {"info": info, "scale": sc}
+	if meshy_on and not board_zone and ActorModels.has_rig(a.sp):
+		a.rig = ActorModels.info(ActorModels.path_for(a.sp, true))  # 크기는 위에서 간단한 모형으로 정한 그대로
+		a.wear_rig(true)
 
 
 # ---------------------------------------------------------------- 움직임

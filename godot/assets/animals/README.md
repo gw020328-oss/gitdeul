@@ -11,6 +11,7 @@
 | `eoreumchi.glb`, `gamdol.glb`, `pirami.glb` | 냇가 물고기의 새 모형(`stream_fish.js`). 이 셋은 간단한 모형이 아님. `pirami_nuptial.glb`는 번식기 수컷 빛깔(웹 판은 단계 2 이상의 짝수 번째에 씀) |
 | `crane_meshy_tex.glb`, `stork_meshy_tex.glb`, `swan_meshy_tex.glb` | Meshy 모형, 무늬 그림이 있는 것(지금 모습 그대로) |
 | `crane_meshy_color.glb`, `stork_meshy_color.glb`, `swan_meshy_color.glb` | 같은 모형의 빛깔 덩이판(무늬 그림 없음, 그림 방향의 "가" 길) |
+| `otter`, `goral`, `flyingsquirrel`, `ghostcrab`, `spoonbillsandpiper`, `seal`의 `_meshy_color.glb` | 받은 Meshy 모형을 간단한 모형의 뼈대에 묶은 것(`tools/bake/meshy_in.sh`). 파일이 들어온 종만 있음. 없으면 게임은 간단한 모형을 씀 |
 | `crane.glb`, `stork.glb`, `swan.glb` | 이 셋의 간단한 모형. 날아오를 때 이것으로 바꿔 끼움(`fly`가 있음) |
 
 어느 쪽을 쓸지(무늬 그림과 빛깔 덩이)는 규원이 고름. 정해지기 전까지는 둘 다 있음.

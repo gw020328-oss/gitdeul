@@ -4,6 +4,7 @@
 """
 import json
 import os
+import sys
 
 
 def load(path):
@@ -16,6 +17,25 @@ def update(path, entries):
     m = load(path)
     m["models"].update(entries)
     m["models"] = {k: m["models"][k] for k in sorted(m["models"])}
+    _write(path, m)
+
+
+def _write(path, m):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(m, f, ensure_ascii=False, indent=1, sort_keys=False)
         f.write("\n")
+
+
+def clean(path):
+    """처음부터 다시 굽기 전에 비움. 받은 모형(received, meshy_in.sh)은 저장소 안의 것으로 다시 못 만드니 남김"""
+    m = load(path)
+    m["models"] = {k: e for k, e in m["models"].items() if e.get("received")}
+    d = os.path.dirname(path)
+    for f in os.listdir(d):
+        if f.endswith(".glb") and f not in m["models"]:
+            os.remove(os.path.join(d, f))
+    _write(path, m)
+
+
+if __name__ == "__main__":
+    clean(os.path.abspath(sys.argv[2])) if sys.argv[1:2] == ["clean"] else sys.exit("쓰는 법: manifest.py clean <manifest.json>")

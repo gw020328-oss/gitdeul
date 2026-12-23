@@ -67,6 +67,22 @@ godot/tools/bake/bake.sh
 - 몸짓 토막은 `actors.js`의 무게 식을 그대로 옮김. `feed`는 먹이 쪼기(f = 평균 + 폭 sin)의 한 바퀴, `move`는 걸음 한 바퀴(`stepA = max(0, sin ph)`, `stepB = max(0, -sin ph)`)
 - 빛깔 덩이: 무늬 그림의 빛깔을 꼭짓점마다 읽어 덩이로 나누고(두루미 넷, 황새 셋, 큰고니 셋), 이웃 꼭짓점을 따라 잔무늬를 지움. 두루미의 나누는 규칙은 그림 방향 세션의 맛보기(`game/demo/tools/art_shots.js`)와 같음. 빛깔은 `meshy_to_glb.py`의 `SPECIES`에 있음
 
+## 받은 Meshy 모형 들이기 (meshy_in.sh)
+
+어려운 발길 여섯 종(수달, 산양, 하늘다람쥐, 달랑게, 넓적부리도요, 점박이물범)은 서 있는 모형 하나만 받아, 간단한 모형의 뼈대에 묶음.
+
+```bash
+godot/tools/bake/meshy_in.sh otter <받은 폴더>/otter.glb
+```
+
+- 필요한 것: 블렌더 5.3(화면 없이만 돎), python3와 numpy와 Pillow, 고도. 창은 안 뜸
+- 차례: `meshy_in_blend.py`(세모 줄이기, 무늬 그림에서 꼭짓점 빛깔 읽기), `meshy_rig.py`(앞 찾기, 크기 맞추기, 뼈에 묶기, 빛깔 덩이), `meshy_compare.py`(견줌 그림), 표와 가져오기
+- 종마다 고르는 값은 `meshy_in_table.py` 하나에 있음. 빛깔은 명령이 알려 주는 "받은 그림의 빛깔"을 보고 셋째 칸을 고친 뒤 다시 돌림
+- 앞을 틀리게 찾으면 `--yaw=도`. 게임에 넣지 않고 보기만 하려면 `--out=폴더`
+- 뼈대와 몸짓은 간단한 모형의 것 그대로임. 그래서 간단한 모형을 다시 구우면 이 명령도 다시 돌림. 받은 파일은 저장소에 없으니 `bake.sh`는 이 모형들을 지우지 않음
+- `fly`는 뺌. 접은 날개를 펼 수 없어, 도요는 날 때 간단한 모형으로 바꿔 끼우고 내려앉으면 되돌림(`Actor.wear_rig`)
+- 받은 파일 없이 시험하는 대역은 `meshy_in_fake.py`
+
 ## 몸짓 토막 이름
 
 모든 모형이 같은 이름을 씀: `idle`, `feed`, `alert`, `move`, `rest`. 새 13종의 간단한 모형만 `fly`가 더 있음. 이름 끝의 `-loop`는 가져올 때 고도가 떼고 반복(loop_mode 선형)으로 바꿈. 시험(`tests/test_animals_clips.gd`)이 모든 모형의 이름을 찾음.

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../../.."
 ONLY="${1:-}"
 OUT=godot/assets/animals
 if [ -z "$ONLY" ]; then
-	rm -f "$OUT"/*.glb "$OUT"/manifest.json
+	python3 -B godot/tools/bake/manifest.py clean "$OUT/manifest.json"   # 받은 모형(meshy_in.sh)은 남김
 	node godot/tools/bake/bake_simple.js
 	python3 godot/tools/bake/json_to_glb.py
 	python3 godot/tools/bake/meshy_to_glb.py
