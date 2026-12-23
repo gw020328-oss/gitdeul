@@ -37,8 +37,8 @@ func _col(a: WalkAvatar, part: String) -> Color:
 
 
 func test_임시_모형의_조각과_처음_빛깔() -> bool:
-	var a := WalkAvatar.new(null, false)
-	ok(not a.from_model, "블렌더 모형이 없으면 임시 모형")
+	var a := WalkAvatar.new()
+	ok(not a.from_model, "기본은 임시 모형")
 	eq(WalkAvatar.PARTS, ["hat", "coat", "bag"], "조각 셋")
 	eq(a.look, FIRST, "처음 값")
 	for p in WalkAvatar.PARTS:
@@ -368,12 +368,39 @@ func test_블렌더_모형의_동작을_틂() -> bool:
 	return true
 
 
-## 저장소의 지킴이 모형(assets/person, GD-68): 약속한 조각과 동작이 있고, 서고 걷고 앉을 때 발이나 몸이 땅에 닿음
+## 스위치(WalkAvatar.USE_KEEPER)는 꺼 둠: 기본은 임시 모형이고 glb 를 읽지 않음. 켜면 걷는 화면이 지킴이 모형을 씀
+func test_지킴이_모형은_꺼_두고_켜면_나옴() -> bool:
+	ok(not WalkAvatar.USE_KEEPER and not WalkAvatar.keeper, "꺼 둠(민영이 고쳐 온 뒤에 켬)")
+	var path := WalkAvatar.find_model(WalkAvatar.MODEL_DIR)
+	ok(path != "", "glb 는 저장소에 있음")
+	WalkAvatar.loaded = ""
+	var w: WalkMode = await _rig()
+	ok(not w.third_rig.avatar.from_model, "걷는 화면은 임시 모형")
+	eq(WalkAvatar.loaded, "", "꺼 둔 동안 glb 를 읽지 않음")
+	_done(w)
+	WalkAvatar.keeper = true
+	var w2: WalkMode = await _rig()
+	WalkAvatar.keeper = false
+	var a := w2.third_rig.avatar
+	ok(a.from_model, "켜면 지킴이 모형")
+	eq(WalkAvatar.loaded, path, "켜면 glb 를 읽음")
+	for i in 10:
+		w2.step(DT)
+	eq(a.anim_name(), "idle", "걷는 화면에서 동작이 돎")
+	w2.set_look({"hat": "#3355EE"})
+	ok(_same(_col(a, "hat"), Color.html("3355EE")), "꾸민 빛깔도 입음")
+	_done(w2)
+	return true
+
+
+## 저장소의 지킴이 모형(assets/person, GD-68). 스위치를 켜고 봄: 약속한 조각과 동작이 있고, 서고 걷고 앉을 때 발이나 몸이 땅에 닿음
 func test_저장소의_지킴이_모형() -> bool:
 	if WalkAvatar.find_model(WalkAvatar.MODEL_DIR) == "":
 		return true
 	var w: WalkMode = await _rig()
+	WalkAvatar.keeper = true
 	var a := WalkAvatar.new()
+	WalkAvatar.keeper = false
 	a.top_level = true
 	w.add_child(a)
 	ok(a.from_model, "glb 를 씀")

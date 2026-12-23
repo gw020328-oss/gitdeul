@@ -21,7 +21,7 @@
 | `walk_stand_ins.gd` | `WalkStandIns`. 대역 이웃(G6이 서기 전까지 가만히 선 모형) |
 | `dev/walk_shots.gd` | 그림 찍기. 창을 띄우므로 사람이 이 컴퓨터를 쓰는 동안에는 돌리지 않음 |
 | `walk_third.gd` | `WalkThird`. 3인칭 카메라(GD-0 walk-ctl, 12월 19일). 후보 값은 `WalkThird.VIEWS` 한곳(기본 `mid`). 아래 "3인칭" |
-| `walk_avatar.gd` | `WalkAvatar`. 3인칭의 사람 모형. `assets/person/` 에 glb 가 있으면 그것, 없으면 코드로 지은 임시 모형. 조각마다 빛깔(`set_look`). 아래 "사람 모형" |
+| `walk_avatar.gd` | `WalkAvatar`. 3인칭의 사람 모형. 기본은 코드로 지은 임시 모형, `USE_KEEPER`를 켜면 `assets/person/` 의 glb. 조각마다 빛깔(`set_look`). 아래 "사람 모형" |
 | `dev/third_shot.gd` | 3인칭 시점 시험 그림의 장면 차림(`sets.json`의 `view3rd` 묶음, 12월 18일). 두루미와 사람 모형이 화면 높이의 몇 %인지 `--out` 폴더의 `view3rd_measure.tsv`에 적음 |
 | `dev/ctl_shot.gd` | 3인칭 걷기 그림의 장면 차림(`sets.json`의 `walkctl` 묶음, 12월 19일). 몸 돌리기, 카메라 돌리기, 쌍안경 드는 사이, 탐조대, 나무 사이, 앉기와 뛰기, 꾸민 빛깔. 사람이 화면 높이의 몇 %인지 `walkctl_measure.tsv`에 적음 |
 
@@ -67,7 +67,8 @@
 
 ## 사람 모형 (모형을 만드는 팀원이 읽음. 12월 19일 팀 카드의 약속)
 
-- 자리: `godot/assets/person/` 아래 glb 하나(이름은 아무것이나. 여럿이면 이름 순 첫째). 있으면 걷는 화면이 그것을 쓰고, 없으면 코드로 지은 임시 모형을 씀(`WalkAvatar.MODEL_DIR`, `find_model`)
+- 지금은 꺼 둠(12월 23일 규원: 고친 뒤에 써). 켜는 자리는 `walk_avatar.gd`의 `USE_KEEPER` 하나, 한 번만 켜 보려면 실행 인자 `-- --keeper`. 꺼 두면 걷는 화면과 여는 이야기가 모두 임시 모형
+- 자리: `godot/assets/person/` 아래 glb 하나(이름은 아무것이나. 여럿이면 이름 순 첫째). 켰을 때 있으면 걷는 화면이 그것을 쓰고, 없으면 코드로 지은 임시 모형을 씀(`WalkAvatar.MODEL_DIR`, `find_model`)
 - 크기와 방향: 키 약 1.5m, +Y 위, 원점은 두 발 사이 땅, 뼈대 하나. 앞은 이웃 모형과 같음(블렌더의 -Y, 고도에서 +Z). 고도에서 180도 돌려 앞을 -Z로 맞춤
 - 조각과 재질 칸: 모자 `hat`는 `person_hat`, 옷 `coat`(소매도)는 `person_coat`, 가방 `bag`은 `person_bag`. 다른 재질(얼굴, 손, 신)은 빛깔을 바꾸지 않음. 한 칸에 표면이 여럿이어도 됨. 대소문자, 블렌더의 `.001`, 고도가 읽으며 바꾸는 `_001`과 `person_hat2`(같은 이름이 겹칠 때)는 봐 줌
 - 모자의 꼴: 꼴이 다른 모자가 `hat_2`, `hat_3`처럼 더 올 수 있음(블렌더의 물체 이름). 모두 `person_hat` 칸을 씀. 처음에는 `hat`만 보임. 바꾸는 함수는 `avatar.show_hat("hat_2")`, 있는 꼴은 `avatar.hat_shapes()`. 꼴은 아직 저장하지 않음(값의 약속에 없음)

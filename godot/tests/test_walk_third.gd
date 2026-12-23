@@ -244,12 +244,8 @@ func test_서기_걷기_뛰기_앉기가_모형에서_갈림() -> bool:
 	var w: WalkMode = await _rig()
 	var p := _open_spot(w, 6.0)
 	_stand(w, p, 0.0)
-	# 코드로 흔드는 임시 모형을 봄. 지킴이 모형(assets/person)의 동작은 test_walk_avatar 가 봄
-	w.third_rig.avatar.free()
-	var a := WalkAvatar.new(null, false)
-	w.third_rig.avatar = a
-	w.add_child(a)
-	a.top_level = true
+	# 기본인 임시 모형을 봄. 지킴이 모형(assets/person)의 동작은 test_walk_avatar 가 봄
+	var a := w.third_rig.avatar
 	var root: Node3D = a.get_node("Body")
 	_run(w, 0.5)
 	eq(a.pose, "idle", "서 있음")

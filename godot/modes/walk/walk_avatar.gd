@@ -1,7 +1,7 @@
 class_name WalkAvatar
 extends Node3D
 ## 3인칭의 사람 모형(GD-0 walk-ctl). 앞은 -Z, 발밑이 원점, 키 약 1.5m.
-## - godot/assets/person/ 에 glb 가 있으면 그것을(MODEL_DIR, 하나), 없으면 코드로 지은 임시 모형(둥글고 통통한 모양)을 씀
+## - 기본은 코드로 지은 임시 모형(둥글고 통통한 모양). USE_KEEPER 를 켜면 godot/assets/person/ 의 glb(MODEL_DIR, 하나)를 씀
 ## - 조각(PARTS: 모자, 옷, 가방)마다 재질 칸 하나(SLOTS: person_hat, person_coat, person_bag). set_look 으로 조각마다 빛깔을 입힘.
 ##   값의 꼴은 {"hat": "#DBCCA8", "coat": "#6B8566", "bag": "#8C5C3D"}(Store.LOOK_FIRST, core/store.gd). 모형을 만드는 법과 이름은 modes/walk/README.md "사람 모형"
 ## - 모자는 꼴이 다른 것(hat_2, hat_3 ...)이 더 올 수 있음. 모두 person_hat 칸을 쓰고, 처음에는 hat 만 보임(show_hat)
@@ -9,8 +9,11 @@ extends Node3D
 ##   모형에 동작(이웃 모형과 같은 이름 idle, move, rest)이 있으면 그것을 틂(ANIMS)
 ## - 가는 쪽으로 몸을 부드럽게 돌림. 쌍안경, 사진기를 들면 보는 쪽으로 돌고 팔을 얼굴로 올림
 
-## 블렌더 모형을 두는 곳. 이 아래 glb 하나를 씀(여럿이면 이름 순 첫째). 없으면 임시 모형
+## 블렌더 모형을 두는 곳. 이 아래 glb 하나를 씀(여럿이면 이름 순 첫째). 없거나 꺼 두었으면 임시 모형
 const MODEL_DIR := "res://assets/person/"
+## 지킴이 모형(keeper.glb)을 쓸지. 12월 23일 규원이 "고친 뒤에 써"로 정해서, 민영이 고쳐 올 때까지 꺼 두고 임시 모형을 씀.
+## 켜는 법: 이 값을 true 로. 한 번만 켜 보려면 실행 인자 -- --keeper. 꺼 둔 동안은 glb 를 읽지 않음
+const USE_KEEPER := false
 ## 빛깔을 고르는 조각
 const PARTS := ["hat", "coat", "bag"]
 ## 조각 -> 모형의 재질 칸 이름
@@ -24,6 +27,11 @@ const FLOOR_N := 16
 const SKIN := Color(0.93, 0.80, 0.68)
 const BOOT := Color(0.25, 0.21, 0.19)
 const TURN := 8.0  # 가는 쪽으로 몸을 돌리는 빠르기(1/초)
+
+## 지금 켜졌는가(스위치 또는 실행 인자). 시험과 그림 차림은 이 값을 바꿔 봄. 시험은 끝에 되돌림
+static var keeper := USE_KEEPER or "--keeper" in OS.get_cmdline_user_args()
+## 마지막으로 읽은 glb 의 길(시험용. 꺼 둔 동안 읽지 않는지 봄)
+static var loaded := ""
 
 var face := 0.0  # 몸이 보는 쪽(yaw 와 같은 꼴. -Z 가 0)
 var from_model := false  # 블렌더 모형을 쓰는가
@@ -49,12 +57,12 @@ var _anim: AnimationPlayer
 var _floor := {}
 
 
-## scene 을 주면 그 모형을(시험), 아니면 MODEL_DIR 에 glb 가 있으면 그것을, 없으면 임시 모형을 지음. find 가 거짓이면 glb 를 찾지 않음(임시 모형의 시험)
-func _init(scene: PackedScene = null, find: bool = true) -> void:
+## scene 을 주면 그 모형을(시험), 아니면 keeper 가 켜졌고 MODEL_DIR 에 glb 가 있으면 그것을, 그 밖에는 임시 모형을 지음
+func _init(scene: PackedScene = null) -> void:
 	_root = Node3D.new()
 	_root.name = "Body"
 	add_child(_root)
-	if scene == null and find:
+	if scene == null and keeper:
 		scene = load_model(find_model(MODEL_DIR))
 	if scene != null:
 		_build_model(scene)
@@ -83,6 +91,7 @@ static func find_model(dir: String) -> String:
 static func load_model(path: String) -> PackedScene:
 	if path == "":
 		return null
+	loaded = path
 	if ResourceLoader.exists(path):
 		return load(path) as PackedScene
 	if not FileAccess.file_exists(path):
