@@ -9,6 +9,9 @@ const FIRST := {"hat": "#DBCCA8", "coat": "#6B8566", "bag": "#8C5C3D"}
 
 
 func _rig() -> WalkMode:
+	# 앞선 시험이 누른 채 둔 글쇠를 뗌(test_ui_intro_typing 이 W 를 남겨, 가만히 서야 할 때 걸었음)
+	for act in InputMap.get_actions():
+		Input.action_release(act)
 	var main: Node = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	main.name = "Main"
 	Game.new_game("", "")
@@ -386,6 +389,7 @@ func test_지킴이_모형은_꺼_두고_켜면_나옴() -> bool:
 	eq(WalkAvatar.loaded, path, "켜면 glb 를 읽음")
 	for i in 10:
 		w2.step(DT)
+	ok(not w2.moving, "아무것도 누르지 않으면 가만히 섬")
 	eq(a.anim_name(), "idle", "걷는 화면에서 동작이 돎")
 	w2.set_look({"hat": "#3355EE"})
 	ok(_same(_col(a, "hat"), Color.html("3355EE")), "꾸민 빛깔도 입음")
