@@ -257,15 +257,17 @@ static func recorded_today(sp_id: String) -> bool:
 	return false
 
 
-## 못 본 이웃의 귀띔 한 줄: 나오는 때와 지금 머무는 칸의 땅(예: "아침, 저녁 · 논 근처")
+## 못 본 이웃의 귀띔 한 줄: 나오는 때와 지금 머무는 칸의 땅(예: "아침, 저녁 · 논 근처", "밤 · 모래 근처")
 static func hint_of(sp_id: String, zid: String) -> String:
 	var sp: Dictionary = Game.content.sp[sp_id]
 	var when := PackedStringArray()
 	for p in sp.get("dayPart", []):
-		var w: String = {"dawn": "아침", "day": "낮", "dusk": "저녁"}.get(str(p), "")
+		var w: String = {"dawn": "아침", "day": "낮", "dusk": "저녁", "night": "밤"}.get(str(p), "")
 		if w != "":
 			when.append(w)
-	var out := ", ".join(when) if when.size() < 3 else "하루 내내"
+	# 아침부터 저녁까지 나오면 "하루 내내". 낮, 저녁, 밤처럼 셋이어도 아침이 빠지면 때를 하나씩 말함
+	var all_day: bool = ["dawn", "day", "dusk"].all(func(p): return p in sp.get("dayPart", []))
+	var out := "하루 내내" if all_day else ", ".join(when)
 	var Z: Dictionary = Game.state.z.get(zid, {})
 	var h = Z.get("here", {}).get(sp_id)
 	if h is Dictionary and h.has("cell"):

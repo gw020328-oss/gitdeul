@@ -108,3 +108,32 @@ func test_지켜본_이웃도_오늘_본_이웃() -> bool:
 	ui.state.news_open = false
 	await _done()
 	return true
+
+
+## 못 본 이웃의 귀띔: 어느 이웃이든 때를 말함. 밤에만 나오는 이웃도 " · 모래 근처"처럼 점으로 시작하지 않음(마지막 점검)
+func test_귀띔에_때가_빠지지_않음() -> bool:
+	await _boot()
+	var n := 0
+	for z: Dictionary in Game.content.zones:
+		var Z: Dictionary = Game.state.z[z.id]
+		var cell := str((Z.tiles as Dictionary).keys()[0]) if not (Z.tiles as Dictionary).is_empty() else ""
+		for sp: Dictionary in z.species:
+			n += 1
+			var had = Z.here.get(sp.id)
+			for at_cell: bool in [false, true]:
+				Z.here.erase(sp.id)
+				if at_cell:
+					Z.here[sp.id] = {"cell": cell}
+				var h := UiNewsBox.hint_of(str(sp.id), str(z.id))
+				ok(h != "" and not h.begins_with(" ") and not h.begins_with("·"), "%s: %s" % [sp.name, h])
+				var parts: Array = sp.dayPart
+				if "night" in parts and not h.begins_with("하루 내내"):
+					ok(h.contains("밤"), "%s: 밤을 말함 %s" % [sp.name, h])
+				if h.begins_with("하루 내내"):
+					ok("dawn" in parts and "day" in parts and "dusk" in parts, "%s: 아침부터 저녁까지 나올 때만 하루 내내" % sp.name)
+			Z.here.erase(sp.id)
+			if had != null:
+				Z.here[sp.id] = had
+	eq(n, 36, "서른여섯 종을 모두 봄")
+	await _done()
+	return true
