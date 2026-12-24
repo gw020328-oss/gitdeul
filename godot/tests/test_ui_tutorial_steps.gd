@@ -246,6 +246,27 @@ func test_기호_표() -> bool:
 	return true
 
 
+## 논에 다 가기 전에 멀리서 쇠기러기를 바라봐 적으면 걷기 차례에 머물지 않고 도감으로(마지막 점검)
+func test_가기_전에_적으면_다음으로() -> bool:
+	await _boot(UiLayout.PHONE)
+	_learned_all()
+	tut._set_step(2)
+	tut.frame(0.1)
+	eq(int(Game.state.tut.step), 2, "아직 걷기 차례")
+	Game.sim.record("kestrel")
+	await frames(1)
+	tut.frame(0.1)
+	eq(int(Game.state.tut.step), 2, "다른 이웃을 적으면 그대로")
+	Game.sim.record(UiTutorial.SP)
+	await frames(1)
+	tut.frame(0.1)
+	eq(int(Game.state.tut.step), 5, "쇠기러기를 적으면 도감 차례로")
+	tut.frame(0.1)
+	ok(tut.said().contains("도감"), "도감을 열어 보라는 말: " + tut.said())
+	await _end()
+	return true
+
+
 ## 논(고리)이 보는 쪽에 없으면 방향을 처음부터 말하고, 그쪽을 보면 짧은 말로 바뀜(마지막 점검)
 func test_논이_옆이면_방향을_처음부터_말함() -> bool:
 	await _boot(UiLayout.PHONE)

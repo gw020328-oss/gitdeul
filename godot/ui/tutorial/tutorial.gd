@@ -635,6 +635,10 @@ func _step_frame(s: Dictionary) -> void:
 		if yaw_acc > 1.1 or (w != null and bool(w.moving) and t > 1.5):
 			_set_step(2)
 	elif st == 2:
+		# 논에 다 가기 전에 멀리서 바라봐 적었으면 다가가기를 더 시키지 않음
+		if watched:
+			_set_step(5)
+			return
 		var c := _goose_spot()
 		a.way = _which_way(_mark_spot())
 		if not walk:
