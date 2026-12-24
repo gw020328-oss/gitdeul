@@ -105,8 +105,10 @@ func ok(x: float, z: float) -> bool:
 			return land.is_land(x, z, 0.1 * U)
 		"shore":
 			return land.is_land(x, z, 0.12 * U)  # 갯벌의 새는 얕은 물까지 걸어 들어감
-		"amphibian", "lounger":
-			return land.is_land(x, z, 99.0)  # 수달과 물범은 물과 뭍 어디든(집 칸만 빼고)
+		"amphibian":
+			return land.is_land(x, z, 99.0)  # 수달은 물과 뭍 어디든(집 칸만 빼고)
+		"lounger":
+			return land.is_open(x, z)  # 물범도 어디든. 누울 바위와 바다가 판 밖이라 둘레까지
 	return land.is_land(x, z)
 
 

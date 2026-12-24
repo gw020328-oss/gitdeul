@@ -49,6 +49,14 @@ func is_land(x: float, z: float, wade: float = 0.02 * ActorCfg.U) -> bool:
 	return t != "house" and t != "greenhouse" and t != "pavilion"
 
 
+## 판 밖의 둘레까지 갈 수 있는 자리인가(물범). 바닷가의 누울 바위와 바다는 판(in_zone) 밖에 있음. 집 칸은 뺌
+func is_open(x: float, z: float) -> bool:
+	if not in_zone(x, z) and not (world.has_method("walkable") and world.walkable(x, z)):
+		return false
+	var t := tile_at(x, z)
+	return t != "house" and t != "greenhouse" and t != "pavilion"
+
+
 ## 나무 위에 앉는 자리들(칸 열쇠). 없으면 빈 배열. Vector3(x, 가지 높이, z)
 func perches(cell: String) -> Array:
 	if world != null and world.get("scatter") != null and world.scatter.get("perches") != null:
@@ -68,8 +76,8 @@ func depth(x: float, z: float) -> float:
 	return maxf(0.0, water_y - sample(x, z))
 
 
-## 가까운 물(깊이 min_depth 넘는 곳)의 자리. 16방향으로 step m 씩 max_r 까지 살핌. 없으면 Vector2.INF
-func nearest_water(p: Vector2, max_r: float, min_depth: float = 0.1, step: float = 0.75) -> Vector2:
+## 가까운 물(깊이 min_depth 넘는 곳)의 자리. 16방향으로 step m 씩 max_r 까지 살핌. 없으면 Vector2.INF. open 이면 판 밖의 둘레도 봄
+func nearest_water(p: Vector2, max_r: float, min_depth: float = 0.1, step: float = 0.75, open: bool = false) -> Vector2:
 	var best := Vector2.INF
 	var best_d := INF
 	for k in 16:
@@ -77,7 +85,7 @@ func nearest_water(p: Vector2, max_r: float, min_depth: float = 0.1, step: float
 		var d := step
 		while d <= max_r and d < best_d:
 			var q := p + dir * d
-			if in_zone(q.x, q.y) and depth(q.x, q.y) > min_depth:
+			if (is_open(q.x, q.y) if open else in_zone(q.x, q.y)) and depth(q.x, q.y) > min_depth:
 				best = q
 				best_d = d
 				break
