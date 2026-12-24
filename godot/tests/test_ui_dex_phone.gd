@@ -134,3 +134,59 @@ func test_폰의_근거_도장은_본문_크기() -> bool:
 			ok(bl.get_combined_minimum_size().x <= det.size.x, tag + ": 근거 줄이 상세 칸 안")
 		await _done()
 	return true
+
+
+## 위의 도감 단추로 열면 마지막에 적은 이웃을 골라 엶. 적은 이웃이 없으면 고르라는 말(마지막 점검)
+func test_방금_적은_이웃을_골라_엶() -> bool:
+	await _boot(UiLayout.PHONE, Vector2i(1200, 540))
+	for id in game.state.rec:
+		game.state.rec[id] = 0
+	game.state.recInfo.clear()
+	ui.state.erase("dex_last")
+	ui.state.erase("dex_fresh")
+	ui.open_screen("dex")
+	await frames(2)
+	eq(ui.dex.sel, "", "적은 이웃이 없으면 고르지 않음")
+	ui.dex.close()
+	game.sim.record("kestrel")
+	game.sim.record("wfgoose")
+	await frames(2)
+	ui.open_screen("dex")
+	await frames(2)
+	eq(ui.dex.sel, "wfgoose", "마지막에 적은 이웃")
+	ok(ui.dex.find_child("Pick", true, false) == null, "고르라는 말이 없음")
+	# 다른 이웃을 고르고 닫았다 열면 고른 것 그대로, 새로 적으면 그 이웃
+	ui.dex.sel = "crane"
+	ui.dex.close()
+	ui.open_screen("dex")
+	await frames(1)
+	eq(ui.dex.sel, "crane", "손으로 고른 이웃은 그대로")
+	ui.dex.close()
+	game.sim.record("stork")
+	ui.open_screen("dex")
+	await frames(1)
+	eq(ui.dex.sel, "stork", "새로 적으면 그 이웃")
+	ui.dex.close()
+	# 다시 켠 것처럼: 저장의 가장 늦은 날
+	ui.state.erase("dex_last")
+	ui.dex.sel = ""
+	game.state.recInfo.kestrel[0].day = 5
+	ui.open_screen("dex")
+	await frames(1)
+	eq(ui.dex.sel, "kestrel", "저장에서 가장 늦게 적은 이웃")
+	ui.dex.close()
+	# 다른 구역에 가면 그 구역의 도감. 거기서 적은 이웃이 없으면 고르지 않음
+	game.sim.set_zone("stream")
+	ui.open_screen("dex")
+	await frames(1)
+	ok(ui.dex.find_child("Pick", true, false) != null, "냇가에서는 아직 적은 이웃이 없어 고르라는 말")
+	ui.dex.close()
+	game.sim.record("pirami")
+	ui.state.erase("dex_fresh")
+	ui.open_screen("dex")
+	await frames(1)
+	eq(ui.dex.sel, "pirami", "냇가에서 적은 이웃(들녘에서 고른 이웃이 남아 있어도)")
+	ui.dex.close()
+	game.sim.set_zone("field")
+	await _done()
+	return true

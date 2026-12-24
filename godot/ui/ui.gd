@@ -236,7 +236,7 @@ func relayout() -> void:
 		"year_end": year_end != null and year_end.visible, "summary": year_end.summary if year_end != null else {},
 	}
 	# 창 이름을 먼저 올려 위 띠에 단추가 생기게 함(첫 판: 도감, 설정. 지도와 사진첩은 다음 판)
-	screens["dex"] = func(): dex.open_dex()
+	screens["dex"] = func(): open_dex()
 	screens["settings"] = func(): settings.open()
 	screens["year_end"] = func(): year_end.show_summary(Game.sim.year_summary())
 	screens["intro"] = func(): intro.show_intro()
@@ -614,7 +614,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		open_settlement(false)
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("open_dex", false, true) and not modal_open():
-		dex.open_dex()
+		open_dex()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("open_map", false, true) and not modal_open() and map_available():
 		open_map()
@@ -686,7 +686,36 @@ func _on_trace(o: Dictionary) -> void:
 	UiTraceCard.pop(self, o)
 
 
+## 도감을 엶(위 띠의 단추, 글쇠). 새로 적은 이웃이 있거나 고른 이웃이 없으면 지금 구역에서 마지막에 적은 이웃을 골라 엶
+func open_dex() -> void:
+	var last := _last_recorded(zone_id())
+	var fresh: bool = last != "" and str(state.get("dex_fresh", "")) == last
+	state.erase("dex_fresh")
+	# 다른 구역에서 고른 이웃은 고르지 않은 것으로 침
+	var none: bool = dex.sel == "" or str(Game.content.sp[dex.sel].zone) != zone_id()
+	dex.open_dex(last if fresh or none else "")
+
+
+## 그 구역에서 마지막에 도감에 적은 이웃(이번에 켠 뒤 적은 것, 없으면 저장의 가장 늦은 날). 없으면 ""
+func _last_recorded(zid: String) -> String:
+	var now := str(state.get("dex_last", ""))
+	if now != "" and Num.truthy(Game.state.rec.get(now)) and str(Game.content.sp[now].zone) == zid:
+		return now
+	var best := ""
+	var when := -1.0
+	for sp: Dictionary in Game.content.zone(zid).species:
+		for info in Game.state.get("recInfo", {}).get(sp.id, []):
+			if info is Dictionary:
+				var d := float(info.get("year", 0)) * 1000.0 + float(info.get("day", 0))
+				if d > when:
+					when = d
+					best = str(sp.id)
+	return best
+
+
 func _on_record(o: Dictionary) -> void:
+	state.dex_last = str(o.sp)
+	state.dex_fresh = str(o.sp)
 	var sp: Dictionary = Game.content.sp[o.sp]
 	var k := int(o.k)
 	var scenes: Array = [sp.stages.visit, sp.stages.stay, sp.stages.settle]
