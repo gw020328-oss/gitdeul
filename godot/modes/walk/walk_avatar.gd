@@ -6,7 +6,7 @@ extends Node3D
 ##   값의 꼴은 {"hat": "#DBCCA8", "coat": "#6B8566", "bag": "#8C5C3D"}(Store.LOOK_FIRST, core/store.gd). 모형을 만드는 법과 이름은 modes/walk/README.md "사람 모형"
 ## - 모자는 꼴이 다른 것(hat_2, hat_3 ...)이 더 올 수 있음. 모두 person_hat 칸을 쓰고, 처음에는 hat 만 보임(show_hat)
 ## - 서 있기(숨 쉬듯 조금 오르내림), 걷기(통통 튀고 좌우로 흔들림, 발과 팔이 엇갈림), 뛰기(더 크게, 앞으로 기욺), 앉기(낮아지고 발이 앞으로)를 몸으로 가름.
-##   모형에 동작(이웃 모형과 같은 이름 idle, move, rest)이 있으면 그것을 틂(ANIMS)
+##   모형에 동작(이웃 모형과 같은 이름 idle, move, rest. 있으면 run, work 도)이 있으면 그것을 틂(ANIMS)
 ## - 가는 쪽으로 몸을 부드럽게 돌림. 쌍안경, 사진기를 들면 보는 쪽으로 돌고 팔을 얼굴로 올림
 
 ## 블렌더 모형을 두는 곳. 이 아래 glb 하나를 씀(여럿이면 이름 순 첫째). 없거나 꺼 두었으면 임시 모형
@@ -18,12 +18,17 @@ const USE_KEEPER := false
 const PARTS := ["hat", "coat", "bag"]
 ## 조각 -> 모형의 재질 칸 이름
 const SLOTS := {"hat": "person_hat", "coat": "person_coat", "bag": "person_bag"}
-## 몸의 상태 -> 모형의 동작 이름(이웃 모형과 같은 이름. actors/actor_anim.gd). 뛰기는 move 를 빠르게
-const ANIMS := {"idle": "idle", "walk": "move", "run": "move", "sit": "rest"}
-## 뛸 때 move 를 트는 빠르기 배율
-const RUN_ANIM := 1.6
-## 동작마다 가장 낮은 곳의 높이를 재는 번수(한 바퀴를 나눈 수). 발이 땅에서 뜬 만큼 몸을 내림
-const FLOOR_N := 16
+## 몸의 상태 -> 모형의 동작 이름(이웃 모형과 같은 이름. actors/actor_anim.gd). 모형에 없으면 INSTEAD 의 것
+const ANIMS := {"idle": "idle", "walk": "move", "run": "run", "sit": "rest", "work": "work"}
+const INSTEAD := {"run": "move", "work": "rest"}
+## 걷기와 뛰기의 한 바퀴에 몸이 나아가는 거리(m). 걷는 빠르기(2.16, 4.59 m/s)와 발소리의 박자(walk.gd 의 bob: 1초에 7, 11라디안, 반 바퀴에 한 걸음)에서 나온 값이고,
+## 모형의 동작(tools/person/fix_keeper.py 의 GAITS)도 이 거리에 맞춰 발을 디딤. 바꾸면 함께 바꿈
+const STRIDE := {"walk": 1.939, "run": 2.622}
+## 팔을 얼굴로 올린 자세가 든 동작과 그 뼈. 쌍안경, 사진기를 든 만큼 섞음
+const BINOC := "binoc"
+const ARM_BONES := ["upper_arm.L", "forearm.L", "upper_arm.R", "forearm.R"]
+## 땅에 닿을 점을 고를 때 뼈 둘레를 나눈 수
+const LOW_DIRS := 24
 const SKIN := Color(0.93, 0.80, 0.68)
 const BOOT := Color(0.25, 0.21, 0.19)
 const TURN := 8.0  # 가는 쪽으로 몸을 돌리는 빠르기(1/초)
@@ -43,8 +48,10 @@ var mats := {}
 var hats := {}
 ## 지금 보이는 모자의 꼴
 var hat := "hat"
-## 지금 몸의 상태: idle, walk, run, sit (시험과 동작 고르기)
+## 지금 몸의 상태: idle, walk, run, sit, work (시험과 동작 고르기)
 var pose := "idle"
+## 허리를 숙여 일하는 자세(오프닝의 물꼬). 모형에 work 동작이 있을 때만 씀(can_work)
+var work := false
 var _mv := 0.0
 var _run := 0.0
 var _t := 0.0
@@ -53,8 +60,14 @@ var _root: Node3D
 var _foot: Array[Node3D] = []
 var _arm: Array[Node3D] = []
 var _anim: AnimationPlayer
-## 동작 이름 -> 때마다의 가장 낮은 곳(m, FLOOR_N 개). 처음 한 장면에서 한 번 잼(_measure_floor)
-var _floor := {}
+var _sk: Skeleton3D
+## 땅에 닿을 수 있는 꼭짓점: 뼈 번호 -> 그 뼈의 자리에서 본 점들(_low_points). 장면마다 가장 낮은 곳을 땅에 맞춤
+var _low := {}
+var _low_ready := false
+## 뼈 번호 -> 팔을 올린 자세의 회전
+var _raised := {}
+var _last_at := Vector2(INF, INF)
+var _speed := 0.0
 
 
 ## scene 을 주면 그 모형을(시험), 아니면 keeper 가 켜졌고 MODEL_DIR 에 glb 가 있으면 그것을, 그 밖에는 임시 모형을 지음
@@ -148,6 +161,7 @@ func hat_shapes() -> Array:
 
 func reset() -> void:
 	_started = false
+	_last_at = Vector2(INF, INF)
 
 
 ## 한 장면. at 은 발밑(땅 높이), fp 는 쌍안경이나 사진기를 든 정도(0~1)
@@ -166,7 +180,7 @@ func step(walk, at: Vector3, dt: float, fp: float = 0.0) -> void:
 	_mv += ((1.0 if walk.moving else 0.0) - _mv) * minf(1.0, dt * 8.0)
 	_run += ((1.0 if walk.moving and walk.fast else 0.0) - _run) * minf(1.0, dt * 6.0)
 	var sit_k: float = walk.sit_k
-	pose = "sit" if sit_k > 0.5 else ("run" if walk.moving and walk.fast else ("walk" if walk.moving else "idle"))
+	pose = "work" if work and can_work() else "sit" if sit_k > 0.5 else ("run" if walk.moving and walk.fast else ("walk" if walk.moving else "idle"))
 	position = at
 	rotation = Vector3(0.0, face, 0.0)
 	var ph: float = walk.bob
@@ -177,13 +191,13 @@ func step(walk, at: Vector3, dt: float, fp: float = 0.0) -> void:
 	_root.rotation = Vector3(-0.07 * _mv - 0.16 * _run + 0.1 * sit_k, 0.0, sin(ph) * 0.09 * _mv)
 	_root.scale = Vector3(1.0, 1.0 + breath * 0.012, 1.0)
 	if _anim != null:
-		if _floor.is_empty():
-			_measure_floor()
-		_play(pose, walk)
-		# 앉는 동작이 몸을 기대므로 코드로는 더 기대지 않음(뻗은 발이 들림). 숨도 동작의 것만
-		_root.rotation.x = (-0.07 * _mv - 0.16 * _run) * (1.0 - sit_k)
+		_play(walk, at, dt)
+		_raise_arms(fp)
+		# 기울기, 오르내림, 숨은 모두 동작의 것. 몸은 가장 낮은 곳이 땅에 닿게만 옮김(뛰는 동작은 두 발이 뜨는 때가 있어 파묻힌 만큼만)
+		_root.rotation = Vector3.ZERO
 		_root.scale = Vector3.ONE
-		_root.position = Vector3(0.0, -_float_y(sit_k), 0.0)
+		var y := _lowest()
+		_root.position = Vector3(0.0, -lerpf(y, minf(y, 0.0), _run if _anim.has_animation("run") else 0.0), 0.0)
 		return
 	for i in 2:
 		var s := 1.0 if i == 0 else -1.0
@@ -199,69 +213,113 @@ func anim_name() -> String:
 	return String(_anim.current_animation) if _anim != null else ""
 
 
-## 몸의 상태에 맞는 동작을 틂. 모형에 없는 동작이면 idle
-func _play(want: String, walk) -> void:
-	var nm: String = ANIMS.get(want, "idle")
+## 모형에 허리를 숙여 일하는 동작이 있는가
+func can_work() -> bool:
+	return _anim != null and _anim.has_animation("work")
+
+
+## 몸의 상태에 맞는 동작을 dt 초만큼 틂. 걷기와 뛰기는 몸이 나아간 거리만큼 틀어 발이 미끄러지지 않게 하고, 다 걷는 빠르기면 발소리(walk.bob)와 때를 맞춤
+func _play(walk, at: Vector3, dt: float) -> void:
+	var nm: String = ANIMS.get(pose, "idle")
+	if not _anim.has_animation(nm):
+		nm = INSTEAD.get(nm, "idle")
 	if not _anim.has_animation(nm):
 		nm = "idle"
 	if not _anim.has_animation(nm):
 		return
+	var going := pose == "walk" or pose == "run"
+	var beat := fposmod(float(walk.bob) / TAU, 1.0)
 	if _anim.current_animation != nm:
-		_anim.play(nm, 0.2)
+		_anim.play(nm, 0.2 if going or pose == "idle" else 0.3)
+		if going:
+			_anim.seek(beat * _anim.current_animation_length)
 	var k := 1.0
-	if nm == "move":
-		k = float(walk.body.pace(walk.pos.x, walk.pos.y)) if walk.body != null else 1.0
-		if want == "run":
-			k *= RUN_ANIM
+	if going:
+		var full: float = 2.16 if pose == "walk" else 4.59
+		var go: float = STRIDE[pose]
+		# 나아간 빠르기. 처음 한 장면이거나 자리가 튀었으면 이 땅에서의 빠르기로
+		var now := Vector2(at.x, at.z)
+		var v := now.distance_to(_last_at) / dt if dt > 0.0 and _last_at.x != INF else 0.0
+		if v < 0.1 or v > full * 1.5:
+			v = full * (float(walk.body.pace(walk.pos.x, walk.pos.y)) if walk.body != null else 1.0)
+			_speed = v
+		_speed += (v - _speed) * minf(1.0, dt * 10.0)
+		var turns := _speed / go  # 1초에 몇 바퀴
+		if _speed > full * 0.9 and dt > 0.0:
+			var off := wrapf(beat - _anim.current_animation_position / _anim.current_animation_length, -0.5, 0.5)
+			turns *= 1.0 + clampf(off * 2.0, -0.15, 0.15)
+		k = turns * _anim.current_animation_length
+	_last_at = Vector2(at.x, at.z)
 	_anim.speed_scale = k
+	_anim.advance(dt)
 
 
-## 지금 동작에서 발(앉으면 몸)이 땅에서 뜬 만큼(m). 걷기와 앉기를 섞는 만큼 섞음
-func _float_y(sit_k: float) -> float:
-	var y := _floor_at("idle") * (1.0 - _mv) + _floor_at("move") * _mv
-	return lerpf(y, _floor_at("rest"), sit_k)
-
-
-func _floor_at(nm: String) -> float:
-	var f: PackedFloat32Array = _floor.get(nm, PackedFloat32Array())
-	if f.is_empty():
-		return 0.0
-	var t := 0.0
-	if _anim.current_animation == nm:
-		t = _anim.current_animation_position / maxf(0.001, _anim.current_animation_length) * f.size()
-	var i := int(t)
-	return lerpf(f[i % f.size()], f[(i + 1) % f.size()], t - i)
-
-
-## 동작마다 가장 낮은 꼭짓점의 높이를 잼. 뼈를 따라 움직이는 그물만 봄. 뼈마다 서로 다른 꼭짓점만 모아 셈을 줄임
-func _measure_floor() -> void:
-	for nm: String in ["idle", "move", "rest"]:
-		_floor[nm] = PackedFloat32Array()
-	var sks := _root.find_children("*", "Skeleton3D", true, false)
-	if sks.is_empty() or not is_inside_tree():
+## 쌍안경, 사진기를 든 만큼(fp 0~1) 팔을 얼굴로. 모형이 보이는 것은 앞쪽 짧은 동안뿐이라(walk_third.gd 의 HIDE_K) 그 안에 다 올림
+func _raise_arms(fp: float) -> void:
+	var k := smoothstep(0.0, 0.4, fp)
+	if k <= 0.0:
 		return
-	var sk := sks[0] as Skeleton3D
-	var pts := _bone_points(sk)
-	if pts.is_empty():
+	for b: int in _raised:
+		_sk.set_bone_pose_rotation(b, _sk.get_bone_pose_rotation(b).slerp(_raised[b], k))
+
+
+## 팔을 올린 자세를 모형의 동작에서 읽어 둠. 없으면 빈 채로(팔을 올리지 않음)
+func _read_raised() -> void:
+	if _sk == null or not _anim.has_animation(BINOC):
 		return
-	var to_root := _root.global_transform.affine_inverse() * sk.global_transform
-	for nm: String in _floor:
-		if not _anim.has_animation(nm):
+	var an := _anim.get_animation(BINOC)
+	for nm: String in ARM_BONES:
+		var b := _sk.find_bone(nm)
+		if b < 0:
 			continue
-		var f := PackedFloat32Array()
-		var long := _anim.get_animation(nm).length
-		_anim.play(nm, 0.0)
-		for i in FLOOR_N:
-			_anim.seek(long * i / FLOOR_N, true)
-			var low := INF
-			for b: int in pts:
-				var x := to_root * sk.get_bone_global_pose(b)
-				var up := Vector3(x.basis.x.y, x.basis.y.y, x.basis.z.y)
-				for p: Vector3 in pts[b]:
-					low = minf(low, up.dot(p) + x.origin.y)
-			f.append(low)
-		_floor[nm] = f
-	_anim.stop()
+		for t in an.get_track_count():
+			if an.track_get_type(t) == Animation.TYPE_ROTATION_3D and an.track_get_path(t).get_concatenated_subnames() == nm:
+				_raised[b] = an.rotation_track_interpolate(t, 0.0)
+
+
+## 지금 자세에서 가장 낮은 곳의 높이(m, 몸의 원점에서)
+func _lowest() -> float:
+	if not _low_ready:
+		_low_ready = true
+		_low = _low_points()
+	if _low.is_empty():
+		return 0.0
+	var to_root := Transform3D.IDENTITY
+	var n: Node3D = _sk
+	while n != _root:
+		to_root = n.transform * to_root
+		n = n.get_parent() as Node3D
+	var y := INF
+	for b: int in _low:
+		var x := to_root * _sk.get_bone_global_pose(b)
+		var up := Vector3(x.basis.x.y, x.basis.y.y, x.basis.z.y)
+		for p: Vector3 in _low[b]:
+			y = minf(y, up.dot(p) + x.origin.y)
+	return y
+
+
+## 땅에 닿을 수 있는 점만 추림: 뼈마다 옆축(x) 둘레로 LOW_DIRS 쪽, 그 저마다 왼쪽, 가운데, 오른쪽으로 가장 멀리 나온 꼭짓점
+func _low_points() -> Dictionary:
+	if _sk == null:
+		return {}
+	var out := {}
+	var all := _bone_points(_sk)
+	for b: int in all:
+		var keep := {}
+		for i in LOW_DIRS:
+			var a := TAU * i / LOW_DIRS
+			for x: float in [-0.3, 0.0, 0.3]:
+				var d := Vector3(x, cos(a), sin(a))
+				var best := -INF
+				var at := Vector3.ZERO
+				for p: Vector3 in all[b]:
+					var k := d.dot(p)
+					if k > best:
+						best = k
+						at = p
+				keep[at] = true
+		out[b] = PackedVector3Array(keep.keys())
+	return out
 
 
 ## 뼈 번호 -> 그 뼈를 가장 크게 따르는 꼭짓점들(뼈의 자리에서 본 것)
@@ -336,12 +394,18 @@ func _build_model(scene: PackedScene) -> void:
 	var ap := n.find_children("*", "AnimationPlayer", true, false)
 	if not ap.is_empty():
 		_anim = ap[0] as AnimationPlayer
-		for a in ["idle", "move", "rest"]:
+		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL  # step 이 틂(그 뒤에 팔과 땅을 맞춤)
+		for a in ["idle", "move", "run", "rest", "work"]:
 			if _anim.has_animation(a):
 				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+		var sks := n.find_children("*", "Skeleton3D", true, false)
+		if not sks.is_empty():
+			_sk = sks[0] as Skeleton3D
+		_read_raised()
 	from_model = not mats.is_empty()
 	if not from_model:
 		_anim = null
+		_sk = null
 		hats.clear()
 		n.queue_free()
 

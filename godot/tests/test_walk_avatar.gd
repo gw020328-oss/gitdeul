@@ -442,3 +442,86 @@ func test_저장소의_지킴이_모형() -> bool:
 	a.free()
 	_done(w)
 	return true
+
+
+## 걷는 몸이 읽는 값만 가진 대역으로 지킴이 모형을 곧게 sec 초 걷게 함. each 를 장면마다 부름
+func _march(a: WalkAvatar, k: UiOpening.Walker, sp: float, sec: float, each: Callable) -> void:
+	var dt := 1.0 / 60.0
+	var z := 0.0
+	for i in int(sec / dt):
+		k.bob += dt * (11.0 if k.fast else 7.0)
+		z -= sp * dt
+		a.step(k, Vector3(0, 0, z), dt, 0.0)
+		each.call(i)
+
+
+## 지킴이 모형(GD-68): 걷고 뛸 때 디딘 발이 땅에 멎어 있고(미끄러지지 않음), 걸을 때는 늘 한 발이 땅에 닿음. 발이 닿는 때가 발소리(bob 이 반 바퀴를 넘는 때)와 맞음
+func test_지킴이의_디딘_발이_미끄러지지_않음() -> bool:
+	for c in [["walk", 2.16, 0.40], ["run", 4.59, 0.52], ["walk", 1.51, 0.40]]:
+		var a := WalkAvatar.new(load(WalkAvatar.find_model(WalkAvatar.MODEL_DIR)) as PackedScene)
+		add_node(a)
+		var sk := a.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var pts := WalkAvatar._bone_points(sk)
+		var k := UiOpening.Walker.new()
+		k.moving = true
+		k.move_dir = Vector2(0, -1)
+		k.fast = c[0] == "run"
+		var m := {"prev": {}, "slip": 0.0, "still": 0, "n": 0, "lo": INF, "hi": -INF}
+		_march(a, k, c[1], 3.0, func(i: int) -> void:
+			var now := {}
+			for nm in ["foot.L", "foot.R"]:
+				var b := sk.find_bone(nm)
+				var x := sk.global_transform * sk.get_bone_global_pose(b)
+				now[nm] = x * (pts[b] as PackedVector3Array)
+			if i >= 90:
+				# 앞 장면에서 가장 낮던 점이 이 장면까지 움직인 거리
+				var f := ""
+				var j := 0
+				var y := INF
+				for nm: String in m.prev:
+					for q in m.prev[nm].size():
+						if m.prev[nm][q].y < y:
+							y = m.prev[nm][q].y
+							f = nm
+							j = q
+				var d: Vector3 = now[f][j] - m.prev[f][j]
+				var h := Vector2(d.x, d.z).length()
+				m.slip += h
+				m.n += 1
+				m.lo = minf(m.lo, y)
+				m.hi = maxf(m.hi, y)
+				if h < 0.15 * float(c[1]) / 60.0:
+					m.still += 1
+			m.prev = now)
+		var per: float = m.slip / (float(c[1]) * m.n / 60.0)
+		ok(per < c[2], "%s %.2fm/s: 나아간 1m 마다 미끄러짐 %.2fm" % [c[0], c[1], per])
+		ok(m.still > m.n * 0.45, "%s: 발이 멎은 때 %d%%" % [c[0], 100 * m.still / m.n])
+		ok(m.lo > -0.01, "%s: 땅에 파묻히지 않음(%.3f)" % [c[0], m.lo])
+		if c[0] == "walk":
+			ok(m.hi < 0.01, "늘 한 발이 땅에 닿음(%.3f)" % m.hi)
+		if c[1] > 2.0:
+			var off := wrapf(k.bob / TAU - a._anim.current_animation_position / a._anim.current_animation_length, -0.5, 0.5)
+			ok(absf(off) < 0.05, "%s: 발소리와 때가 맞음(%.3f)" % [c[0], off])
+		a.queue_free()
+	return true
+
+
+## 쌍안경, 사진기를 들면 지킴이도 두 손을 얼굴로 올리고, 내리면 되돌아옴
+func test_지킴이가_쌍안경을_들면_팔을_올림() -> bool:
+	var a := WalkAvatar.new(load(WalkAvatar.find_model(WalkAvatar.MODEL_DIR)) as PackedScene)
+	add_node(a)
+	var sk := a.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var k := UiOpening.Walker.new()
+	var wrist := func(nm: String) -> float:
+		return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(nm)) * Vector3(0, 0.215, 0)).y
+	for fp: float in [0.0, 0.4, 1.0, 0.0]:
+		a.step(k, Vector3.ZERO, DT, fp)
+		for nm in ["forearm.L", "forearm.R"]:
+			var y: float = wrist.call(nm)
+			if fp > 0.0:
+				ok(y > 1.15, "%s: 든 정도 %.1f 에 손이 얼굴 높이(%.2f)" % [nm, fp, y])
+			else:
+				ok(y < 0.8, "%s: 내리면 손이 아래(%.2f)" % [nm, y])
+	ok(a.can_work(), "허리를 숙여 일하는 동작이 있음(오프닝)")
+	a.queue_free()
+	return true
