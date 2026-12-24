@@ -244,3 +244,23 @@ func test_기호_표() -> bool:
 			ok(tut.line.get_line_count() <= 2, kind + ": 두 줄 이하(%d줄) %s" % [tut.line.get_line_count(), e[0]])
 		await _end()
 	return true
+
+
+## 논(고리)이 보는 쪽에 없으면 방향을 처음부터 말하고, 그쪽을 보면 짧은 말로 바뀜(마지막 점검)
+func test_논이_옆이면_방향을_처음부터_말함() -> bool:
+	await _boot(UiLayout.PHONE)
+	_learned_all()
+	tut._set_step(2)
+	var w = ui.walk_node()
+	var v: Vector2 = tut._mark_spot() - w.pos
+	var to := atan2(-v.x, -v.y)
+	for row: Array in [[1.3, "오른쪽"], [-1.3, "왼쪽"], [PI, "뒤쪽"]]:
+		w.yaw = to + float(row[0])
+		tut.frame(0.1)
+		ok(tut.t < 16.0 and tut.said().contains(str(row[1])), "처음부터 %s: %s" % [row[1], tut.said()])
+		await _card_ok("방향 " + str(row[1]))
+	w.yaw = to
+	tut.frame(0.1)
+	ok(not tut.said().contains("쪽"), "보고 있으면 방향을 말하지 않음: " + tut.said())
+	await _end()
+	return true

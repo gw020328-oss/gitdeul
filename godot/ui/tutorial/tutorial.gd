@@ -636,12 +636,13 @@ func _step_frame(s: Dictionary) -> void:
 			_set_step(2)
 	elif st == 2:
 		var c := _goose_spot()
-		a.way = _which_way(c)
+		a.way = _which_way(_mark_spot())
 		if not walk:
 			_line("go_walk")
 			aim(ui.top.mode_btn)
 		else:
-			_line("walk" if t < 16 else "walk_hint", a)
+			# 고리가 보는 쪽에 없으면 어느 쪽인지 처음부터 말함
+			_line("walk" if t < 16 and a.way == "앞쪽" else "walk_hint", a)
 			aim(null)
 		if w != null and walk:
 			var walked := Vector2(float(w.pos.x) - float(s.tut.get("px", 0)), float(w.pos.y) - float(s.tut.get("pz", 0))).length()
