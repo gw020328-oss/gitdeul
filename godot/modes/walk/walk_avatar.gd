@@ -27,8 +27,9 @@ const STRIDE := {"walk": 1.939, "run": 2.622}
 ## 팔을 얼굴로 올린 자세가 든 동작과 그 뼈. 쌍안경, 사진기를 든 만큼 섞음
 const BINOC := "binoc"
 const ARM_BONES := ["upper_arm.L", "forearm.L", "upper_arm.R", "forearm.R"]
-## 땅에 닿을 점을 고를 때 뼈 둘레를 나눈 수
-const LOW_DIRS := 24
+## 땅에 닿을 점을 고를 때 뼈 둘레를 나눈 수와, 보지 않는 뼈(팔, 머리, 몸통은 땅에 닿을 일이 없음)
+const LOW_DIRS := 20
+const HIGH_BONES := ["torso", "head", "upper_arm.L", "forearm.L", "upper_arm.R", "forearm.R"]
 const SKIN := Color(0.93, 0.80, 0.68)
 const BOOT := Color(0.25, 0.21, 0.19)
 const TURN := 8.0  # 가는 쪽으로 몸을 돌리는 빠르기(1/초)
@@ -305,6 +306,8 @@ func _low_points() -> Dictionary:
 	var out := {}
 	var all := _bone_points(_sk)
 	for b: int in all:
+		if _sk.get_bone_name(b) in HIGH_BONES:
+			continue
 		var keep := {}
 		for i in LOW_DIRS:
 			var a := TAU * i / LOW_DIRS
