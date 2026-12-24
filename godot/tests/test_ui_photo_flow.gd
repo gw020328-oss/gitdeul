@@ -216,3 +216,36 @@ func test_사진기를_들면_내리기와_수첩이_안_겹침() -> bool:
 	tree.root.size = size0
 	_done()
 	return true
+
+
+## 노치나 카메라 구멍이 있는 폰에서 사진기의 단추와 결과 카드가 양옆 안전 여백 안에 듦. 여백이 0이면 원래 자리(마지막 점검)
+func test_사진기가_양옆_여백을_지킴() -> bool:
+	await _boot()
+	var size0 := tree.root.size
+	tree.root.size = Vector2i(1200, 540)
+	UiLayout.use_override_insets = true
+	for side: float in [0.0, 162.0]:
+		UiLayout.override_insets = Rect2(side, 0, side, 58 if side > 0.0 else 0)
+		ui.relayout()
+		await frames(2)
+		w.set_cam(true)
+		await frames(3)
+		rig._show_card({"none": true}, null)
+		await frames(2)
+		var vw := rig._view().x
+		var s: float = rig._sizes().s
+		var gap := {"셔터": vw - rig.shutter_btn.get_global_rect().end.x, "내리기": vw - rig.close_btn.get_global_rect().end.x,
+			"렌즈": rig.chips.get_global_rect().position.x, "결과 카드": rig.card.get_global_rect().position.x}
+		var was := {"셔터": 40.0 * s, "내리기": 36.0 * s, "렌즈": 36.0 * s, "결과 카드": 24.0 * s}
+		for k: String in gap:
+			if side > 0.0:
+				ok(float(gap[k]) >= side, "%s: 안전 여백 %d 안 %.0f" % [k, side, gap[k]])
+			else:
+				near(float(gap[k]), float(was[k]), 1.0, k + ": 여백 0이면 원래 자리")
+		w.set_cam(false)
+		await frames(1)
+	UiLayout.use_override_insets = false
+	UiLayout.override_insets = Rect2()
+	tree.root.size = size0
+	_done()
+	return true
