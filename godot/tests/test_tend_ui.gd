@@ -219,3 +219,34 @@ func test_모르는_도구는_손() -> bool:
 	tend.set_tool("")
 	eq(tend.tool_kind(), "", "손")
 	return true
+
+
+## 도구 없이 칸을 누르면 아래 도구 띠가 한 번 알아보이고 저절로 사라짐. 도구를 들었거나 칸 밖이면 뜨지 않음(마지막 점검)
+func test_도구_없이_누르면_도구_띠를_알아보임() -> bool:
+	await _boot()
+	game.state.tut = {"done": true, "step": 0}
+	var ui: GameUi = main.get_node("UI")
+	ui.refresh()
+	await frames(2)
+	var p: Vector2 = tend.cell_screen_pos("0,0")
+	var before := _tiles()
+	var money: float = game.state.money
+	await _tap(p)
+	ok(ui.tools._nudge_t >= 0.0, "손가락: 띠가 알아보임")
+	eq(_tiles(), before, "땅은 그대로")
+	eq(float(game.state.money), money, "돈도 그대로")
+	var t0: float = ui.tools._nudge_t
+	await _tap(p)
+	ok(ui.tools._nudge_t >= t0 or ui.tools._nudge_t < 0.0, "거듭 눌러도 처음부터 다시 하지 않음")
+	ui.tools._process(UiToolBar.NUDGE)
+	ok(ui.tools._nudge_t < 0.0, "저절로 사라짐")
+	await _click(p)
+	ok(ui.tools._nudge_t >= 0.0, "마우스도 같음")
+	ui.tools._process(UiToolBar.NUDGE)
+	tend._on_tap(Vector2(2, 2))
+	ok(ui.tools._nudge_t < 0.0, "칸 밖이면 뜨지 않음")
+	tend.set_tool("marsh")
+	await _tap(p)
+	ok(ui.tools._nudge_t < 0.0, "도구를 들었으면 뜨지 않음")
+	tend.set_tool("")
+	return true
