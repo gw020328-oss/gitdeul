@@ -190,3 +190,17 @@ func test_방금_적은_이웃을_골라_엶() -> bool:
 	game.sim.set_zone("field")
 	await _done()
 	return true
+
+
+## 이름을 비우고 시작하면 도감 제목에 "지킴이"가 한 번만 나옴(마지막 점검)
+func test_도감_제목의_지킴이_이름() -> bool:
+	await _boot(UiLayout.PHONE, Vector2i(1200, 540))
+	game.state.park = "깃들 보호구역"
+	game.state.keeper = UiIntro.KEEPER
+	eq(ui.dex.title(), "깃들 보호구역 도감 · 지킴이", "이름을 비움")
+	game.state.keeper = "누리"
+	eq(ui.dex.title(), "깃들 보호구역 도감 · 지킴이 누리", "이름을 지음")
+	# 설정에서 이름을 지웠을 때의 알림도 같음
+	eq(UiIntro.keeper_line(""), "지킴이", "빈 이름")
+	await _done()
+	return true

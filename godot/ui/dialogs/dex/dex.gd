@@ -19,7 +19,7 @@ func _init() -> void:
 func title() -> String:
 	var s: Dictionary = Game.state
 	var park := str(s.get("park", "")) if Num.truthy(s.get("park")) else "깃들 보호구역"
-	return park + " 도감" + (" · 지킴이 " + str(s.keeper) if Num.truthy(s.get("keeper")) else "")
+	return park + " 도감" + (" · " + UiIntro.keeper_line(str(s.keeper)) if Num.truthy(s.get("keeper")) else "")
 
 
 ## 보는 구역. 열린 구역이 아니면 지금 구역
