@@ -42,6 +42,11 @@
 		"title": "배경 음악",
 		"file": "res://data/music.json"
 	},
+	"calls": {
+		"title": "이웃의 울음소리",
+		"_종마다": "종마다의 줄은 data/calls.json 의 by, license, source 를 그대로 읽음. 녹음을 쓰는 종이 없으면 이 절이 안 나옴",
+		"lines": ["실제로 녹음한 소리를 자르고 크기를 맞춰 썼어요."]
+	},
 	"models": [
 		{
 			"on": true,

@@ -3,7 +3,7 @@ extends UiSheet
 ## 만든 사람과 출처(출시 계획 6장). 설정에서 들어감.
 ## 줄은 credits.json 에서 읽음(동물 모형의 줄은 모형을 무엇으로 갈지 정해지면 그 파일만 고침).
 ## 담는 것: 만든 사람, 예보가 배운 기록(이 판에 든 구역마다), 이웃 이야기의 출처(열린 구역 이웃의 story.sources, badgesSources),
-## 배경 음악(data/music.json 의 곡마다 이름, 만든 이, 이용 허락, 출처. 두 곳에 적지 않게 그 파일을 바로 읽음), 동물 모형, 글꼴 셋(OFL), 고도 엔진(MIT)과 그 안의 라이브러리 알림(접음)
+## 배경 음악(data/music.json 의 곡마다 이름, 만든 이, 이용 허락, 출처. 두 곳에 적지 않게 그 파일을 바로 읽음), 이웃의 울음소리(data/calls.json 의 녹음을 쓰는 종마다. CallBook.credit_lines), 동물 모형, 글꼴 셋(OFL), 고도 엔진(MIT)과 그 안의 라이브러리 알림(접음)
 
 const DATA := "res://ui/dialogs/credits/credits.json"
 
@@ -19,6 +19,7 @@ static func data() -> Dictionary:
 	if not (d is Dictionary):
 		return {}
 	d["music_lines"] = music_lines(d)
+	d["call_lines"] = CallBook.credit_lines()
 	if d.get("records") is Dictionary:
 		d.records["lines"] = record_lines(d.records)
 		d.records.erase("zones")
@@ -83,6 +84,14 @@ func _fill(b: VBoxContainer) -> void:
 		for i in ml.size():
 			var p := UiKit.para(ml[i], "Small")
 			p.name = "Music_%d" % i
+			b.add_child(p)
+	# 이웃의 울음소리(녹음을 쓰는 종이 있을 때만)
+	var cl: PackedStringArray = d.get("call_lines", PackedStringArray())
+	if not cl.is_empty():
+		_section(b, str(d.get("calls", {}).get("title", "이웃의 울음소리")), d.get("calls", {}).get("lines", []))
+		for i in cl.size():
+			var p := UiKit.para(cl[i], "Small")
+			p.name = "Call_%d" % i
 			b.add_child(p)
 	# 동물 모형
 	_head(b, "모형")

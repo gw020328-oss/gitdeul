@@ -3,8 +3,8 @@ extends Node
 ## 소리(웹 판 audio.js). main.tscn 에 Actors 다음에 놓음(바라는 줄은 audio/README.md).
 ##
 ## 바탕 바람은 늘 돌고(걸을 때 더 크고 가꿀 때 작음), 걸을 때 발소리가 나고, 두루미가 경계하면 이웃의 자리에서 울고(3D),
-## 가끔 가만한 두루미가 울고, 밤에 소쩍새가 울고, 칸을 바꿀 때 톡 소리, 사진을 찍으면 찰칵. 설정의 소리 끄기를 따름.
-## 소리는 시작할 때 한 번 만들어 두고(SoundBank) 틀기만 함. 파일은 쓰지 않음.
+## 와 있는 이웃 가운데 하나가 가끔 울고(CallBook), 밤에 소쩍새가 울고, 칸을 바꿀 때 톡 소리, 사진을 찍으면 찰칵. 설정의 소리 끄기를 따름.
+## 소리는 시작할 때 한 번 만들어 두고(SoundBank) 틀기만 함. 파일은 배경 음악(MusicPlayer)과 이웃의 울음(CallBook, data/calls.json)만 씀.
 ## 버스는 실행 중에 만듦(project.godot 은 고치지 않음): Gd(전체, 0.9) <- GdWind(바람, 저역 필터), GdSfx(그 밖).
 
 const U := ActorCfg.U
@@ -17,8 +17,16 @@ const CALL_POOL := 2
 const LOG_MAX := 64
 ## 두루미가 5초 안에 또 울지 않음
 const CALL_GAP := 5.0
+## 가끔 우는 두루미의 크기와 경계할 때의 크기(합성음). 녹음을 쓰면 표의 크기에 같은 비율을 곱함
+const CRANE_VOL := 0.28
+const CRANE_ALERT_VOL := 0.5
+const HOOT_VOL := 0.22
+## 한 이웃의 울음이 끝나고 다른 이웃이 울기까지(초). 여럿이 한꺼번에 울지 않게
+const CALL_REST := 2.0
 
 var bank: SoundBank
+## 이웃의 울음소리 표와 녹음
+var calls: CallBook
 ## 설정 `Game.state.settings.sound`. 꺼져 있으면 아무것도 틀지 않음
 var enabled := true
 ## 틀었다고 적어 둔 것(시험이 봄). 가장 최근 LOG_MAX 개
@@ -35,6 +43,7 @@ var _lowpass: AudioEffectLowPassFilter
 var _clock := 0.0
 var _step := 0
 var _last_call := -99.0
+var _busy_until := -99.0  # 지금 울음이 끝나고 조금 쉰 때
 var _next_call := 14.0
 var _next_hoot := 4.0
 var _rng := RandomNumberGenerator.new()
@@ -47,6 +56,7 @@ func _ready() -> void:
 	add_to_group("audio_root")
 	_rng.seed = 424242
 	bank = SoundBank.new()
+	calls = CallBook.new()
 	_make_buses()
 	add_child(MusicPlayer.new())   # 배경 음악(GD-46, music.gd). 버스 GdMusic 을 Gd 아래에 만듦
 	_make_players()
@@ -157,11 +167,18 @@ func shutter() -> void:
 	_play("shutter")
 
 
-func _play_3d(sound_name: String, pos: Vector3, vol: float) -> void:
-	_log({"name": sound_name, "vol": vol, "pos": pos})
+## 이웃 sp 의 울음을 그 자리에서 틂. 녹음을 쓰는 종이면 녹음, 아니면 합성음(synth). 둘 다 없으면 아무것도 안 함
+func _play_call(sp: String, pos: Vector3, vol: float) -> void:
+	var synth := str(CallBook.SYNTH.get(sp, ""))
+	var st: AudioStream = calls.streams[sp] if calls.has(sp) else bank.stream(synth)
+	if st == null:
+		return
+	_log({"name": synth if synth != "" else sp, "vol": vol, "pos": pos, "rec": calls.has(sp)})
+	calls.mark(sp, _clock)
+	_busy_until = _clock + st.get_length() + CALL_REST
 	var p := _calls[_call_i]
 	_call_i = (_call_i + 1) % _calls.size()
-	p.stream = bank.stream(sound_name)
+	p.stream = st
 	p.volume_linear = vol
 	p.global_position = pos
 	p.play()
@@ -172,13 +189,13 @@ func crane_call(pos: Vector3, vol: float) -> bool:
 	if not enabled or _clock - _last_call < CALL_GAP:
 		return false
 	_last_call = _clock
-	_play_3d("crane", pos, vol)
+	_play_call("crane", pos, vol * (calls.volume("crane") / CRANE_VOL if calls.has("crane") else 1.0))
 	return true
 
 
 func hoot(pos: Vector3, vol: float) -> void:
 	if enabled:
-		_play_3d("hoot", pos, vol)
+		_play_call("scopsowl", pos, vol * (calls.volume("scopsowl") / HOOT_VOL if calls.has("scopsowl") else 1.0))
 
 
 # ---------------------------------------------------------------- 알림
@@ -195,7 +212,7 @@ func _on_photo(_info: Dictionary) -> void:
 
 func _on_alerted(sp_id: String, pos: Vector3) -> void:
 	if sp_id == "crane":
-		crane_call(pos + Vector3(0.0, 0.8 * U, 0.0), 0.5)
+		crane_call(pos + Vector3(0.0, 0.8 * U, 0.0), CRANE_ALERT_VOL)
 
 
 # ---------------------------------------------------------------- 장면마다
@@ -209,11 +226,14 @@ func _process(dt: float) -> void:
 	var ctx := {"walking": false}
 	var w := _walk_node()
 	if w != null and Game.mode == Game.MODE_WALK and w.settled and not _in_room():
-		ctx = {"walking": true, "moving": w.moving, "bob": w.bob, "pos": w.pos}
+		ctx = {"walking": true, "moving": w.moving, "bob": w.bob, "pos": w.pos,
+			"quiet": Game.sim != null and Game.sim.paused,  # 창이 떠 있음(ui.modal_open)
+			"look": w.look_sp if w.binoc else ""}
 	update(dt, ctx)
 
 
-## 한 장면. 웹 판 AU.frame(dt, walking, moving, bob, pos, ...). ctx: walking, moving, bob, pos(Vector2, m), wet, snow(없으면 땅에서 읽음)
+## 한 장면. 웹 판 AU.frame(dt, walking, moving, bob, pos, ...). ctx: walking, moving, bob, pos(Vector2, m), wet, snow(없으면 땅에서 읽음),
+## quiet(창이 떠 있어 이웃이 울지 않음), look(쌍안경으로 보는 종)
 func update(dt: float, ctx: Dictionary) -> void:
 	_clock += dt
 	var walking := bool(ctx.get("walking", false))
@@ -235,40 +255,44 @@ func update(dt: float, ctx: Dictionary) -> void:
 		var wet: bool = ctx.get("wet", _ground_wet(pos))
 		var snow: float = ctx.get("snow", _ground_snow(pos))
 		footstep(wet, snow, wet and bool(ctx.get("stream", _in_stream())))
+	if bool(ctx.get("quiet", false)):
+		return
 	_next_hoot -= dt
 	if _next_hoot <= 0.0:
 		_next_hoot = 6.0 + _rng.randf() * 7.0
 		_maybe_hoot()
 	_next_call -= dt
 	if _next_call <= 0.0:
-		_next_call = 28.0 + _rng.randf() * 30.0
-		_maybe_crane()
+		if _clock < _busy_until:
+			_next_call = 1.0  # 다른 울음이 아직 안 끝남. 조금 뒤에
+		else:
+			_next_call = 28.0 + _rng.randf() * 30.0
+			_maybe_call(str(ctx.get("look", "")))
 
 
 ## 밤에 소쩍새가 있는 칸에서 울음
 func _maybe_hoot() -> void:
-	if Game.sim == null or Game.sim.phase().id != "night":
+	if Game.sim == null or Game.sim.phase().id != "night" or _clock < _busy_until:
 		return
 	var zs: Dictionary = Game.state.get("z", {})
 	var Z: Dictionary = zs.get(String(Game.state.get("zone", "")), {})
 	var h: Variant = Z.get("here", {}).get("scopsowl")
 	if h is Dictionary:
 		var c := WorldHex.center_k(String(h.cell)) * U
-		hoot(Vector3(c.x, 1.0 * U, c.y), 0.22)
+		hoot(Vector3(c.x, 1.0 * U, c.y), HOOT_VOL)
 
 
-## 가만히 있는(경계하지 않는) 두루미 하나가 가끔 욺
-func _maybe_crane() -> void:
-	if _actors == null or not is_instance_valid(_actors):
+## 와 있는 이웃 가운데 가만한(놀라지 않은) 하나가 가끔 욺
+func _maybe_call(look_sp: String) -> void:
+	if not enabled or Game.sim == null or _actors == null or not is_instance_valid(_actors):
 		return
-	var ok: Array = []
-	for a in _actors.of_species("crane"):
-		if not a.gone and a.state != "alert" and a.state != "away":
-			ok.append(a)
-	if ok.is_empty():
+	var a: Node3D = calls.pick(_actors.list, Game.sim.phase().id, _clock, look_sp, _rng)
+	if a == null:
 		return
-	var c: Node3D = ok[_rng.randi() % ok.size()]
-	crane_call(c.global_position + Vector3(0.0, 0.8 * U, 0.0), 0.28)
+	if a.sp == "crane":
+		crane_call(a.global_position + Vector3(0.0, 0.8 * U, 0.0), CRANE_VOL)
+	else:
+		_play_call(a.sp, a.global_position + Vector3(0.0, maxf(0.2, a.size * 0.6), 0.0), calls.volume(a.sp))
 
 
 func _walk_node() -> Node:
