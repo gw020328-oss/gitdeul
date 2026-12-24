@@ -61,7 +61,8 @@ func test_장_다섯() -> bool:
 	ok(mk != null and mk.is_inside_tree() and mk.visible, "쇠기러기 논에 땅 위의 고리")
 	if mk != null:
 		var g: Vector2 = tut._goose_spot()
-		ok(Vector2(mk.global_position.x, mk.global_position.z).distance_to(g) < 0.1, "고리가 쇠기러기 칸 가운데")
+		ok(Vector2(mk.global_position.x, mk.global_position.z).distance_to(tut._mark_spot()) < 0.1, "고리가 정한 자리")
+		near(tut._mark_spot().distance_to(g), UiTutorial.MARK_AWAY, 0.1, "고리가 쇠기러기 칸의 앞쪽")
 	tut._set_step(3)
 	tut.frame(0.1)
 	await frames(1)
