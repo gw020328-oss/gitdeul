@@ -8,6 +8,9 @@ const U := ActorCfg.U
 const WATER_SPEED := 0.25 * U
 const LAND_SPEED := 0.15 * U
 const RUN_SPEED := 2.0
+const CLEAR := 0.4  # m. 걸을 때 나무 밑동과 두는 틈
+const REST_CLEAR := 0.65  # m. 쉴 자리와 나무 밑동의 틈(몸 길이의 반 남짓. 어느 쪽으로 돌아도 안 닿음)
+const GENTLE := 0.4  # 완만한 둑의 기울기(높이/길이)
 
 
 static func update(a: Actor, dt: float, P: Dictionary) -> void:
@@ -82,8 +85,7 @@ static func _next(a: Actor, in_water: bool) -> void:
 			a.t = 2.5 + a.rand() * 2.5
 		elif a.state != "haul" and r > 0.85:
 			a.state = "haul"
-			a.t = 6.0
-			a.tgt = _pick(a, false)
+			_toward(a, false)
 		else:
 			a.state = "swim"
 			a.t = 5.0
@@ -94,22 +96,40 @@ static func _next(a: Actor, in_water: bool) -> void:
 			a.t = 6.0 + a.rand() * 6.0
 		elif a.state == "rest" or a.state == "idle":
 			a.state = "stroll"
-			a.t = 6.0
-			a.tgt = _pick(a, true)
+			_toward(a, true)
 		else:
 			a.state = "stroll"
-			a.t = 6.0
-			a.tgt = _pick(a, true)
+			_toward(a, true)
 
 
-## 집 칸 둘레에서 물(want_water)이거나 뭍인 자리 하나. 못 찾으면 있던 자리
+## 갈 자리와 거기 닿을 만큼의 시간. 둑을 오르다 시간이 다 되어 비탈에서 눕지 않게 함
+static func _toward(a: Actor, want_water: bool) -> void:
+	a.tgt = _pick(a, want_water)
+	a.t = a.p.distance_to(a.tgt) / LAND_SPEED + 2.0
+
+
+## 집 칸 둘레에서 물(want_water)이거나 뭍인 자리 하나. 나무 밑동에 붙은 자리는 빼고, 넘을 둑이 완만하고(GENTLE) 뭍이면 쉴 데가 평평한 것을 고름.
+## 그런 데가 없으면 그 가운데 가장 완만한 자리. 못 찾으면 있던 자리
 static func _pick(a: Actor, want_water: bool) -> Vector2:
-	for k in 12:
+	var best := a.p
+	var least := INF
+	for k in 24:
 		var ang := a.rand() * TAU
 		var q := a.home + Vector2.from_angle(ang) * (0.1 + a.rand() * 0.5) * U
-		if a.ok(q.x, q.y) and a.land.is_water(q.x, q.y, 0.03 * U) == want_water:
-			return q
-	return a.p
+		if not a.ok(q.x, q.y) or a.land.is_water(q.x, q.y, 0.03 * U) != want_water or a.land.trunk_gap(q) < REST_CLEAR:
+			continue
+		var g := a.land.steepest(a.p, q)
+		if not want_water:
+			var half := (q - a.p).normalized() * 0.5
+			g += 2.0 * a.land.steepest(q - half, q + half)  # 쉴 자리는 평평한 데를 먼저
+			if a.land.sample(q.x, q.y) < a.land.water_y + 0.05:
+				g += 1.0  # 젖은 물가보다 마른 자리를 먼저
+		if g < least:
+			best = q
+			least = g
+		if g < GENTLE:
+			break
+	return best
 
 
 ## 잠수: 사라졌다가 같은 물가에서 다시 나옴
