@@ -66,7 +66,7 @@ var alert_run: float
 var flee: float  # 달아나는 거리 m
 var flee_run: float
 var return_after: float  # 놀라 날아간 새가 돌아오기까지 가만히 서 있어야 하는 시간(초)
-var heavy_fly: bool  # 두루미, 황새, 큰고니도 놀라면 간단한 모형으로 바꿔 날아오르는가
+var heavy_fly: bool  # 두루미, 황새, 큰고니도 놀라면 날아오르는가(받은 몸에 날개를 붙임. actor_big_wings.gd)
 var fly_time := 8.0  # 날아오른 새가 사라지기까지(초). 웹 판 A.flyTime
 var wary: Array  # 단계(0 처음, 1 들름, 2 머묾, 3 깃듦)마다 거리에 곱하는 값
 var raw: Dictionary

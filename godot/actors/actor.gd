@@ -155,6 +155,8 @@ func set_model(info: Dictionary, scale: float, with_anim: bool, anim_offset: flo
 	model.scale = Vector3.ONE * scale
 	if not rig.is_empty() and info == rig:
 		wings = ActorWings.fit(sp, model)
+	elif meshy:
+		wings = ActorBigWings.fit_big(sp, model)
 	add_child(model)
 	if not info.is_empty() and with_anim:
 		anim = ActorAnim.attach(model, anim_offset)
@@ -207,10 +209,10 @@ func wear_rig(on: bool) -> void:
 		set_model(info, model_scale, anim != null)
 
 
-## 날아오르는 순간 그림에서 만든 모형을 같은 종의 간단한 모형으로 바꿈. 선 키를 맞춤
+## 날아오르는 순간 그림에서 만든 모형을 같은 종의 간단한 모형으로 바꿈. 선 키를 맞춤. 받은 몸에 날개를 붙였으면(ActorBigWings) 안 바꿈
 func swap_to_simple() -> void:
 	wear_rig(false)
-	if not meshy:
+	if not meshy or wings != null:
 		return
 	var info := ActorModels.info(ActorModels.path_for(sp, false))
 	var sc := 1.0
@@ -230,6 +232,11 @@ func place() -> void:
 	var y: float
 	var roll := 0.0
 	var tilt := pitch
+	if meshy and (state == "fly" or state == "land") and not is_nan(base_y):
+		position = Vector3(p.x, base_y + alt, p.y)
+		rotation = Vector3(pitch, yaw, 0.0)
+		y0 = base_y
+		return
 	if meshy and sp == "swan":
 		y = wy - 0.1 * h + sin(clock * 1.3) * 0.003 * U
 		roll = sin(clock * 0.9) * 0.012

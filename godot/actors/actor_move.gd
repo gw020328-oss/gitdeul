@@ -101,8 +101,8 @@ static func _now() -> float:
 
 
 # ---------------------------------------------------------------- 날기와 내려앉기
-# 간단한 모형의 새는 fly 몸짓으로 날개를 펴고 퍼덕임. 그림에서 만든 모형(두루미, 황새, 큰고니)은 나는 자세가 없어
-# 날아오르는 순간 같은 종의 간단한 모형으로 바꿈.
+# 간단한 모형의 새는 fly 몸짓으로 날개를 펴고 퍼덕임. 그림에서 만든 모형(두루미, 황새, 큰고니)은 파일에 나는 자세가 없어
+# 코드로 뼈대와 날개를 붙임(actor_big_wings.gd). 못 붙이면 같은 종의 간단한 모형으로 바꿈.
 
 
 ## 웹 판 (dx cos s - dz sin s, dx sin s + dz cos s)
@@ -140,7 +140,7 @@ static func upd_fly(a: Actor, dt: float) -> void:
 	if float(f.ft) > a.cfg.fly_time or a.p.length() > a.land.zone_r() + 9.0 * U:
 		a.gone = true
 		a.visible = false
-		if not a.leaving and not a.swapped:
+		if not a.leaving and not a.swapped and not a.meshy:  # 두루미, 황새, 큰고니는 다음 아침까지 돌아오지 않음(웹 판과 같음)
 			a.returns = true
 			a.back = a.cfg.return_after  # 놀라서 날아간 새는 조용해지면 돌아옴
 

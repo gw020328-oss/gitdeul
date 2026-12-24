@@ -223,8 +223,8 @@ func test_그림에서_만든_새는_날아가면_돌아오지_않음() -> bool:
 	ok(a.meshy, "처음에는 그림에서 만든 모형")
 	root.update(DT, {"on": true, "x": 4.0, "z": 0.0, "still": 0.0, "fast": true, "hide": false, "k": 1.0})
 	eq(a.state, "fly", "뛰어오면 날아오름")
-	ok(a.swapped, "간단한 모형으로 바꿨음")
+	ok(a.meshy and not a.swapped, "받은 몸 그대로 날음")
 	for i in 200:
 		root.update(DT, NOBODY)
-	ok(a.gone and not a.returns, "바꿔 낀 새는 다음 아침까지 돌아오지 않음(웹 판과 같음)")
+	ok(a.gone and not a.returns, "날아간 새는 다음 아침까지 돌아오지 않음(웹 판과 같음)")
 	return true
