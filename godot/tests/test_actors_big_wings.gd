@@ -3,7 +3,7 @@ extends TestCase
 
 const NOBODY := {"on": false}
 const DT := 1.0 / 30.0
-const BIG := ["crane"]
+const BIG := ["crane", "stork"]
 const POND := Vector2(-20, 0)
 
 

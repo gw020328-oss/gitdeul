@@ -16,7 +16,16 @@ const SHAPE := {
 		"tail": Vector3(0, 0.90, -0.20), "tail_len": 0.17,
 		"dark": "inner",  # 첫째날개깃은 희고, 둘째와 셋째날개깃이 검음
 	},
-
+	"stork": {
+		"body": Vector3(0, 0.67, 0), "pitch": 0.48,
+		"neck": [Vector2(0.09, 0.74), Vector2(0.125, 0.83), Vector2(0.10, 0.93), Vector2(0.065, 1.01), Vector2(0.075, 1.075), Vector2(0.115, 1.09)],
+		"reach": [0.30, 0.12, 0.02, -0.02, -0.03], "bill": Vector2(-0.50, -0.05), "nape": 0.045,
+		"hip": Vector3(0.04, 0.475, -0.065), "ankle": Vector3(0.045, 0.03, -0.07), "leg_back": -0.15,
+		"fold": [Vector2(-0.18, 0.74), Vector2(0.03, 0.635)], "fold_to": 1.0, "flank": Vector4(0.068, 0.080, 0.048, 0.062), "rump": -0.25,
+		"wing": Vector3(0.07, 0.775, 0.06), "len": 0.98, "chord": 0.30, "fingers": 1.0, "beat": 0.4545,
+		"tail": Vector3(0, 0.66, -0.15), "tail_len": 0.14,
+		"dark": "all",  # 날개깃이 모두 검음
+	},
 
 }
 const WING_FOLD := 0.10  # 접었을 때 날개의 크기(몸속에 들어감)
