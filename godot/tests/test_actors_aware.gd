@@ -147,11 +147,11 @@ func test_뛰면_더_멀리서_알아채고_날아오름() -> bool:
 	near(_edge(a, "fly", _P(0, 0, 0, true)), 1.5 * U, 0.02, "뛸 때 달아나는 거리 1.5 땅 단위에서 날아오름")
 	# 걸을 때는 날아오르지 않고 물러남
 	eq(_probe(a, 2.0, _P(0)), "away", "걸을 때는 물러남")
-	# 날아오르면 같은 종의 간단한 모형으로 바꿔 낌
+	# 날아오를 때 받은 몸 그대로 날개를 폄
 	var b := _put(root, "crane", "bird", "walker", 2, Vector2(2, 0), 0)
 	ok(b.meshy, "처음 모형은 그림에서 만든 것")
 	eq(_probe(b, 3.0, _P(0, 0, 0, true)), "fly", "3.0m 에서 뛰어오면 날아오름")
-	ok(b.swapped and not b.meshy, "간단한 모형으로 바꿔 낌")
+	ok(b.meshy and not b.swapped and b.wings != null and b.wings.clip == "fly", "모형을 바꾸지 않고 날개를 폄")
 	ok(ActorModels.can_fly("crane"), "간단한 모형에는 fly 몸짓이 있음")
 	eq(b.mode, "fly", "날갯짓")
 	return true

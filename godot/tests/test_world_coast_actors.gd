@@ -52,6 +52,49 @@ func test_이웃이_바닷가_땅_위에_섬() -> bool:
 	return true
 
 
+## 누울 바위와 바다가 판 밖이라 고개만 들고 자리를 못 떴음(밤 점검). 두 바위 모두에서 물까지 가서 사라지고 되돌아와야 함
+func test_물범이_진짜_바위에서_물로_떠났다가_돌아옴() -> bool:
+	var r := await _rig()
+	var w: Node = r["w"]
+	var root: ActorsRoot = r["root"]
+	var dt := 0.1
+	for i in 2:
+		root.spawn_one("seal", "mammal", "lounger", "0,0", i, 3)
+	var seals := root.of_species("seal")
+	ok(seals[0].spot.distance_to(seals[1].spot) > 5.0, "두 마리가 다른 바위에 누움")
+	for a in seals:
+		var rock := a.p
+		var P := {"on": true, "x": rock.x + 1.5, "z": rock.y, "still": 0.0, "fast": false, "hide": false, "k": 1.0}
+		var t := 0.0
+		var jump := 0.0
+		while not a.gone and t < 20.0:
+			var was := a.p
+			a.tick(dt, P)
+			jump = maxf(jump, a.p.distance_to(was))
+			t += dt
+		ok(a.gone and t < 12.0, "사람이 1.5m 에 오면 물로 들어가 떠남 (%.1f초)" % t)
+		ok(root.land.depth(a.p.x, a.p.y) >= GaitLounger.DEEP - 0.1, "몸이 잠기는 깊이에서 사라짐 (%.2fm)" % root.land.depth(a.p.x, a.p.y))
+		ok(jump < 0.2, "건너뛰지 않고 기어감")
+		t = 0.0
+		while (a.gone or a.p.distance_to(rock) > 0.25) and t < 80.0:
+			a.tick(dt, {"on": false})
+			t += dt
+		ok(not a.gone and a.visible and a.p.distance_to(rock) < 0.25, "뒤에 그 바위로 돌아옴 (%.0f초)" % t)
+	# 밀물: 놀람 없이 떠나 있다가 물이 빠지면 돌아옴
+	Game.state.today.spooked.erase("seal")
+	w.zone.fixed_level = Tide.level(1, 0.7 * 420.0, 420.0)
+	for i in 600:
+		root.update(dt, {"on": false})
+	ok(seals.all(func(a: Actor) -> bool: return a.gone), "밀물에는 물로 떠나 있음")
+	ok(not Num.truthy(Game.state.today.spooked.get("seal")), "밀물에 떠난 것은 놀람이 아님")
+	w.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0)
+	for i in 600:
+		root.update(dt, {"on": false})
+	ok(seals.all(func(a: Actor) -> bool: return not a.gone and a.p.distance_to(a.hole) < 0.25), "썰물에는 바위로 돌아와 누움")
+	Game.new_game("", "")
+	return true
+
+
 func test_이웃의_물때_어림이_물때와_같음() -> bool:
 	# 이웃(ActorLand.tide_level)의 어림과 바닷가의 Tide.fraction 이 하루 사이 어느 때나 같아야 함(둘 다 dayLen 420 가정)
 	Game.new_game("", "")

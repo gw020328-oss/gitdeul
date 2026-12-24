@@ -7,6 +7,14 @@ const WalkShots := preload("res://actors/dev/walk_shots.gd")
 
 
 func shot_setup(main: Node, scene: Dictionary) -> void:
+	# 흔적부터 만나는 이웃(수달, 산양 등)은 도감에 적은 뒤에야 모습이 보임
+	var game: Node = main.get_tree().root.get_node("Game")
+	if not Num.truthy(game.state.get("started")):
+		game.new_game("지킴이", "보호구역")
+	var sp := str(scene.get("args", {}).get("sp", ""))
+	if sp != "":
+		game.state.rec[sp] = maxi(1, int(game.state.rec.get(sp, 0)))
+		game.state.seen[sp] = true
 	await WalkShots.new().shot_setup(main, scene)
 	var w = main.get_node("Modes/Walk")
 	w.set_third("")

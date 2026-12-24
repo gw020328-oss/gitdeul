@@ -185,3 +185,92 @@ func test_사진첩을_두지_않는_판() -> bool:
 	ok(not ui.album.visible, "P로도 열리지 않음")
 	_done()
 	return true
+
+
+## 기록 수첩(위 띠 오른쪽 밑)이 내리기 단추의 왼쪽 위를 덮었음(밤 점검)
+func test_사진기를_들면_내리기와_수첩이_안_겹침() -> bool:
+	await _boot()
+	var size0 := tree.root.size
+	for c: Array in [[UiLayout.PHONE, Vector2i(1200, 540), Rect2(162, 0, 162, 58)], [UiLayout.PHONE, Vector2i(1136, 640), Rect2()], [UiLayout.PHONE, Vector2i(1280, 720), Rect2()], [UiLayout.PC, Vector2i(1280, 720), Rect2()], [UiLayout.PC, Vector2i(1920, 1080), Rect2()]]:
+		UiLayout.override_kind = c[0]
+		UiLayout.use_override_insets = true
+		UiLayout.override_insets = c[2]
+		tree.root.size = c[1]
+		ui.relayout()
+		await frames(2)
+		w.set_cam(true)
+		await frames(3)
+		var tag := "%s %s" % [c[0], c[1]]
+		var book: Control = ui.root.find_child("Notebook", true, false)
+		var low := rig.close_btn.get_global_rect()
+		ok(book.is_visible_in_tree() and rig.close_btn.is_visible_in_tree(), tag + ": 수첩과 내리기가 보임")
+		ok(not low.intersects(book.get_global_rect()), tag + ": 안 겹침 %s %s" % [low, book.get_global_rect()])
+		ok(not low.intersects(rig.shutter_btn.get_global_rect()), tag + ": 셔터와도 안 겹침")
+		for b: Control in ui.top.find_children("*", "Button", true, false):
+			if b.is_visible_in_tree():
+				ok(not low.intersects(b.get_global_rect()), tag + ": 위 띠와도 안 겹침")
+		w.set_cam(false)
+		await frames(1)
+	UiLayout.use_override_insets = false
+	UiLayout.override_insets = Rect2()
+	tree.root.size = size0
+	_done()
+	return true
+
+
+## 노치나 카메라 구멍이 있는 폰에서 사진기의 단추와 결과 카드가 양옆 안전 여백 안에 듦. 여백이 0이면 원래 자리(마지막 점검)
+func test_사진기가_양옆_여백을_지킴() -> bool:
+	await _boot()
+	var size0 := tree.root.size
+	tree.root.size = Vector2i(1200, 540)
+	UiLayout.use_override_insets = true
+	for side: float in [0.0, 162.0]:
+		UiLayout.override_insets = Rect2(side, 0, side, 58 if side > 0.0 else 0)
+		ui.relayout()
+		await frames(2)
+		w.set_cam(true)
+		await frames(3)
+		rig._show_card({"none": true}, null)
+		await frames(2)
+		var vw := rig._view().x
+		var s: float = rig._sizes().s
+		var gap := {"셔터": vw - rig.shutter_btn.get_global_rect().end.x, "내리기": vw - rig.close_btn.get_global_rect().end.x,
+			"렌즈": rig.chips.get_global_rect().position.x, "결과 카드": rig.card.get_global_rect().position.x}
+		var was := {"셔터": 40.0 * s, "내리기": 36.0 * s, "렌즈": 36.0 * s, "결과 카드": 24.0 * s}
+		for k: String in gap:
+			if side > 0.0:
+				ok(float(gap[k]) >= side, "%s: 안전 여백 %d 안 %.0f" % [k, side, gap[k]])
+			else:
+				near(float(gap[k]), float(was[k]), 1.0, k + ": 여백 0이면 원래 자리")
+		w.set_cam(false)
+		await frames(1)
+	UiLayout.use_override_insets = false
+	UiLayout.override_insets = Rect2()
+	tree.root.size = size0
+	_done()
+	return true
+
+
+## 소식을 펼친 채 사진기를 들면 소식이 접혀 결과 카드를 가리지 않고, 내리면 펼친 그대로 돌아옴(마지막 점검)
+func test_사진기를_들면_소식이_접힘() -> bool:
+	await _boot()
+	for opened: bool in [true, false]:
+		ui.state.news_open = opened
+		ui.refresh()
+		await frames(1)
+		eq(ui.news.card.visible, opened, "들기 전")
+		w.set_cam(true)
+		await frames(3)
+		ok(not ui.news.card.visible, "든 동안 소식이 접힘")
+		rig._show_card({"none": true}, null)
+		await frames(2)
+		ok(not rig.card.get_global_rect().intersects(ui.news.head_btn.get_global_rect()), "결과 카드와 소식 단추가 안 겹침")
+		ui.news._toggle()
+		await frames(1)
+		ok(ui.news.card.visible, "든 채 누르면 펼침")
+		w.set_cam(false)
+		await frames(2)
+		eq(ui.news.card.visible, opened, "내리면 들기 전 그대로")
+	ui.state.news_open = false
+	_done()
+	return true

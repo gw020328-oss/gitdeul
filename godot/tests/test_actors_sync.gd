@@ -158,7 +158,7 @@ func test_나올_때가_지난_새는_날아서_떠남() -> bool:
 	for g: Actor in geese:
 		ok(is_instance_valid(g) and g.state == "fly" and g.leaving, "해 질 녘에 나올 때가 지난 기러기는 날아서 떠남")
 	ok(is_instance_valid(swan_before) and swan_before.state == "fly", "큰고니(그림에서 만든 모형)도 날아서 떠남")
-	ok(swan_before.swapped, "떠날 때 간단한 모형으로 바꿔 낌")
+	ok(swan_before.meshy and not swan_before.swapped, "떠날 때도 받은 몸 그대로")
 	for i in 300:
 		root.update(DT * 3.0, {"on": false})
 	ok(swan_before.gone and not swan_before.returns, "날아가 사라지고 돌아오지 않음")

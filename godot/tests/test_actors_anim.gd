@@ -81,20 +81,20 @@ func test_걷는_빠르기에_맞춰_걸음이_빨라짐() -> bool:
 	return true
 
 
-func test_날아오르면_간단한_모형의_fly_몸짓() -> bool:
+func test_날아오르면_받은_몸_그대로_fly_몸짓() -> bool:
 	var root := _rig()
 	var a := _put(root, "crane", "bird", "walker", 2, Vector2(0, 0))
 	ok(a.meshy, "그림에서 만든 모형으로 시작")
 	var old := a.model
 	ActorMove.start_fly(a, Vector2(1, 0))
-	ok(not a.meshy and a.swapped, "간단한 모형으로 바꿈")
-	ok(a.model != old, "모형이 바뀜")
-	ok(a.anim != null and a.anim.names.has("fly"), "새 모형에 fly 가 있음")
+	ok(a.meshy and not a.swapped, "모형을 바꾸지 않음")
+	ok(a.model == old, "모형이 그대로")
+	ok(a.anim != null and a.anim.names.has("fly"), "붙인 fly 가 있음")
 	a.tick(0.05, {"on": false})
 	a.anim.play("fly", 1.0)
 	_settle(a, 0.5)
 	eq(a.anim.node_now(), "fly", "날갯짓")
-	# 바꾼 키가 선 키와 맞음
+	# 키가 선 키와 맞음
 	var h: float = a.h if a.h > 0.0 else 1.5
 	ok(a.model_scale > 0.9 and a.model_scale < 1.3, "선 키에 맞춘 배율 (%.2f)" % a.model_scale)
 	ok(h > 0.0, "키")

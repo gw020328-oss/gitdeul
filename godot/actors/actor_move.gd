@@ -101,8 +101,8 @@ static func _now() -> float:
 
 
 # ---------------------------------------------------------------- 날기와 내려앉기
-# 간단한 모형의 새는 fly 몸짓으로 날개를 펴고 퍼덕임. 그림에서 만든 모형(두루미, 황새, 큰고니)은 나는 자세가 없어
-# 날아오르는 순간 같은 종의 간단한 모형으로 바꿈.
+# 간단한 모형의 새는 fly 몸짓으로 날개를 펴고 퍼덕임. 그림에서 만든 모형(두루미, 황새, 큰고니)은 파일에 나는 자세가 없어
+# 코드로 뼈대와 날개를 붙임(actor_big_wings.gd). 못 붙이면 같은 종의 간단한 모형으로 바꿈.
 
 
 ## 웹 판 (dx cos s - dz sin s, dx sin s + dz cos s)
@@ -140,7 +140,7 @@ static func upd_fly(a: Actor, dt: float) -> void:
 	if float(f.ft) > a.cfg.fly_time or a.p.length() > a.land.zone_r() + 9.0 * U:
 		a.gone = true
 		a.visible = false
-		if not a.leaving and not a.swapped:
+		if not a.leaving and not a.swapped and not a.meshy:  # 두루미, 황새, 큰고니는 다음 아침까지 돌아오지 않음(웹 판과 같음)
 			a.returns = true
 			a.back = a.cfg.return_after  # 놀라서 날아간 새는 조용해지면 돌아옴
 
@@ -195,6 +195,9 @@ static func update_gone(a: Actor, dt: float, P: Dictionary) -> void:
 		a.back -= dt
 	# 구멍이나 바위가 아직 물에 잠겼으면(바닷가 밀물) 나오지 않고 기다림
 	if a.back <= 0.0 and (a.move == "burrower" and a.land.covered(a.spot) or a.move == "lounger" and a.hole != Vector2.ZERO and a.land.covered(a.hole, 0.05)):
+		a.back = 0.5
+	# 구멍 위에 다른 달랑게가 서 있으면 비킬 때까지 기다림(겹쳐 나오지 않게)
+	if a.back <= 0.0 and a.move == "burrower" and not GaitBurrower.mates(a, a.spot, 0.3).is_empty():
 		a.back = 0.5
 	if a.back <= 0.0:
 		a.returns = false

@@ -110,6 +110,116 @@ func test_달랑게는_서로_겹쳐_서지_않음() -> bool:
 	return true
 
 
+func test_달랑게는_돌아다니다_겹치지_않고_숨어도_다시_나옴() -> bool:
+	var root := _root()
+	var w := CrabWorld.new()
+	w.zone = {"crab_holes": {"0,0": [Vector2.ZERO, Vector2(0.8, 0.0)]}}
+	root.land = ActorLand.new(w)
+	var crabs: Array = []
+	for i in 5:
+		crabs.append(root.spawn_one("ghostcrab", "crab", "burrower", "0,0", i, 3))
+	var near := INF
+	var walked := 0
+	for f in 6000:
+		var scare := f >= 3000 and f < 3100
+		root.update(1.0 / 30.0, {"on": true, "x": 0.0, "z": 0.0, "still": 0.0} if scare else NOBODY)
+		if f == 3099:
+			ok(crabs.any(func(a: Actor) -> bool: return a.gone), "사람이 오면 숨음")
+		for i in 5:
+			walked += int(crabs[i].mode == "move")
+			for j in i:
+				if not crabs[i].gone and not crabs[j].gone and crabs[i].state != "hide" and crabs[j].state != "hide":
+					near = minf(near, crabs[i].p.distance_to(crabs[j].p))
+	ok(near > 0.25, "가장 가까울 때 %.2fm" % near)
+	ok(walked > 1000, "여전히 돌아다님 %d" % walked)
+	ok(not crabs.any(func(a: Actor) -> bool: return a.gone), "모두 다시 나옴")
+	return true
+
+
+func test_얼굴_그림에_몸이_잘리지_않음() -> bool:
+	for sp in ActorCfg.MESHY_RIG:
+		if not ActorModels.has_rig(sp):
+			continue
+		var p := UiPortrait.make(sp, 120.0)
+		add_node(p)
+		var inst := p.find_child("Model", true, false) as Node3D
+		var pts := PackedVector3Array()
+		for n in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := n as MeshInstance3D
+			for k in m.mesh.get_surface_count():
+				pts.append_array(m.global_transform * (m.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		var cam := p.find_children("*", "Camera3D", true, false)[0] as Camera3D
+		var b := UiPortrait.frame_box(cam, pts)
+		ok(Rect2(-1, -1, 2, 2).encloses(b), "%s 그림 안 자리 %s" % [sp, b])
+	return true
+
+
+## 받은 하늘다람쥐에는 날개막이 없어 코드로 붙임(ActorWings). 활공하는 동안만 보이고, 매달리면 없어야 함
+func test_받은_하늘다람쥐는_활공할_때만_날개막을_폄() -> bool:
+	var root := _root()
+	root.anim_enabled = true
+	root.visible = true
+	var w := root.land.world as ActorsFakeWorld
+	var up := Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+	w.scatter.clings = {"0,0": [Transform3D(up, Vector3(0, 1, 0)), Transform3D(up, Vector3(4, 0.8, 0))]}
+	var a := root.spawn_one("flyingsquirrel", "mammal", "glider", "0,0", 0, 2)
+	ok(a.wings != null and a.cling >= 0, "받은 모형에 막이 붙음")
+	a.state = "rest"
+	a.t = 99.0
+	a.tick(DT, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree(), "매달려 쉴 때는 안 보임")
+	var still := PhotoJudge.body_aabb(a).size
+	GaitPerch._start_hop(a, a.perches[1 - a.cling])
+	var seen := 0
+	var wide := 0.0
+	var frames_n := 0
+	while not a.hop.is_empty() and frames_n < 100:
+		a.tick(1.0 / 30.0, NOBODY)
+		frames_n += 1
+		if a.wings.part.is_visible_in_tree():
+			seen += 1
+			wide = maxf(wide, (a.wings.part.global_transform * a.wings.part.get_aabb()).size.length())
+	ok(seen > frames_n * 0.6, "활공하는 동안 보임 (%d / %d)" % [seen, frames_n])
+	ok(wide > 0.25 and wide < 0.7, "막의 크기가 몸에 맞음 (%.2fm)" % wide)
+	for i in 10:
+		a.tick(1.0 / 30.0, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree(), "다시 매달리면 접힘")
+	near(PhotoJudge.body_aabb(a).size.length(), still.length(), 0.15, "사진이 재는 몸 크기에 막이 안 섞임")
+	root.meshy_on = false
+	ok(root.spawn_one("flyingsquirrel", "mammal", "glider", "0,0", 1, 2).wings == null, "폰 낮음의 모형에는 안 붙음")
+	return true
+
+
+## 받은 도요에 간단한 모형의 날개를 붙여, 날아오르고 내려앉을 때 모형이 바뀌지 않음
+func test_받은_도요는_그_모습_그대로_날개를_펴고_날음() -> bool:
+	var root := _root()
+	root.anim_enabled = true
+	root.visible = true
+	var a := _stand(root, "spoonbillsandpiper", "bird")
+	ok(a.wings != null, "날개가 붙음")
+	var model := a.model
+	var body := model.get_node("model/Skeleton3D/body") as MeshInstance3D
+	var skin := body.skin
+	a.tick(DT, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree(), "서 있을 때는 안 보임")
+	ActorMove.start_fly(a, Vector2(1, 0))
+	a.tick(DT, NOBODY)
+	ok(a.model == model and a.anim.clip == "fly", "날아올라도 같은 모형, 몸짓은 fly")
+	ok(a.wings.part.is_visible_in_tree(), "날 때 날개가 보임")
+	ok(body.skin != skin, "접은 날개의 살은 몸통에 매여 날갯짓에 안 끌림")
+	var landed := false
+	for i in 3000:
+		a.tick(DT, NOBODY)
+		landed = landed or a.state == "land"
+		if landed and a.state != "land":
+			break
+	ok(landed and not a.gone and a.model == model, "돌아와 내려앉아도 같은 모형")
+	for i in 5:
+		a.tick(DT, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree() and body.skin == skin, "내려앉으면 날개를 접음")
+	return true
+
+
 class CrabWorld:
 	extends ActorsFakeWorld
 	var zone: Variant = null

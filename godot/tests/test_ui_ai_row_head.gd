@@ -153,3 +153,43 @@ func test_PC도_이름이_보임() -> bool:
 		_head_visible("PC " + id, id)
 	await _done()
 	return true
+
+
+## "모름"의 글: 한 가지 땅에 치우친 판에서만 다른 땅을 섞어 보라고 함(마지막 점검)
+func test_한_땅에_치우친_모름은_섞어_보라고_함() -> bool:
+	await _boot(UiLayout.PHONE, Vector2i(1200, 540))
+	const OLD := "이런 땅은 본 적이 없어요."
+	const MIX := "이런 땅은 본 적이 없어요. 다른 땅도 섞어 보세요."
+	var base: Dictionary = Game.rules.counts("field").duplicate()
+	var r := {"unk": false, "usp": true}
+	var rows := [
+		["습지 24", {"marsh": 24, "paddy": 6, "grass": 6, "wood": 0}, MIX],
+		["논 32", {"paddy": 32, "grass": 4, "wood": 0}, MIX],
+		["습지 12(절반이 안 됨)", {"marsh": 12, "paddy": 9, "grass": 9, "wood": 6}, OLD],
+		["습지 19와 갈대밭 12", {"marsh": 19, "reedbed": 12, "paddy": 5, "grass": 0, "wood": 0}, OLD],
+		["습지 21과 비닐하우스 6", {"marsh": 21, "greenhouse": 6, "paddy": 9, "grass": 0, "wood": 0}, OLD],
+	]
+	for row: Array in rows:
+		var n := base.duplicate()
+		n.merge(row[1], true)
+		ok(Game.rules.unknown_sp("stork", n) or str(row[0]).begins_with("논"), str(row[0]) + ": 황새가 모름인 판")
+		eq(ui.ai._why_of(r, "stork", n), str(row[2]), str(row[0]))
+	ok(UiAiPanel.one_land("stream", {}), "들녘 밖의 모름은 늘 한 땅이 열에 여섯을 넘은 것")
+	# 화면에서: 습지만 칠한 판
+	Game.state.money = 500
+	for key in Game.state.z.field.tiles.keys():
+		if Game.rules.counts("field").marsh < 22:
+			Game.sim.apply("field", key, {"t": "tile", "id": "marsh"})
+			Game.state.money = 500
+	ui.refresh()
+	await frames(2)
+	ui.state.sel_sp = ""
+	ui.ai._pick("stork")
+	await _wait_busy()
+	var say: Label = ui.ai.find_child("Say", true, false)
+	ok(say != null and UiKit.plain(say.text) == MIX, "화면의 글: " + (UiKit.plain(say.text) if say != null else "없음"))
+	if say != null:
+		ok(say.get_line_count() <= 2, "두 줄 안")
+		_head_visible("섞어 보라는 말", "stork")
+	await _done()
+	return true

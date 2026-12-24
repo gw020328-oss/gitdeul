@@ -439,10 +439,10 @@ func _names() -> void:
 	var s: Dictionary = Game.state
 	var k := keeper_edit.text.strip_edges().left(10)
 	var p := park_edit.text.strip_edges().left(14)
-	s.keeper = k if k != "" else "지킴이"
+	s.keeper = k if k != "" else UiIntro.KEEPER
 	s.park = p if p != "" else "깃들 보호구역"
 	Game.store.save_now()
-	Bus.toast.emit("이름을 바꿨어요", str(s.park) + " · 지킴이 " + str(s.keeper), 0)
+	Bus.toast.emit("이름을 바꿨어요", str(s.park) + " · " + UiIntro.keeper_line(str(s.keeper)), 0)
 	Bus.ui.emit()
 
 

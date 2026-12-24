@@ -55,6 +55,7 @@ var size := 0.0  # 몸의 크기(m)
 var model_scale := 1.0
 var model: Node3D = null
 var anim: ActorAnim = null
+var wings: ActorWings = null  # 받은 모형에 붙인 나는 몸(날개막, 날개). 없으면 null
 var pending := {}  # 세우기 전에 정한 모형과 배율({info, scale}). build_model 이 씀
 var acc := 0.0  # 덜 자주 셈할 때 쌓아 둔 시간
 var ticks := 0  # 지금까지 셈한 횟수(덜 자주 셈하는지 시험이 봄)
@@ -105,8 +106,13 @@ func ok(x: float, z: float) -> bool:
 			return land.is_land(x, z, 0.1 * U)
 		"shore":
 			return land.is_land(x, z, 0.12 * U)  # 갯벌의 새는 얕은 물까지 걸어 들어감
-		"amphibian", "lounger":
-			return land.is_land(x, z, 99.0)  # 수달과 물범은 물과 뭍 어디든(집 칸만 빼고)
+		"amphibian":
+			if not land.is_land(x, z, 99.0):  # 수달은 물과 뭍 어디든(집 칸만 빼고)
+				return false
+			var gap := land.trunk_gap(Vector2(x, z))  # 나무 밑동은 비켜 감. 이미 붙어 있으면 멀어지는 쪽만
+			return gap > GaitAmphibian.CLEAR or gap > land.trunk_gap(p)
+		"lounger":
+			return land.is_open(x, z)  # 물범도 어디든. 누울 바위와 바다가 판 밖이라 둘레까지
 	return land.is_land(x, z)
 
 
@@ -140,12 +146,17 @@ func set_model(info: Dictionary, scale: float, with_anim: bool, anim_offset: flo
 			model.free()
 		model = null
 		anim = null
+		wings = null
 	model_scale = scale
 	if info.is_empty():
 		model = _blob()
 	else:
 		model = (info.scene as PackedScene).instantiate()
 	model.scale = Vector3.ONE * scale
+	if not rig.is_empty() and info == rig:
+		wings = ActorWings.fit(sp, model)
+	elif meshy:
+		wings = ActorBigWings.fit_big(sp, model)
 	add_child(model)
 	if not info.is_empty() and with_anim:
 		anim = ActorAnim.attach(model, anim_offset)
@@ -189,7 +200,7 @@ func _no_shadow(n: Node) -> void:
 
 ## 뼈대에 묶은 Meshy 모형(rig)은 날개를 못 폄. 날 때(on 거짓)는 간단한 모형으로, 내려앉으면(on 참) 다시 바꿔 끼움. 크기는 같음
 func wear_rig(on: bool) -> void:
-	if rig.is_empty():
+	if rig.is_empty() or (wings != null and wings.clip == "fly"):  # 날개를 붙인 모형은 그대로 날음
 		return
 	var info: Dictionary = rig if on else ActorModels.info(ActorModels.path_for(sp, false))
 	if not pending.is_empty():
@@ -198,10 +209,10 @@ func wear_rig(on: bool) -> void:
 		set_model(info, model_scale, anim != null)
 
 
-## 날아오르는 순간 그림에서 만든 모형을 같은 종의 간단한 모형으로 바꿈. 선 키를 맞춤
+## 날아오르는 순간 그림에서 만든 모형을 같은 종의 간단한 모형으로 바꿈. 선 키를 맞춤. 받은 몸에 날개를 붙였으면(ActorBigWings) 안 바꿈
 func swap_to_simple() -> void:
 	wear_rig(false)
-	if not meshy:
+	if not meshy or wings != null:
 		return
 	var info := ActorModels.info(ActorModels.path_for(sp, false))
 	var sc := 1.0
@@ -221,6 +232,11 @@ func place() -> void:
 	var y: float
 	var roll := 0.0
 	var tilt := pitch
+	if meshy and (state == "fly" or state == "land") and not is_nan(base_y):
+		position = Vector3(p.x, base_y + alt, p.y)
+		rotation = Vector3(pitch, yaw, 0.0)
+		y0 = base_y
+		return
 	if meshy and sp == "swan":
 		y = wy - 0.1 * h + sin(clock * 1.3) * 0.003 * U
 		roll = sin(clock * 0.9) * 0.012
@@ -246,10 +262,13 @@ func place() -> void:
 		y = maxf(wy - 0.012 * U + sin(clock * 1.3) * 0.003 * U, land.sample(p.x, p.y) - 0.003 * U)
 	elif move == "swim":
 		y = _fish_y(wy)
+	elif move == "amphibian" and not rig.is_empty():
+		# 물에서는 등만 물낯 위. 둑을 오르내릴 때는 몸을 땅에 맞춰 기울임. 물 위의 몫은 뜬 높이로 쳐서 둘이 이어짐(얕으면 바닥을 디딤)
+		var lie := _lie(wy - float(ActorCfg.RIG_SINK.get(sp, size * 0.3)) + sin(clock * 1.5) * 0.003 * U, 0.5)
+		y = lie.x - 0.003 * U
+		tilt = lie.y
 	elif move == "amphibian" and land.is_water(p.x, p.y, 0.03 * U):
 		y = wy - size * 0.3 + sin(clock * 1.5) * 0.003 * U  # 물에서는 등만 물낯 위
-		if not rig.is_empty():
-			y = maxf(y + size * 0.3 - float(ActorCfg.RIG_SINK.get(sp, size * 0.3)), land.sample(p.x, p.y) - 0.003 * U)  # 얕으면 바닥을 디딤
 	elif move == "lounger":
 		var lie := _lie()
 		y = lie.x - 0.003 * U
@@ -288,8 +307,9 @@ func _place_cling() -> void:
 
 
 ## 누운 몸(물범)이 놓일 높이와 앞뒤 기울기(높이, 라디안). 몸을 따라 다섯 자리에서 바위 윗면(없으면 땅)을 재어
-## 그 기울기에 배를 맞추고, 볼록한 데가 배를 뚫지 않게 가장 높은 곳까지 올림
-func _lie() -> Vector2:
+## 그 기울기에 배를 맞추고, 볼록한 데가 배를 뚫지 않게 가장 높은 곳까지 올림(다리가 있는 수달은 lift_k 로 덜 올림).
+## float_y 는 물에 뜬 몸의 높이. 땅이 그보다 낮으면 그 높이로 침
+func _lie(float_y: float = -INF, lift_k: float = 1.0) -> Vector2:
 	var fwd := Vector2(sin(yaw), cos(yaw))
 	var at: Array[float] = [-0.5, -0.25, 0.0, 0.25, 0.5]
 	var hs: Array[float] = []
@@ -298,13 +318,13 @@ func _lie() -> Vector2:
 	for s in at:
 		var q := p + fwd * s
 		var top := land.rock_top(q.x, q.y)
-		hs.append(land.sample(q.x, q.y) if is_nan(top) else top)
+		hs.append(maxf(land.sample(q.x, q.y) if is_nan(top) else top, float_y))
 		mean += hs[-1] / at.size()
 		slope += s * hs[-1] / 0.625  # 0.625 = 자리들의 제곱의 합
 	var lift := 0.0
 	for k in at.size():
 		lift = maxf(lift, hs[k] - (mean + slope * at[k]))
-	return Vector2(mean + lift, -atan(slope))
+	return Vector2(mean + lift * lift_k, -atan(slope))
 
 
 ## 물빛에 묻힌 물고기: land.fish_look 의 tint 를 amount 만큼 섞은 빛깔을 모형 재질에 곱함(재질은 이웃마다 복제해 바꿈).
@@ -388,6 +408,8 @@ func tick(dt: float, P: Dictionary) -> void:
 	if gone:
 		return
 	place()
+	if wings != null:
+		wings.update(mode == wings.clip, dt)
 	if anim != null:
 		anim.play("idle" if move == "plant" else mode, mode_speed)
 

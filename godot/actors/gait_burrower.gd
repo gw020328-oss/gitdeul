@@ -9,6 +9,8 @@ extends RefCounted
 
 const U := ActorCfg.U
 const RUN_SPEED := 1.3
+## 달랑게끼리 두는 틈(m). 받은 모형은 둘이 겹치면 눈 넷 달린 한 마리로 보임. 구멍으로 숨으러 달릴 때는 안 봄
+const APART := 0.42
 
 
 static func update(a: Actor, dt: float, P: Dictionary) -> void:
@@ -59,6 +61,10 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 				a.t = 3.0
 				var ang := a.rand() * TAU
 				a.tgt = a.spot + Vector2.from_angle(ang) * (reach.x + a.rand() * (reach.y - reach.x)) * U
+				for k in 8:
+					if mates(a, a.tgt, APART).is_empty():
+						break
+					a.tgt = a.spot + Vector2.from_angle(a.rand() * TAU) * (reach.x + a.rand() * (reach.y - reach.x)) * U
 			else:
 				a.state = "feed"
 				a.t = 3.0 + a.rand() * 3.0
@@ -70,6 +76,10 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 			else:
 				go = e2.normalized()
 				speed = 0.1 * U
+	if a.state == "scuttle" and go != Vector2.ZERO and mates(a, a.p, APART).any(func(o: Actor) -> bool: return go.dot(o.p - a.p) > 0.0):
+		go = Vector2.ZERO  # 앞에 다른 달랑게가 있으면 멈춰 먹음
+		a.state = "feed"
+		a.t = 1.0 + a.rand() * 2.0
 	var moving := false
 	if go != Vector2.ZERO:
 		moving = ActorMove.step(a, go.x, go.y, speed, dt, 0.04 * U, 10.0)
@@ -87,3 +97,15 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 	else:
 		a.mode = "idle"
 	a.mode_speed = clampf(speed / (0.1 * U), 1.0, 4.0) if moving else 1.0
+
+
+## q 에서 gap 안에 나와 있는 다른 달랑게들. 다른 게는 늘 빈 목록(예전대로 움직임)
+static func mates(a: Actor, q: Vector2, gap: float) -> Array[Actor]:
+	var out: Array[Actor] = []
+	if a.sp != "ghostcrab" or a.get_parent() == null:
+		return out
+	for n in a.get_parent().get_children():
+		var o := n as Actor
+		if o != null and o != a and o.sp == a.sp and not o.gone and o.p.distance_to(q) < gap:
+			out.append(o)
+	return out

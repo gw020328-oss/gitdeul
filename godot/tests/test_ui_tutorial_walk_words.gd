@@ -46,6 +46,11 @@ func _done() -> void:
 func _line(step: int, t: float) -> String:
 	if int(Game.state.tut.step) != step:
 		ui.tutorial._set_step(step)
+	if step == 2:
+		# 논 쪽을 보게 함(옆이면 처음부터 방향을 말함)
+		var w = ui.walk_node()
+		var v: Vector2 = ui.tutorial._mark_spot() - w.pos
+		w.yaw = atan2(-v.x, -v.y)
 	ui.tutorial.t = t
 	ui.tutorial.frame(0.0)
 	return UiKit.plain(ui.tutorial.said()).replace(UiKit.WJ, "")

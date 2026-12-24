@@ -501,10 +501,28 @@ func _sp_basis(id: String, zid: String) -> Array:
 	return [Game.rules.basis_kind(id)]
 
 
+## "모름"이 한 가지 땅에 치우쳐서인가(다른 땅을 섞으면 풀리는 판). 들녘 밖의 모름은 늘 한 땅이 열에 여섯을 넘은 것(Rules.unknown).
+## 들녘은 모델이 정하므로 까닭이 여럿임: 가장 많은 땅이 절반을 넘고, 나머지에 습지, 갈대밭이나 비닐하우스가 많지 않을 때만.
+## 그 둘이 많으면 가장 많은 땅을 섞어도 모름이 남는 판이 있음
+static func one_land(zid: String, n: Dictionary) -> bool:
+	if zid != "field":
+		return true
+	var cells := float(Num.or_(n, "cells", 37.0))
+	var top := ""
+	for t in Game.content.zone(zid).paintTiles:
+		if top == "" or Rules.g(n, t.id) > Rules.g(n, top):
+			top = str(t.id)
+	var wet := 0.0
+	for id in ["marsh", "reedbed"]:
+		if id != top:
+			wet += Rules.g(n, id)
+	return Rules.g(n, top) > cells * 0.5 and wet <= cells * 0.1 and Rules.g(n, "greenhouse") <= cells * 0.1
+
+
 ## 까닭 한 줄(웹 판 row p). 상자에서는 할 것이 없을 때만, 근거 창에서는 늘 보임
 func _why_of(r: Dictionary, id: String, n: Dictionary) -> String:
 	if r.unk or r.usp:
-		return "이런 땅은 본 적이 없어요."
+		return "이런 땅은 본 적이 없어요." + (" 다른 땅도 섞어 보세요." if one_land(ui.zone_id(), n) else "")
 	if r.silent:
 		return "아직 이야기가 없어요." if r.stub else "관찰 기록이 없어서 예보가 아직 몰라요."
 	return Game.rules.why(id, n)

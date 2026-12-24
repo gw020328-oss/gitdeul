@@ -195,6 +195,11 @@ func _go() -> void:
 	start_new(k if k != "" else KEEPER, p if p != "" else PARK)
 
 
+## 글에 붙일 "지킴이 누리". 이름을 비워 기본값이면 "지킴이"를 한 번만 말함
+static func keeper_line(nm: String) -> String:
+	return KEEPER if nm == "" or nm == KEEPER else KEEPER + " " + nm
+
+
 func start_new(keeper: String, park: String) -> void:
 	Game.new_game(keeper, park)
 	# 첫 아침에는 잦은 발길의 쇠기러기가 반드시 옴(웹 판 SIM.startDay({ ensure: ['wfgoose'] }))
