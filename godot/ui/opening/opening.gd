@@ -780,7 +780,11 @@ func _apply_keeper(dt: float) -> void:
 		walker.yaw = atan2(-f.x, -f.z)
 	else:
 		walker.yaw = atan2(-d.x, -d.y)
-	walker.sit_k = 0.55 * _win(t, 11.35, 12.6, 0.35, 0.45)
+	# 물꼬를 트는 몸짓: 허리를 숙이는 동작이 있는 모형은 그것을, 임시 모형은 반쯤 앉음
+	if avatar.can_work():
+		avatar.work = t > 11.3 and t < 12.45
+	else:
+		walker.sit_k = 0.55 * _win(t, 11.35, 12.6, 0.35, 0.45)
 	avatar.visible = t > a0 - 0.2 and t < C5
 	avatar.step(walker, p, dt, 0.0)
 
