@@ -21,6 +21,7 @@ const SLOTS := {"hat": "person_hat", "coat": "person_coat", "bag": "person_bag"}
 ## 몸의 상태 -> 모형의 동작 이름(이웃 모형과 같은 이름. actors/actor_anim.gd). 모형에 없으면 INSTEAD 의 것
 const ANIMS := {"idle": "idle", "walk": "move", "run": "run", "sit": "rest", "work": "work"}
 const INSTEAD := {"run": "move", "work": "rest"}
+const SLOW_ANIMS := ["rest", "work"]
 ## 걷기와 뛰기의 한 바퀴에 몸이 나아가는 거리(m). 걷는 빠르기(2.16, 4.59 m/s)와 발소리의 박자(walk.gd 의 bob: 1초에 7, 11라디안, 반 바퀴에 한 걸음)에서 나온 값이고,
 ## 모형의 동작(tools/person/fix_keeper.py 의 GAITS)도 이 거리에 맞춰 발을 디딤. 바꾸면 함께 바꿈
 const STRIDE := {"walk": 1.939, "run": 2.622}
@@ -231,7 +232,9 @@ func _play(walk, at: Vector3, dt: float) -> void:
 	var going := pose == "walk" or pose == "run"
 	var beat := fposmod(float(walk.bob) / TAU, 1.0)
 	if _anim.current_animation != nm:
-		_anim.play(nm, 0.2 if going or pose == "idle" else 0.3)
+		# 앉기와 숙이기로 드나들 때는 천천히(몸의 높이가 크게 바뀜)
+		var slow: bool = nm in SLOW_ANIMS or String(_anim.current_animation) in SLOW_ANIMS
+		_anim.play(nm, 0.2 if going or not slow else 0.4)
 		if going:
 			_anim.seek(beat * _anim.current_animation_length)
 	var k := 1.0
