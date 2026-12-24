@@ -83,6 +83,7 @@ func _ready() -> void:
 	Bus.mode.connect(func(_m): relayout())
 	# 집 안에서 V로 사진기를 들면 바로 내림(걷는 화면의 V는 방 안인지 보지 않음. G4에 알림)
 	Bus.cam.connect(func(on):
+		state.news_cam_open = false
 		if on and in_room():
 			_lower_cam_in_room.call_deferred())
 	# 집 안(G13): 들어가고 나올 때 걷는 아래 줄과 안내 카드를 감추고 되돌림

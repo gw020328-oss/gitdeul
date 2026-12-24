@@ -249,3 +249,28 @@ func test_사진기가_양옆_여백을_지킴() -> bool:
 	tree.root.size = size0
 	_done()
 	return true
+
+
+## 소식을 펼친 채 사진기를 들면 소식이 접혀 결과 카드를 가리지 않고, 내리면 펼친 그대로 돌아옴(마지막 점검)
+func test_사진기를_들면_소식이_접힘() -> bool:
+	await _boot()
+	for opened: bool in [true, false]:
+		ui.state.news_open = opened
+		ui.refresh()
+		await frames(1)
+		eq(ui.news.card.visible, opened, "들기 전")
+		w.set_cam(true)
+		await frames(3)
+		ok(not ui.news.card.visible, "든 동안 소식이 접힘")
+		rig._show_card({"none": true}, null)
+		await frames(2)
+		ok(not rig.card.get_global_rect().intersects(ui.news.head_btn.get_global_rect()), "결과 카드와 소식 단추가 안 겹침")
+		ui.news._toggle()
+		await frames(1)
+		ok(ui.news.card.visible, "든 채 누르면 펼침")
+		w.set_cam(false)
+		await frames(2)
+		eq(ui.news.card.visible, opened, "내리면 들기 전 그대로")
+	ui.state.news_open = false
+	_done()
+	return true
