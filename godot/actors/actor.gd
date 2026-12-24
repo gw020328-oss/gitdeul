@@ -55,6 +55,7 @@ var size := 0.0  # 몸의 크기(m)
 var model_scale := 1.0
 var model: Node3D = null
 var anim: ActorAnim = null
+var wings: ActorWings = null  # 받은 모형에 붙인 나는 몸(날개막, 날개). 없으면 null
 var pending := {}  # 세우기 전에 정한 모형과 배율({info, scale}). build_model 이 씀
 var acc := 0.0  # 덜 자주 셈할 때 쌓아 둔 시간
 var ticks := 0  # 지금까지 셈한 횟수(덜 자주 셈하는지 시험이 봄)
@@ -145,12 +146,15 @@ func set_model(info: Dictionary, scale: float, with_anim: bool, anim_offset: flo
 			model.free()
 		model = null
 		anim = null
+		wings = null
 	model_scale = scale
 	if info.is_empty():
 		model = _blob()
 	else:
 		model = (info.scene as PackedScene).instantiate()
 	model.scale = Vector3.ONE * scale
+	if not rig.is_empty() and info == rig:
+		wings = ActorWings.fit(sp, model)
 	add_child(model)
 	if not info.is_empty() and with_anim:
 		anim = ActorAnim.attach(model, anim_offset)
@@ -397,6 +401,8 @@ func tick(dt: float, P: Dictionary) -> void:
 	if gone:
 		return
 	place()
+	if wings != null:
+		wings.update(mode == wings.clip, dt)
 	if anim != null:
 		anim.play("idle" if move == "plant" else mode, mode_speed)
 

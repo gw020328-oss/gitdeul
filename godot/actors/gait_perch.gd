@@ -94,7 +94,7 @@ static func _start_hop(a: Actor, t: Vector3) -> void:
 	var speed := OWL_SPEED if a.move == "perch" else GLIDE_SPEED
 	a.hop = {"x0": from.x, "z0": from.y, "y0": a.perch_y if not is_nan(a.perch_y) else a.y0, "x1": t.x, "z1": t.z, "y1": t.y, "t": 0.0, "dur": maxf(0.8, dist / speed), "k": a.perches.find(t)}
 	a.state = "hop"
-	a.mode = "fly" if a.move == "perch" else "move"
+	a.mode = "fly" if a.move == "perch" else "glide"
 	a.mode_speed = 1.0
 
 
@@ -112,7 +112,7 @@ static func _hop(a: Actor, dt: float) -> void:
 		a.mode = "fly"
 	else:
 		a.pitch = -0.3 * sin(u * PI)  # 하늘다람쥐는 활공
-		a.mode = "move"
+		a.mode = "cling" if a.cling >= 0 and u > 0.78 else "glide"  # 닿기 조금 전에 막을 접고 줄기를 쥠
 	a.perch_y = y
 	a.yaw = ActorMove.face_yaw(to.x - from.x, to.y - from.y)
 	a.mode_speed = 1.0

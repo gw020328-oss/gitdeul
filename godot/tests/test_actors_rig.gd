@@ -154,6 +154,42 @@ func test_얼굴_그림에_몸이_잘리지_않음() -> bool:
 	return true
 
 
+## 받은 하늘다람쥐에는 날개막이 없어 코드로 붙임(ActorWings). 활공하는 동안만 보이고, 매달리면 없어야 함
+func test_받은_하늘다람쥐는_활공할_때만_날개막을_폄() -> bool:
+	var root := _root()
+	root.anim_enabled = true
+	root.visible = true
+	var w := root.land.world as ActorsFakeWorld
+	var up := Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+	w.scatter.clings = {"0,0": [Transform3D(up, Vector3(0, 1, 0)), Transform3D(up, Vector3(4, 0.8, 0))]}
+	var a := root.spawn_one("flyingsquirrel", "mammal", "glider", "0,0", 0, 2)
+	ok(a.wings != null and a.cling >= 0, "받은 모형에 막이 붙음")
+	a.state = "rest"
+	a.t = 99.0
+	a.tick(DT, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree(), "매달려 쉴 때는 안 보임")
+	var still := PhotoJudge.body_aabb(a).size
+	GaitPerch._start_hop(a, a.perches[1 - a.cling])
+	var seen := 0
+	var wide := 0.0
+	var frames_n := 0
+	while not a.hop.is_empty() and frames_n < 100:
+		a.tick(1.0 / 30.0, NOBODY)
+		frames_n += 1
+		if a.wings.part.is_visible_in_tree():
+			seen += 1
+			wide = maxf(wide, (a.wings.part.global_transform * a.wings.part.get_aabb()).size.length())
+	ok(seen > frames_n * 0.6, "활공하는 동안 보임 (%d / %d)" % [seen, frames_n])
+	ok(wide > 0.25 and wide < 0.7, "막의 크기가 몸에 맞음 (%.2fm)" % wide)
+	for i in 10:
+		a.tick(1.0 / 30.0, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree(), "다시 매달리면 접힘")
+	near(PhotoJudge.body_aabb(a).size.length(), still.length(), 0.15, "사진이 재는 몸 크기에 막이 안 섞임")
+	root.meshy_on = false
+	ok(root.spawn_one("flyingsquirrel", "mammal", "glider", "0,0", 1, 2).wings == null, "폰 낮음의 모형에는 안 붙음")
+	return true
+
+
 class CrabWorld:
 	extends ActorsFakeWorld
 	var zone: Variant = null

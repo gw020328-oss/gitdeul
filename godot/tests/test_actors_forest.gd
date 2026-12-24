@@ -110,7 +110,7 @@ func test_하늘다람쥐는_사람에게서_가장_먼_나무로_미끄러짐()
 	var me := s.p + Vector2(1.0, 0.0)
 	root.update(DT, _P(me.x, me.y))
 	eq(s.state, "hop", "놀라면 옮김")
-	eq(s.mode, "move", "활공은 move 몸짓")
+	eq(s.mode, "glide", "활공은 glide 몸짓(없는 모형은 move 로 대신함)")
 	var far := Vector3.INF
 	var bd := -1.0
 	for p: Vector3 in perches:
