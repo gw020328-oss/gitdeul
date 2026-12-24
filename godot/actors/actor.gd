@@ -198,7 +198,7 @@ func _no_shadow(n: Node) -> void:
 
 ## 뼈대에 묶은 Meshy 모형(rig)은 날개를 못 폄. 날 때(on 거짓)는 간단한 모형으로, 내려앉으면(on 참) 다시 바꿔 끼움. 크기는 같음
 func wear_rig(on: bool) -> void:
-	if rig.is_empty():
+	if rig.is_empty() or (wings != null and wings.clip == "fly"):  # 날개를 붙인 모형은 그대로 날음
 		return
 	var info: Dictionary = rig if on else ActorModels.info(ActorModels.path_for(sp, false))
 	if not pending.is_empty():

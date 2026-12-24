@@ -2,7 +2,8 @@ class_name ActorWings
 extends RefCounted
 ## 받은 모형(ActorCfg.MESHY_RIG)에 없는 나는 몸을 코드로 붙임. 모형 파일은 그대로 둠. 나는 동안만 보임.
 ##   하늘다람쥐: 네 발을 벌린 몸짓 "glide" 와, 앞발과 뒷발 사이의 날개막
-## 뼈대가 다르면(다른 모형을 대신 끼웠을 때) 붙이지 않음(fit 이 null).
+##   넓적부리도요: 간단한 모형의 몸짓 "fly" 와 날개. 뼈대가 같아 그대로 맞음. 접은 날개는 받은 몸 속에 들어가 있어 펴며 나옴
+## 뼈대가 다르면(다른 모형을 대신 끼웠을 때) 붙이지 않음(fit 이 null). 그때는 예전처럼 간단한 모형으로 바꿔 날음.
 
 const FOLD_T := 0.3  # 내려앉은 뒤 날개를 접는 몸짓이 끝날 때까지 더 보이는 시간(초). ActorAnim.XFADE 보다 조금 김
 const OPEN_T := 0.16  # 막이 펴지는 시간(초)
@@ -51,6 +52,24 @@ static func fit(sp: String, model: Node3D) -> ActorWings:
 			w.part.material_override = body.get_active_material(0)
 			hold.add_child(w.part)
 			w._web = true
+		"spoonbillsandpiper":
+			var info := ActorModels.info(ActorModels.path_for(sp, false))
+			if info.is_empty() or not info.fly or sk.get_bone_count() != 24:
+				return null
+			w.clip = "fly"
+			if not _webs.has(sp):
+				var src := (info.scene as PackedScene).instantiate()
+				_webs[sp] = _wings(src.get_node("model/Skeleton3D/body"), body)
+				_clips[sp] = (src.get_node("AnimationPlayer") as AnimationPlayer).get_animation("fly")
+				_webs[sp + "_skin"] = (src.get_node("model/Skeleton3D/body") as MeshInstance3D).skin
+				_webs[sp + "_still"] = _still(body.skin, sk)
+				src.free()
+			w.part = MeshInstance3D.new()
+			w.part.skin = _webs[sp + "_skin"]
+			w.part.material_override = body.get_active_material(0)
+			sk.add_child(w.part)
+			w.part.skeleton = NodePath("..")
+			w._skins = [body.skin, _webs[sp + "_still"]]
 		_:
 			return null
 	w.part.name = "Wings"
@@ -168,3 +187,49 @@ static func _web_at(s: float, t: float, sx: float, side: float) -> Vector3:
 	var z := lerpf(lerpf(0.050, -0.075, t), lerpf(f.z, h.z, t), s) + 0.010 * sin(PI * s) * cos(PI * t) * -1.0
 	var thick := 0.005 * (1.0 - s * s) * (0.25 + 0.75 * hang)
 	return Vector3(x * sx, lerpf(f.y, h.y, t) + 0.014 * sin(PI * s) * hang + thick * side, z)
+
+
+# ---------------------------------------------------------------- 넓적부리도요
+
+## 간단한 모형의 그물에서 날개 뼈(n10, n13)에 붙은 세모만 떼고, 빛깔은 받은 몸의 등 빛깔로, 면은 매끈하게
+static func _wings(src: MeshInstance3D, body: MeshInstance3D) -> ArrayMesh:
+	var a := src.mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var js: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	if ix.is_empty():
+		ix = PackedInt32Array(range(vs.size()))
+	var per := js.size() / vs.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for k in range(0, ix.size(), 3):
+		var b := js[ix[k] * per]
+		if b != 10 and b != 13:
+			continue
+		for q in 3:
+			st.set_color(Color("8b7d69"))
+			st.set_bones(PackedInt32Array([b, 0, 0, 0]))
+			st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
+			st.add_vertex(vs[ix[k + q]])
+	st.index()
+	st.generate_normals()
+	return st.commit()
+
+
+## 받은 몸의 접은 날개 살이 날갯짓에 끌려가지 않게, 날개 뼈에 매인 자리를 몸통 뼈(n4)에 맴
+static func _still(skin: Skin, sk: Skeleton3D) -> Skin:
+	var out := skin.duplicate() as Skin
+	var hold := sk.find_bone("n4")
+	for k in out.get_bind_count():
+		var b := out.get_bind_bone(k)
+		if b < 0:
+			b = sk.find_bone(out.get_bind_name(k))
+		if sk.get_bone_name(b) in ["n8", "n9", "n10", "n11", "n12", "n13"]:
+			var to := sk.get_bone_global_rest(hold).affine_inverse() * sk.get_bone_global_rest(b)
+			if out.get_bind_bone(k) >= 0:
+				out.set_bind_bone(k, hold)
+			else:
+				out.set_bind_name(k, "n4")
+			out.set_bind_pose(k, to * out.get_bind_pose(k))
+	return out

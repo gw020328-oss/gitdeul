@@ -190,6 +190,36 @@ func test_받은_하늘다람쥐는_활공할_때만_날개막을_폄() -> bool:
 	return true
 
 
+## 받은 도요에 간단한 모형의 날개를 붙여, 날아오르고 내려앉을 때 모형이 바뀌지 않음
+func test_받은_도요는_그_모습_그대로_날개를_펴고_날음() -> bool:
+	var root := _root()
+	root.anim_enabled = true
+	root.visible = true
+	var a := _stand(root, "spoonbillsandpiper", "bird")
+	ok(a.wings != null, "날개가 붙음")
+	var model := a.model
+	var body := model.get_node("model/Skeleton3D/body") as MeshInstance3D
+	var skin := body.skin
+	a.tick(DT, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree(), "서 있을 때는 안 보임")
+	ActorMove.start_fly(a, Vector2(1, 0))
+	a.tick(DT, NOBODY)
+	ok(a.model == model and a.anim.clip == "fly", "날아올라도 같은 모형, 몸짓은 fly")
+	ok(a.wings.part.is_visible_in_tree(), "날 때 날개가 보임")
+	ok(body.skin != skin, "접은 날개의 살은 몸통에 매여 날갯짓에 안 끌림")
+	var landed := false
+	for i in 3000:
+		a.tick(DT, NOBODY)
+		landed = landed or a.state == "land"
+		if landed and a.state != "land":
+			break
+	ok(landed and not a.gone and a.model == model, "돌아와 내려앉아도 같은 모형")
+	for i in 5:
+		a.tick(DT, NOBODY)
+	ok(not a.wings.part.is_visible_in_tree() and body.skin == skin, "내려앉으면 날개를 접음")
+	return true
+
+
 class CrabWorld:
 	extends ActorsFakeWorld
 	var zone: Variant = null
