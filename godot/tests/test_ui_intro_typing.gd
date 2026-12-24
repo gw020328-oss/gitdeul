@@ -170,6 +170,12 @@ func test_화면_자판_동안_글쇠는_PC가_아님() -> bool:
 	Input.parse_input_event(k)
 	await frames(2)
 	eq(game.input_kind, Game.INPUT_PC, "자판이 없을 때 진짜 글쇠는 PC")
+	# W를 뗌. 눌린 채 두면 뒤의 시험에서 사람이 스스로 앞으로 걸어감(test_ui_tutorial_ring.gd)
+	var up := k.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	await frames(1)
+	ok(not Input.is_action_pressed("move_forward"), "눌린 글쇠를 남기지 않음")
 	Game.test_screen_keyboard_h = -1
 	_done()
 	return true
