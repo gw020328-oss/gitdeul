@@ -241,10 +241,12 @@ func test_모형이_걷는_쪽으로_부드럽게_돎() -> bool:
 
 
 func test_서기_걷기_뛰기_앉기가_모형에서_갈림() -> bool:
+	# 임시 모형을 봄(USE_KEEPER 를 끄면 돌아갈 모형). 지킴이 모형(assets/person)의 동작은 test_walk_avatar 가 봄
+	WalkAvatar.keeper = false
 	var w: WalkMode = await _rig()
+	WalkAvatar.keeper = WalkAvatar.USE_KEEPER
 	var p := _open_spot(w, 6.0)
 	_stand(w, p, 0.0)
-	# 기본인 임시 모형을 봄. 지킴이 모형(assets/person)의 동작은 test_walk_avatar 가 봄
 	var a := w.third_rig.avatar
 	var root: Node3D = a.get_node("Body")
 	_run(w, 0.5)

@@ -1,7 +1,7 @@
 class_name WalkAvatar
 extends Node3D
 ## 3인칭의 사람 모형(GD-0 walk-ctl). 앞은 -Z, 발밑이 원점, 키 약 1.5m.
-## - 기본은 코드로 지은 임시 모형(둥글고 통통한 모양). USE_KEEPER 를 켜면 godot/assets/person/ 의 glb(MODEL_DIR, 하나)를 씀
+## - 기본은 godot/assets/person/ 의 glb(MODEL_DIR, 하나. 민영의 지킴이). USE_KEEPER 를 끄거나 glb 가 없으면 코드로 지은 임시 모형(둥글고 통통한 모양)
 ## - 조각(PARTS: 모자, 옷, 가방)마다 재질 칸 하나(SLOTS: person_hat, person_coat, person_bag). set_look 으로 조각마다 빛깔을 입힘.
 ##   값의 꼴은 {"hat": "#DBCCA8", "coat": "#6B8566", "bag": "#8C5C3D"}(Store.LOOK_FIRST, core/store.gd). 모형을 만드는 법과 이름은 modes/walk/README.md "사람 모형"
 ## - 모자는 꼴이 다른 것(hat_2, hat_3 ...)이 더 올 수 있음. 모두 person_hat 칸을 쓰고, 처음에는 hat 만 보임(show_hat)
@@ -11,9 +11,9 @@ extends Node3D
 
 ## 블렌더 모형을 두는 곳. 이 아래 glb 하나를 씀(여럿이면 이름 순 첫째). 없거나 꺼 두었으면 임시 모형
 const MODEL_DIR := "res://assets/person/"
-## 지킴이 모형(keeper.glb)을 쓸지. 12월 23일 규원이 "고친 뒤에 써"로 정해서, 민영이 고쳐 올 때까지 꺼 두고 임시 모형을 씀.
-## 켜는 법: 이 값을 true 로. 한 번만 켜 보려면 실행 인자 -- --keeper. 꺼 둔 동안은 glb 를 읽지 않음
-const USE_KEEPER := false
+## 지킴이 모형(keeper.glb)을 쓸지. 12월 23일에는 "고친 뒤에 써"로 꺼 두었고, 12월 25일에 민영의 원본을 고쳐(tools/person/fix_keeper.py) 1.1.0 에 켬.
+## 임시 모형으로 되돌리려면 이 값을 false 로. 꺼 둔 동안은 glb 를 읽지 않고, 한 번만 켜 보려면 실행 인자 -- --keeper
+const USE_KEEPER := true
 ## 빛깔을 고르는 조각
 const PARTS := ["hat", "coat", "bag"]
 ## 조각 -> 모형의 재질 칸 이름
