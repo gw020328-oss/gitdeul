@@ -185,3 +185,34 @@ func test_사진첩을_두지_않는_판() -> bool:
 	ok(not ui.album.visible, "P로도 열리지 않음")
 	_done()
 	return true
+
+
+## 기록 수첩(위 띠 오른쪽 밑)이 내리기 단추의 왼쪽 위를 덮었음(밤 점검)
+func test_사진기를_들면_내리기와_수첩이_안_겹침() -> bool:
+	await _boot()
+	var size0 := tree.root.size
+	for c: Array in [[UiLayout.PHONE, Vector2i(1200, 540), Rect2(162, 0, 162, 58)], [UiLayout.PHONE, Vector2i(1136, 640), Rect2()], [UiLayout.PHONE, Vector2i(1280, 720), Rect2()], [UiLayout.PC, Vector2i(1280, 720), Rect2()], [UiLayout.PC, Vector2i(1920, 1080), Rect2()]]:
+		UiLayout.override_kind = c[0]
+		UiLayout.use_override_insets = true
+		UiLayout.override_insets = c[2]
+		tree.root.size = c[1]
+		ui.relayout()
+		await frames(2)
+		w.set_cam(true)
+		await frames(3)
+		var tag := "%s %s" % [c[0], c[1]]
+		var book: Control = ui.root.find_child("Notebook", true, false)
+		var low := rig.close_btn.get_global_rect()
+		ok(book.is_visible_in_tree() and rig.close_btn.is_visible_in_tree(), tag + ": 수첩과 내리기가 보임")
+		ok(not low.intersects(book.get_global_rect()), tag + ": 안 겹침 %s %s" % [low, book.get_global_rect()])
+		ok(not low.intersects(rig.shutter_btn.get_global_rect()), tag + ": 셔터와도 안 겹침")
+		for b: Control in ui.top.find_children("*", "Button", true, false):
+			if b.is_visible_in_tree():
+				ok(not low.intersects(b.get_global_rect()), tag + ": 위 띠와도 안 겹침")
+		w.set_cam(false)
+		await frames(1)
+	UiLayout.use_override_insets = false
+	UiLayout.override_insets = Rect2()
+	tree.root.size = size0
+	_done()
+	return true

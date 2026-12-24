@@ -299,6 +299,12 @@ func _sizes() -> Dictionary:
 	return {"m": m, "phone": _phone(), "s": float(m.btn) / 96.0 * (1.0 if _phone() else 1.5), "fs": int(m.body), "btn": float(m.btn)}
 
 
+## 위 띠 오른쪽 밑에 붙는 기록 수첩(UiSurveyHud.book)의 바로 아래 높이. 내리기 단추가 수첩에 덮이지 않게 함
+func _below_book(m: Dictionary) -> float:
+	var top := UiLayout.margins(get_viewport()).position.y + float(m.top_h) + float(m.gap)
+	return top + float(m.icon) + root.theme.get_stylebox("panel", "Card").get_minimum_size().y + float(m.gap)
+
+
 func _flash() -> void:
 	flash.color = Color(1, 1, 1, 0.55)
 	var tw := create_tween()
@@ -357,7 +363,7 @@ func _build() -> void:
 	close_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	close_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	close_btn.offset_right = -36.0 * s
-	close_btn.offset_top = 150.0 if phone else 100.0
+	close_btn.offset_top = _below_book(z.m)
 	close_btn.pressed.connect(func() -> void: walk.set_cam(false))
 	root.add_child(close_btn)
 	# 렌즈 칩: 왼쪽 가운데
