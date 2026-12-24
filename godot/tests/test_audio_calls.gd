@@ -68,7 +68,13 @@ func _count(a: AudioRoot, n: String) -> int:
 
 func test_표의_꼴() -> bool:
 	var rows := CallBook.load_rows()
-	ok(rows.size() >= 10, "종이 열 넘게 (%d)" % rows.size())
+	eq(rows.size(), 8, "녹음을 쓰는 종")
+	# 쓰지 않는 녹음은 앱에 넣지 않음(출처 화면은 켜진 것만 적음)
+	var used := rows.keys().filter(func(sp: String) -> bool: return rows[sp].get("on") == true)
+	used.sort()
+	var files := Array(DirAccess.get_files_at("res://assets/audio/calls")).filter(func(f: String) -> bool: return f.ends_with(".wav")).map(func(f: String) -> String: return f.get_basename())
+	files.sort()
+	eq(files, used, "폴더의 녹음은 켜진 종의 것뿐")
 	for sp in rows:
 		var r: Dictionary = rows[sp]
 		ok(Game.content.sp.has(sp), sp + ": 있는 이웃")
@@ -79,6 +85,7 @@ func test_표의_꼴() -> bool:
 		ok(str(r.get("license", "")) in ["CC0", "CC BY 4.0", "CC BY 3.0"], sp + ": 쓸 수 있는 조건")
 		ok(str(r.get("source", "")).begins_with("https://"), sp + ": 출처 주소")
 		ok(str(r.get("license", "")) == "CC0" or str(r.get("by", "")) != "", sp + ": CC BY 는 녹음한 이를 적음")
+		ok(FileAccess.file_exists(str(r.file)), sp + ": 파일이 있음")
 		if FileAccess.file_exists(str(r.file)):
 			ok(FileAccess.get_file_as_bytes(str(r.file)).size() <= 300000, sp + ": 300KB 아래")
 	return true
