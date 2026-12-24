@@ -26,7 +26,14 @@ const SHAPE := {
 		"tail": Vector3(0, 0.66, -0.15), "tail_len": 0.14,
 		"dark": "all",  # 날개깃이 모두 검음
 	},
-
+	"swan": {
+		"body": Vector3(0, 0.14, 0), "pitch": 0.0,
+		"neck": [Vector2(0.37, 0.11), Vector2(0.36, 0.24), Vector2(0.315, 0.38), Vector2(0.28, 0.51), Vector2(0.285, 0.60), Vector2(0.34, 0.66)],
+		"reach": [0.75, 0.38, 0.12, 0.02, -0.02], "bill": Vector2(-0.32, -0.05), "nape": 0.31, "nape_soft": 0.14,
+		"wing": Vector3(0.10, 0.215, 0.20), "len": 1.05, "chord": 0.33, "fingers": 0.45, "beat": 0.3846,
+		"belly": Vector3(0.180, 0.105, 0.40), "belly_at": Vector3(0, 0.035, 0.06),  # 물에 잠기던 배가 평평해 둥근 배를 덧댐
+		"dark": "",
+	},
 }
 const WING_FOLD := 0.10  # 접었을 때 날개의 크기(몸속에 들어감)
 const STEPS := 12  # 날갯짓 한 바퀴의 자리 수
