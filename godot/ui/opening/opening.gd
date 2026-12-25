@@ -352,9 +352,15 @@ func _build_stage() -> void:
 	walker = Walker.new()
 	# 기러기와 두루미 모형을 처음 검은 화면 동안 미리 읽어 둠(내려앉는 순간 멈칫하지 않게)
 	for sp in ["wfgoose", "crane"]:
-		var mp := ActorModels.path_for(sp, false)
-		if mp != "" and ResourceLoader.exists(mp):
-			_models.append(load(mp))
+		var big := actors != null and actors.meshy_on and ActorCfg.MESHY_H.has(sp) and ActorModels.has_meshy(sp)
+		var info := ActorModels.info(ActorModels.path_for(sp, big))
+		if info.is_empty():
+			continue
+		_models.append(info.scene)
+		if big:  # 받은 몸에 붙일 뼈대와 날개도 미리 만들어 둠(종마다 한 번)
+			var m := (info.scene as PackedScene).instantiate() as Node3D
+			ActorBigWings.fit_big(sp, m)
+			m.free()
 	# 가꾸는 화면의 카메라 자리(끝 컷이 닿는 곳)
 	var tend = ui.tend_node()
 	if tend != null:
@@ -618,15 +624,15 @@ func _geese() -> void:
 			"h": 6.5 + i * 0.25 + r * 0.6, "t": -(i * 0.22 + r * 0.25), "dur": 4.2 + r * 0.5}
 		a.p = Vector2(a.land_info.x0, a.land_info.z0)
 		a.alt = float(a.land_info.h)
+		if a.anim != null:
+			a.anim.jump("fly", r * 2.0)  # 무리가 한꺼번에 퍼덕이지 않게 날갯짓의 때를 어긋나게
 
 
-## 두루미 한 마리: 동쪽에서 물이 든 칸으로(간단한 모형으로 내려앉음. 그림 모형에는 나는 동작이 없음)
+## 두루미 한 마리: 동쪽에서 물이 든 칸으로. 받은 몸 그대로 날개를 펴고 내려앉음(ActorBigWings. 가장 낮은 단계는 간단한 모형)
 func _crane() -> void:
 	if actors == null:
 		return
-	actors.meshy_on = false
 	var a := _spawn("crane", Q_KEY, 0, 2)
-	actors.meshy_on = bool(_prev.get("meshy_on", true))
 	ActorMove.start_land(a)
 	var to := a.land_info
 	var from := Vector2(0.9, -0.44).normalized()
