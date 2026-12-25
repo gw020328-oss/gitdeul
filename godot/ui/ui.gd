@@ -34,6 +34,8 @@ var survey_hud: UiSurveyHud
 var toasts: UiToasts
 var settlement: UiSettlement
 var tutorial: UiTutorial
+## 해 보기(ui/tutorial/lessons.gd). 다시 지어도 남게 root 밖에 둠
+var lessons: UiLessons
 var intro: UiIntro
 ## 오프닝(ui/opening). 다시 지어도 남게 root 밖(이 CanvasLayer 바로 아래)에 둠
 var opening: UiOpening
@@ -48,6 +50,8 @@ var look_dlg: UiLook
 var map: UiMap
 ## 사진첩(G10의 창). 이 판이 사진첩을 둘 때만(Game.release.album)
 var album: UiAlbum
+## 수첩의 "해 본 것" 목록(ui/tutorial/lesson_list.gd)
+var lesson_list: UiLessonList
 var zone_open: UiZoneOpen
 ## 구역을 넘어가는 동안(땅이 다시 서는 동안) 덮는 막
 var cover: Control
@@ -103,6 +107,9 @@ func _ready() -> void:
 	Bus.pal_tab.connect(_on_pal_tab)
 	Bus.year_end.connect(_on_year_end)
 	Game.zone_completed.connect(_on_zone_completed)
+	lessons = UiLessons.new()
+	lessons.setup(self)
+	add_child(lessons)
 	relayout()
 	opening = UiOpening.new()
 	add_child(opening)
@@ -233,6 +240,7 @@ func relayout() -> void:
 		"dex": dex != null and dex.visible, "dex_sel": dex.sel if dex != null else "", "dex_zone": dex.dex_zone if dex != null else "",
 		"settings": settings != null and settings.visible,
 		"map": map != null and map.visible,
+		"lesson_list": lesson_list != null and lesson_list.visible, "lesson_sel": lesson_list.sel if lesson_list != null else "",
 		"album": album != null and album.visible, "album_zone": album.album_zone if album != null else "",
 		"year_end": year_end != null and year_end.visible, "summary": year_end.summary if year_end != null else {},
 	}
@@ -242,6 +250,7 @@ func relayout() -> void:
 	screens["year_end"] = func(): year_end.show_summary(Game.sim.year_summary())
 	screens["intro"] = func(): intro.show_intro()
 	screens["credits"] = func(): credits.open()
+	screens["lesson_list"] = func(): open_lessons()
 	# 지도는 이 판이 지도를 둘 때만(Game.has_map). 단추는 열린 구역이 둘 이상일 때 보임(map_available)
 	if Game.has_map() or Game.team_key():
 		screens["map"] = func(): open_map()
@@ -332,11 +341,15 @@ func relayout() -> void:
 	album.name = "Album"
 	root.add_child(album)
 	album.setup(self, m, mg)
+	lesson_list = UiLessonList.new()
+	lesson_list.name = "LessonList"
+	root.add_child(lesson_list)
+	lesson_list.setup(self, m, mg)
 	intro = UiIntro.new()
 	intro.name = "Intro"
 	root.add_child(intro)
 	intro.setup(self, m, mg)
-	for sh in [dex, settings, year_end, credits, ending, name_spot, look_dlg, map, album, zone_open, intro]:
+	for sh in [dex, settings, year_end, credits, ending, name_spot, look_dlg, map, album, zone_open, lesson_list, intro]:
 		(sh as UiSheet).closed.connect(_next_queued)
 
 	fade = ColorRect.new()
@@ -362,6 +375,9 @@ func relayout() -> void:
 		settings.open()
 	if keep.map:
 		open_map()
+	if keep.lesson_list:
+		lesson_list.sel = keep.lesson_sel
+		lesson_list.open()
 	if keep.album and album_available():
 		open_album()
 		if keep.album_zone != "":
@@ -471,6 +487,13 @@ func open_album() -> void:
 	# 열 때는 지금 구역(도감의 open_dex 와 같음). 앞서 고른 구역 갈래에 머물면 방금 찍은 사진이 안 보였음(3차 회의 나영)
 	album.album_zone = ""
 	album.open()
+
+
+## 수첩의 "해 본 것" 목록을 엶(걷는 화면의 수첩, 설정의 안내 줄)
+func open_lessons() -> void:
+	if lesson_list != null and _started() and not modal_open():
+		lesson_list.sel = ""
+		lesson_list.open()
 
 
 func _started() -> bool:

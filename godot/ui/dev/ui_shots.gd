@@ -175,7 +175,22 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	else:
 		game.state.tut.done = true
 		ui.tutorial.say("")
+	# lesson: 해 보기 하나를 띄움(lesson_k: 굳은 걸음 수). 그 해 보기가 뜨는 자리와 판으로 맞춤. 장면이 이어 찍히므로 앞의 것을 먼저 거둠
+	ui.lessons.drop()
+	game.state.erase("les")
+	if a.has("lesson"):
+		await _lesson(ui, game, tree, str(a.lesson), int(a.get("lesson_k", 0)))
 	match scr:
+		"lesson_list":
+			# 몇 가지를 해 본 판. 고른 줄은 lesson_sel
+			for k in ["photo", "binoc", "care", "home"]:
+				ui.lessons._put("done", k)
+			ui.open_lessons()
+			ui.lesson_list.sel = str(a.get("lesson_sel", ""))
+			ui.lesson_list.rebuild()
+			for i in 3:
+				await tree.process_frame
+			ui.lesson_list.scroll.scroll_vertical = int(a.get("lesson_scroll", 0))
 		"intro":
 			ui.intro.show_intro()
 		"names":
@@ -231,7 +246,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 				while ZoneShot.busy:
 					await tree.process_frame
 				print("YEAR_PAIR build_ms=%.0f pics=%d" % [ZoneShot.pair_ms, ui.year_end._pics.size()])
-	if scr == "" and int(a.get("tut", 0)) == 0:
+	if scr == "" and int(a.get("tut", 0)) == 0 and not a.has("lesson"):
 		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
 		var came: Array = a.get("came", game.state.today.get("came", {}).get(str(game.state.zone), []))
 		ui.toasts.push(Num.js_str(game.state.day) + "일째 아침 · " + ui.morning_head(came), "", 60000, "morning")
@@ -249,6 +264,78 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			y = int(d.get_global_rect().position.y - ui.ai.rows_box.get_global_rect().position.y) - int(ui.ai.m.gap) * 4
 		ui.ai.scroll.scroll_vertical = y
 		await tree.process_frame
+
+
+func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> void:
+	var w = ui.walk_node()
+	var room = tree.get_first_node_in_group("room_root")
+	var Z: Dictionary = game.state.z[game.state.zone]
+	game.state.money = maxf(60.0, float(game.state.money))
+	ui.toasts.drop_kind("morning")
+	var face := func(p: Vector2, d: float):
+		w.pos = p + (w.pos - p).normalized() * d
+		w.yaw = atan2(-(p.x - w.pos.x), -(p.y - w.pos.y))
+	match key:
+		"trash":
+			var f := Vector2(-sin(w.yaw), -cos(w.yaw))
+			var p: Vector2 = (w.pos + f * 5.0) / UiTutorial.U
+			Z.trash = [{"x": p.x, "z": p.y}]
+			Bus.objects.emit()
+		"hide":
+			face.call(ui.lessons._hide_at(INF), 7.0)
+			if k > 0:
+				w.pos = ui.lessons._hide_at(INF)
+				w.hide = "hide"
+		"photo", "binoc":
+			face.call(ui.tutorial._goose_spot(), 9.0 if key == "photo" else 16.0)
+			if key == "photo" and k > 0:
+				w.set_cam(true)
+		"home", "wall":
+			RoomPhotos.set_source(RoomPhotos.fake(3))
+			var d := RoomRules.door_spot(game.state)
+			w.pos = Vector2(d.x, d.z)
+			w.yaw = float(d.yaw)
+			if key == "wall" or k > 0:
+				room.enter_now()
+		"hint":
+			ui.state.ai_open = true
+			for sp in ui.lessons._hint_list():
+				ui.state.sel_sp = sp
+				ui.refresh()
+				for i in 600:
+					await tree.process_frame
+					if not bool(ui.ai._exp.busy):
+						break
+				ui.refresh()
+				if ui.lessons._hint_chip() != null:
+					break
+		"undo":
+			var t = ui.tend_node()
+			t.ask_here = false
+			t.set_tool_dict({"t": "tile", "id": "marsh"})
+			for c in Z.tiles:
+				if Z.tiles[c] == "paddy":
+					t._begin_stroke()
+					t.use_cell(c)
+					t._end_stroke()
+					break
+		"care", "decor":
+			ui.state.tab = key
+			if key == "care" and k < 0:
+				ui.tend_node().set_tool_dict({"t": "item", "id": "watergate"})
+		"news":
+			game.state.day = 2
+			ui.state.news_open = k > 0
+	ui.refresh()
+	await tree.process_frame
+	ui.lessons.begin(key, true)
+	ui.lessons._les_w().k = maxi(0, k)
+	if key == "photo" and k == 2:
+		# 찍은 사진의 카드 곁에서 별의 뜻을 말하는 걸음
+		tree.root.get_node("Main/Photo")._show_card({"sp": "wfgoose", "stars": 2, "size": true, "whole": true, "pose": false, "kept": {}}, null)
+	for i in 4:
+		await tree.process_frame
+	ui.tutorial.frame(0.1)
 
 
 ## 쇠기러기를 도감에 k단계까지 적음(장면마다 같은 그림이 나오게, 이미 적었으면 더 적지 않음)

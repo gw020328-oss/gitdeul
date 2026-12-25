@@ -975,7 +975,11 @@ func _chip(zid: String, z: Dictionary, h: Dictionary) -> Button:
 	b.add_child(sw)
 	b.add_theme_constant_override("h_separation", 0)
 	b.text = "     " + b.text if not ui.is_phone() else "      " + b.text
+	b.set_meta("tool", {"t": "item" if item else "tile", "id": id})
+	b.set_meta("less", Num.truthy(h.get("less")))
 	b.pressed.connect(func():
+		if ui.lessons != null and not Num.truthy(h.get("less")):
+			ui.lessons.on_hint(b.get_meta("tool"))
 		if ui.tools != null:
 			ui.tools.pick({"t": "item" if item else "tile", "id": id})
 		if ui.is_phone():

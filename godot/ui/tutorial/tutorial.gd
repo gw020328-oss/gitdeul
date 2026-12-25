@@ -9,9 +9,9 @@ extends PanelContainer
 
 const SP := "wfgoose"
 const CRANE := "crane"
-const CHAPTER_STEP := [1, 2, 6, 6, 7]   # 장마다 첫 차례
+const CHAPTER_STEP := [1, 3, 6, 6, 7]   # 장마다 첫 차례
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
-const BAR_TIPS := ["care", "watergate"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
+const BAR_TIPS := ["care"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
 ## 말과 기호의 표는 words.gd(UiTutorialWords) 한곳에 둠. 여기의 이름은 시험과 다른 파일이 읽는 짧은 이름
 const CHAPTERS := UiTutorialWords.CHAPTERS
 const LINES := UiTutorialWords.LINES
@@ -55,6 +55,8 @@ var _btn_fn := Callable()
 var _shown := ""
 var _bar := false
 var _coach_mode := false
+## 종이를 해 보기(lessons.gd)가 쓰는 중
+var _lesson := false
 var _teaching := ""
 ## 그림 찍기가 사람의 설정 파일을 건드리지 않고 걷는 방식을 정할 때(""이면 설정을 따름)
 static var test_walk_mode := ""
@@ -153,6 +155,8 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	_shown = ""
 	if active():
 		_enter(int(Game.state.tut.step))
+	elif u.lessons != null:
+		u.lessons._shown = ""
 
 
 func _exit_tree() -> void:
@@ -264,7 +268,10 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 		return
 	_shown = key
 	_btn_fn = fn
+	_lesson = false
 	_coach_mode = not tip and active()
+	if _coach_mode and _skip_arm <= 0.0:
+		skip_btn.text = SKIP
 	_fill_steps(_coach_mode)
 	_fill_glyphs(icons if _coach_mode else [])
 	head.visible = _coach_mode
@@ -278,6 +285,94 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 		aim(null)
 	if visible:
 		_place.call_deferred()
+
+
+## 해 보기의 종이(왼쪽 위, 첫 아침과 같은 종이). 머리에 이름과 걸음 점, "나중에". i 는 지금 걸음(0부터), n 은 걸음 수
+func say_lesson(title: String, i: int, n: int, text: String, btn: String, fn: Callable, icon_name: String) -> void:
+	var key := "lesson|%s|%d|%d|%s|%s" % [title, i, n, text, btn]
+	if key == _shown:
+		place_lesson()
+		return
+	_shown = key
+	_btn_fn = fn
+	_bar = false
+	_lesson = true
+	_coach_mode = false
+	_fill_glyphs([])
+	for c in steps_box.get_children():
+		steps_box.remove_child(c)
+		c.queue_free()
+	steps_box.visible = true
+	steps_box.add_child(UiTutorialWords.glyph(icon_name, m))
+	var l := UiKit.label(title, "Small", NotebookTheme.C.accent)
+	l.name = "StepWord"
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	steps_box.add_child(l)
+	if n > 1:
+		var pips := UiKit.hbox(float(m.gap) * 0.25)
+		pips.name = "Pips"
+		pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		steps_box.add_child(pips)
+		for k in n:
+			var p := ColorRect.new()
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.custom_minimum_size = Vector2(float(m.gap) * 1.2, float(m.gap) * 0.6)
+			p.color = NotebookTheme.C.accent if k == i else (Color(NotebookTheme.C.accent, 0.45) if k < i else Color(NotebookTheme.C.line, 0.9))
+			pips.add_child(p)
+	_lesson_paper(text, btn)
+
+
+## 해 보기가 끝났다는 한 줄(머리 없이)
+func say_note(text: String) -> void:
+	_shown = "note|" + text
+	_btn_fn = Callable()
+	_bar = false
+	_lesson = true
+	_coach_mode = false
+	_fill_glyphs([])
+	_lesson_paper(text, "")
+	head.visible = false
+
+
+func _lesson_paper(text: String, btn: String) -> void:
+	head.visible = true
+	visible = true
+	line.text = UiKit.keep_words(text)
+	act_row.visible = btn != ""
+	act_btn.visible = btn != ""
+	act_btn.text = btn
+	skip_btn.visible = true
+	skip_btn.text = UiTutorialWords.LESSON_LATER
+	_place.call_deferred()
+
+
+## 해 보기의 종이가 앉을 자리: 소식 단추(펼쳤으면 소식 종이)와 방금 찍은 사진의 카드 오른쪽, 펼친 예보의 왼쪽
+func lesson_room() -> Rect2:
+	var vp := get_viewport_rect().size
+	var g := float(m.gap)
+	var x := _mg.position.x
+	var end := vp.x - _mg.size.x
+	var lefts: Array = [ui.news.head_btn, ui.news.card, ui.news.guest] if ui.news != null and ui.news.visible else []
+	var rig := get_node_or_null("/root/Main/Photo")
+	if rig != null and rig.get("card") != null:
+		lefts.append(rig.get("card"))
+	for c: Control in lefts:
+		if c != null and is_instance_valid(c) and c.is_visible_in_tree():
+			x = maxf(x, c.get_global_rect().end.x + g)
+	for c: Control in [ui.ai.sheet, ui.survey_hud.book]:
+		if c != null and c.is_visible_in_tree() and c.size.x > 1.0:
+			end = minf(end, c.get_global_rect().position.x - g)
+	var w := clampf(end - x, float(m.body) * 12.0, minf(float(m.toast_w), vp.x * 0.46))
+	return Rect2(x, _mg.position.y + float(m.top_h) + g * 1.5, w, 0.0)
+
+
+var _lesson_at := Rect2()
+
+
+## 곁의 것(소식 종이, 사진 카드, 예보)이 펴지거나 접혀 자리가 바뀌었으면 다시 놓음
+func place_lesson() -> void:
+	if _lesson and visible and lesson_room() != _lesson_at:
+		_place()
 
 
 ## 장 진행 표시를 지금 장에 맞게 채움
@@ -351,6 +446,11 @@ func _place() -> void:
 	if not is_inside_tree():
 		return
 	var vp := get_viewport_rect().size
+	if _lesson:
+		_lesson_at = lesson_room()
+		_fit_line(_lesson_at.size.x, true)
+		position = _lesson_at.position
+		return
 	if _coach_mode:
 		var room := vp.x - _mg.position.x - _mg.size.x
 		var w := minf(float(m.toast_w), room * 0.5)
@@ -392,6 +492,10 @@ func _fit_line(w: float, fixed: bool) -> void:
 
 ## 건너뛰기는 두 번 눌러 확인(첫 번에는 말이 바뀌고 3초 기다림)
 func _on_skip() -> void:
+	if _lesson:
+		if ui.lessons != null:
+			ui.lessons.put_off()
+		return
 	if not active():
 		return
 	if _skip_arm > 0.0:
@@ -451,16 +555,35 @@ func _step_word_shown(on: bool) -> void:
 # ---------------------------------------------------------------- 차례
 
 func _set_step(n: int) -> void:
+	var was := chapter()
 	Game.state.tut.step = n
+	if _chapter_over(was):
+		return
 	t = 0.0
 	_enter(n)
 	Game.store.save()
 	Bus.ui.emit()
 
 
+## 장이 바뀌었으면 앞 장을 해 본 것으로 적음. 장 하나만 다시 하는 중(tut.only)이고 그 장을 마쳤으면 끝내고 참
+func _chapter_over(was: int) -> bool:
+	var ch := chapter()
+	if was <= 0 or ch <= was:
+		return false
+	if ui.lessons != null:
+		ui.lessons.note_chapter(was)
+	if int(_tut().get("only", 0)) == was:
+		finish(false)
+		return true
+	return false
+
+
 ## 예보 장의 걸음(0 두루미 고르기, 1 근거 보기, 2 근거 읽기, 3 귀띔 읽기)
 func _set_fc(k: int) -> void:
+	var was := chapter()
 	Game.state.tut.fc = k
+	if _chapter_over(was):
+		return
 	t = 0.0
 	Game.store.save()
 	Bus.ui.emit()
@@ -507,6 +630,11 @@ func _leave_room() -> void:
 func _begin(replay: bool, ch: int) -> void:
 	var s: Dictionary = Game.state
 	var tally: Dictionary = s.get("tally", {})
+	if ui.lessons != null:
+		ui.lessons.drop()
+		# 다시 보기 전에 마친 장을 먼저 적어 둠(tut.done 이 거짓으로 돌아가므로)
+		if replay:
+			ui.lessons.seed_chapters()
 	s.tut = {"done": false, "step": 1, "day0": s.day, "year0": s.year, "t0": float(tally.get("tiles", 0)), "straw": "", "ai": false, "fc": -1, "dex": 0, "g": {}, "replay": replay}
 	if replay:
 		# 설정의 '첫 아침 다시 보기': 하던 판에서 들녘의 새벽으로 돌아가 다시 밟음
@@ -538,7 +666,14 @@ func _first_step(ch: int) -> void:
 	if ch == 4:
 		Game.state.tut.straw = "left"
 		Game.state.tut.fc = 0
-	_set_step(int(CHAPTER_STEP[clampi(ch, 1, CHAPTERS.size()) - 1]))
+	var n := int(CHAPTER_STEP[clampi(ch, 1, CHAPTERS.size()) - 1])
+	var w = ui.walk_node()
+	if n == 3 and w != null:
+		# 땅 위의 고리는 걷기 시작한 자리 쪽에 놓임(_mark_spot). 둘째 차례를 건너뛰므로 여기서 적음
+		Game.state.tut.px = w.pos.x
+		Game.state.tut.pz = w.pos.y
+	Game.state.tut.step = n
+	_set_step(n)
 
 
 ## 껐다 켠 뒤 이어서 하기: 저장된 차례(장)부터. 장 제목 띠를 다시 띄움
@@ -554,6 +689,12 @@ func resume() -> void:
 
 func finish(skipped: bool) -> void:
 	var s: Dictionary = Game.state
+	if ui.lessons != null:
+		# 건너뛰면 남은 장은 안 해 본 것으로. 끝까지 했으면 마지막 장까지 적음
+		ui.lessons.seed_chapters()
+		if not skipped and int(s.tut.get("step", 0)) == 8:
+			ui.lessons.note_chapter(5)
+		ui.lessons.gap = UiLessons.FIRST_GAP
 	s.tut.done = true
 	s.tut.step = 0
 	Game.sim.clock_max = -1.0
@@ -587,14 +728,17 @@ func _on_recap_closed() -> void:
 
 
 func _process(dt: float) -> void:
-	if ui != null and ui.in_room():
+	if ui != null and ui.in_room() and active():
 		hide_in_room()
 		return
 	frame(dt)
 
 
 ## 집 안에서는 안내를 감춤(방 위에 겹치지 않게). 나오면 다음 장면에서 다시 말함
+## 해 보기는 방 안에서도 함께 있음(일지, 사진 벽)
 func hide_in_room() -> void:
+	if _lesson and visible:
+		return
 	if visible:
 		visible = false
 	_shown = ""
@@ -619,10 +763,19 @@ func frame(dt: float) -> void:
 		return
 	_compact(active())
 	if not active():
+		_clock += dt
+		if ui.lessons != null and ui.lessons.frame(dt):
+			_tick_coach()
+			return
 		aim(null)
 		_show_mark(false)
+		if ui.in_room():
+			hide_in_room()
+			return
 		_tips(dt)
 		return
+	if ui.lessons != null:
+		ui.lessons.watch(dt)
 	_watch_modal(s)
 	if ui.modal_open():
 		# 창 위에 고리가 겹치지 않게
@@ -645,6 +798,10 @@ func frame(dt: float) -> void:
 	_tick_band(dt)
 	_step_frame(s)
 	_show_mark(visible and Game.mode == Game.MODE_WALK and int(s.tut.get("step", 0)) in [2, 3] and not (ui.opening != null and ui.opening.playing))
+	_tick_coach()
+
+
+func _tick_coach() -> void:
 	if coach != null:
 		coach.pulse = _clock
 		coach.global_position = Vector2.ZERO
@@ -894,7 +1051,12 @@ func _compact(on: bool) -> void:
 
 
 ## 땅 위의 고리(쇠기러기 논). 걷는 화면에서 논까지 가고 다가가는 동안만
-func _show_mark(on: bool) -> void:
+## 해 보기가 가리키는 땅 위의 자리(미터). Vector2.INF 면 거둠
+func show_mark_at(p: Vector2) -> void:
+	_show_mark(p != Vector2.INF and Game.mode == Game.MODE_WALK and not ui.in_room(), p)
+
+
+func _show_mark(on: bool, at: Vector2 = Vector2.INF) -> void:
 	if not on:
 		if is_instance_valid(_mark):
 			_mark.visible = false
@@ -919,7 +1081,7 @@ func _show_mark(on: bool) -> void:
 		_mark.material_override = mat
 		_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world.add_child(_mark)
-	var c := _mark_spot()
+	var c := at if at != Vector2.INF else _mark_spot()
 	var y := float(world.call("height_at", c.x, c.y)) if world.has_method("height_at") else 0.0
 	# 마른 풀(무릎 높이)에 묻히지 않게 조금 띄움
 	_mark.position = Vector3(c.x, y + 0.55, c.y)
@@ -993,14 +1155,14 @@ class Coach:
 		var inv := get_global_transform().affine_inverse()
 		var m: Dictionary = tut.m
 		var ui: GameUi = tut.ui
-		# 가리키는 단추가 들지 않은 띠와 단추는 어둡게(위 띠와 걷기 단추는 하나씩)
-		var veils: Array = [ui.tools, ui.ai.sheet if ui.ai != null else null, ui.ai.tab if ui.ai != null else null]
-		if ui.top != null:
+		# 가리키는 단추가 들지 않은 띠와 단추는 어둡게(위 띠와 걷기 단추는 하나씩). 해 보기는 아무것도 막지 않으므로 어둡게 하지 않음
+		var veils: Array = [] if tut._lesson else [ui.tools, ui.ai.sheet if ui.ai != null else null, ui.ai.tab if ui.ai != null else null]
+		if ui.top != null and not tut._lesson:
 			veils.append(ui.top.mode_btn)
 			veils.append(ui.top.info)
 			if ui.top.right != null:
 				veils.append_array(ui.top.right.get_children())
-		if ui.walkbar != null:
+		if ui.walkbar != null and not tut._lesson:
 			veils.append_array(ui.walkbar.buttons.get_children())
 			veils.append(ui.walkbar.hint)
 		for v in veils:
@@ -1024,20 +1186,17 @@ class Coach:
 
 # ---------------------------------------------------------------- 처음 마주칠 때 한 줄(한 번만)
 
-## [열쇠, 조건, 글]. 첫 판에 없는 것(다른 구역, 사진)은 뺌. 자리 말은 고도 판의 배치에 맞춤(소식은 왼쪽 위)
+## 소식, 폐비닐, 물꼬의 한 줄은 해 보기(lessons.gd)로 올라가 뺌. [열쇠, 조건, 글]. 첫 판에 없는 것(다른 구역, 사진)은 뺌. 자리 말은 고도 판의 배치에 맞춤(소식은 왼쪽 위)
 func _tip_list() -> Array:
 	return [
 		# 바닷가에 처음 들어왔을 때 하는 법(3차 회의 준형 1번). 관찰 자리 안내(걷는 화면의 알림)와 겹치지 않게 그 자리 밖에서만
 		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and _zone_intro("coast") != "" and not _at_watch_spot(), _zone_intro("coast")],
-		["news", func(s, _Z): return (s.today.get("news", []) as Array).size() > 0 and (s.day > 1 or s.year > 1), "왼쪽 위 소식은 할 거리예요. 안 해도 돼요."],
-		["trash", func(_s, Z): return _near(Z.get("trash", []), "got", 2.6), "검은 것은 폐비닐이에요. 가까이 가면 주워요."],
 		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 흔적은 살펴 기록하고, 탐조대에 내요."],
 		["guest", func(_s, Z): return Z.get("guest") is Dictionary and Z.guest.get("state") == "waiting", "손님이 왔어요. 왼쪽 위에서 받을지 골라요."],
 		# 영국갯끈풀은 무엇인지 한 줄 더(3차 회의 준형 3번). 규칙에서는 번지지 않고, 두는 동안 날마다 편안함이 깎임(Sim 의 intruderLeft)
 		["intruder_spartina", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) == "spartina", "불청객 영국갯끈풀이 왔어요. 밖에서 들어온 풀이에요. 두면 날마다 이웃의 편안함이 깎여요. 왼쪽 위에서 걷어 내요."],
 		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) != "spartina", "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
 		["care", func(s, _Z): return Num.truthy(s.flags.get("careOpen")), "이제 아래 '돌봄'에서 푯말과 가림막을 살 수 있어요. 하나만 놓아도 들녘 이웃 모두가 날마다 더 편안해져요."],
-		["watergate", func(s, _Z): return care_tab and s.zone == "field", "물꼬를 논에 놓으면 얕은 물이 고여요. 두루미와 황새가 좋아해요."],
 		["stay", func(s, Z): return _stage_due(s, Z, 2), "머무는 이웃이 있어요. 바라보면 '머묾'이 적혀요."],
 		["settled", func(s, Z): return _stage_due(s, Z, 3), "깃든 이웃이 있어요. 바라보면 자리에 이름을 지어요."],
 	]
