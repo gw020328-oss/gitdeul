@@ -113,3 +113,7 @@ python3 godot/tools/shots/run.py --set=ui --out=/절대/자리
 - `tests/test_ui_plan.gd`: 들녘의 일곱 종을 3칸과 5칸으로 불러 기다리는 표시와 답의 글, 칠할 칸 단추, 이유 다섯 가지의 글, 냇가와 숲과 바닷가에는 계획 칸이 없음, 네 크기에서 계획 칸이 넘치지 않음. 그림 묶음 `plan`(부르기 전, 기다리는 중, 답, PC와 폰)
 - `tests/test_ui_zones.gd`: 모두 열림 판에서 지도의 가기 단추로 냇가, 숲, 바닷가, 들녘을 차례로 옮기고, 구역마다 위 띠의 이름과 철과 기호, AI 판단 표의 이웃, 칸 고르기의 땅 종류, 도감, 오늘의 소식, 물꼬 길잡이가 그 구역 것인지 봄. 그림 묶음 `zones4`는 게임 상태의 구역을 `Game.sim.set_zone`으로 옮긴 가꾸는 화면(PC, 폰, AI 표와 소식을 편 채)
 - `tests/test_ui_panels.gd`: 결산 줄이 `Game.sim.settlement()`와 같고 덧붙이는 말이 웹 판 `ui.js`에 있음, AI 패널의 단계와 까닭이 규칙과 같음, 살펴보는 중, 귀띔 칩, 도구 칸과 되돌리기, 알림
+
+## 이웃의 얼굴 그림이 틀에 드는 길 (GD-46)
+
+`theme/sp_portrait.gd`(UiPortrait)는 모든 종을 idle 몸짓의 꼭짓점으로 재어 같은 여백(긴 쪽이 틀의 88%)으로 맞춤. 종마다 한 번만 셈함. 모형의 키와 길이(`gd_height`, `gd_length`)는 틀에 쓰지 않음(든 고개와 귀, 집게발이 넘침). 시험은 `tests/test_ui_portrait_frame.gd`, 서른여섯 종을 모은 그림과 가장자리 화소 세기는 `portraits` 묶음(`ui/dev/portrait_shots.gd`).
