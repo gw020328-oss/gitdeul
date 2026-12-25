@@ -56,6 +56,7 @@ var _mouse := Vector2.ZERO
 var _mouse_s := Vector2.ZERO
 var _hidden: Array = []
 var _prev_cam: Camera3D
+var _prev_mode := ""
 var _told := {}
 var _card_mesh: ArrayMesh
 var _card_mat: StandardMaterial3D
@@ -158,7 +159,8 @@ func enter() -> bool:
 	busy = true
 	hud.fade_through(fade_sec, func():
 		busy = false
-		enter_now())
+		if Game.mode == Game.MODE_WALK:  # 막이 지나는 동안 화면이 바뀌었으면 들어가지 않음
+			enter_now())
 	return true
 
 
@@ -204,6 +206,7 @@ func exit_now(place: bool = true) -> void:
 func _show(go: bool) -> void:
 	if go:
 		_prev_cam = get_viewport().get_camera_3d()
+		_prev_mode = Game.mode
 		_hidden.clear()
 		for n in [_world(), _find("actors_root")]:
 			if n is Node3D:
@@ -232,7 +235,8 @@ func _show(go: bool) -> void:
 			if is_instance_valid(p[0]):
 				(p[0] as Node3D).visible = p[1]
 		_hidden.clear()
-		if _prev_cam != null and is_instance_valid(_prev_cam) and _prev_cam.is_inside_tree():
+		# 화면이 바뀌어 나온 것이면(Bus.mode) 새 화면이 이미 제 카메라를 켰음. 들어올 때의 카메라를 되돌리면 걷는 카메라가 남음
+		if Game.mode == _prev_mode and _prev_cam != null and is_instance_valid(_prev_cam) and _prev_cam.is_inside_tree():
 			_prev_cam.make_current()
 		near = false
 	hud.set_inside(on)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## 방 그림 찍기 차림(G13). tools/shots/sets.json 의 room_* 장면이 setup 으로 부름.
-## args: view("main" | "wall" | "rest" | "bed"), wall(벽에 미리 걸 사진 수 0~10), photos(오늘 후보 가짜 사진 수), dim(0~1 잠들 때 어둡기)
+## args: view("main" | "wall" | "rest" | "bed"), wall(벽에 미리 걸 사진 수 0~10), photos(오늘 후보 가짜 사진 수), dim(0~1 잠들 때 어둡기),
+## to_tend(집 안에서 가꾸기 단추를 누른 뒤의 화면)
 ## 가짜 사진은 이 그림 찍기에서만 씀(게임에서는 G10 이 줄 때까지 빈 벽임).
 
 
@@ -57,6 +58,15 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		return
 	room.enter_now()
 	room.set_view(String(a.get("view", "main")), true)
+	if bool(a.get("to_tend", false)):
+		# 집 안에서 위 띠의 가꾸기 단추를 누르고 카메라가 다 옮겨 갈 때까지 기다린 화면
+		st["tut"] = {"done": true, "step": 0}
+		(main.get_node("Modes/Walk") as WalkMode).switch.finish()
+		await tree.process_frame
+		(tree.get_first_node_in_group("game_ui") as GameUi).top.mode_btn.pressed.emit()
+		for i in 90:
+			await tree.process_frame
+		return
 	if bool(a.get("sheet", false)):
 		room.open_wall()
 	if a.has("journal"):
