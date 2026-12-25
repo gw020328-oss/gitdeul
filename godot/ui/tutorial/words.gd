@@ -133,7 +133,7 @@ const LESSONS := {
 		"lines": {
 			"go": ["땅 위 고리를 따라 반짝이는 흔적 가까이 가요."],
 			"look": ["G를 눌러 흔적을 살펴요.", "돋보기를 눌러 흔적을 살펴요."],
-			"carry": ["수첩에 적었으니 땅 위 고리를 따라 탐조대로 가요."],
+			"carry": ["수첩에 적었으니 땅 위 고리를 따라 {box}로 가요."],
 			"send": ["G를 눌러 조사함에 기록을 내요.", "조사함 단추를 눌러 기록을 내요."],
 		}},
 	"watch": {"name": "적은 이웃 지켜보기", "icon": "eye", "group": "dex", "tell": "전에 적은 이웃도 하루 한 번 지켜보면 더 편안해해요.",
@@ -236,9 +236,74 @@ const LESSONS := {
 			"open": ["T를 눌러 지도를 열어 봐요.", "위의 지도 그림을 눌러 지도를 열어 봐요."],
 			"read": ["어려운 발길 이웃 하나가 깃들면 다음 구역이 열려요."],
 		}},
+	# 3차: 다른 구역. 이름과 글에 구역의 이름을 바로 쓰지 않음({zone} 으로 받음)
+	"travel": {"name": "다른 구역으로 가기", "icon": "next", "group": "zone", "tell": "다음 구역이 열리면 지도에서 건너가요.",
+		"cannot": "어려운 발길 이웃이 깃들어 다음 구역이 열리면 해 볼 수 있어요.",
+		"lines": {
+			"flip": ["옆으로 넘겨 {zone_eul} 찾아요."],
+			"go": ["'{zone_ro} 가기'를 눌러 건너가요."],
+		}},
+	"hidden": {"name": "숨은 이웃 찾기", "icon": "track", "group": "zone", "tell": "숨은 이웃은 흔적을 먼저 찾아야 모습을 보여요.",
+		"cannot": "숨은 이웃의 흔적이 있는 날에 해 볼 수 있어요.",
+		"lines": {
+			"go": ["숨은 이웃이 흔적을 남겼으니 땅 위 고리를 따라가 봐요."],
+			"look": ["G를 눌러 누구의 흔적인지 살펴요.", "돋보기를 눌러 누구의 흔적인지 살펴요."],
+			"when": ["{sp_eun} 이제 {when}에 모습을 보여요."],
+		}},
+	"time": {"name": "때에 맞춰 이웃 찾기", "icon": "dusk", "group": "zone", "tell": "이웃마다 나오는 때가 달라서, 앉아 기다리면 만날 수 있어요.",
+		"cannot": "저녁이나 밤에 나오는 이웃이 와 있는 날에 해 볼 수 있어요.",
+		"lines": {
+			"wait": ["{sp_eun} {when}에 나오니, C를 눌러 앉아 시간을 보내요.", "{sp_eun} {when}에 나오니, '기다리기'로 앉아 시간을 보내요."],
+			"meet": ["이제 나올 때가 됐으니 {sp_eul} 찾아 바라봐요."],
+		}},
+	"intruder": {"name": "불청객", "icon": "kind_plant", "group": "zone", "tell": "밖에서 들어온 불청객을 걷어 낼지 둘지 내가 골라요.",
+		"cannot": "불청객이 들어온 날에 해 볼 수 있어요.",
+		"lines": {"choose": ["두면 날마다 이웃의 편안함이 {left} 깎이고, 걷어 내면 더 깎이지 않아요."]}},
+	"bankgrass": {"name": "물가 풀숲", "icon": "tile_bankwood", "group": "zone", "tell": "물가 풀숲은 수달이 숨을 곳이 돼요.",
+		"cannot": "",
+		"lines": {
+			"pick": ["'물가 풀숲'을 골라요."],
+			"place": ["물가 숲 칸을 눌러 풀숲을 놓으면 수달이 숨을 곳이 생겨요."],
+		}},
+	"water_cam": {"name": "물속 카메라", "icon": "kind_fish", "group": "zone", "tell": "물속 이웃을 놀라게 하지 않고 창으로 봐요.",
+		"cannot": "",
+		"lines": {
+			"go": ["땅 위 고리를 따라 물속 카메라 앞에 서요."],
+			"look": ["가만히 서 있으면 창에 비친 물고기가 도감에 적혀요."],
+		}},
+	"nestbox": {"name": "둥지 상자", "icon": "nest", "group": "zone", "tell": "나무 구멍에 사는 이웃이 쓸 수 있는 상자예요.",
+		"cannot": "",
+		"lines": {
+			"pick": ["'둥지 상자'를 골라요."],
+			"place": ["활엽수림이나 침엽수림 칸을 눌러 둥지 상자를 달아요."],
+		}},
+	"tree_hide": {"name": "나무 위 관찰대", "icon": "tile_broadleaf", "group": "zone", "tell": "높은 데서 숲의 이웃을 멀리까지 봐요.",
+		"cannot": "",
+		"lines": {
+			"go": ["땅 위 고리를 따라 나무 위 관찰대로 올라가요."],
+			"raise": ["F를 눌러 쌍안경을 들면 높은 데서 멀리까지 보여요.", "'쌍안경'을 누르면 높은 데서 멀리까지 보여요."],
+		}},
+	"tide": {"name": "물때 보기", "icon": "wave", "group": "zone", "tell": "물이 빠지는 썰물에 갯벌이 드러나야 게가 나와요.",
+		"cannot": "",
+		"lines": {
+			"tap": ["위의 '{tide}'을 눌러 지금 물때를 봐요."],
+			"crab": ["게는 작으니 앉아서 쌍안경으로 찾고, 밤에만 나오는 게도 있어요."],
+		}},
+	"mud_cam": {"name": "갯벌 카메라", "icon": "kind_crab", "group": "zone", "tell": "펄 위의 게를 놀라게 하지 않고 가까이 봐요.",
+		"cannot": "",
+		"lines": {
+			"go": ["땅 위 고리를 따라 갯벌 카메라 앞에 서요."],
+			"look": ["물이 빠져 있으면 구멍 밖으로 나온 게가 창에 크게 보여요."],
+		}},
+	"channelopen": {"name": "물길 트기", "icon": "tile_channel", "group": "zone", "tell": "물길을 트면 막힌 갯골에 바닷물이 드나들어요.",
+		"cannot": "",
+		"lines": {
+			"pick": ["'물길 트기'를 골라요."],
+			"place": ["갯골 칸을 눌러 물길을 트면 바닷물이 드나들어요."],
+		}},
 }
 ## 수첩의 "해 본 것" 목록의 갈래와 차례. first 는 첫 아침 다섯 장(CHAPTERS)
-const LESSON_GROUPS := [["first", "첫 아침"], ["walk", "걷기"], ["dex", "이웃과 도감"], ["tend", "가꾸기"], ["day", "집과 하루"]]
+const LESSON_GROUPS := [["first", "첫 아침"], ["walk", "걷기"], ["dex", "이웃과 도감"], ["tend", "가꾸기"], ["day", "집과 하루"], ["zone", "다른 구역"]]
 ## 첫 아침 다섯 장의 기호와 풀이(목록)
 const CHAPTER_ICONS := ["walk", "stage1", "hex", "balloon", "moon"]
 const CHAPTER_TELL := ["들녘의 새벽으로 돌아가 걷고 둘러봐요.", "들녘의 아침으로 돌아가 쇠기러기를 바라봐요.", "들녘의 아침으로 돌아가 칸 둘을 바꿔 봐요.",
@@ -249,6 +314,7 @@ const LESSON_GO := {
 	"tend": ["M을 눌러 땅을 가꾸러 가요.", "왼쪽 위 '가꾸기'를 눌러 땅을 가꾸러 가요."],
 	"leave": ["'나가기'를 눌러 집에서 나와요."],
 	"dex": ["B를 눌러 도감을 열어 봐요.", "위의 책 그림을 눌러 도감을 열어 봐요."],
+	"map": ["T를 눌러 지도를 열어요.", "위의 지도 그림을 눌러 지도를 열어요."],
 }
 const LESSON_LATER := "나중에"
 const LESSON_DONE := "해 본 것으로 수첩에 적었어요."
@@ -258,6 +324,13 @@ const LESSON_POOR := "돈이 {n} 있으면 해 볼 수 있어요."
 const LESSON_SOMEONE := "이웃을"
 ## 들녘에서만 되는 것(계획, 푯말과 가림막)을 다른 구역에서 볼 때
 const LESSON_FIELD := "겨울 들녘에서 해 볼 수 있어요."
+## 그 구역에서만 되는 것을 다른 구역에서 볼 때. 구역의 이름은 내용 자료에서(들녘만 여는 판의 스크립트에 다른 구역의 이름이 들지 않게, test_ui_release_text)
+const LESSON_ZONE := "{zone}에 가면 해 볼 수 있어요."
+## 놓을 칸이 없을 때
+const LESSON_SPOT := "{tile} 칸이 있으면 해 볼 수 있어요."
+const LESSON_SIDE := "그대로 둘게요"
+## 조사함이 있는 자리의 이름(world.hide_at 의 이름마다)
+const BOX := {"hide": "탐조대", "water_cam": "물속 카메라"}
 const LESSON_FIRST := "첫 아침을 마치면 해 볼 수 있어요."
 const LIST_TITLE := "해 본 것"
 const LIST_GO := "해 보기"

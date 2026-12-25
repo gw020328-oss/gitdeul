@@ -19,7 +19,7 @@ func _fill(b: VBoxContainer) -> void:
 			ks = range(1, UiTutorialWords.CHAPTERS.size() + 1).map(func(i): return "ch%d" % i)
 		else:
 			# 목록의 차례는 말의 표를 따름(뜨는 차례와 다름)
-			ks = UiTutorialWords.LESSONS.keys().filter(func(k): return UiTutorialWords.LESSONS[k].group == g[0] and not ui.lessons.row(k).is_empty())
+			ks = UiTutorialWords.LESSONS.keys().filter(func(k): return UiTutorialWords.LESSONS[k].group == g[0] and ui.lessons.shown(k))
 		if ks.is_empty():
 			continue
 		b.add_child(UiKit.label(g[1], "Title", NotebookTheme.C.ink_2))
@@ -78,7 +78,8 @@ func _line(key: String) -> Control:
 		if why != "":
 			var l := UiKit.para(why, "Small")
 			l.name = "Why"
-			l.add_theme_color_override("font_color", NotebookTheme.C.stamp)
+			# 틀렸다는 뜻으로 읽히지 않게 붉은 도장 빛 대신 갈색
+			l.add_theme_color_override("font_color", NotebookTheme.C.stg_visit)
 			v.add_child(l)
 		else:
 			var go := make_button(UiTutorialWords.LIST_AGAIN if tried(key) else UiTutorialWords.LIST_GO, func(): start(key), true)

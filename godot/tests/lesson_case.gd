@@ -34,7 +34,6 @@ func _boot(input: String = "") -> void:
 	main.get_node("Actors").set_process(false)
 	w.set_process(false)
 	_away()
-	_quiet()
 	ui.tutorial.set_process(false)
 	L.gap = 0.0
 
@@ -47,11 +46,6 @@ func _only(key: String) -> void:
 		elif L._les().get("done") is Dictionary:
 			L._les().done.erase(k)
 	Game.state.tut = {"done": true, "step": 0}
-
-
-func _quiet() -> void:
-	for tp in ui.tutorial._tip_list():
-		Game.state.seen[tp[0]] = 1
 
 
 ## 다른 것(폐비닐, 이웃)에서 떨어진 자리
@@ -168,8 +162,26 @@ func _bird(d: float) -> Node3D:
 class FakeBird:
 	extends Node3D
 	var sp := "wfgoose"
+	var move := "ground"
 	var gone := false
 	var state := "idle"
+
+
+## 다른 구역을 열고 그리로 감(덮는 막 없이). 땅도 그 구역으로 지음
+func _zone_to(zid: String) -> void:
+	Game.sim.team_open(zid)
+	Game.set_mode(Game.MODE_TEND)
+	Game.sim.set_zone(zid)
+	main.get_node("World").build(zid)
+	Game.set_mode(Game.MODE_WALK)
+	await frames(2)
+	w.switch.finish()
+	w.set_process(false)
+	ui.tutorial.set_process(false)
+	_away()
+	_z().here = {}
+	_go(0.1)
+	L.gap = 0.0
 
 
 func _tend_mode() -> void:
@@ -199,4 +211,3 @@ func _reopen(change: Callable = Callable()) -> void:
 		change.call(d)
 	Game.store.S = Game.store.patch(d)
 	ok(not is_same(was, Game.state), "저장을 새로 읽음")
-	_quiet()

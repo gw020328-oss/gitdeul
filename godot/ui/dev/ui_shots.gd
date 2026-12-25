@@ -45,6 +45,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		for zid in zs:
 			game.state.z[zid].open = true
 			game.state.flags["opened_" + zid] = true
+		# 다른 구역으로 가기: 앞 장면이 열어 둔 구역이 남아 있으면 가리키는 곳이 달라짐
+		if str(a.get("lesson", "")) == "travel":
+			for zid in game.state.z:
+				if zid != "field" and not zs.has(zid):
+					game.state.z[zid].open = false
 	# 장면이 한 과정 안에서 이어 찍히므로 구역을 늘 장면의 구역으로 맞춤
 	var here := str(a.get("here", scene.get("zone", "field")))
 	if Num.truthy(game.state.z.get(here, {}).get("open")) and game.state.zone != here:
@@ -278,6 +283,7 @@ func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> vo
 	game.state.clock = game.sim.phase_start("day") + 1.0
 	game.sim.reset_phase()
 	Z.guest = null
+	Z.intruder = null
 	ui.toasts.drop_kind("morning")
 	# 놀이에서처럼 해 보기가 짚는 것은 알림이 겹치지 않게
 	UiLessons.on_in_tests = true
@@ -323,6 +329,43 @@ func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> vo
 				w.hide = "hide"
 				w.yaw = atan2(w.pos.x, w.pos.y)   # 창 쪽(판의 가운데)
 			Bus.objects.emit()
+		"water_cam", "tree_hide", "mud_cam":
+			# 그 자리에서 조금 떨어져 바라봄. 1이면 그 자리에 섬(tree_hide 는 쌍안경을 들기 전)
+			var at: Vector2 = ui.lessons._cam_at(key)
+			face.call(at, 6.0 if k < 1 else 0.0)
+			if k > 0:
+				w.pos = at
+				w.hide = key
+				w.yaw = atan2(at.x, at.y)
+		"hidden":
+			var hid := {"stream": "otter", "forest": "badger"}[str(game.state.zone)] as String
+			Z.here[hid] = {"cell": "0,0"}
+			game.state.met[hid] = true
+			var f := Vector2(-sin(w.yaw), -cos(w.yaw))
+			var p: Vector2 = (w.pos + f * (2.4 if k == 1 else 5.0)) / UiTutorial.U
+			Z.traces = [{"sp": hid, "type": "hidden", "what": game.content.sp[hid].traces[0], "cell": WorldHex.at_k(p.x, p.y), "x": p.x, "z": p.y, "found": false}]
+			game.state.rec[hid] = 0
+			Bus.objects.emit()
+		"time":
+			Z.here["flyingsquirrel"] = {"cell": "0,0"}
+			game.state.met["flyingsquirrel"] = true
+			game.state.clock = game.sim.phase_start("dusk") + (-60.0 if k < 1 else 1.0)
+			game.sim.reset_phase()
+		"intruder":
+			game.state.day = 6
+			Z.intruder = {"id": {"stream": "bass", "forest": "sika", "coast": "spartina"}[str(game.state.zone)], "days": 1}
+			Bus.actors.emit()
+		"tide":
+			# 첫날 한낮은 썰물
+			game.state.day = 1
+			game.state.clock = 0.4 * float(game.cfg.dayLen)
+		"bankgrass", "nestbox", "channelopen":
+			ui.state.tab = "care" if k > 0 else "tile"
+			ui.state.ai_open = false
+			if k > 1:
+				ui.tend_node().set_tool_dict({"t": "item", "id": key})
+		"travel":
+			game.state.day = 6
 		"guest":
 			game.state.day = 6
 			Z.guest = {"state": "waiting"}
@@ -388,7 +431,24 @@ func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> vo
 	ui.refresh()
 	await tree.process_frame
 	ui.lessons.begin(key, true)
-	ui.lessons._les_w().k = mini(maxi(0, k), 1) if key == "stage" else maxi(0, k)
+	# 굳지 않는 걸음(그 자리에 서 있음, 도구를 듦)은 판의 모습에서 저절로 드러남
+	var soft := key in ["travel", "water_cam", "tree_hide", "mud_cam", "bankgrass", "nestbox", "channelopen"]
+	ui.lessons._les_w().k = 0 if soft else (mini(maxi(0, k), 1) if key == "stage" else maxi(0, k))
+	if key == "hidden" and k > 1:
+		game.state.rec[ui.lessons._goal()] = 1
+		Z.traces = []
+		Bus.objects.emit()
+	if key == "travel" and k > 0:
+		ui.open_map()
+		for i in 6:
+			await tree.process_frame
+		if k > 1:
+			ui.map.pager.go_to(1)
+			for i in 40:
+				await tree.process_frame
+		ui.tutorial.frame(0.1)
+		for i in 4:
+			await tree.process_frame
 	if key == "invite" or (key == "stage" and k == 2):
 		ui.dex.open_dex("wfgoose")
 		for i in 4:

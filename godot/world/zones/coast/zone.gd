@@ -258,6 +258,11 @@ func process(world: Node3D, _parent: Node3D, _dt: float) -> void:
 		_traces.update(world)
 
 
+## 갯벌 카메라의 자리(미터)
+func mud_cam_m() -> Vector2:
+	return _cam.spot if _cam != null else Vector2.INF
+
+
 ## 갯벌 카메라 자리에 서 있으면 "mud_cam"(world.hide_at 이 탐조대 다음에 물음)
 func watch_spot_at(_world: Node3D, x: float, z: float) -> String:
 	return "mud_cam" if _cam != null and _cam.at(x, z) else ""

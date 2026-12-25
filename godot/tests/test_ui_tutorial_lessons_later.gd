@@ -47,12 +47,12 @@ func test_흔적() -> bool:
 		w.survey.step(DT, true)
 	_go(0.1)
 	eq(Survey.pending(Game.state), 1, "수첩에 하나")
-	eq(_said(), _line("trace", "carry"), "살피면 탐조대로")
+	eq(_said(), _line("trace", "carry").format({"box": UiTutorialWords.BOX.hide}), "살피면 탐조대로")
 	ok(ui.tutorial._mark.visible, "탐조대에 고리")
 	# 하룻밤 지나 흔적이 없어져도 내는 걸음은 남음
 	_z().traces = []
 	_go(12.0)
-	eq(_said(), _line("trace", "carry"), "흔적이 사라져도 이어짐")
+	eq(_said(), _line("trace", "carry").format({"box": UiTutorialWords.BOX.hide}), "흔적이 사라져도 이어짐")
 	w.hide = "hide"
 	_go(0.1)
 	eq(_said(), _line("trace", "send"), "탐조대 안이면 내기")

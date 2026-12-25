@@ -5,7 +5,7 @@ extends PanelContainer
 ## 안내는 왼쪽 위(소식 자리)의 작은 종이 한 장: 장 진행(n/5), 장 제목, 두 줄 이하의 말, 할 일 단추, 건너뛰기(두 번 눌러 확인).
 ## 가리키기: 눌러야 할 단추에 고리를 두르고 다른 띠는 어둡게(Coach), 쇠기러기 논에는 땅 위의 고리. 헤매면 잠시 뒤 귀띔.
 ## 어디까지 했는지는 Game.state.tut 에 저장(step, 예보 장의 fc, 도감을 열었는지 dex). 껐다 켜면 그 장부터 이어짐.
-## 첫 아침에 다루지 않는 것은 처음 마주칠 때 한 줄로 한 번만(TIPS. 이때는 화면 아래 한 줄).
+## 첫 아침에 다루지 않는 것은 처음 마주칠 때 해 보기(lessons.gd)가 이 종이와 고리를 빌려 알려 줌.
 
 const SP := "wfgoose"
 const CRANE := "crane"
@@ -59,8 +59,6 @@ var _lesson := false
 var _teaching := ""
 ## 그림 찍기가 사람의 설정 파일을 건드리지 않고 걷는 방식을 정할 때(""이면 설정을 따름)
 static var test_walk_mode := ""
-var _tip_until := 0.0
-var _poll := 0.0
 var _skip_arm := 0.0
 var _band_t := 0.0
 var _clock := 0.0
@@ -71,11 +69,6 @@ var _mark: MeshInstance3D
 ## 눌러 걷기는 띄운 고리 너머의 땅에 닿아 고리보다 조금 더 감(tests/test_ui_tutorial_ring.gd 가 잼)
 const MARK_AWAY := 9.0
 const MARK_R := 1.9
-var care_tab: bool:
-	get:
-		return bool(ui.state.get("tut_care", false))
-	set(v):
-		ui.state.tut_care = v
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -150,7 +143,6 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	Bus.record.connect(_on_record)
 	Bus.watched.connect(_on_watched)
 	Bus.ai_pick.connect(_on_ai_pick)
-	Bus.pal_tab.connect(_on_pal_tab)
 	_shown = ""
 	if active():
 		_enter(int(Game.state.tut.step))
@@ -181,11 +173,6 @@ func _on_ai_pick(sp: String) -> void:
 	Game.state.tut.ai = true
 	if int(Game.state.tut.step) == 6 and int(Game.state.tut.get("fc", -1)) == 0 and sp == CRANE and str(ui.state.get("sel_sp", "")) == sp:
 		_set_fc(1)
-
-
-func _on_pal_tab(tb: String) -> void:
-	if tb == "care":
-		care_tab = true
 
 
 func _tut() -> Dictionary:
@@ -808,7 +795,6 @@ func frame(dt: float) -> void:
 		if ui.in_room():
 			hide_in_room()
 			return
-		_tips(dt)
 		return
 	if ui.lessons != null:
 		ui.lessons.watch(dt)
@@ -1114,11 +1100,18 @@ func _show_mark(on: bool, at: Vector2 = Vector2.INF) -> void:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.albedo_color = Color(NotebookTheme.C.accent, 0.9)
 		mat.no_depth_test = false
+		# 비치는 물(밀물의 갯벌)보다 나중에 그려 물에 덮이지 않게
+		mat.render_priority = 2
 		_mark.material_override = mat
 		_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world.add_child(_mark)
 	var c := at if at != Vector2.INF else _mark_spot()
 	var y := float(world.call("height_at", c.x, c.y)) if world.has_method("height_at") else 0.0
+	# 물이 덮은 자리(밀물의 갯벌, 물가)에서는 물낯 위에
+	if world.has_method("water_at"):
+		var wa: Dictionary = world.call("water_at", c.x, c.y)
+		if float(wa.depth) > 0.0:
+			y = maxf(y, float(wa.level))
 	# 마른 풀(무릎 높이)에 묻히지 않게 조금 띄움
 	_mark.position = Vector3(c.x, y + 0.55, c.y)
 	var k := 1.0 + 0.05 * sin(_clock * 3.0)
@@ -1227,59 +1220,3 @@ class Coach:
 		sb2.set_border_width_all(maxi(1, int(float(m.border) * 1.5)))
 		sb2.border_color = Color(NotebookTheme.C.paper_hi, 0.8)
 		draw_style_box(sb2, r.grow(float(sb.border_width_left)))
-
-
-# ---------------------------------------------------------------- 처음 마주칠 때 한 줄(한 번만)
-
-## 소식, 폐비닐, 물꼬, 흔적, 손님, 푯말과 가림막, 머묾, 깃듦의 한 줄은 해 보기(lessons.gd)로 올라가 뺌. [열쇠, 조건, 글]. 첫 판에 없는 것(다른 구역, 사진)은 뺌. 자리 말은 고도 판의 배치에 맞춤(소식은 왼쪽 위)
-func _tip_list() -> Array:
-	return [
-		# 바닷가에 처음 들어왔을 때 하는 법(3차 회의 준형 1번). 관찰 자리 안내(걷는 화면의 알림)와 겹치지 않게 그 자리 밖에서만
-		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and _zone_intro("coast") != "" and not _at_watch_spot(), _zone_intro("coast")],
-		# 영국갯끈풀은 무엇인지 한 줄 더(3차 회의 준형 3번). 규칙에서는 번지지 않고, 두는 동안 날마다 편안함이 깎임(Sim 의 intruderLeft)
-		["intruder_spartina", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) == "spartina", "불청객 영국갯끈풀이 왔어요. 밖에서 들어온 풀이에요. 두면 날마다 이웃의 편안함이 깎여요. 왼쪽 위에서 걷어 내요."],
-		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) != "spartina", "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
-	]
-
-
-## 구역의 처음 안내(zones.json 의 intro 줄들. 바닷가는 들녘과 다른 하는 법). 없으면 빈 글
-## 글은 내용 자료에 둠: 들녘만 여는 판의 스크립트에 다른 구역 이름이 들지 않게(test_ui_release_text)
-static func _zone_intro(zid: String) -> String:
-	var z: Dictionary = Game.content.zone(zid) if Game.content != null else {}
-	var lines: Variant = z.get("intro")
-	return "\n".join(PackedStringArray(lines)) if lines is Array else ""
-
-
-## 걷는 화면에서 탐조대나 관찰 자리(갯벌 카메라 등)에 서 있나. 그 자리의 안내 알림이 뜨는 동안 다른 안내를 겹쳐 띄우지 않으려고
-func _at_watch_spot() -> bool:
-	var w = ui.walk_node()
-	return Game.mode == Game.MODE_WALK and w != null and str(w.get("hide")) != ""
-
-
-func _tips(dt: float) -> void:
-	var s: Dictionary = Game.state
-	if s.get("today") == null or ui.modal_open():
-		return
-	if _tip_until > 0.0:
-		_tip_until -= dt
-		if _tip_until <= 0.0:
-			say("")
-		return
-	_poll += dt
-	if _poll < 0.5:
-		return
-	_poll = 0.0
-	if not s.has("seen"):
-		s.seen = {}
-	var Z: Dictionary = s.z[s.zone]
-	for tp in _tip_list():
-		if Num.truthy(s.seen.get(tp[0])):
-			continue
-		var hit := false
-		hit = bool((tp[1] as Callable).call(s, Z))
-		if hit:
-			s.seen[tp[0]] = 1
-			Game.store.save()
-			say(tp[2], "", Callable(), true)
-			_tip_until = 16.0 if tp[0] == "coast_intro" else 10.0  # 네 줄은 읽는 데 더 걸림
-			return

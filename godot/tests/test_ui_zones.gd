@@ -151,11 +151,11 @@ func test_네_구역을_옮기면_화면이_그_구역_것() -> bool:
 		nt += ui.news.who.text
 		var nl := _leaks(nt, zid)
 		eq(nl.size(), 0, zid + ": 소식에 다른 구역 이웃 없음 " + str(nl))
-		# 길잡이 한 줄: 물꼬는 들녘에서만, 머묾/깃듦 알림은 지금 구역 이웃으로 셈
-		ui.tutorial.care_tab = true
-		var wg: Array = ui.tutorial._tip_list().filter(func(tp): return tp[0] == "watergate")
-		eq(bool((wg[0][1] as Callable).call(game.state, game.state.z[zid])), zid == "field", zid + ": 물꼬 길잡이는 들녘에서만")
-		ui.tutorial.care_tab = false
+		# 해 보기: 구역에 묶인 것은 그 구역에서만 되고, 다른 구역에서는 어디로 가면 되는지 구역의 이름으로 말함
+		for k in ui.lessons.keys():
+			var les: Dictionary = ui.lessons.row(k)
+			if les.has("zone"):
+				eq(ui.lessons.cannot(k).contains(str(game.content.zone(les.zone).name)), str(les.zone) != zid, zid + ": " + k)
 	game.release = _release0
 	game.sim.release = _release0
 	game.sim.paused = false
