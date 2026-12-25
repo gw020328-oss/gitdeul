@@ -112,6 +112,32 @@ func test_멀리서는_몸짓을_멈춤() -> bool:
 	return true
 
 
+## 멈춘 동안 몸짓이 바뀌어도 다시 켜면 그 몸짓이 돎(상태 기계가 Start 에 굳지 않음). 무리의 때는 서로 어긋남
+func test_멈췄다_켜도_몸짓이_이어짐() -> bool:
+	var root := _rig()
+	var at := {}
+	for i in 4:
+		var a := root.spawn_one("wfgoose", "bird", "ground", "0,0", i, 2)  # 번호가 달라야 마리마다의 난수가 다름
+		a.set_far(true)
+		a.anim.play("fly")
+		a.set_far(false)
+		eq(a.anim.node_now(), "fly", "멈춘 동안 부른 날갯짓이 켜자마자 돎")
+		at[snappedf(a.anim.playback.get_current_play_position(), 0.01)] = true
+		var sk := a.model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var w := sk.find_bone("n8")
+		var q := sk.get_bone_pose_rotation(w)
+		a.anim.tree.advance(0.1)
+		ok(q.angle_to(sk.get_bone_pose_rotation(w)) > 0.1, "날개가 움직임")
+		# 같은 몸짓이면 멈춘 자리에서 이어짐
+		var was: float = a.anim.playback.get_current_play_position()
+		a.set_far(true)
+		a.set_far(false)
+		eq(a.anim.node_now(), "fly", "그대로 날갯짓")
+		near(a.anim.playback.get_current_play_position(), was, 0.02, "멈춘 자리에서 이어짐")
+	ok(at.size() >= 3, "마리마다 날갯짓의 때가 다름 %s" % [at.keys()])
+	return true
+
+
 func test_모형이_없으면_임시_덩어리() -> bool:
 	var root := _rig()
 	var a := root.spawn_one("nosuchbird", "bird", "ground", "0,0", 0, 1)
