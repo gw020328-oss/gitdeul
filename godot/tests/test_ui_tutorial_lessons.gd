@@ -104,6 +104,27 @@ func test_사진() -> bool:
 	Bus.photo.emit({"sp": "wfgoose", "stars": 2})
 	_go(0.1)
 	eq(_said(), _line("photo", "stars"), "별의 뜻")
+	# 방금 찍은 사진의 카드와 겹치지 않음(폰과 PC)
+	var rig := main.get_node("Photo") as PhotoRig
+	for kind in [UiLayout.PHONE, UiLayout.PC]:
+		UiLayout.override_kind = kind
+		ui.relayout()
+		ui.tutorial.set_process(false)
+		rig._layout()
+		rig._show_card({"sp": "wfgoose", "st": 2, "tip": "조금 더 가까이 가 봐요.", "kept": {}}, rig._blank(Vector2i(300, 200)))
+		await frames(2)
+		_go(0.1)
+		await frames(1)
+		_go(0.1)
+		ok(rig.card.is_visible_in_tree(), str(kind) + ": 사진 카드가 떠 있음")
+		var pr := ui.tutorial.get_global_rect()
+		var cr := rig.card.get_global_rect()
+		ok(not pr.intersects(cr), "%s: 종이와 사진 카드가 겹치지 않음 %s %s" % [kind, pr, cr])
+		ok(not pr.intersects(rig.shutter_btn.get_global_rect()) and not pr.intersects(rig.close_btn.get_global_rect()), str(kind) + ": 셔터와 내리기를 덮지 않음")
+		ok(rig._over_ui(pr.get_center()), str(kind) + ": 종이를 누른 것은 찍기가 아님")
+	UiLayout.override_kind = UiLayout.PHONE
+	ui.relayout()
+	ui.tutorial.set_process(false)
 	w.set_cam(false)
 	_go(0.1)
 	eq(_said(), _line("photo", "stars"), "사진기를 내려도 돌아가지 않음")

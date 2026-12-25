@@ -272,6 +272,9 @@ func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> vo
 	var Z: Dictionary = game.state.z[game.state.zone]
 	game.state.money = maxf(60.0, float(game.state.money))
 	ui.toasts.drop_kind("morning")
+	# 놀이에서처럼 해 보기가 짚는 것은 알림이 겹치지 않게
+	UiLessons.on_in_tests = true
+	ui.lessons.begin(key, true)
 	var face := func(p: Vector2, d: float):
 		w.pos = p + (w.pos - p).normalized() * d
 		w.yaw = atan2(-(p.x - w.pos.x), -(p.y - w.pos.y))
@@ -331,11 +334,14 @@ func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> vo
 	ui.lessons.begin(key, true)
 	ui.lessons._les_w().k = maxi(0, k)
 	if key == "photo" and k == 2:
+		for i in 4:
+			await tree.process_frame
 		# 찍은 사진의 카드 곁에서 별의 뜻을 말하는 걸음
-		tree.root.get_node("Main/Photo")._show_card({"sp": "wfgoose", "stars": 2, "size": true, "whole": true, "pose": false, "kept": {}}, null)
+		tree.root.get_node("Main/Photo")._show_card({"sp": "wfgoose", "st": 2, "tip": "조금 더 가까이 가 봐요.", "kept": {}}, null)
 	for i in 4:
 		await tree.process_frame
 	ui.tutorial.frame(0.1)
+	UiLessons.on_in_tests = false
 
 
 ## 쇠기러기를 도감에 k단계까지 적음(장면마다 같은 그림이 나오게, 이미 적었으면 더 적지 않음)

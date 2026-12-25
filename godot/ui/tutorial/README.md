@@ -86,3 +86,42 @@
 ## 그림
 
 `python3 godot/tools/shots/run.py shoot --set tutorial --idle=0 --out <폴더>`. 폰과 PC 15장씩(`ui/dev/ui_shots.gd`의 tut, tut_fc, tut_done6, tut_t, tut_band, tut_recap, tut_face, tut_near, tut_g, tut_learned).
+
+## 해 보기(lessons.gd)
+
+첫 아침이 끝난 뒤, 어떤 기능을 처음 마주칠 때 그 자리에서 한 번 해 보는 짧은 안내(GD-46). 걸음은 많아야 넷이고 직접 해야 끝남. 다른 단추와 걷기는 막지 않음.
+
+| 파일 | 하는 일 |
+|---|---|
+| `lessons.gd` (`UiLessons`) | 표(`rows`), 뜨는 때, 걸음 넘기기, 저장. `GameUi` 바로 아래에 살아 화면 틀을 다시 지어도 남음 |
+| `lesson_list.gd` (`UiLessonList`) | 수첩의 "해 본 것" 목록. 걷는 화면의 수첩과 설정의 안내 줄에서 엶 |
+| `words.gd` | `LESSONS`(이름, 기호, 갈래, 풀이, 할 수 없을 때, 걸음의 줄)와 그 아래 몇 줄 |
+
+종이와 고리는 `UiTutorial`의 것을 빌려 씀(`say_lesson`, `aim`, `show_mark_at`). 종이는 소식 단추와 사진 카드의 오른쪽에, 글이 한 줄에 드는 너비로 놓임. 고리만 두르고 다른 띠를 어둡게 하지 않음.
+
+### 해 보기 더하기
+
+1. `words.gd`의 `LESSONS`에 열쇠 하나: `name`, `icon`(지금 있는 그림), `group`(walk, tend, day), `tell`, `cannot`, `lines`
+2. `lessons.gd`의 `rows()`에 같은 열쇠로 한 줄: `where`, `due`(처음 마주친 때), `can`(못 할 때 까닭), `did`(저장에 남는 흔적이 있으면), `steps`. 위에 있을수록 먼저 뜸
+3. 저장이나 화면에 드러나지 않는 일이 끝나는 조건이면 `_watch`(매 장면 보기)나 알림(`on_undone` 같은 것)에서 `_seen(열쇠, 일)`
+4. `tests/test_ui_tutorial_lessons*.gd`에 시험 하나(바탕 `lesson_case.gd`), `sets.json`의 `lessons` 묶음에 그림 한 줄
+
+목록에는 저절로 올라감. 걸음의 `latch`는 한 번 되면 되돌아가지 않는 걸음이고, 없으면 그 상태일 때만 된 것임(사진기를 내리면 다시 "사진기를 들어요").
+
+### 뜨는 규칙
+
+- 첫 아침 뒤 6초, 하나가 끝나거나 미룬 뒤 20초는 쉼. 한 번에 하나. 창이 열려 있거나 앉아 있는 동안에는 새로 뜨지 않음
+- "나중에"를 누르면 저절로는 다시 뜨지 않고 목록에 안 해 본 것으로 남음
+- 저절로 뜬 것을 두고 다른 화면으로 가면 숨고, 10초 안에 돌아오지 않으면 안 뜬 것으로 돌림. 목록에서 연 것은 그 화면까지 이끎
+- 안내 없이 스스로 한 것도 해 본 것으로 적음(첫 아침에 쌍안경으로 바라본 것 포함)
+- 저장을 끈 판(시험, 그림 찍기)에서는 저절로 뜨지 않음. 시험은 `UiLessons.on_in_tests`를 켬
+
+### 저장
+
+`Game.state.les = {done, later, ch, now, k, man}`. 처음 쓸 때만 생김. `ch`는 첫 아침의 장마다 해 봤는지(없으면 `tut.done`인 판은 다섯 다 해 본 것), `now`와 `k`는 하던 해 보기와 굳은 걸음 수.
+
+### 첫 아침 다시 보기
+
+`start(true, 장)`이면 그 장 하나만 하고 끝남(`tut.only`). 다시 보기는 집 안이면 나오고, 다른 구역이면 들녘으로 옮긴 뒤 시작함. 쇠기러기가 깃들고 편안함이 가득하면 바라보기 고리가 차지 않으므로 3초 바라본 것으로 침(`_calm_look`).
+
+해 보기의 그림: `python3 godot/tools/shots/run.py shoot --set lessons --idle=0 --out <폴더>`

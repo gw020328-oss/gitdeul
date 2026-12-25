@@ -20,8 +20,14 @@ func test_집() -> bool:
 	var room := _room()
 	_go(1.0)
 	eq(L.now(), "", "문 앞이 아니면 안 뜸")
+	var told := []
+	var on := func(msg: String, _s: String, _ms: int) -> void: told.append(msg)
+	Bus.toast.connect(on)
+	L.gap = 0.0
 	await _at_door()
 	ok(room.near, "문 앞")
+	ok(not ("집 문 앞이에요" in told), "해 보기가 짚어 주므로 같은 말의 알림은 안 뜸")
+	Bus.toast.disconnect(on)
 	_go(1.0)
 	eq(_said(), _line("home", "enter"), "문 앞에 서면 뜸")
 	eq(ui.tutorial.coach.target, room.hud.door_btn, "들어가기 단추를 가리킴")

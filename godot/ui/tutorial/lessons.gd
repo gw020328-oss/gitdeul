@@ -853,10 +853,10 @@ func _tool(nm: String) -> Control:
 	return _in(ui.tools, nm)
 
 
-## 걷는 화면의 단추. 글쇠로 하는 배치에는 단추가 없어 글쇠 안내를 가리킴
+## 걷는 화면의 단추. 글쇠로 하는 배치에는 단추가 없어 글쇠 안내를 가리킴(접혀 있으면 가리키지 않음. 말에 글쇠가 있음)
 func _walk_btn(nm: String) -> Control:
 	var b := _in(ui.walkbar.buttons, nm) if ui.walkbar.buttons.visible else null
-	return b if b != null or _touch() else ui.walkbar.hint
+	return b if b != null or _touch() or ui.walkbar._keys_folded() else ui.walkbar.hint
 
 
 func _fold_btn() -> Control:

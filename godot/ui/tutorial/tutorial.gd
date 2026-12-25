@@ -366,6 +366,15 @@ func lesson_room() -> Rect2:
 	return Rect2(x, _mg.position.y + float(m.top_h) + g * 1.5, w, 0.0)
 
 
+## 종이의 너비: 글이 한 줄에 드는 만큼만(땅 위의 고리와 이웃을 덜 가리게). 자리(room_w)를 넘으면 두 줄
+func _lesson_w(room_w: float) -> float:
+	var sb := get_theme_stylebox("panel")
+	var side := sb.get_minimum_size().x if sb != null else float(m.gap) * 4.0
+	var tw := line.get_theme_font("font").get_string_size(said(), HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+	var hw := head.get_combined_minimum_size().x + float(m.gap) * 3.0 if head.visible else 0.0
+	return minf(room_w, maxf(tw + float(m.gap), hw) + side)
+
+
 var _lesson_at := Rect2()
 
 
@@ -448,7 +457,7 @@ func _place() -> void:
 	var vp := get_viewport_rect().size
 	if _lesson:
 		_lesson_at = lesson_room()
-		_fit_line(_lesson_at.size.x, true)
+		_fit_line(_lesson_w(_lesson_at.size.x), true)
 		position = _lesson_at.position
 		return
 	if _coach_mode:
