@@ -335,7 +335,7 @@ func refresh() -> void:
 	var small := UiToolBar.compact_on()
 	if hint.visible and keys_folded:
 		# 접힌 글쇠 안내: 단추 하나. 글쇠는 그대로 들음. 글 줄인 화면은 글쇠 기호 하나
-		fold_btn = _fold_button("" if small else "글쇠 안내 펴기", false)
+		fold_btn = _fold_button("" if small else "키 안내 펴기", false)
 		if small:
 			fold_btn.icon = UiKit.tex("walk")
 			fold_btn.text = "?"

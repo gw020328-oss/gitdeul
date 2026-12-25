@@ -40,7 +40,7 @@ def main():
         tot_t += e["tris"]
         tot_b += e["bytes"]
     heavy = [(f, e) for f, e, _ in rows if e["tris"] > TRI_LIMIT or e.get("texture_bytes")]
-    out += ["", "한 마리가 쓰는 그리기는 면 묶음 하나에 그림자 갈래 수를 더한 만큼임(모두 면 묶음 1이라 그림자 갈래 하나면 2번). 뼈는 간단한 모형만 있음(마디 하나가 뼈 하나).", "", "합계: 파일 %d개, 세모 %d, %.1f MB(저장소에 들어가는 glb 크기)." % (len(rows), tot_t, tot_b / 1048576), "",
+    out += ["", "한 마리가 쓰는 그리기는 면 묶음 하나에 그림자 갈래 수를 더한 만큼임(모두 면 묶음 1이라 그림자 갈래 하나면 2번). 뼈는 간단한 모형과 그 뼈대에 묶은 받은 모형(meshy_in.sh)에만 있음(마디 하나가 뼈 하나).", "", "합계: 파일 %d개, 세모 %d, %.1f MB(저장소에 들어가는 glb 크기)." % (len(rows), tot_t, tot_b / 1048576), "",
             "## 무거운 것", ""]
     out.append("세모 %d 넘음 또는 무늬 그림이 있는 것:" % TRI_LIMIT)
     out.append("")

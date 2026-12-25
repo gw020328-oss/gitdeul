@@ -1,0 +1,13 @@
+{
+  "_안내": "이웃의 울음소리 자료(GD-46). 종 id 마다 한 줄. on 이 참이고 file 이 있으면 그 녹음을 틂. 끄려면 on 을 false 로(두루미와 소쩍새는 끄면 합성음으로 돌아감). volume 은 크기(0~1), gap 은 같은 종이 다시 울기까지 가장 짧은 사이(초), by 녹음한 이, license 이용 허락, source 출처 주소. 우는 때는 그 종의 dayPart 를 따름. 파일이 없으면 조용함. 녹음을 쓰지 않는 종은 줄도 파일도 두지 않음(파일을 두면 앱에 들어감). 출처 화면의 줄도 여기서 저절로 나옴. audio/calls.gd 가 읽고, 길잡이는 audio/README.md",
+  "calls": {
+    "swan": {"on": true, "file": "res://assets/audio/calls/swan.wav", "volume": 0.24, "gap": 60, "by": "British Library", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:Whooper_Swan_(Cygnus_cygnus)_(W_CYGNUS_CYGNUS_R1_C6).ogg"},
+    "kestrel": {"on": true, "file": "res://assets/audio/calls/kestrel.wav", "volume": 0.32, "gap": 75, "by": "Lionel Triboulin", "license": "CC0", "source": "https://xeno-canto.org/1186550"},
+    "beangoose": {"on": true, "file": "res://assets/audio/calls/beangoose.wav", "volume": 0.42, "gap": 60, "by": "Andrejus Gaidamavičius", "license": "CC BY 4.0", "source": "https://www.inaturalist.org/observations/264962663"},
+    "wfgoose": {"on": true, "file": "res://assets/audio/calls/wfgoose.wav", "volume": 0.28, "gap": 60, "by": "Sonothèque ADVL", "license": "CC0", "source": "https://xeno-canto.org/1079945"},
+    "mallard": {"on": true, "file": "res://assets/audio/calls/mallard.wav", "volume": 0.28, "gap": 60, "by": "Christian Kahle", "license": "CC0", "source": "https://xeno-canto.org/1046009"},
+    "mandarin": {"on": true, "file": "res://assets/audio/calls/mandarin.wav", "volume": 0.5, "gap": 60, "by": "Andrew Skotnicki", "license": "CC BY 4.0", "source": "https://www.inaturalist.org/observations/338606706"},
+    "hawkowl": {"on": true, "file": "res://assets/audio/calls/hawkowl.wav", "volume": 0.24, "gap": 45, "by": "Gen Bon", "license": "CC BY 4.0", "source": "https://www.inaturalist.org/observations/291198412"},
+    "heron": {"on": true, "file": "res://assets/audio/calls/heron.wav", "volume": 0.24, "gap": 75, "by": "Sonothèque ADVL", "license": "CC0", "source": "https://xeno-canto.org/1088491"}
+  }
+}

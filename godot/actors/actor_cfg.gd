@@ -45,6 +45,13 @@ const COUNT := {
 }
 ## 이웃 모형이 그림에서 만든 것(Meshy)인 종. 키는 웹 판 actors.js 의 배율(땅 단위, 마리 순서대로 돎)
 const MESHY_H := {"crane": [0.56, 0.54, 0.5], "stork": [0.43], "swan": [0.273, 0.26, 0.25]}
+## 받은 Meshy 모형을 간단한 모형의 뼈대에 묶은 종(tools/bake/meshy_in.sh). 파일(<id>_meshy_color.glb)이 있는 종만 바뀌고, 없으면 간단한 모형 그대로.
+## 뼈대와 몸짓이 간단한 모형과 같아서 크기, 자리, 움직임은 모두 간단한 모형의 길을 그대로 씀(위의 셋과 다름)
+const MESHY_RIG := ["otter", "goral", "flyingsquirrel", "ghostcrab", "spoonbillsandpiper", "seal"]
+## 받은 모형이 물에 뜰 때 가라앉는 깊이(m). 몸매가 간단한 모형과 달라 따로 둠. 등이 물 위로 나오는 높이(12cm쯤)는 같음
+## 줄기에 매달린 하늘다람쥐의 발바닥 면을 줄기 겉에서 띄우는 높이(m, 모형 배율 1). 줄기가 둥글어 발은 옆구리 쪽에서 닿으므로 음수로 당김
+const CLING_LIFT := -0.003
+const RIG_SINK := {"otter": 0.19}
 ## Meshy 의 무늬: "color" 빛깔 덩이(가볍고 폰에 알맞음), "tex" 무늬 그림. 어느 쪽을 쓸지는 규원이 고름(assets/animals/README.md)
 const MESHY_LOOK := "color"
 ## 불러올 수 없는 모형 자리에 서는 임시 덩어리의 키(미터)와 빛깔. 웹 판 BLOB
@@ -59,7 +66,7 @@ var alert_run: float
 var flee: float  # 달아나는 거리 m
 var flee_run: float
 var return_after: float  # 놀라 날아간 새가 돌아오기까지 가만히 서 있어야 하는 시간(초)
-var heavy_fly: bool  # 두루미, 황새, 큰고니도 놀라면 간단한 모형으로 바꿔 날아오르는가
+var heavy_fly: bool  # 두루미, 황새, 큰고니도 놀라면 날아오르는가(받은 몸에 날개를 붙임. actor_big_wings.gd)
 var fly_time := 8.0  # 날아오른 새가 사라지기까지(초). 웹 판 A.flyTime
 var wary: Array  # 단계(0 처음, 1 들름, 2 머묾, 3 깃듦)마다 거리에 곱하는 값
 var raw: Dictionary

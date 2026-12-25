@@ -314,6 +314,48 @@
    },
    "forward": "+Z"
   },
+  "flyingsquirrel_meshy_color.glb": {
+   "id": "flyingsquirrel",
+   "role": "meshy_color",
+   "kind": "mammal",
+   "stage": null,
+   "tris": 4478,
+   "bytes": 224180,
+   "height": 0.1159,
+   "length": 0.2759,
+   "width": 0.1421,
+   "ground": -0.0,
+   "surfaces": 1,
+   "bones": 24,
+   "clips": {
+    "idle": 7.4,
+    "feed": 6.3,
+    "alert": 3.7,
+    "move": 0.6167,
+    "rest": 3.1,
+    "cling": 7.4,
+    "cling_alert": 3.7
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "잿빛 등",
+     "color": "#7d7466",
+     "share": 0.682
+    },
+    {
+     "name": "흰 배와 볼",
+     "color": "#ece6da",
+     "share": 0.226
+    },
+    {
+     "name": "먹빛(눈)",
+     "color": "#1d1a18",
+     "share": 0.092
+    }
+   ]
+  },
   "galgyeoni.glb": {
    "id": "galgyeoni",
    "role": "simple",
@@ -380,6 +422,46 @@
    },
    "forward": "+Z"
   },
+  "ghostcrab_meshy_color.glb": {
+   "id": "ghostcrab",
+   "role": "meshy_color",
+   "kind": "crab",
+   "stage": null,
+   "tris": 2980,
+   "bytes": 144536,
+   "height": 0.0215,
+   "length": 0.0434,
+   "width": 0.0525,
+   "ground": 0.0,
+   "surfaces": 1,
+   "bones": 32,
+   "clips": {
+    "idle": 3.05,
+    "feed": 8.9,
+    "alert": 3.0,
+    "move": 0.45,
+    "rest": 3.0
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "모랫빛 등과 다리",
+     "color": "#d9caa3",
+     "share": 0.815
+    },
+    {
+     "name": "먹빛(눈)",
+     "color": "#15130f",
+     "share": 0.132
+    },
+    {
+     "name": "눈의 반짝임",
+     "color": "#f4efe4",
+     "share": 0.053
+    }
+   ]
+  },
   "goral.glb": {
    "id": "goral",
    "role": "simple",
@@ -401,6 +483,46 @@
     "rest": 7.0
    },
    "forward": "+Z"
+  },
+  "goral_meshy_color.glb": {
+   "id": "goral",
+   "role": "meshy_color",
+   "kind": "mammal",
+   "stage": null,
+   "tris": 6480,
+   "bytes": 277588,
+   "height": 1.0032,
+   "length": 1.0516,
+   "width": 0.3096,
+   "ground": -0.0,
+   "surfaces": 1,
+   "bones": 23,
+   "clips": {
+    "idle": 3.6,
+    "feed": 4.05,
+    "alert": 4.2,
+    "move": 2.7333,
+    "rest": 7.0
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "회갈색 몸",
+     "color": "#6e5f4c",
+     "share": 0.648
+    },
+    {
+     "name": "옅은 목과 배",
+     "color": "#e8e1d3",
+     "share": 0.121
+    },
+    {
+     "name": "먹빛(뿔, 발굽, 코)",
+     "color": "#252220",
+     "share": 0.231
+    }
+   ]
   },
   "hare.glb": {
    "id": "hare",
@@ -582,6 +704,46 @@
     "rest": 3.1
    },
    "forward": "+Z"
+  },
+  "otter_meshy_color.glb": {
+   "id": "otter",
+   "role": "meshy_color",
+   "kind": "mammal",
+   "stage": null,
+   "tris": 5480,
+   "bytes": 246232,
+   "height": 0.4881,
+   "length": 1.13,
+   "width": 0.2746,
+   "ground": -0.0,
+   "surfaces": 1,
+   "bones": 23,
+   "clips": {
+    "idle": 3.7,
+    "feed": 3.1,
+    "alert": 7.85,
+    "move": 3.5833,
+    "rest": 3.1
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "짙은 갈색 몸",
+     "color": "#5a4330",
+     "share": 0.772
+    },
+    {
+     "name": "옅은 목과 배",
+     "color": "#c3a888",
+     "share": 0.148
+    },
+    {
+     "name": "먹빛(눈, 코)",
+     "color": "#1d1a18",
+     "share": 0.08
+    }
+   ]
   },
   "pirami.glb": {
    "id": "pirami",
@@ -870,6 +1032,46 @@
    },
    "forward": "+Z"
   },
+  "seal_meshy_color.glb": {
+   "id": "seal",
+   "role": "meshy_color",
+   "kind": "mammal",
+   "stage": null,
+   "tris": 8000,
+   "bytes": 296316,
+   "height": 0.603,
+   "length": 1.4934,
+   "width": 0.7685,
+   "ground": 0.0,
+   "surfaces": 1,
+   "bones": 15,
+   "clips": {
+    "idle": 5.2,
+    "feed": 3.95,
+    "alert": 5.25,
+    "move": 1.05,
+    "rest": 5.25
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "잿빛 몸",
+     "color": "#9a9b99",
+     "share": 0.714
+    },
+    {
+     "name": "옅은 배와 주둥이",
+     "color": "#d0cdc5",
+     "share": 0.195
+    },
+    {
+     "name": "짙은 점(눈, 코도)",
+     "color": "#3d3e3f",
+     "share": 0.09
+    }
+   ]
+  },
   "sika.glb": {
    "id": "sika",
    "role": "simple",
@@ -1003,6 +1205,46 @@
     "fly": 0.1
    },
    "forward": "+Z"
+  },
+  "spoonbillsandpiper_meshy_color.glb": {
+   "id": "spoonbillsandpiper",
+   "role": "meshy_color",
+   "kind": "bird",
+   "stage": null,
+   "tris": 3480,
+   "bytes": 164396,
+   "height": 0.1417,
+   "length": 0.2059,
+   "width": 0.081,
+   "ground": 0.0,
+   "surfaces": 1,
+   "bones": 24,
+   "clips": {
+    "idle": 6.5,
+    "feed": 7.85,
+    "alert": 7.4,
+    "move": 0.5667,
+    "rest": 5.7
+   },
+   "forward": "+Z",
+   "received": true,
+   "blobs": [
+    {
+     "name": "갈색 등과 날개",
+     "color": "#8b7d69",
+     "share": 0.356
+    },
+    {
+     "name": "흰 배와 얼굴",
+     "color": "#f0ede4",
+     "share": 0.267
+    },
+    {
+     "name": "먹빛(부리, 다리, 눈)",
+     "color": "#2a2a2a",
+     "share": 0.378
+    }
+   ]
   },
   "ssogari.glb": {
    "id": "ssogari",

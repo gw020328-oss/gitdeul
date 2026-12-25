@@ -79,7 +79,7 @@ func _fill(b: VBoxContainer) -> void:
 	_seg(walk_col, "WalkMode", [[Settings.WALK_TAP, "누른 곳으로 걷기"], [Settings.WALK_STICKS, "막대로 걷기"]], Game.settings.walk_mode(), func(v): Game.settings.set_value("controls/walk_mode", v))
 	# 1인칭으로 걷기(GD-67): 켜고 끄는 단추 하나. 처음은 꺼짐(3인칭 중간 시점). 값은 기기 설정 controls/walk_first
 	var fp := WalkMode.first_person()
-	var fb := _choice_btn("1인칭으로 걷기", fp)
+	var fb := _choice_btn("내 눈으로 보며 걷기", fp)
 	fb.name = "WalkFirst"
 	fb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	fb.set_meta("on", fp)
@@ -88,7 +88,7 @@ func _fill(b: VBoxContainer) -> void:
 		rebuild())
 	walk_col.add_child(fb)
 
-	var gfx_col := _row(b, "그래픽", lbl_w)
+	var gfx_col := _row(b, "화면", lbl_w)
 	var q: String = Game.quality_tier()
 	_seg(gfx_col, "Quality", QUALITY_PHONE if phone else QUALITY_PC, q, func(v):
 		Game.settings.set_value("graphics/quality", v)
@@ -150,7 +150,7 @@ func _fill(b: VBoxContainer) -> void:
 	tut_btns.add_child(tb)
 	# 오프닝 다시 보기(GD-46). 끝나면 시작 화면에서 "이어서 하기". 집 안에서는 카메라를 방이 쥐고 있어 두지 않음
 	if ui.opening != null and not ui.in_room():
-		var ob := _action_btn("오프닝 다시 보기")
+		var ob := _action_btn("첫 이야기 다시 보기")
 		ob.name = "Opening"
 		ob.pressed.connect(func():
 			close()
@@ -439,10 +439,10 @@ func _names() -> void:
 	var s: Dictionary = Game.state
 	var k := keeper_edit.text.strip_edges().left(10)
 	var p := park_edit.text.strip_edges().left(14)
-	s.keeper = k if k != "" else "지킴이"
+	s.keeper = k if k != "" else UiIntro.KEEPER
 	s.park = p if p != "" else "깃들 보호구역"
 	Game.store.save_now()
-	Bus.toast.emit("이름을 바꿨어요", str(s.park) + " · 지킴이 " + str(s.keeper), 0)
+	Bus.toast.emit("이름을 바꿨어요", str(s.park) + " · " + UiIntro.keeper_line(str(s.keeper)), 0)
 	Bus.ui.emit()
 
 

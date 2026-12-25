@@ -224,10 +224,28 @@ func test_수달은_놀라면_물로_들어가_잠수하고_조용하면_다시_
 
 func test_수달이_물에서는_등만_물낯_위() -> bool:
 	var root := _rig()
+	root.meshy_on = false  # 간단한 모형
 	var o := root.spawn_one("otter", "mammal", "amphibian", "0,0", 0, 2)
 	o.p = STREAM
 	o.place()
 	ok(absf(o.position.y - (o.land.water_y - o.size * 0.3)) < 0.02, "물에서는 몸이 잠겨 등만 보임")
+	o.p = Vector2(-10.0, 0.0)
+	o.place()
+	ok(absf(o.position.y - o.land.sample(-10.0, 0.0)) < 0.05, "뭍에서는 땅 위")
+	return true
+
+
+## 받은 모형은 몸통이 더 두꺼워(등 높이 0.30m) 더 깊이 가라앉음. 얕은 물에서는 바닥을 디딤
+func test_받은_수달도_물에서는_등만_물낯_위() -> bool:
+	var root := _rig()
+	root.meshy_on = true
+	var o := root.spawn_one("otter", "mammal", "amphibian", "0,0", 0, 2)
+	ok(not o.rig.is_empty(), "받은 모형")
+	o.p = STREAM
+	o.place()
+	var back := o.position.y + 0.30 - o.land.water_y
+	ok(back > 0.05 and back < 0.2, "등이 물낯 위로 조금 나옴(%.2f m)" % back)
+	ok(o.position.y > o.land.sample(o.p.x, o.p.y) - 0.02, "바닥에 묻히지 않음")
 	o.p = Vector2(-10.0, 0.0)
 	o.place()
 	ok(absf(o.position.y - o.land.sample(-10.0, 0.0)) < 0.05, "뭍에서는 땅 위")
@@ -327,4 +345,74 @@ func test_청둥오리가_들녘_땅에_묻히지_않음() -> bool:
 		var a := root.spawn_one("mallard", "bird", "floater", String(cell), 0, 2)
 		a.place()
 		ok(a.position.y >= w.height_at(a.p.x, a.p.y) - 0.01, "청둥오리가 %s 칸에서 땅 밑에 묻히지 않음" % cell)
+	return true
+
+
+## 물가(x -17)에 나무 밑동이 줄지어 있고 z 0 보다 아래쪽은 1m 둑이 솟은 냇가
+class BankWorld:
+	extends ActorsFakeWorld
+	var trunks: Array[Vector3] = []
+
+	func _init() -> void:
+		for k in 7:
+			trunks.append(Vector3(-15.8, -3.0 + k, 0.25))
+
+	func solids_near(_x: float, _z: float) -> Array[Vector3]:
+		return trunks
+
+	func height_at(x: float, z: float) -> float:
+		if z < -0.2 and x > STREAM_X.y and x < -10.0:
+			return 0.9 * smoothstep(-17.0, -16.4, x)
+		if x >= STREAM_X.y and x < -16.5:
+			return lerpf(-0.2, 0.0, (x + 17.0) / 0.5)
+		return super(x, z)
+
+
+func test_수달은_나무_밑동과_가파른_둑을_피해_오름() -> bool:
+	var root := _rig()
+	root.land = ActorLand.new(BankWorld.new())
+	var o := root.spawn_one("otter", "mammal", "amphibian", "0,0", 0, 2)
+	o.p = Vector2(-17.6, 0.5)
+	o.home = Vector2(-16.6, 0.5)
+	o.tgt = o.p
+	var land := o.land
+	var nearest := INF
+	var rests := 0
+	var bad_rest := 0
+	var steep_rest := 0
+	var was := ""
+	for t in 20000:
+		root.update(DT, NOBODY)
+		nearest = minf(nearest, land.trunk_gap(o.p))
+		if o.state == "rest" and was != "rest":
+			rests += 1
+			bad_rest += int(land.trunk_gap(o.p) < 0.45)
+			steep_rest += int(o.p.y < -0.5)
+		was = o.state
+	ok(rests > 10, "뭍에 올라 쉼 (%d번)" % rests)
+	ok(nearest > GaitAmphibian.CLEAR - 0.05, "나무 밑동에 몸이 안 겹침 (가장 가까움 %.2fm)" % nearest)
+	eq(bad_rest, 0, "밑동에 붙어 쉬지 않음")
+	ok(steep_rest * 5 < rests, "가파른 둑 위에서는 거의 쉬지 않음 (%d / %d)" % [steep_rest, rests])
+	return true
+
+
+func test_받은_수달은_둑에서_몸을_땅에_맞춰_기울임() -> bool:
+	var root := _rig()
+	root.meshy_on = true
+	root.land = ActorLand.new(BankWorld.new())
+	var o := root.spawn_one("otter", "mammal", "amphibian", "0,0", 0, 2)
+	o.yaw = PI / 2  # 물에서 뭍(+x)을 봄
+	var prev := NAN
+	var jump := 0.0
+	for k in 200:
+		o.p = Vector2(-18.5 + k * 0.02, 2.0)
+		o.place()
+		if not is_nan(prev):
+			jump = maxf(jump, absf(o.position.y - prev))
+		prev = o.position.y
+	ok(jump < 0.03, "물에서 뭍으로 높이가 이어짐 (한 걸음 2cm 에 가장 큰 옮김 %.3fm)" % jump)
+	near(o.rotation.x, 0.0, 0.01, "평평한 뭍에서는 안 기움")
+	o.p = Vector2(-16.7, -2.0)
+	o.place()
+	ok(o.rotation.x < -0.4, "둑을 오를 때 머리를 듦 (%.2f)" % o.rotation.x)
 	return true

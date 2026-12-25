@@ -222,3 +222,12 @@ python3 godot/tools/compare.py /어디/전 /어디/후 /어디/견줌
 - `snap.gd --out=a.png --mode=walk`를 쓰던 곳은 `python3 godot/tools/shots/run.py --set=field_walk_day --out=폴더`로. 장면이 없으면 `sets.json`에 줄 하나를 더함
 - G0의 `renderer_check/`로 재던 곳은 `bench`로. `--set=field_walk_day`처럼 장면을 고름
 - `snap.gd`와 `renderer_check/`는 이 도구가 서서 필요 없어졌고, 지우는 것은 총괄이 합칠 때 함(G8은 두 폴더를 건드리지 않았음)
+
+## 지킴이 모형 다시 내기 (GD-68)
+
+`person/fix_keeper.py`가 민영의 원본 `keeper.blend`(저장소에 없음)를 읽어 고친 `assets/person/keeper.glb`를 냄. 바꾸는 값(통통한 정도, 빛깔, 소매와 바지의 굵기, 가방끈의 자리, 걸음 폭)은 파일 위쪽의 표에 있음. 화면 없이 돎. 받은 파일을 여는 것이라 `--disable-autoexec`를 꼭 붙임.
+
+```bash
+blender --background --disable-autoexec <원본 keeper.blend> --python-exit-code 1 --python godot/tools/person/fix_keeper.py -- --glb=godot/assets/person/keeper.glb
+godot --headless --path godot --import
+```

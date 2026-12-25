@@ -14,6 +14,7 @@ var scatter := FakeScatter.new()
 class FakeScatter:
 	extends RefCounted
 	var perches := {"0,0": [Vector3(3, 6, 3), Vector3(-4, 7, 2), Vector3(5, 5, -4), Vector3(-3, 6, -5)]}
+	var clings := {}  # 줄기에 매달릴 자리(칸 열쇠 -> Transform3D 들). 비면 하늘다람쥐도 가지에 앉음
 
 
 func height_at(x: float, z: float) -> float:

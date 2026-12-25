@@ -16,7 +16,7 @@ const TAB_TIPS := {
 	"decor": "꾸밈: 보호구역을 내 손으로 꾸며요. " + DECOR_TOLD,
 }
 ## 꾸밈 갈래의 풀이(처음 열 때 알림, 갈래 단추 풀이)
-const DECOR_TOLD := "서식지 요소(초록)는 가까이 머무는 이웃을 조금 더 편안하게 해요. 꾸밈(갈색)은 보기만 좋아요. 이웃의 예보와는 상관이 없어요."
+const DECOR_TOLD := "이웃을 돕는 꾸밈(초록)은 가까이 머무는 이웃을 조금 더 편안하게 해요. 나머지 꾸밈(갈색)은 보기만 좋아요. 이웃의 예보와는 상관이 없어요."
 const C_HABITAT := Color("7c9a58")
 const C_DECOR := Color("b08a5e")
 static var _decor_told := false
@@ -36,6 +36,9 @@ var undo_btn: Button
 var info: Label
 var fold_btn: Button
 var _mg: Rect2
+## 띠를 알아보게 하는 테두리가 뜬 뒤의 초. 0보다 작으면 없음
+var _nudge_t := -1.0
+const NUDGE := 0.8
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -54,6 +57,36 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	sb.grow = Vector2(0.0, float(m.gap) * 0.3)
 	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+## 도구를 안 들고 땅을 눌렀을 때 띠 둘레에 옅은 테두리가 한 번 천천히 떴다 사라짐(글 없음, 깜빡이지 않음).
+## 떠 있는 동안 또 누르면 처음부터 다시 하지 않음(번쩍이지 않게)
+func nudge() -> void:
+	if not is_visible_in_tree() or _nudge_t >= 0.0:
+		return
+	_nudge_t = 0.0
+	queue_redraw()
+
+
+func _process(dt: float) -> void:
+	if _nudge_t < 0.0:
+		return
+	_nudge_t += dt
+	if _nudge_t >= NUDGE:
+		_nudge_t = -1.0
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _nudge_t < 0.0:
+		return
+	var k := sin(PI * clampf(_nudge_t / NUDGE, 0.0, 1.0))
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.set_corner_radius_all(int(float(m.radius) * 1.6))
+	sb.set_border_width_all(maxi(2, int(float(m.border) * 3.0)))
+	sb.border_color = Color(NotebookTheme.C.accent, 0.8 * k)
+	draw_style_box(sb, Rect2(Vector2.ZERO, size).grow(float(m.gap) * 0.45))
 
 
 func _tend() -> Node:

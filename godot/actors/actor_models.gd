@@ -14,6 +14,8 @@ static var _cache := {}
 static func path_for(sp_id: String, meshy: bool, plant_stage: int = 0) -> String:
 	if plant_stage > 0:
 		return "%s%s_s%d.glb" % [DIR, sp_id, plant_stage]
+	if meshy and sp_id in ActorCfg.MESHY_RIG:
+		return "%s%s_meshy_color.glb" % [DIR, sp_id]  # 이 종들은 빛깔 덩이판만 있음
 	if meshy:
 		return "%s%s_meshy_%s.glb" % [DIR, sp_id, ActorCfg.MESHY_LOOK]
 	return "%s%s.glb" % [DIR, sp_id]
@@ -50,7 +52,12 @@ static func can_fly(sp_id: String) -> bool:
 
 
 static func has_meshy(sp_id: String) -> bool:
-	return ActorCfg.MESHY_H.has(sp_id) and not info(path_for(sp_id, true)).is_empty()
+	return (ActorCfg.MESHY_H.has(sp_id) or sp_id in ActorCfg.MESHY_RIG) and not info(path_for(sp_id, true)).is_empty()
+
+
+## 간단한 모형의 뼈대에 묶은 Meshy 모형이 있는가
+static func has_rig(sp_id: String) -> bool:
+	return sp_id in ActorCfg.MESHY_RIG and has_meshy(sp_id)
 
 
 static func clear_cache() -> void:

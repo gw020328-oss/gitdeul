@@ -321,6 +321,7 @@ func board_cell(s: Scatter, key: String) -> Array:
 	s.board_solids[key] = cell["solids"]
 	s.perches[key] = cell["perches"]
 	s.perch_yaw[key] = cell["yaws"]
+	s.clings[key] = cell["clings"]
 	return cell["list"]
 
 
@@ -332,6 +333,8 @@ func field_cell(s: Scatter, key: String, bag: Dictionary) -> void:
 		s.perches[key] = old + cell["perches"]
 		var oy: Array = s.perch_yaw.get(key, [])
 		s.perch_yaw[key] = oy + cell["yaws"]
+	if not (cell["clings"] as Array).is_empty():
+		s.clings[key] = (s.clings.get(key, []) as Array) + cell["clings"]
 	s.bag_add(bag, cell["list"])
 
 

@@ -225,11 +225,20 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	if mv == "burrower":
 		var holes := land.crab_holes(cell)
 		if not holes.is_empty():
-			var h: Variant = holes[(i + int(r.next() * holes.size())) % holes.size()]
+			var at := i + int(r.next() * holes.size())
+			var h: Variant = holes[at % holes.size()]
 			var hv := Vector2(h.x, h.y if h is Vector2 else h.z)
-			a.p = hv
+			var mates := 0  # 그 구멍을 먼저 차지한 달랑게의 수
+			if sp_id == "ghostcrab":  # 둘이 한 자리에 서면 받은 모형에서는 눈 넷 달린 게로 보임. 빈 구멍을 차례로 찾음
+				for k in holes.size():
+					h = holes[(at + k) % holes.size()]
+					hv = Vector2(h.x, h.y if h is Vector2 else h.z)
+					mates = list.filter(func(o: Actor) -> bool: return o.sp == sp_id and o.spot.distance_to(hv) < 0.3).size()
+					if mates == 0:
+						break
+			a.p = hv + Vector2.from_angle(2.4 * mates) * (0.5 if mates > 0 else 0.0)  # 구멍이 모자라면 곁에 떨어져 섬
 			a.spot = hv
-			a.tgt = hv
+			a.tgt = a.p
 	elif mv == "lounger":
 		var rocks := _free_rocks(land.seal_spots(), c)
 		if not rocks.is_empty():
@@ -253,6 +262,8 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 			a.p = Vector2(tr.x, tr.z)
 			a.perch_y = tr.y
 			a.yaw = r.next() * TAU
+		if mv == "glider":
+			_cling(a, cell)
 	if ActorCfg.SCHOOL.has(sp_id):  # 무리 짓는 물고기는 같은 칸의 첫째를 따름
 		for o in list:
 			if o.sp == sp_id and o.cell == cell and o != a:
@@ -264,6 +275,20 @@ func spawn_one(sp_id: String, kind: String, mv: String, cell: String, i: int, st
 	list.append(a)
 	a.place()
 	return a
+
+
+## 하늘다람쥐는 가지에 앉지 않고 줄기에 매달림. 매달릴 자리도 앉을 자리처럼 그 칸, 없으면 이웃 칸에서 찾음. 없으면 가지에 앉은 그대로
+func _cling(a: Actor, cell: String) -> void:
+	var cs := land.clings(cell).duplicate()
+	var own := cs.size()
+	for nk in WorldHex.neighbors(cell):
+		if cs.size() < 2:  # 바늘잎나무 칸은 잎이 줄기를 가려 자리가 하나뿐일 때가 많음. 이웃 칸까지 봐야 옮겨 갈 데가 있음
+			cs.append_array(land.clings(nk))
+	if cs.is_empty():
+		return
+	a.clings = cs
+	a.perches = cs.map(func(t: Transform3D) -> Vector3: return t.origin)
+	a.hold(int(a.rand() * (own if own > 0 else cs.size())))
 
 
 ## 아직 다른 물범이 안 쓰는 바위 자리 가운데 칸 가운데에서 가까운 순서(칸이 없는 바위도 씀)
@@ -293,7 +318,7 @@ func _roomy(a: Actor, px: float, pz: float) -> bool:
 
 ## 모형과 크기를 정함. 그림에서 만든 모형은 웹 판의 배율(키)에 맞추고, 간단한 모형은 작은 이웃이 보이도록 키움
 func _model(a: Actor) -> void:
-	var use_meshy := meshy_on and not board_zone and ActorModels.has_meshy(a.sp)
+	var use_meshy := meshy_on and not board_zone and ActorCfg.MESHY_H.has(a.sp) and ActorModels.has_meshy(a.sp)
 	if use_meshy:
 		var info := ActorModels.info(ActorModels.path_for(a.sp, true))
 		var hs: Array = ActorCfg.MESHY_H[a.sp]
@@ -314,6 +339,9 @@ func _model(a: Actor) -> void:
 		sc = maxf(sc, minf(0.55 * U / sz, 1.6))
 	a.size = maxf(hgt, 0.03) * sc
 	a.pending = {"info": info, "scale": sc}
+	if meshy_on and not board_zone and ActorModels.has_rig(a.sp):
+		a.rig = ActorModels.info(ActorModels.path_for(a.sp, true))  # 크기는 위에서 간단한 모형으로 정한 그대로
+		a.wear_rig(true)
 
 
 # ---------------------------------------------------------------- 움직임

@@ -52,6 +52,49 @@ func test_이웃이_바닷가_땅_위에_섬() -> bool:
 	return true
 
 
+## 누울 바위와 바다가 판 밖이라 고개만 들고 자리를 못 떴음(밤 점검). 두 바위 모두에서 물까지 가서 사라지고 되돌아와야 함
+func test_물범이_진짜_바위에서_물로_떠났다가_돌아옴() -> bool:
+	var r := await _rig()
+	var w: Node = r["w"]
+	var root: ActorsRoot = r["root"]
+	var dt := 0.1
+	for i in 2:
+		root.spawn_one("seal", "mammal", "lounger", "0,0", i, 3)
+	var seals := root.of_species("seal")
+	ok(seals[0].spot.distance_to(seals[1].spot) > 5.0, "두 마리가 다른 바위에 누움")
+	for a in seals:
+		var rock := a.p
+		var P := {"on": true, "x": rock.x + 1.5, "z": rock.y, "still": 0.0, "fast": false, "hide": false, "k": 1.0}
+		var t := 0.0
+		var jump := 0.0
+		while not a.gone and t < 20.0:
+			var was := a.p
+			a.tick(dt, P)
+			jump = maxf(jump, a.p.distance_to(was))
+			t += dt
+		ok(a.gone and t < 12.0, "사람이 1.5m 에 오면 물로 들어가 떠남 (%.1f초)" % t)
+		ok(root.land.depth(a.p.x, a.p.y) >= GaitLounger.DEEP - 0.1, "몸이 잠기는 깊이에서 사라짐 (%.2fm)" % root.land.depth(a.p.x, a.p.y))
+		ok(jump < 0.2, "건너뛰지 않고 기어감")
+		t = 0.0
+		while (a.gone or a.p.distance_to(rock) > 0.25) and t < 80.0:
+			a.tick(dt, {"on": false})
+			t += dt
+		ok(not a.gone and a.visible and a.p.distance_to(rock) < 0.25, "뒤에 그 바위로 돌아옴 (%.0f초)" % t)
+	# 밀물: 놀람 없이 떠나 있다가 물이 빠지면 돌아옴
+	Game.state.today.spooked.erase("seal")
+	w.zone.fixed_level = Tide.level(1, 0.7 * 420.0, 420.0)
+	for i in 600:
+		root.update(dt, {"on": false})
+	ok(seals.all(func(a: Actor) -> bool: return a.gone), "밀물에는 물로 떠나 있음")
+	ok(not Num.truthy(Game.state.today.spooked.get("seal")), "밀물에 떠난 것은 놀람이 아님")
+	w.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0)
+	for i in 600:
+		root.update(dt, {"on": false})
+	ok(seals.all(func(a: Actor) -> bool: return not a.gone and a.p.distance_to(a.hole) < 0.25), "썰물에는 바위로 돌아와 누움")
+	Game.new_game("", "")
+	return true
+
+
 func test_이웃의_물때_어림이_물때와_같음() -> bool:
 	# 이웃(ActorLand.tide_level)의 어림과 바닷가의 Tide.fraction 이 하루 사이 어느 때나 같아야 함(둘 다 dayLen 420 가정)
 	Game.new_game("", "")
@@ -147,4 +190,106 @@ func test_걸어서_만나면_도감에_적힘() -> bool:
 	Game.set_mode(Game.MODE_TEND)
 	w.release_mouse()
 	Game.new_game("", "")  # 구역을 들녘으로 되돌려 뒤 시험에 새지 않게
+	return true
+
+
+# ---------------------------------------------------------------- 물범은 바위 윗면에 누움
+
+## 뼈 자세까지 셈한 모형의 꼭짓점(세계 자리)
+func _verts(n: Node, out: PackedVector3Array) -> void:
+	var mi := n as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var sk: Skeleton3D = mi.get_node_or_null(mi.skeleton) as Skeleton3D if mi.skin != null else null
+		var mats: Array[Transform3D] = []
+		if sk != null:
+			for b in mi.skin.get_bind_count():
+				var bi := mi.skin.get_bind_bone(b)
+				if bi < 0:
+					bi = sk.find_bone(mi.skin.get_bind_name(b))
+				mats.append(sk.global_transform * sk.get_bone_global_pose(bi) * mi.skin.get_bind_pose(b))
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			if sk == null:
+				for q in v:
+					out.append(mi.global_transform * q)
+				continue
+			var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var per := bones.size() / v.size()
+			for i in v.size():
+				var q := Vector3.ZERO
+				for j in per:
+					if w[i * per + j] > 0.0:
+						q += (mats[bones[i * per + j]] * v[i]) * w[i * per + j]
+				out.append(q)
+	for c in n.get_children():
+		_verts(c, out)
+
+
+## {"under": 바위 겉보다 1cm 넘게 아래인 꼭짓점의 비율, "gap": 바위와 배 사이의 가장 좁은 틈(m), "high": 가장 높은 곳, "n": 꼭짓점 수}
+func _on_rock(a: Actor) -> Dictionary:
+	var pts := PackedVector3Array()
+	_verts(a.model, pts)
+	var under := 0
+	var gap := INF
+	var high := -INF
+	for q in pts:
+		high = maxf(high, q.y)
+		var top := a.land.rock_top(q.x, q.z)
+		if is_nan(top):
+			continue
+		gap = minf(gap, q.y - top)
+		if q.y < top - 0.01:
+			under += 1
+	return {"under": float(under) / maxi(1, pts.size()), "gap": gap, "high": high, "n": pts.size()}
+
+
+func test_물범이_바위에_묻히지도_뜨지도_않음() -> bool:
+	# 1.1.0 점검에서 꼭짓점의 92%가 바위 속이었음(땅 높이에 놓았고 바위의 짧은 쪽을 가로질러 누움)
+	var r := await _rig()
+	var w: Node = r["w"]
+	var root: ActorsRoot = r["root"]
+	root.anim_enabled = true
+	root.set_process(false)  # 재는 동안 스스로 자세를 바꾸지 않게
+	for i in 2:
+		var a := root.spawn_one("seal", "mammal", "lounger", "0,0", i, 2)
+		eq(not a.rig.is_empty(), root.meshy_on and ActorModels.has_rig("seal"), "받은 모형이 있으면 그것으로 잼")
+		for low: bool in [true, false]:
+			w.zone.fixed_level = Tide.level(1, 0.4 * 420.0, 420.0) if low else Tide.level(2, 0.4 * 420.0, 420.0)
+			var tops := {}
+			for mode: String in ["rest", "idle", "alert", "move"]:
+				a.place()
+				a.anim.playback.start(mode)  # 앞 자세와 섞이지 않게 바로 그 자세에서 시작
+				var m := {}
+				for step in 4:  # 화면 없이는 시간이 거의 안 흘러 몸짓을 직접 0.5초씩 돌리며 가장 나쁜 값을 봄
+					for k in 10:
+						a.anim.tree.advance(0.05)
+					await frames(1)
+					var one := _on_rock(a)
+					if m.is_empty():
+						m = one
+					m.under = maxf(m.under, one.under)
+					m.gap = maxf(m.gap, one.gap)
+					m.high = maxf(m.high, one.high)
+				eq(a.anim.node_now(), mode, "자세가 바뀜")
+				tops[mode] = m.high
+				var tag := "바위 %d %s %s: 묻힘 %.1f%%, 틈 %.3f m" % [i, "썰물" if low else "밀물", mode, float(m.under) * 100.0, m.gap]
+				ok(int(m.n) > 500 and float(m.under) < 0.1, tag)
+				ok(float(m.gap) < 0.03, "배가 뜨지 않음. " + tag)
+			ok(float(tops["alert"]) > float(tops["rest"]) + 0.02, "고개 든 자세가 누운 자세보다 높음(자세가 정말 바뀜) %s" % [tops])
+		# 사람을 바라보느라 몸을 돌려도 묻히지 않음
+		a.anim.playback.start("alert")
+		for k in 10:
+			a.anim.tree.advance(0.05)
+		await frames(1)
+		var yaw0 := a.yaw
+		for k in 8:
+			a.yaw = yaw0 + TAU * k / 8.0
+			a.place()
+			var m := _on_rock(a)
+			var tag := "바위 %d 몸 %d도: 묻힘 %.1f%%, 틈 %.3f m" % [i, k * 45, float(m.under) * 100.0, m.gap]
+			ok(float(m.under) < 0.15 and float(m.gap) < 0.03, tag)
+		a.yaw = yaw0
+	Game.new_game("", "")
 	return true

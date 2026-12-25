@@ -299,6 +299,19 @@ func _sizes() -> Dictionary:
 	return {"m": m, "phone": _phone(), "s": float(m.btn) / 96.0 * (1.0 if _phone() else 1.5), "fs": int(m.body), "btn": float(m.btn)}
 
 
+## 위 띠 오른쪽 밑에 붙는 기록 수첩(UiSurveyHud.book)의 바로 아래 높이. 내리기 단추가 수첩에 덮이지 않게 함
+func _below_book(m: Dictionary) -> float:
+	var top := UiLayout.margins(get_viewport()).position.y + float(m.top_h) + float(m.gap)
+	return top + float(m.icon) + root.theme.get_stylebox("panel", "Card").get_minimum_size().y + float(m.gap)
+
+
+## 양옆 가장자리에서 띄울 너비. 노치나 카메라 구멍이 있는 폰은 다른 화면의 단추와 같은 여백(UiLayout.margins)까지 들이고,
+## 안전 여백이 0이면 want 그대로. 안전 여백은 양옆이 늘 같음(UiLayout.insets)
+func _side(want: float) -> float:
+	var vp := get_viewport()
+	return maxf(want, UiLayout.margins(vp).position.x) if UiLayout.insets(vp).position.x > 0.0 else want
+
+
 func _flash() -> void:
 	flash.color = Color(1, 1, 1, 0.55)
 	var tw := create_tween()
@@ -330,8 +343,9 @@ func _build() -> void:
 	shutter_btn.custom_minimum_size = Vector2(d, d)
 	shutter_btn.size = Vector2(d, d)
 	shutter_btn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	shutter_btn.offset_left = -d - 40.0 * s
-	shutter_btn.offset_right = -40.0 * s
+	var right := _side(40.0 * s)
+	shutter_btn.offset_left = -d - right
+	shutter_btn.offset_right = -right
 	shutter_btn.offset_top = -d / 2.0
 	shutter_btn.offset_bottom = d / 2.0
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -356,8 +370,8 @@ func _build() -> void:
 	close_btn.custom_minimum_size = Vector2(float(z.btn) * 2.0, float(z.btn))
 	close_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	close_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	close_btn.offset_right = -36.0 * s
-	close_btn.offset_top = 150.0 if phone else 100.0
+	close_btn.offset_right = -_side(36.0 * s)
+	close_btn.offset_top = _below_book(z.m)
 	close_btn.pressed.connect(func() -> void: walk.set_cam(false))
 	root.add_child(close_btn)
 	# 렌즈 칩: 왼쪽 가운데
@@ -365,7 +379,7 @@ func _build() -> void:
 	chips.name = "Lenses"
 	chips.add_theme_constant_override("separation", int(12.0 * s))
 	chips.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	chips.offset_left = 36.0 * s
+	chips.offset_left = _side(36.0 * s)
 	chips.offset_top = 90.0 * s
 	root.add_child(chips)
 	for l: Dictionary in PhotoCfg.lenses():
@@ -383,7 +397,7 @@ func _build() -> void:
 	card.visible = false
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	card.offset_left = 24.0 * s
+	card.offset_left = _side(24.0 * s)
 	card.offset_top = (250.0 if phone else 190.0) * s   # 위 띠(가꾸기, 시계, 돈) 아래
 	var sb2 := StyleBoxFlat.new()
 	sb2.bg_color = Color(0.97, 0.945, 0.89, 0.95)

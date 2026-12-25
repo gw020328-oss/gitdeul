@@ -8,20 +8,51 @@
 	},
 	"records": {
 		"title": "예보가 배운 기록",
-		"lines": [
-			"겨울 들녘의 예보는 사람들이 새를 본 기록에서 배웠어요.",
-			"GBIF.org (23 November 2026) GBIF Occurrence Download https://doi.org/10.15468/dl.mkjcs3",
-			"eBird를 비롯해 GBIF에 모인 관찰 기록이에요. CC BY 4.0."
+		"_zones": "구역마다의 줄. 이 판에 든 구역(Release.has_zone)의 것만 화면에 나옴. 근거는 data/student_<구역>.json 의 source 와 embedding, 들녘의 땅 자료는 model/README.md. all 은 구역과 상관없이 늘 맨 뒤에 나오는 줄(네 구역이 함께 쓴 땅 지도)",
+		"zones": {
+			"field": [
+				"겨울 들녘의 예보는 사람들이 새를 본 기록에서 배웠어요.",
+				"GBIF.org (23 November 2026) GBIF Occurrence Download https://doi.org/10.15468/dl.mkjcs3",
+				"eBird를 비롯해 GBIF에 모인 관찰 기록이에요. CC BY 4.0.",
+				"겨울 들녘의 논과 습지는 농림수산식품교육문화정보원의 팜맵(2025년)과 국립생태원의 내륙습지 지도에서 읽었어요."
+			],
+			"stream": [
+				"봄 냇가 몇몇 이웃의 예보는 강과 냇물의 물고기를 조사한 기록에서 배웠어요.",
+				"국립환경과학원 물환경정보시스템의 생물측정망 하천 어류 조사(2011~2025). https://water.nier.go.kr"
+			],
+			"forest": [
+				"여름 숲 몇몇 이웃의 예보는 온 나라의 자연과 국립공원을 조사한 기록에서 배웠어요.",
+				"국립생태원 전국자연환경조사(4차, 5차)",
+				"국립공원공단 국립공원 생물자원 현황(2002~2024년 조사). 공공누리 제1유형. https://www.data.go.kr/data/15107939/fileData.do"
+			],
+			"coast": [
+				"가을 바닷가 몇몇 이웃의 예보는 갯벌 조사 기록, 새를 본 기록, 위성이 찍은 땅의 모습에서 배웠어요.",
+				"해양수산부 국가해양생태계종합조사 갯벌생태조사(2015~2023)",
+				"새를 본 기록은 겨울 들녘과 같은 GBIF 자료예요. https://doi.org/10.15468/dl.mkjcs3",
+				"The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind.",
+				"위의 위성 자료는 2023년 것을 간추려 썼어요. CC BY 4.0."
+			]
+		},
+		"all": [
+			"땅의 모습은 위성으로 만든 땅 지도에서 읽었어요. CC BY 4.0.",
+			"© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium"
 		]
 	},
 	"music": {
 		"title": "배경 음악",
 		"file": "res://data/music.json"
 	},
+	"calls": {
+		"title": "이웃의 울음소리",
+		"_종마다": "종마다의 줄은 data/calls.json 의 by, license, source 를 그대로 읽음. 녹음을 쓰는 종이 없으면 이 절이 안 나옴",
+		"lines": ["실제로 녹음한 소리를 자르고 크기를 맞춰 썼어요."]
+	},
 	"models": [
 		{
 			"on": true,
 			"what": "두루미, 황새, 큰고니 모형",
+			"_received": "모형 파일이 들어온 종만 what 의 이름 뒤에 저절로 붙음(tools/bake/meshy_in.sh)",
+			"received": ["otter", "goral", "flyingsquirrel", "ghostcrab", "spoonbillsandpiper", "seal"],
 			"line": "Model created with Meshy – CC BY 4.0 License",
 			"url": "https://www.meshy.ai"
 		},

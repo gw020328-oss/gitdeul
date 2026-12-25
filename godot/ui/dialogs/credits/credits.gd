@@ -2,15 +2,15 @@ class_name UiCredits
 extends UiSheet
 ## 만든 사람과 출처(출시 계획 6장). 설정에서 들어감.
 ## 줄은 credits.json 에서 읽음(동물 모형의 줄은 모형을 무엇으로 갈지 정해지면 그 파일만 고침).
-## 담는 것: 만든 사람, AI가 배운 기록(GBIF), 이웃 이야기의 출처(열린 구역 이웃의 story.sources, badgesSources),
-## 배경 음악(data/music.json 의 곡마다 이름, 만든 이, 이용 허락, 출처. 두 곳에 적지 않게 그 파일을 바로 읽음), 동물 모형, 글꼴 셋(OFL), 고도 엔진(MIT)과 그 안의 라이브러리 알림(접음)
+## 담는 것: 만든 사람, 예보가 배운 기록(이 판에 든 구역마다), 이웃 이야기의 출처(열린 구역 이웃의 story.sources, badgesSources),
+## 배경 음악(data/music.json 의 곡마다 이름, 만든 이, 이용 허락, 출처. 두 곳에 적지 않게 그 파일을 바로 읽음), 이웃의 울음소리(data/calls.json 의 녹음을 쓰는 종마다. CallBook.credit_lines), 동물 모형, 글꼴 셋(OFL), 고도 엔진(MIT)과 그 안의 라이브러리 알림(접음)
 
 const DATA := "res://ui/dialogs/credits/credits.json"
 
 var _open := {}
 
 
-## credits.json 에 배경 음악의 줄(music_lines)을 "music_lines" 로 더해 돌려줌(글꼴과 판의 글 시험이 이것을 훑음)
+## credits.json 에 배경 음악의 줄(music_lines)을 "music_lines" 로 더하고, 예보가 배운 기록은 이 판에 든 구역의 줄만 남겨 돌려줌(글꼴과 판의 글 시험이 이것을 훑음)
 static func data() -> Dictionary:
 	var f := FileAccess.open(DATA, FileAccess.READ)
 	if f == null:
@@ -19,7 +19,22 @@ static func data() -> Dictionary:
 	if not (d is Dictionary):
 		return {}
 	d["music_lines"] = music_lines(d)
+	d["call_lines"] = CallBook.credit_lines()
+	if d.get("records") is Dictionary:
+		d.records["lines"] = record_lines(d.records)
+		d.records.erase("zones")
+		d.records.erase("all")
 	return d
+
+
+## 예보가 배운 기록의 줄: 이 판에 든 구역의 것만 구역 차례로, 그 뒤에 늘 나오는 줄(all)(들녘만 든 판에는 다른 구역의 이름이 나오지 않음)
+static func record_lines(rec: Dictionary) -> Array:
+	var out := []
+	for zid in Release.ALL_ZONES:
+		if Game.release.has_zone(zid):
+			out.append_array(rec.get("zones", {}).get(zid, []))
+	out.append_array(rec.get("all", []))
+	return out
 
 
 ## 배경 음악의 곡마다 한 줄: "곡 이름, 만든 이. 이용 허락. 출처 주소". 값은 music.json 그대로(같은 곡은 한 번만)
@@ -70,12 +85,20 @@ func _fill(b: VBoxContainer) -> void:
 			var p := UiKit.para(ml[i], "Small")
 			p.name = "Music_%d" % i
 			b.add_child(p)
+	# 이웃의 울음소리(녹음을 쓰는 종이 있을 때만)
+	var cl: PackedStringArray = d.get("call_lines", PackedStringArray())
+	if not cl.is_empty():
+		_section(b, str(d.get("calls", {}).get("title", "이웃의 울음소리")), d.get("calls", {}).get("lines", []))
+		for i in cl.size():
+			var p := UiKit.para(cl[i], "Small")
+			p.name = "Call_%d" % i
+			b.add_child(p)
 	# 동물 모형
 	_head(b, "모형")
 	for mo in d.get("models", []):
 		if not bool(mo.get("on", true)):
 			continue
-		b.add_child(UiKit.para(str(mo.get("what", "")) + ": " + str(mo.get("line", "")) + (" " + str(mo.url) if str(mo.get("url", "")) != "" else ""), "Small"))
+		b.add_child(UiKit.para(model_names(mo) + ": " + str(mo.get("line", "")) + (" " + str(mo.url) if str(mo.get("url", "")) != "" else ""), "Small"))
 	# 글꼴: 이름, 라이선스, 저작권 줄(OFL.txt 의 첫머리), 줄였는지. 라이선스 전문은 글꼴마다 접음
 	_head(b, "글꼴")
 	var ofl := {}
@@ -157,3 +180,15 @@ func _fold(b: VBoxContainer, key: String, head: String, text: String) -> void:
 
 func buttons() -> Array:
 	return [make_button("닫기", close)]
+
+
+## 모형 줄의 이름. received 의 종은 이 판에 든 이웃(Game.visible_species)이고 받은 모형 파일이 들어온 것만 뒤에 붙음
+static func model_names(mo: Dictionary) -> String:
+	var what := str(mo.get("what", ""))
+	var names := {}
+	for sp in Game.visible_species():
+		names[str(sp.id)] = str(sp.name)
+	for id in mo.get("received", []):
+		if names.has(str(id)) and ActorModels.has_rig(str(id)):
+			what = what.trim_suffix(" 모형") + ", " + str(names[str(id)]) + " 모형"
+	return what

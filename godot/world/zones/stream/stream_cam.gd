@@ -15,7 +15,7 @@ const MIN_M := 0.45  # 이보다 가까운 물고기는 창에 그리지 않고 
 const FOLLOW_M := 1.6  # 렌즈가 따라 돌아보는 물고기의 거리
 const WATCH_SEC := 3.5  # 웹 판 바라보기와 같은 시간
 const STILL_SEC := 0.4
-const TIP := ["수중 카메라예요", "물속 이웃을 놀라게 하지 않고 볼 수 있어요. 가만히 서서 창을 보면 도감에 적혀요."]
+const TIP := ["물속 카메라예요", "물속 이웃을 놀라게 하지 않고 볼 수 있어요. 가만히 서서 창을 보면 도감에 적혀요."]
 const WOOD := Color(0.42, 0.29, 0.19)
 const BODY := Color(0.24, 0.3, 0.33)
 const LENS := Color(0.09, 0.12, 0.14)
@@ -286,7 +286,7 @@ func _relayout() -> void:
 	_panel.add_child(box)
 	var head := UiKit.hbox(8.0)
 	head.add_child(UiKit.icon("drop", float(_m.get("icon", 26))))
-	_title = UiKit.label("수중 카메라", "")
+	_title = UiKit.label("물속 카메라", "")
 	head.add_child(_title)
 	box.add_child(head)
 	var svc := SubViewportContainer.new()
@@ -370,7 +370,7 @@ func _open(i: int) -> void:
 	if not told:
 		told = true
 		Bus.toast.emit(TIP[0], TIP[1], 0)
-	_title.text = "수중 카메라 · " + side_name(i)
+	_title.text = "물속 카메라 · " + side_name(i)
 	_aim(i)
 	_show_state()
 

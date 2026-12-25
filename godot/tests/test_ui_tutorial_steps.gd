@@ -61,7 +61,8 @@ func test_장_다섯() -> bool:
 	ok(mk != null and mk.is_inside_tree() and mk.visible, "쇠기러기 논에 땅 위의 고리")
 	if mk != null:
 		var g: Vector2 = tut._goose_spot()
-		ok(Vector2(mk.global_position.x, mk.global_position.z).distance_to(g) < 0.1, "고리가 쇠기러기 칸 가운데")
+		ok(Vector2(mk.global_position.x, mk.global_position.z).distance_to(tut._mark_spot()) < 0.1, "고리가 정한 자리")
+		near(tut._mark_spot().distance_to(g), UiTutorial.MARK_AWAY, 0.1, "고리가 쇠기러기 칸의 앞쪽")
 	tut._set_step(3)
 	tut.frame(0.1)
 	await frames(1)
@@ -242,4 +243,45 @@ func test_기호_표() -> bool:
 			await frames(2)
 			ok(tut.line.get_line_count() <= 2, kind + ": 두 줄 이하(%d줄) %s" % [tut.line.get_line_count(), e[0]])
 		await _end()
+	return true
+
+
+## 논에 다 가기 전에 멀리서 쇠기러기를 바라봐 적으면 걷기 차례에 머물지 않고 도감으로(마지막 점검)
+func test_가기_전에_적으면_다음으로() -> bool:
+	await _boot(UiLayout.PHONE)
+	_learned_all()
+	tut._set_step(2)
+	tut.frame(0.1)
+	eq(int(Game.state.tut.step), 2, "아직 걷기 차례")
+	Game.sim.record("kestrel")
+	await frames(1)
+	tut.frame(0.1)
+	eq(int(Game.state.tut.step), 2, "다른 이웃을 적으면 그대로")
+	Game.sim.record(UiTutorial.SP)
+	await frames(1)
+	tut.frame(0.1)
+	eq(int(Game.state.tut.step), 5, "쇠기러기를 적으면 도감 차례로")
+	tut.frame(0.1)
+	ok(tut.said().contains("도감"), "도감을 열어 보라는 말: " + tut.said())
+	await _end()
+	return true
+
+
+## 논(고리)이 보는 쪽에 없으면 방향을 처음부터 말하고, 그쪽을 보면 짧은 말로 바뀜(마지막 점검)
+func test_논이_옆이면_방향을_처음부터_말함() -> bool:
+	await _boot(UiLayout.PHONE)
+	_learned_all()
+	tut._set_step(2)
+	var w = ui.walk_node()
+	var v: Vector2 = tut._mark_spot() - w.pos
+	var to := atan2(-v.x, -v.y)
+	for row: Array in [[1.3, "오른쪽"], [-1.3, "왼쪽"], [PI, "뒤쪽"]]:
+		w.yaw = to + float(row[0])
+		tut.frame(0.1)
+		ok(tut.t < 16.0 and tut.said().contains(str(row[1])), "처음부터 %s: %s" % [row[1], tut.said()])
+		await _card_ok("방향 " + str(row[1]))
+	w.yaw = to
+	tut.frame(0.1)
+	ok(not tut.said().contains("쪽"), "보고 있으면 방향을 말하지 않음: " + tut.said())
+	await _end()
 	return true

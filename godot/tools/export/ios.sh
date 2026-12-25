@@ -104,9 +104,10 @@ done
 if [ $fail -ne 0 ]; then echo "실패. 전체 출력: $OUT/export.log"; exit 1; fi
 
 if [ $SMOKE -eq 1 ]; then
-	( cd "$OUT" && timeout 120 "$GODOT" --headless --main-pack gitdeul.pck --quit-after 300 >"$STAGE/smoke.log" 2>&1 ); sc=$?
-	if [ $sc -ne 0 ] || grep -qE "SCRIPT ERROR|^ERROR:" "$STAGE/smoke.log"; then
+	( cd "$OUT" && timeout 120 "$GODOT" --headless --main-pack gitdeul.pck --script "$SRC/tools/export/smoke.gd" >"$STAGE/smoke.log" 2>&1 ); sc=$?
+	if [ $sc -ne 0 ] || grep -qE "SCRIPT ERROR|^ERROR:" "$STAGE/smoke.log" || ! grep -q "^SMOKE_OK" "$STAGE/smoke.log"; then
 		echo "걸림: 묶음(pck)을 화면 없이 돌리다 오류 (종료 코드 $sc)"; grep -E -A2 "SCRIPT ERROR|^ERROR:" "$STAGE/smoke.log" | head -30
+		grep -q "^SMOKE_OK" "$STAGE/smoke.log" || echo "끝까지 돌지 못함(SMOKE_OK 줄이 없음)"
 		cp "$STAGE/smoke.log" "$OUT/smoke.log"; exit 1
 	fi
 	echo "묶음 한 번 돌려 봄: 오류 없음"

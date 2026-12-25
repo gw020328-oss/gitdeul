@@ -100,6 +100,68 @@ func test_하던_판에서_건너뛰기() -> bool:
 	return true
 
 
+## 셋째 컷을 사람이 볼 때처럼 흘려보냄(seek 는 화면 밖 이웃을 멈췄다 켜는 일을 건너뜀). 기러기와 두루미가 날갯짓하며 내려오는지
+func test_내려앉는_새가_날갯짓함() -> bool:
+	for meshy in [true, false]:
+		var main = await _main()
+		var ui: GameUi = tree.get_first_node_in_group("game_ui")
+		var actors: ActorsRoot = main.get_node("Actors")
+		actors.meshy_on = meshy  # 거짓은 가장 낮은 폰 단계
+		UiOpening.test_hold = true
+		ui.play_opening(false)
+		await frames(1)
+		var op: UiOpening = ui.opening
+		op.seek(14.4)
+		Engine.time_scale = 3.0
+		UiOpening.test_hold = false
+		await _until(op, 16.8)
+		var phases := {}
+		var seen := await _wings_move(op, "wfgoose", "n8", phases)
+		ok(seen >= UiOpening.GEESE_LITE - 1, "기러기가 저마다 날갯짓함 (%d)" % seen)
+		ok(phases.size() >= 3, "날갯짓의 때가 어긋남 %s" % [phases.keys()])
+		await _until(op, 20.6)
+		eq(await _wings_move(op, "crane", "armR" if meshy else "n8", {}), 1, "두루미가 날갯짓함")
+		for a: Actor in op.mine:
+			if a.sp == "crane":
+				eq(a.meshy, meshy, "두루미는 받은 몸 그대로(가장 낮은 단계만 간단한 모형)")
+				eq(a.wings != null and a.wings.on, meshy, "붙인 날개를 폄")
+		await _until(op, 22.8)
+		for a: Actor in op.mine:
+			ok(a.state != "land" and a.alt == 0.0, a.name + ": 내려앉음")
+			ok(a.wings == null or not a.wings.on, a.name + ": 날개를 접음")
+		Engine.time_scale = 1.0
+		op._input_after = 0.0
+		op.skip()
+		for i in 600:
+			if not op.playing:
+				break
+			await frames(1)
+		await _bye(main)
+	return true
+
+
+func _until(op: UiOpening, to: float) -> void:
+	while op.playing and op.t < to:
+		await frames(1)
+
+
+## 보이며 날고 있는 새 가운데 날개 뼈가 움직인 마리 수. phases 에는 날갯짓의 때(0.02초 눈금)를 모음
+func _wings_move(op: UiOpening, sp: String, bone: String, phases: Dictionary) -> int:
+	var was := {}
+	for a: Actor in op.mine:
+		if a.sp == sp and a.visible and a.state == "land" and a.anim.node_now() == "fly":
+			var sk := a.model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+			was[a] = [sk, sk.find_bone(bone), sk.get_bone_pose_rotation(sk.find_bone(bone)), 0.0]
+			phases[snappedf(a.anim.playback.get_current_play_position(), 0.02)] = true
+	var end := op.t + 0.3
+	while op.playing and op.t < end:
+		await frames(1)
+		for a in was:
+			var w: Array = was[a]
+			w[3] = maxf(w[3], (w[2] as Quaternion).angle_to(w[0].get_bone_pose_rotation(w[1])))
+	return was.values().filter(func(w): return w[3] > 0.2).size()
+
+
 func get_viewport_cam(ui: GameUi) -> Camera3D:
 	return ui.get_viewport().get_camera_3d()
 

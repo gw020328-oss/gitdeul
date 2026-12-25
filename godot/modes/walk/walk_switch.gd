@@ -57,6 +57,11 @@ func toggle() -> void:
 	for n in get_tree().get_nodes_in_group("ui_modal"):
 		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
 			return
+	# 집 안이면 문을 나온 뒤에 가꾸는 화면으로(막을 거침). 막이 지나는 동안(들어가거나 나오는 중)에 또 누른 것은 무시
+	var room := get_tree().get_first_node_in_group("room_root") as RoomRoot
+	if room != null and (room.on or room.busy):
+		room.leave(true)
+		return
 	Game.set_mode(Game.MODE_TEND if Game.mode == Game.MODE_WALK else Game.MODE_WALK)
 
 
@@ -68,9 +73,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _begin() -> void:
 	_label()
-	target = get_viewport().get_camera_3d()
-	if target == cam or target == null:
-		return
+	var now := get_viewport().get_camera_3d()
+	if now == cam or now == null:
+		return  # 이미 옮기는 중(한 장면에 두 번 바뀜). 가던 카메라(target)를 지킴
+	target = now
 	# 두 화면의 제 카메라 사이에서만 옮김. 찍기 도구처럼 다른 카메라를 세운 쪽이 있으면 손대지 않음
 	if not _mode_cam(target) or not _has_last:
 		_settle()

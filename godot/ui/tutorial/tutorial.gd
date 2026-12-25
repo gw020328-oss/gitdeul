@@ -62,8 +62,12 @@ var _poll := 0.0
 var _skip_arm := 0.0
 var _band_t := 0.0
 var _clock := 0.0
-## 땅 위의 고리(쇠기러기 논)
+## 땅 위의 고리(쇠기러기 논의 앞쪽)
 var _mark: MeshInstance3D
+## 고리의 가운데를 쇠기러기 칸 가운데에서 이만큼 떨어뜨림(미터). 고리의 어디를 눌러 걸어가도 이웃이 놀라지 않는 데서 멈춤.
+## 눌러 걷기는 띄운 고리 너머의 땅에 닿아 고리보다 조금 더 감(tests/test_ui_tutorial_ring.gd 가 잼)
+const MARK_AWAY := 9.0
+const MARK_R := 1.9
 var care_tab: bool:
 	get:
 		return bool(ui.state.get("tut_care", false))
@@ -631,18 +635,23 @@ func _step_frame(s: Dictionary) -> void:
 		if yaw_acc > 1.1 or (w != null and bool(w.moving) and t > 1.5):
 			_set_step(2)
 	elif st == 2:
+		# 논에 다 가기 전에 멀리서 바라봐 적었으면 다가가기를 더 시키지 않음
+		if watched:
+			_set_step(5)
+			return
 		var c := _goose_spot()
-		a.way = _which_way(c)
+		a.way = _which_way(_mark_spot())
 		if not walk:
 			_line("go_walk")
 			aim(ui.top.mode_btn)
 		else:
-			_line("walk" if t < 16 else "walk_hint", a)
+			# 고리가 보는 쪽에 없으면 어느 쪽인지 처음부터 말함
+			_line("walk" if t < 16 and a.way == "앞쪽" else "walk_hint", a)
 			aim(null)
 		if w != null and walk:
 			var walked := Vector2(float(w.pos.x) - float(s.tut.get("px", 0)), float(w.pos.y) - float(s.tut.get("pz", 0))).length()
 			var d: float = (c - w.pos).length()
-			if walked > 0.9 * U and d < 3.2 * U:
+			if walked > 0.9 * U and (d < 3.2 * U or _at_mark(w)):
 				_set_step(3)
 	elif st == 3 or st == 4:
 		# 이미 바라봐 적었으면 다가가기와 바라보기를 다시 말하지 않음
@@ -655,8 +664,10 @@ func _step_frame(s: Dictionary) -> void:
 			return
 		var gs := _geese()
 		var up := gs.size() > 0 and gs.all(func(g): return bool(g.get("gone")) or str(g.get("state")) == "fly")
-		var near := false
-		if gs.is_empty():
+		var near := _at_mark(w)
+		if near:
+			pass
+		elif gs.is_empty():
 			near = w != null and (_goose_spot() - w.pos).length() < 2.5 * U
 		else:
 			for g in gs:
@@ -841,8 +852,8 @@ func _show_mark(on: bool) -> void:
 		_mark = MeshInstance3D.new()
 		_mark.name = "TutorialMark"
 		var tm := TorusMesh.new()
-		tm.inner_radius = 2.5
-		tm.outer_radius = 2.8
+		tm.inner_radius = MARK_R - 0.3
+		tm.outer_radius = MARK_R
 		tm.rings = 48
 		tm.ring_segments = 6
 		_mark.mesh = tm
@@ -854,7 +865,7 @@ func _show_mark(on: bool) -> void:
 		_mark.material_override = mat
 		_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world.add_child(_mark)
-	var c := _goose_spot()
+	var c := _mark_spot()
 	var y := float(world.call("height_at", c.x, c.y)) if world.has_method("height_at") else 0.0
 	# 마른 풀(무릎 높이)에 묻히지 않게 조금 띄움
 	_mark.position = Vector3(c.x, y + 0.55, c.y)
@@ -875,6 +886,23 @@ func _goose_spot() -> Vector2:
 	if h == null:
 		return Vector2.ZERO
 	return WorldHex.center_k(str(h.cell)) * U
+
+
+## 고리의 가운데: 쇠기러기 칸에서 걷기를 시작한 자리 쪽으로 MARK_AWAY 만큼
+func _mark_spot() -> Vector2:
+	var g := _goose_spot()
+	var tu := _tut()
+	var w = ui.walk_node()
+	var from := Vector2(float(tu.get("px", 0.0)), float(tu.get("pz", 0.0)))
+	if not tu.has("px") and w != null:
+		from = w.pos
+	var dir := (from - g).normalized()
+	return g + (dir if dir != Vector2.ZERO else Vector2.DOWN) * MARK_AWAY
+
+
+## 고리에 왔는가(가장자리를 눌러 바로 옆에 멈춘 것까지)
+func _at_mark(w) -> bool:
+	return w != null and _mark_spot().distance_to(w.pos) < MARK_R + 1.0
 
 
 func _geese() -> Array:

@@ -200,7 +200,7 @@ func _build() -> void:
 	tg.add_theme_constant_override("h_separation", int(m.gap) * 2)
 	tg.add_theme_constant_override("v_separation", int(m.gap) / 2)
 	detail.add_child(tg)
-	for h in ["이웃", "올", "머묾", ""]:
+	for h in ["이웃", "올지", "머물지", ""]:
 		tg.add_child(UiKit.label(h, "Small"))
 	for t in st.tomorrow:
 		if t.zone != zid or not (t.sp in shown_sp):
@@ -225,7 +225,7 @@ func _build() -> void:
 	if _note_once != "":
 		first = _note_once == "first"
 	_note_once = "first" if first else "again"
-	shown_note = ("높아도 매번 오지는 않아요. 예보는 가능성이에요. " if first else "") + "오늘 돈 " + ("+" if md >= 0 else "") + Num.js_str(md)
+	shown_note = ("예보가 높아도 매번 오지는 않아요. " if first else "") + "오늘 돈 " + ("+" if md >= 0 else "") + Num.js_str(md)
 	if first and s.has("seen"):
 		s.seen["settle_note"] = 1
 		Game.store.save()
@@ -233,7 +233,7 @@ func _build() -> void:
 	var foot := UiKit.hbox(gap)
 	foot.name = "Footer"
 	v.add_child(foot)
-	var note := UiKit.para("높아도 매번 오지는 않아요. 예보는 가능성이에요." if first else "", "Small")
+	var note := UiKit.para("예보가 높아도 매번 오지는 않아요." if first else "", "Small")
 	note.name = "Note"
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -504,7 +504,7 @@ func _row_tomorrow(zid: String, st: Dictionary, shown_sp: Array, lbl_w: float) -
 	for sp_id in downs:
 		moved.add_child(_forecast_item(str(Game.content.sp[sp_id].name), false))
 	if moved.get_child_count() == 0:
-		moved.add_child(UiKit.label("올 가능성은 오늘과 같아요", "Small", NotebookTheme.C.ink_2))
+		moved.add_child(UiKit.label("예보는 오늘과 같아요", "Small", NotebookTheme.C.ink_2))
 	row.add_child(moved)
 	return row
 

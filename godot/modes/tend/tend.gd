@@ -728,6 +728,8 @@ func _mouse(e: InputEvent) -> void:
 					_begin_stroke()
 					use_cell(cell_at(b.position))
 					_last_pos = b.position
+				elif cell_at(b.position) != "":
+					_nudge_tools()
 			else:
 				_mouse_paint = false
 				_end_stroke()
@@ -809,6 +811,15 @@ func _on_tap(pos: Vector2) -> void:
 		_begin_stroke()
 		use_cell(k)
 		_end_stroke()
+	elif k != "":
+		_nudge_tools()
+
+
+## 도구 없이 칸을 누름: 아래 도구 띠를 한 번 알아보게 함
+func _nudge_tools() -> void:
+	var u := _game_ui()
+	if u != null and u.get("tools") != null:
+		u.tools.nudge()
 
 
 func _on_drag_start(pos: Vector2, start: Vector2) -> void:

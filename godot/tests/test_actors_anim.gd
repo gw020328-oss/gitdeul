@@ -81,20 +81,20 @@ func test_걷는_빠르기에_맞춰_걸음이_빨라짐() -> bool:
 	return true
 
 
-func test_날아오르면_간단한_모형의_fly_몸짓() -> bool:
+func test_날아오르면_받은_몸_그대로_fly_몸짓() -> bool:
 	var root := _rig()
 	var a := _put(root, "crane", "bird", "walker", 2, Vector2(0, 0))
 	ok(a.meshy, "그림에서 만든 모형으로 시작")
 	var old := a.model
 	ActorMove.start_fly(a, Vector2(1, 0))
-	ok(not a.meshy and a.swapped, "간단한 모형으로 바꿈")
-	ok(a.model != old, "모형이 바뀜")
-	ok(a.anim != null and a.anim.names.has("fly"), "새 모형에 fly 가 있음")
+	ok(a.meshy and not a.swapped, "모형을 바꾸지 않음")
+	ok(a.model == old, "모형이 그대로")
+	ok(a.anim != null and a.anim.names.has("fly"), "붙인 fly 가 있음")
 	a.tick(0.05, {"on": false})
 	a.anim.play("fly", 1.0)
 	_settle(a, 0.5)
 	eq(a.anim.node_now(), "fly", "날갯짓")
-	# 바꾼 키가 선 키와 맞음
+	# 키가 선 키와 맞음
 	var h: float = a.h if a.h > 0.0 else 1.5
 	ok(a.model_scale > 0.9 and a.model_scale < 1.3, "선 키에 맞춘 배율 (%.2f)" % a.model_scale)
 	ok(h > 0.0, "키")
@@ -109,6 +109,32 @@ func test_멀리서는_몸짓을_멈춤() -> bool:
 	ok(not a.anim.tree.active, "멀면 몸짓을 멈춤")
 	a.set_far(false)
 	ok(a.anim.tree.active, "다시 가까워지면 돎")
+	return true
+
+
+## 멈춘 동안 몸짓이 바뀌어도 다시 켜면 그 몸짓이 돎(상태 기계가 Start 에 굳지 않음). 무리의 때는 서로 어긋남
+func test_멈췄다_켜도_몸짓이_이어짐() -> bool:
+	var root := _rig()
+	var at := {}
+	for i in 4:
+		var a := root.spawn_one("wfgoose", "bird", "ground", "0,0", i, 2)  # 번호가 달라야 마리마다의 난수가 다름
+		a.set_far(true)
+		a.anim.play("fly")
+		a.set_far(false)
+		eq(a.anim.node_now(), "fly", "멈춘 동안 부른 날갯짓이 켜자마자 돎")
+		at[snappedf(a.anim.playback.get_current_play_position(), 0.01)] = true
+		var sk := a.model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var w := sk.find_bone("n8")
+		var q := sk.get_bone_pose_rotation(w)
+		a.anim.tree.advance(0.1)
+		ok(q.angle_to(sk.get_bone_pose_rotation(w)) > 0.1, "날개가 움직임")
+		# 같은 몸짓이면 멈춘 자리에서 이어짐
+		var was: float = a.anim.playback.get_current_play_position()
+		a.set_far(true)
+		a.set_far(false)
+		eq(a.anim.node_now(), "fly", "그대로 날갯짓")
+		near(a.anim.playback.get_current_play_position(), was, 0.02, "멈춘 자리에서 이어짐")
+	ok(at.size() >= 3, "마리마다 날갯짓의 때가 다름 %s" % [at.keys()])
 	return true
 
 

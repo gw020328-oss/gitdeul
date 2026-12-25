@@ -90,12 +90,20 @@ func _open() -> bool:
 	# 집 안에서는 처음에 서랍을 접어 둠(방의 왼쪽 벽과 난로를 가리지 않게). 누르면 펼침. 밖의 펼친 상태는 그대로 둠
 	if ui.in_room():
 		return bool(ui.state.get("news_room_open", false))
+	# 사진기를 든 동안은 접음(찍은 결과가 이 자리에 뜸). 누르면 펼침. 내리면 들기 전 그대로
+	if _cam_up():
+		return bool(ui.state.get("news_cam_open", false))
 	if ui.is_phone():
 		return bool(ui.state.news_open)
 	# 글 줄인 화면의 PC는 따로 셈(처음은 접힘). 글 꼴로 돌리면 1.0처럼 펼친 종이
 	if UiToolBar.compact_on():
 		return bool(ui.state.get("news_pc_c_open", false))
 	return bool(ui.state.news_pc_open)
+
+
+func _cam_up() -> bool:
+	var w = ui.walk_node()
+	return w != null and bool(w.get("cam_on"))
 
 
 ## 접힌 단추 꼴(새 기호와 수)인가: 폰, 또는 글 줄인 화면
@@ -106,6 +114,10 @@ func _small_head() -> bool:
 func _toggle() -> void:
 	if ui.in_room():
 		ui.state.news_room_open = not bool(ui.state.get("news_room_open", false))
+		ui.refresh()
+		return
+	if _cam_up():
+		ui.state.news_cam_open = not bool(ui.state.get("news_cam_open", false))
 		ui.refresh()
 		return
 	if not ui.is_phone() and UiToolBar.compact_on():
@@ -257,15 +269,17 @@ static func recorded_today(sp_id: String) -> bool:
 	return false
 
 
-## 못 본 이웃의 귀띔 한 줄: 나오는 때와 지금 머무는 칸의 땅(예: "아침, 저녁 · 논 근처")
+## 못 본 이웃의 귀띔 한 줄: 나오는 때와 지금 머무는 칸의 땅(예: "아침, 저녁 · 논 근처", "밤 · 모래 근처")
 static func hint_of(sp_id: String, zid: String) -> String:
 	var sp: Dictionary = Game.content.sp[sp_id]
 	var when := PackedStringArray()
 	for p in sp.get("dayPart", []):
-		var w: String = {"dawn": "아침", "day": "낮", "dusk": "저녁"}.get(str(p), "")
+		var w: String = {"dawn": "아침", "day": "낮", "dusk": "저녁", "night": "밤"}.get(str(p), "")
 		if w != "":
 			when.append(w)
-	var out := ", ".join(when) if when.size() < 3 else "하루 내내"
+	# 아침부터 저녁까지 나오면 "하루 내내". 낮, 저녁, 밤처럼 셋이어도 아침이 빠지면 때를 하나씩 말함
+	var all_day: bool = ["dawn", "day", "dusk"].all(func(p): return p in sp.get("dayPart", []))
+	var out := "하루 내내" if all_day else ", ".join(when)
 	var Z: Dictionary = Game.state.z.get(zid, {})
 	var h = Z.get("here", {}).get(sp_id)
 	if h is Dictionary and h.has("cell"):
@@ -327,7 +341,8 @@ func _guest() -> void:
 		fix.name = "IntruderFix"
 		fix.pressed.connect(_fix)
 		v.add_child(fix)
-	guest.visible = any
+	# 손님, 불청객의 종이도 사진기를 든 동안은 같은 까닭으로 감춤
+	guest.visible = any and not _cam_up()
 	if any:
 		guest.add_child(v)
 	else:

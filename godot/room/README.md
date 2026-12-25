@@ -55,3 +55,7 @@
 `tests/test_room_rules.gd`(규칙), `test_room_door.gd`(문), `test_room_flow.gd`(들어가기, 의자, 침대, 사진 벽, 나가기), `test_room_look.gd`(짓기, 때마다의 빛, 좁은 화면).
 
 그림: `python3 godot/tools/shots/run.py --set=room --out=/절대/자리`
+
+## 집 안에서 가꾸는 화면으로 (GD-46)
+
+위 띠의 가꾸기 단추, 걷는 화면의 바꿈 단추, M은 모두 `Room.leave(true)`로 감(`WalkSwitch.toggle`이 집 안인지 봄). 막이 지나는 동안 누른 것은 무시함. 지도로 구역을 옮길 때처럼 화면이 먼저 바뀌어 나오면 들어올 때의 카메라를 되돌리지 않음. 시험은 `tests/test_room_tend.gd`, 그림은 `room_to_tend` 묶음.
