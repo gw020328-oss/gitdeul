@@ -1,20 +1,24 @@
 class_name UiLessons
 extends Node
-## 해 보기(GD-46, 튜토리얼 넓히기 1차): 첫 아침이 끝난 뒤, 어떤 기능을 처음 마주칠 때 그 자리에서 한 번 해 보는 짧은 안내.
+## 해 보기(GD-46, 튜토리얼 넓히기 1차와 2차): 첫 아침이 끝난 뒤, 어떤 기능을 처음 마주칠 때 그 자리에서 한 번 해 보는 짧은 안내.
 ## 해 보기 하나는 표(rows)의 한 줄임. 말과 기호는 words.gd 의 LESSONS 에 같은 열쇠로 둠. 더하는 법은 README.md "해 보기 더하기".
 ##   key   열쇠(저장, 말, 시험이 함께 씀)
-##   where 하는 화면: "walk"(걷는 화면), "tend"(가꾸는 화면), "home"(걷는 화면과 집 안), "any"(집 밖 어디나)
+##   where 하는 화면: "walk"(걷는 화면), "tend"(가꾸는 화면), "home"(걷는 화면과 집 안), "any"(집 밖 어디나), "dex"(도감 창 안. 종이가 도감 위에 뜸)
 ##   due   저절로 뜨는 때. 참이면 처음 마주친 것
 ##   can   지금 할 수 없는 까닭 한 줄. 할 수 있으면 ""
 ##   did   저장에 남은 것으로 이미 해 봤음을 앎(옛 저장, 스스로 해 본 사람)
 ##   steps 걸음들. 걸음 하나는 {line, ok, ...}: ok 가 참이면 그 걸음은 된 것
 ##         line(말의 열쇠나 열쇠를 돌려주는 것), at(고리를 두를 단추), mark(땅 위 고리의 자리, 미터), btn(읽고 누르는 단추의 말. ok 대신)
-##         latch(한 번 되면 되돌아가지 않음. 없으면 그 상태일 때만 된 것: 사진기를 내리면 다시 "사진기를 들어요"), bar(아래 띠를 한 번 폄), when(거짓이면 없는 걸음)
+##         latch(한 번 되면 되돌아가지 않음. 없으면 그 상태일 때만 된 것: 사진기를 내리면 다시 "사진기를 들어요"), bar(아래 띠를 한 번 폄), when(거짓이면 없는 걸음), where(그 걸음만 다른 화면에서 함. 그리로 이끎)
 ## 이 노드는 GameUi 바로 아래에 살아서 화면 틀을 다시 지어도(relayout) 남음. 종이와 고리는 UiTutorial 의 것을 빌려 씀(say_lesson).
 ## 막는 것은 없음: 다른 단추, 걷기, 가꾸기는 그대로 됨. 한 번에 하나만 뜸.
 ## 저장은 Game.state.les = {done:{열쇠:1}, later:{열쇠:1}, ch:{장:1}, now, k, man}. 처음 쓸 때만 생김(Store.fresh 는 그대로)
 
-const FIRST_GAP := 6.0    # 첫 아침을 마치거나 이어서 한 뒤 첫 해 보기까지
+const FIRST_GAP := 6.0    # 이어서 한 뒤 첫 해 보기까지
+## 첫 아침을 마친 바로 뒤의 숨 돌리기: 이만큼 지나거나, REST_MIN 이 지나고 끝난 자리에서 REST_WALK 미터 넘게 걸어가면 끝
+const REST := 60.0
+const REST_MIN := 10.0
+const REST_WALK := 15.0
 const GAP := 20.0         # 하나가 끝나거나 미룬 뒤 다음까지
 const DROP := 10.0        # 저절로 뜬 것을 더 할 수 없게 된 채 이만큼 지나면 거둠(안 뜬 것으로)
 const NOTE_T := 3.0       # 끝났다는 한 줄
@@ -22,6 +26,7 @@ const POLL := 0.5
 const NEAR_PHOTO := 12.0
 const NEAR_TRASH := 7.0
 const NEAR_HIDE := 9.0
+const NEAR_TRACE := 8.0
 const WATCH_T := 1.0
 const SIT_T := 4.0
 
@@ -31,6 +36,8 @@ static var on_in_tests := false
 var ui: GameUi
 var gap := FIRST_GAP
 var note_t := 0.0
+var rest := 0.0
+var _rest_at := Vector2.ZERO
 ## 이 해 보기를 하는 동안 일어난 일(걸음의 ok 가 읽음)
 var ev := {}
 var step_t := 0.0
@@ -45,6 +52,8 @@ var _own := {"look": 0.0, "sit": 0.0, "tab": ""}
 ## 귀띔 단추로 든 도구와 귀띔이 없던 이웃
 var _hint_tool := {}
 var _hint_no := {}
+## 이미 본 계획의 답(다시 해 볼 때는 새로 세운 것만 침)
+var _plan_was: Variant = null
 
 
 func setup(u: GameUi) -> void:
@@ -59,9 +68,44 @@ func setup(u: GameUi) -> void:
 
 # ---------------------------------------------------------------- 표
 
-## 위에 있을수록 먼저 뜸: 자리에 묶인 것(폐비닐, 탐조대, 집)이 먼저, 아무 때나 되는 것(소식, 지도)이 나중
+## 위에 있을수록 먼저 뜸: 오늘이 지나면 없어지는 것(손님, 이름, 머묾, 흔적)과 자리에 묶인 것(폐비닐, 탐조대, 집)이 먼저, 아무 때나 되는 것(소식, 지도)이 나중
 func rows() -> Array:
 	return [
+		{"key": "guest", "where": "any",
+			"due": func(): return _guest_state() == "waiting" and ui.news.guest.is_visible_in_tree(),
+			"can": func(): return "" if _guest_state() == "waiting" else _cannot("guest"),
+			"did": func(): return not (Game.state.today.get("guest", {}) as Dictionary).is_empty(),
+			"steps": [
+				# 어느 쪽을 골라도 끝남. 고르는 것은 사람의 몫이라 두 단추를 함께 두른 종이를 가리킴
+				{"line": "choose", "at": func(): return ui.news.guest, "latch": true, "ok": func(): return _guest_state() in ["taken", "sent"]},
+			]},
+		{"key": "name", "where": "walk",
+			"due": func(): return _stage_sp(3) != "",
+			"can": func(): return "" if _stage_sp(3) != "" else _cannot("name"),
+			"did": func(): return not (Game.state.get("names", {}) as Dictionary).is_empty(),
+			"steps": [
+				# 적으면 이름 짓는 창(name_spot)이 저절로 뜸. 이름을 지어야 끝남
+				{"line": "watch", "latch": true, "ok": func(): return (Game.state.get("names", {}) as Dictionary).size() > int(_base.get("names", 0))},
+			]},
+		{"key": "stage", "where": "walk",
+			"due": func(): return _stage_sp(2) != "" or _stayed(2) > 0,
+			"can": func(): return "" if _stage_sp(2) != "" or _stayed(2) > 0 else _cannot("stage"),
+			"steps": [
+				{"line": "watch", "latch": true, "ok": func(): return _stayed(2) > int(_base.get("stay", 0)) or (_stage_sp(2) == "" and _stayed(2) > 0)},
+				{"line": func(): return "story" if _dex_part("StoryButton") != null else "pick", "where": "dex", "latch": true,
+					"at": func(): return _dex_part("StoryButton") if _dex_part("StoryButton") != null else _dex_part("Sp_" + _story_sp()), "ok": func(): return ev.has("story")},
+			]},
+		{"key": "trace", "where": "walk",
+			"due": func(): return _trace_at(NEAR_TRACE) != Vector2.INF,
+			"can": func(): return "" if _trace_at(INF) != Vector2.INF or Survey.pending(Game.state) > 0 else _cannot("trace"),
+			"did": func(): return Survey.sent(Game.state) > 0,
+			"steps": [
+				{"line": "go", "mark": func(): return _trace_at(INF), "ok": func(): return _surveyed() or int(_w().survey.near_i) >= 0 or _w().survey.surveying()},
+				{"line": "look", "at": func(): return ui.survey_hud.btn, "latch": true, "ok": func(): return _surveyed()},
+				{"line": "carry", "mark": func(): return _box_at(), "ok": func(): return _w().survey.can_submit()},
+				# 집에서 일지를 쓰며 내도 냄
+				{"line": "send", "at": func(): return ui.survey_hud.btn, "latch": true, "ok": func(): return Survey.sent(Game.state) > int(_base.get("sent", 0))},
+			]},
 		{"key": "trash", "where": "walk",
 			"due": func(): return _trash_at(NEAR_TRASH) != Vector2.INF,
 			"can": func(): return "" if _trash_at(INF) != Vector2.INF else _cannot("trash"),
@@ -114,6 +158,31 @@ func rows() -> Array:
 				{"line": "raise", "bar": true, "at": func(): return _walk_btn("Binoc"), "ok": func(): return bool(_w().binoc)},
 				{"line": "watch", "latch": true, "ok": func(): return ev.has("looked")},
 			]},
+		{"key": "watch", "where": "walk",
+			"due": func(): return _watch_sp(NEAR_PHOTO) != "",
+			"can": func(): return "" if _watch_sp(INF) != "" else _cannot("watch"),
+			"did": func(): return _tally("watch") > 0,
+			"steps": [
+				{"line": "raise", "bar": true, "at": func(): return _walk_btn("Binoc"), "ok": func(): return str(_w().look_mode) == "watch"},
+				{"line": "calm", "latch": true, "ok": func(): return _more("watch")},
+			]},
+		{"key": "invite", "where": "dex",
+			"due": func(): return true,
+			"can": func(): return "",
+			"steps": [
+				{"line": "pick", "at": func(): return _dex_part("List"), "ok": func(): return _dex_part("InviteCard") != null},
+				{"line": "hold", "at": func(): return _dex_part("InviteCard"), "latch": true, "ok": func(): return ev.has("why")},
+			]},
+		{"key": "guard", "where": "tend",
+			"due": func(): return true,
+			"can": func(): return _guard_can(),
+			"did": func(): return _guards() > 0,
+			"steps": [
+				{"line": "tab", "bar": true, "at": func(): return _tool("Tab_care"), "ok": func(): return ui.state.tab == "care" or _guard_held()},
+				{"line": "pick", "bar": true, "at": func(): return _tool("Chips"), "ok": func(): return _guard_held()},
+				{"line": func(): return _held_id() if _guard_held() else "pick", "latch": true, "ok": func(): return _guards() > int(_base.get("guards", 0))},
+				{"line": "comfort", "at": func(): return ui.ai.tab if not ui.ai._is_open() else _in(ui.ai.sheet, "Comfort"), "btn": UiTutorialWords.BTN_GOT},
+			]},
 		{"key": "care", "where": "tend",
 			"due": func(): return _own.tab == "care" and ui.state.tab == "care",
 			"can": func(): return _poor(_care_cost()),
@@ -141,6 +210,15 @@ func rows() -> Array:
 				{"line": "pick", "at": func(): return _ai_row(), "ok": func(): return _hint_chip() != null or _hint_held()},
 				{"line": "chip", "at": func(): return _hint_chip(), "ok": func(): return _hint_held()},
 				{"line": "paint", "latch": true, "ok": func(): return ev.has("hinted")},
+			]},
+		{"key": "plan", "where": "tend", "drop": 0.0,
+			"due": func(): return done("hint") and ui.ai._is_open(),
+			"can": func(): return _plan_can(),
+			"steps": [
+				{"line": "open", "at": func(): return ui.ai.tab, "ok": func(): return ui.ai._is_open()},
+				{"line": "pick", "at": func(): return _in(ui.ai.sheet, "Row_" + _plan_sp()), "ok": func(): return _plan_part("PlanGo") != null},
+				{"line": "plan", "at": func(): return _plan_part("PlanGo"), "latch": true, "ok": func(): return ev.has("planned")},
+				{"line": func(): return "read" if bool(ev.get("planned_ok", true)) else "read_no", "at": func(): return _plan_part("PlanAnswer"), "btn": UiTutorialWords.BTN_GOT},
 			]},
 		{"key": "undo", "where": "tend",
 			"due": func(): return _tend().can_undo() and not _tend().undo.in_stroke(),
@@ -273,9 +351,27 @@ func enabled() -> bool:
 func covers(key: String) -> bool:
 	if not enabled() or ui.tutorial == null or ui.tutorial.active():
 		return false
-	if now() == key:
+	if now() == key or (now() == "guard" and key == "care"):
 		return true
-	return now() == "" and gap <= 1.0 and not tried(key) and not later(key) and (row(key).can as Callable).call() == ""
+	return now() == "" and gap <= 1.0 and rest <= 0.0 and not tried(key) and not later(key) and (row(key).can as Callable).call() == ""
+
+
+## 첫 아침이 끝남(끝까지 했거나 건너뜀): 첫 해 보기까지 숨을 돌림
+func take_rest() -> void:
+	rest = REST
+	gap = 0.0
+	var w = _w()
+	_rest_at = w.pos if w != null else Vector2.ZERO
+
+
+## 숨 돌리는 중이면 참
+func _resting(dt: float) -> bool:
+	if rest <= 0.0:
+		return false
+	rest -= dt
+	if rest < REST - REST_MIN and (_w().pos as Vector2).distance_to(_rest_at) > REST_WALK:
+		rest = 0.0
+	return rest > 0.0
 
 
 ## 시작함. manual 이면 목록에서 누른 것
@@ -301,7 +397,15 @@ func _fresh_run() -> void:
 	_shown = ""
 	_hint_tool = {}
 	_hint_no = {}
-	_base = {"trash": _tally("trash"), "items": _tally("items"), "decor": _decor_count(), "wrote": 1 if Journal.written_today(Game.state) else 0}
+	_plan_was = ui.ai._plan.res if ui.ai != null else null
+	if ui.dex != null:
+		# 앞서 펴 둔 이야기를 접어, 다시 해 볼 때도 눌러서 펴게
+		for k in ui.dex._open.keys():
+			if str(k).ends_with("story"):
+				ui.dex._open.erase(k)
+	_base = {"trash": _tally("trash"), "items": _tally("items"), "watch": _tally("watch"), "trace": _tally("trace"), "decor": _decor_count(),
+		"wrote": 1 if Journal.written_today(Game.state) else 0, "sent": Survey.sent(Game.state), "names": (Game.state.get("names", {}) as Dictionary).size(),
+		"stay": _stayed(2), "guards": _guards()}
 
 
 func _clear_now() -> void:
@@ -371,6 +475,7 @@ func frame(dt: float) -> bool:
 		_state_ref = Game.state
 		note_t = 0.0
 		gap = FIRST_GAP
+		rest = 0.0
 		_own.tab = ""
 		_fresh_run()
 	_watch(dt)
@@ -379,22 +484,28 @@ func frame(dt: float) -> bool:
 		return true
 	if note_t > 0.0:
 		note_t -= dt
+		if not ui.dex.visible:
+			ui.tutorial.put_over(null)
+		ui.tutorial.place_lesson()
 		ui.tutorial.aim(null)
 		if note_t <= 0.0:
 			ui.tutorial.say("")
 		return true
-	if not enabled() or ui.modal_open() or (ui.opening != null and ui.opening.playing) or ui.going():
+	ui.tutorial.put_over(null)
+	var in_dex: bool = ui.dex != null and ui.dex.visible
+	if not enabled() or (ui.modal_open() and not in_dex) or (ui.opening != null and ui.opening.playing) or ui.going():
 		return false
 	gap = maxf(0.0, gap - dt)
+	var resting := _resting(dt)
 	_poll += dt
 	if _poll < POLL:
 		return false
 	_poll = 0.0
 	_note_did()
-	if gap > 0.0 or ui.tutorial.visible:
+	if gap > 0.0 or resting or ui.tutorial.visible:
 		return false
 	for r in _rows:
-		if done(r.key) or later(r.key) or not _place_ok(r) or (r.where != "tend" and bool(_w().sit)):
+		if done(r.key) or later(r.key) or not _place_ok(str(r.where)) or in_dex != (r.where == "dex") or (r.where != "tend" and bool(_w().sit)):
 			continue
 		if bool((r.due as Callable).call()) and (r.can as Callable).call() == "":
 			begin(r.key)
@@ -435,6 +546,13 @@ func _watch(dt: float) -> void:
 	if r != null and is_instance_valid(r.journal_sheet) and r.journal_sheet.visible:
 		ev.journal = 1
 	_bind()
+	if ui.dex != null and ui.dex.visible and _dex_part("StoryText") != null:
+		_seen("stage", "story")
+	var res = ui.ai._plan.res if ui.ai != null else null
+	if res != null and not is_same(res, _plan_was):
+		_plan_was = res
+		ev.planned_ok = Num.truthy(res.get("ok"))
+		_seen("plan", "planned")
 	var t = _tend()
 	if t != null and Game.mode == Game.MODE_TEND:
 		var az := float(t.az)
@@ -452,6 +570,8 @@ func _bind() -> void:
 	var r := _room()
 	if r != null and not r.hung.is_connected(on_hung):
 		r.hung.connect(on_hung)
+	if ui.dex != null and not ui.dex.why_shown.is_connected(on_why):
+		ui.dex.why_shown.connect(on_why)
 
 
 ## 떠 있는 해 보기의 일이면 그 걸음에 적고, 떠 있지 않으면 해 본 것으로 적음
@@ -478,14 +598,21 @@ func on_hint(tool: Dictionary) -> void:
 	_hint_tool = tool.duplicate()
 
 
+## 도감의 초대 카드에서 까닭을 봄(dex.gd 의 why_shown)
+func on_why() -> void:
+	_seen("invite", "why")
+
+
 ## 사진을 벽에 걺(room.gd 의 hung)
 func on_hung() -> void:
 	ev.hung = 1
 
 
-func _place_ok(r: Dictionary) -> bool:
+func _place_ok(where: String) -> bool:
 	var walk := Game.mode == Game.MODE_WALK
-	match str(r.where):
+	match where:
+		"dex":
+			return ui.dex != null and ui.dex.visible
 		"walk":
 			return walk and not ui.in_room()
 		"tend":
@@ -496,12 +623,14 @@ func _place_ok(r: Dictionary) -> bool:
 
 
 ## 다른 화면에 있을 때 먼저 할 일: [말의 열쇠, 단추]. 맞는 화면이면 빈 배열
-func _go_first(r: Dictionary) -> Array:
-	if _place_ok(r):
+func _go_first(where: String) -> Array:
+	if _place_ok(where):
 		return []
+	if where == "dex":
+		return ["dex", _top("Screen_dex")]
 	if ui.in_room():
 		return ["leave", _room().hud.leave_btn]
-	return ["tend" if str(r.where) == "tend" else "walk", ui.top.mode_btn]
+	return ["tend" if where == "tend" else "walk", ui.top.mode_btn]
 
 
 func _steps(r: Dictionary) -> Array:
@@ -515,18 +644,28 @@ func _run(dt: float) -> void:
 		_clear_now()
 		return
 	var tut := ui.tutorial
-	if ui.modal_open() or ui.going():
+	var here: Dictionary = _steps(r)[_cur(_steps(r), l)]
+	var where := str(here.get("where", r.where))
+	var in_dex: bool = where == "dex" and ui.dex.visible
+	tut.put_over(ui.dex if in_dex else null)
+	if (ui.modal_open() and not in_dex) or ui.going():
 		tut.aim(null)
 		tut.show_mark_at(Vector2.INF)
 		return
 	step_t += dt
-	var man := Num.truthy(l.get("man"))
-	var first := _go_first(r)
+	# 걸음이 제 화면을 가지면(머묾을 적은 뒤의 도감) 저절로 뜬 것도 그리로 이끎
+	var man := Num.truthy(l.get("man")) or here.has("where")
+	var first := _go_first(where)
 	var why: String = (r.can as Callable).call() if first.is_empty() else ""
 	# 이미 끝낸 일 때문에 할 수 없게 된 것(마지막 폐비닐을 주움)은 걸음이 먼저 앎
 	if first.is_empty():
+		var was := int(l.get("k", 0))
 		_advance(r, l)
 		if now() == "":
+			return
+		if int(l.get("k", 0)) != was:
+			# 다음 걸음은 다른 화면의 것일 수 있어 처음부터 다시 봄
+			_run(0.0)
 			return
 	var steps := _steps(r)
 	if (not man and not first.is_empty()) or (why != "" and int(l.get("k", 0)) == 0):
@@ -559,6 +698,8 @@ func _run(dt: float) -> void:
 			ui.set_bars_folded(false)
 		if ui.bars_folded():
 			target = _fold_btn()
+	if in_dex and target != null:
+		target = _dex_show(target, fresh)
 	if st.has("btn") and target == null:
 		target = tut.act_btn
 	tut.aim(target)
@@ -628,9 +769,16 @@ func _touch() -> bool:
 
 
 func _args() -> Dictionary:
-	var sp := _hint_sp() if now() == "hint" else ""
+	var sp := ""
+	match now():
+		"hint": sp = _hint_sp()
+		"plan": sp = _plan_sp()
+		"watch": sp = _watch_sp(INF)
+		"name": sp = _stage_sp(3)
+		"stage": sp = _stage_sp(2) if int(_les().get("k", 0)) == 0 else _story_sp()
 	return {
-		"sp_eul": Text.josa(str(Game.content.sp[sp].name), "을/를") if sp != "" else "",
+		"gain": Num.js_str(Game.cfg.income.guest), "hit": Num.js_str(Game.sim.guest_hit_preview(ui.zone_id())) if now() == "guest" else "",
+		"sp_eul": Text.josa(str(Game.content.sp[sp].name), "을/를") if sp != "" else UiTutorialWords.LESSON_SOMEONE,
 		"items": ", ".join(PackedStringArray(_open_items().map(func(it): return str(it.name)))),
 		"item_eul": Text.josa(ui.tools.tool_name(_tool_now()), "을/를") if _held() == "item" else "",
 		"decor_eul": Text.josa(str(_cheap_decor().get("name", "")), "을/를"),
@@ -755,8 +903,9 @@ func _held_id() -> String:
 	return str(_tool_now().get("id", ""))
 
 
+## 돌봄의 물건. 푯말과 가림막은 따로 해 보므로(guard) 뺌
 func _open_items() -> Array:
-	return (Game.content.zone(ui.zone_id()).items as Array).filter(func(it): return Game.sim.item_open(ui.zone_id(), it.id))
+	return (Game.content.zone(ui.zone_id()).items as Array).filter(func(it): return Game.sim.item_open(ui.zone_id(), it.id) and not str(it.id) in GUARDS)
 
 
 ## 돌봄 하나를 놓는 데 드는 가장 적은 돈(가진 것이 있으면 0)
@@ -835,6 +984,148 @@ func _hint_poor() -> String:
 
 func _hint_held() -> bool:
 	return not _hint_tool.is_empty() and _held() == str(_hint_tool.t) and _held_id() == str(_hint_tool.id)
+
+
+# 손님, 흔적, 단계(2차)
+
+const GUARDS := ["sign", "blind"]
+
+
+func _guest_state() -> String:
+	var g = _z().get("guest")
+	return str(g.get("state", "")) if g is Dictionary else ""
+
+
+func _trace_at(r: float) -> Vector2:
+	return _closest((_z().get("traces", []) as Array).filter(func(o): return not Num.truthy(o.get("found"))).map(func(o): return WalkSurvey.trace_xz(o)), r)
+
+
+## 이번에 흔적을 살폈거나, 살필 흔적은 없는데 안 낸 기록이 있음
+func _surveyed() -> bool:
+	return _more("trace") or (_trace_at(INF) == Vector2.INF and Survey.pending(Game.state) > 0)
+
+
+func _box_at() -> Vector2:
+	var world = _world()
+	return _closest(world.hide_spots(), INF) if world != null and str(world.zone_id) == ui.zone_id() else Vector2.INF
+
+
+## 지금 바라보면 k 단계(2 머묾, 3 깃듦)가 적히는 이웃. 바라보는 중인 이웃이 먼저. 없으면 ""
+func _stage_sp(k: int) -> String:
+	var zid := ui.zone_id()
+	var ls: Array = GameUi.shown_species(zid).map(func(sp): return str(sp.id)).filter(func(id):
+		return int(float(Game.state.rec.get(id, 0))) == k - 1 and Game.sim.stage(id) >= k and Game.sim.can_record(zid, id))
+	if ls.is_empty():
+		return ""
+	return str(_w().look_sp) if str(_w().look_sp) in ls else str(ls[0])
+
+
+## 이 구역에서 k 단계까지 적은 이웃의 수
+func _stayed(k: int) -> int:
+	return GameUi.shown_species(ui.zone_id()).filter(func(sp): return float(Game.state.rec.get(sp.id, 0)) >= k).size()
+
+
+## 실제 이야기를 볼 이웃: 도감에서 고른 이웃이 머묾을 적었으면 그 이웃, 아니면 이 구역에서 머묾을 적은 이웃
+func _story_sp() -> String:
+	var ls: Array = GameUi.shown_species(ui.zone_id()).map(func(sp): return str(sp.id)).filter(func(id): return float(Game.state.rec.get(id, 0)) >= 2.0)
+	if ls.is_empty():
+		return ""
+	return ui.dex.sel if ui.dex.sel in ls else str(ls[-1])
+
+
+## 전에 적었고 오늘 지켜보면 편안해하는 이웃(WalkWatch 의 look_mode "watch"가 될 이웃)이 r 미터 안에. 가까운 것부터. 없으면 ""
+func _watch_sp(r: float) -> String:
+	var zid := ui.zone_id()
+	var best := ""
+	var d := r
+	for a in _actors():
+		var id := str(a.sp)
+		var l: float = Vector2(a.global_position.x, a.global_position.z).distance_to(_w().pos)
+		if l <= d and Num.truthy(Game.state.rec.get(id)) and Game.sim.visible(zid, id) and not Game.sim.can_record(zid, id) \
+				and not Num.truthy(Game.state.today.watched.get(id)) and float(Game.state.comfort.get(id, 0)) < 100.0:
+			d = l
+			best = id
+	return best
+
+
+## 놓은 푯말과 가림막의 수
+func _guards() -> int:
+	var n := 0
+	var items = _z().get("items")
+	for cell in (items.values() if items is Dictionary else []):
+		for g in GUARDS:
+			if cell is Dictionary and Num.truthy(cell.get(g)):
+				n += 1
+	return n
+
+
+func _guard_held() -> bool:
+	return _held() == "item" and _held_id() in GUARDS
+
+
+func _guard_can() -> String:
+	var zid := ui.zone_id()
+	var its: Array = (Game.content.zone(zid).items as Array).filter(func(it): return str(it.id) in GUARDS)
+	if its.is_empty():
+		return UiTutorialWords.LESSON_FIELD
+	if not its.any(func(it): return Game.sim.item_open(zid, it.id)):
+		return _cannot("guard")
+	var own: bool = its.any(func(it): return float(_z().get("stock", {}).get(it.id, 0)) > 0)
+	return "" if own else _poor(Game.sim.item_cost(zid, its[0].id))
+
+
+# 계획
+
+## 계획을 세워 볼 만한 이웃: 고른 이웃이 먼저, 그다음 아직 '높음'이 아닌 이웃, 그다음 아는 이웃
+func _plan_sp() -> String:
+	var zid := ui.zone_id()
+	var ls: Array = ui.ai._rows(zid, Game.content.zone(zid), Game.rules.counts(zid)).filter(func(r): return not (r.unk or r.usp or r.silent) and UiAiPanel.plan_available(zid, str(r.id)))
+	if ls.is_empty():
+		return ""
+	var low: Array = ls.filter(func(r): return int(r.L) < 2)
+	for r in low if not low.is_empty() else ls:
+		if str(r.id) == str(ui.state.sel_sp):
+			return str(r.id)
+	return str((low if not low.is_empty() else ls)[0].id)
+
+
+func _plan_can() -> String:
+	if ui.ai == null or not ui.zone_id() == "field":
+		return UiTutorialWords.LESSON_FIELD
+	return "" if _plan_sp() != "" else _cannot("plan")
+
+
+func _plan_part(nm: String) -> Control:
+	var c := _in(ui.ai.sheet, nm)
+	return c if c != null and c.is_visible_in_tree() else null
+
+
+# 도감
+
+func _dex_part(nm: String) -> Control:
+	if ui.dex == null or not ui.dex.visible or not is_instance_valid(ui.dex.body):
+		return null
+	var c := _in(ui.dex.body, nm)
+	return c if c != null and c.is_visible_in_tree() else null
+
+
+## 도감의 굴림 칸 밖에 있는 것은 새 걸음에 들 때 한 번 굴려 보이고, 다 보일 때만 고리를 두름
+func _dex_show(c: Control, fresh: bool) -> Control:
+	var sc := ui.dex.scroll
+	if not is_instance_valid(sc) or not sc.is_ancestor_of(c):
+		return c
+	if fresh:
+		_dex_roll.call_deferred(sc, c)
+	var a := sc.get_global_rect()
+	var r := c.get_global_rect()
+	return c if r.position.y >= a.position.y - 1.0 and (r.end.y <= a.end.y + 1.0 or r.size.y > a.size.y) else null
+
+
+func _dex_roll(sc: ScrollContainer, c: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(sc) and is_instance_valid(c) and sc.is_ancestor_of(c):
+		sc.ensure_control_visible(c)
 
 
 # 단추

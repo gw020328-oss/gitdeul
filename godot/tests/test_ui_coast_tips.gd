@@ -19,7 +19,7 @@ func _boot() -> void:
 	await frames(2)
 	ui.intro.start_new("지킴이", "깃들 보호구역")
 	tut.finish(false)
-	for k in ["news", "trash", "trace", "guest", "intruder", "care", "watergate", "stay", "settled"]:
+	for k in ["news", "intruder"]:
 		game.state.seen[k] = 1
 
 

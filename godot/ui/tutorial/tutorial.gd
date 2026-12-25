@@ -11,7 +11,6 @@ const SP := "wfgoose"
 const CRANE := "crane"
 const CHAPTER_STEP := [1, 3, 6, 6, 7]   # 장마다 첫 차례
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
-const BAR_TIPS := ["care"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
 ## 말과 기호의 표는 words.gd(UiTutorialWords) 한곳에 둠. 여기의 이름은 시험과 다른 파일이 읽는 짧은 이름
 const CHAPTERS := UiTutorialWords.CHAPTERS
 const LINES := UiTutorialWords.LINES
@@ -347,9 +346,16 @@ func _lesson_paper(text: String, btn: String) -> void:
 
 
 ## 해 보기의 종이가 앉을 자리: 소식 단추(펼쳤으면 소식 종이)와 방금 찍은 사진의 카드 오른쪽, 펼친 예보의 왼쪽
+## 도감에서 하는 걸음이면 도감 창의 위쪽 빈 자리(닫기 단추의 왼쪽)
 func lesson_room() -> Rect2:
 	var vp := get_viewport_rect().size
 	var g := float(m.gap)
+	if _over != null:
+		var sr := _over.sheet.get_global_rect()
+		var x_btn := _over.sheet.find_child("Close", true, false) as Control
+		var right := (x_btn.get_global_rect().position.x if x_btn != null else sr.end.x) - g
+		var ow := clampf(sr.size.x * 0.56, float(m.body) * 12.0, vp.x * 0.5)
+		return Rect2(right - ow, sr.position.y + g * 0.6, ow, 0.0)
 	var x := _mg.position.x
 	var end := vp.x - _mg.size.x
 	var lefts: Array = [ui.news.head_btn, ui.news.card, ui.news.guest] if ui.news != null and ui.news.visible else []
@@ -363,7 +369,14 @@ func lesson_room() -> Rect2:
 		if c != null and c.is_visible_in_tree() and c.size.x > 1.0:
 			end = minf(end, c.get_global_rect().position.x - g)
 	var w := clampf(end - x, float(m.body) * 12.0, minf(float(m.toast_w), vp.x * 0.46))
-	return Rect2(x, _mg.position.y + float(m.top_h) + g * 1.5, w, 0.0)
+	var y := _mg.position.y + float(m.top_h) + g * 1.5
+	# PC의 알림은 위 띠 아래 가운데에 떠서 종이와 겹칠 수 있음. 떠 있는 동안은 그 아래로 비킴
+	if not ui.is_phone() and ui.toasts != null:
+		for c: Control in ui.toasts.get_children():
+			var tr := c.get_global_rect()
+			if c.visible and not c.is_queued_for_deletion() and tr.position.x < x + maxf(size.x, 1.0) and tr.end.x > x:
+				y = maxf(y, tr.end.y + g)
+	return Rect2(x, y, w, 0.0)
 
 
 ## 종이의 너비: 글이 한 줄에 드는 만큼만(땅 위의 고리와 이웃을 덜 가리게). 자리(room_w)를 넘으면 두 줄
@@ -376,6 +389,18 @@ func _lesson_w(room_w: float) -> float:
 
 
 var _lesson_at := Rect2()
+## 해 보기의 종이가 이 창(도감) 위에 떠 있음. 창은 이 종이보다 뒤에 붙어 종이를 덮으므로, 그동안만 창 바로 다음으로 옮김
+var _over: UiSheet = null
+
+
+func put_over(sh: UiSheet) -> void:
+	if sh == _over or get_parent() == null:
+		return
+	_over = sh
+	# 도감의 종이와 빛이 같아 묻히지 않게 조금 짙게
+	self_modulate = Color.WHITE if sh == null else Color(0.93, 0.89, 0.8)
+	get_parent().move_child(self, ui.toasts.get_index() if sh == null else sh.get_index())
+	place_lesson()
 
 
 ## 곁의 것(소식 종이, 사진 카드, 예보)이 펴지거나 접혀 자리가 바뀌었으면 다시 놓음
@@ -459,6 +484,8 @@ func _place() -> void:
 		_lesson_at = lesson_room()
 		_fit_line(_lesson_w(_lesson_at.size.x), true)
 		position = _lesson_at.position
+		if _over != null:
+			position.x = _lesson_at.end.x - size.x
 		return
 	if _coach_mode:
 		var room := vp.x - _mg.position.x - _mg.size.x
@@ -703,7 +730,7 @@ func finish(skipped: bool) -> void:
 		ui.lessons.seed_chapters()
 		if not skipped and int(s.tut.get("step", 0)) == 8:
 			ui.lessons.note_chapter(5)
-		ui.lessons.gap = UiLessons.FIRST_GAP
+		ui.lessons.take_rest()
 	s.tut.done = true
 	s.tut.step = 0
 	Game.sim.clock_max = -1.0
@@ -1180,7 +1207,16 @@ class Coach:
 				continue
 			draw_rect(inv * c.get_global_rect(), Color(NotebookTheme.C.ink, 0.36))
 		var k := 0.5 + 0.5 * sin(pulse * 4.0)
-		var r: Rect2 = (inv * target.get_global_rect()).grow(float(m.gap) * (0.35 + 0.25 * k))
+		# 굴림 칸 안의 것은 보이는 데까지만 두름(긴 계획의 답이 예보 밖으로 나가지 않게)
+		var seen := target.get_global_rect()
+		var up := target.get_parent()
+		while up != null and up != ui.root:
+			if up is ScrollContainer:
+				seen = seen.intersection((up as Control).get_global_rect())
+			up = up.get_parent()
+		if seen.size.x < 4.0 or seen.size.y < 4.0:
+			return
+		var r: Rect2 = (inv * seen).grow(float(m.gap) * (0.35 + 0.25 * k))
 		var sb := StyleBoxFlat.new()
 		sb.draw_center = false
 		sb.set_corner_radius_all(int(float(m.radius) * 1.6))
@@ -1195,19 +1231,14 @@ class Coach:
 
 # ---------------------------------------------------------------- 처음 마주칠 때 한 줄(한 번만)
 
-## 소식, 폐비닐, 물꼬의 한 줄은 해 보기(lessons.gd)로 올라가 뺌. [열쇠, 조건, 글]. 첫 판에 없는 것(다른 구역, 사진)은 뺌. 자리 말은 고도 판의 배치에 맞춤(소식은 왼쪽 위)
+## 소식, 폐비닐, 물꼬, 흔적, 손님, 푯말과 가림막, 머묾, 깃듦의 한 줄은 해 보기(lessons.gd)로 올라가 뺌. [열쇠, 조건, 글]. 첫 판에 없는 것(다른 구역, 사진)은 뺌. 자리 말은 고도 판의 배치에 맞춤(소식은 왼쪽 위)
 func _tip_list() -> Array:
 	return [
 		# 바닷가에 처음 들어왔을 때 하는 법(3차 회의 준형 1번). 관찰 자리 안내(걷는 화면의 알림)와 겹치지 않게 그 자리 밖에서만
 		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and _zone_intro("coast") != "" and not _at_watch_spot(), _zone_intro("coast")],
-		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 흔적은 살펴 기록하고, 탐조대에 내요."],
-		["guest", func(_s, Z): return Z.get("guest") is Dictionary and Z.guest.get("state") == "waiting", "손님이 왔어요. 왼쪽 위에서 받을지 골라요."],
 		# 영국갯끈풀은 무엇인지 한 줄 더(3차 회의 준형 3번). 규칙에서는 번지지 않고, 두는 동안 날마다 편안함이 깎임(Sim 의 intruderLeft)
 		["intruder_spartina", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) == "spartina", "불청객 영국갯끈풀이 왔어요. 밖에서 들어온 풀이에요. 두면 날마다 이웃의 편안함이 깎여요. 왼쪽 위에서 걷어 내요."],
 		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) != "spartina", "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
-		["care", func(s, _Z): return Num.truthy(s.flags.get("careOpen")), "이제 아래 '돌봄'에서 푯말과 가림막을 살 수 있어요. 하나만 놓아도 들녘 이웃 모두가 날마다 더 편안해져요."],
-		["stay", func(s, Z): return _stage_due(s, Z, 2), "머무는 이웃이 있어요. 바라보면 '머묾'이 적혀요."],
-		["settled", func(s, Z): return _stage_due(s, Z, 3), "깃든 이웃이 있어요. 바라보면 자리에 이름을 지어요."],
 	]
 
 
@@ -1223,23 +1254,6 @@ static func _zone_intro(zid: String) -> String:
 func _at_watch_spot() -> bool:
 	var w = ui.walk_node()
 	return Game.mode == Game.MODE_WALK and w != null and str(w.get("hide")) != ""
-
-
-func _near(list: Array, flag: String, r: float) -> bool:
-	var w = ui.walk_node()
-	if Game.mode != Game.MODE_WALK or w == null:
-		return false
-	for o in list:
-		if not Num.truthy(o.get(flag)) and Vector2(float(o.x) * U - w.pos.x, float(o.z) * U - w.pos.y).length() < r * U:
-			return true
-	return false
-
-
-func _stage_due(s: Dictionary, Z: Dictionary, k: int) -> bool:
-	for sp in Game.content.zone(str(s.zone)).species:
-		if Z.here.has(sp.id) and Game.sim.stage(sp.id) == k and float(s.rec.get(sp.id, 0)) < k:
-			return true
-	return false
 
 
 func _tips(dt: float) -> void:
@@ -1266,6 +1280,6 @@ func _tips(dt: float) -> void:
 		if hit:
 			s.seen[tp[0]] = 1
 			Game.store.save()
-			say(tp[2], "", Callable(), true, tp[0] in BAR_TIPS and Game.mode == Game.MODE_TEND)
+			say(tp[2], "", Callable(), true)
 			_tip_until = 16.0 if tp[0] == "coast_intro" else 10.0  # 네 줄은 읽는 데 더 걸림
 			return

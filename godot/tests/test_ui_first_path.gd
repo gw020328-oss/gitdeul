@@ -297,13 +297,11 @@ func test_처음_마주칠_때_한_줄() -> bool:
 	await _boot()
 	ui.intro.start_new("지킴이", "깃들 보호구역")
 	tut.finish(false)
-	for k in ["news", "trash", "trace", "guest", "intruder", "watergate", "stay", "settled"]:
-		game.state.seen[k] = 1
-	game.state.seen.erase("care")
-	game.state.flags.careOpen = true
+	# 흔적, 손님, 돌봄, 머묾의 한 줄은 해 보기로 올라가고(GD-46), 남은 것은 구역 안내와 불청객
+	game.state.z[game.state.zone].intruder = {"id": "nutria", "days": 0}
 	tut.frame(0.6)
-	ok(tut.visible and tut.said().contains("돌봄"), "돌봄이 열린 것을 한 번 알림")
-	ok(Num.truthy(game.state.seen.get("care")), "본 것으로 적음")
+	ok(tut.visible and tut.said().contains("불청객"), "불청객이 온 것을 한 번 알림")
+	ok(Num.truthy(game.state.seen.get("intruder")), "본 것으로 적음")
 	tut.frame(11.0)
 	ok(not tut.visible, "열 초 뒤 내려감")
 	_done()

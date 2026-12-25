@@ -156,10 +156,10 @@ func test_한_번에_하나_틈_막지_않음() -> bool:
 	L._put("done", "hide")   # 처음 서는 자리가 탐조대 곁이라 이것이 앞섬
 	ui.tutorial.finish(true)
 	ok(not L.chapter_done(1) and not L.chapter_done(5), "건너뛴 장은 안 해 본 것")
-	_go(3.0)
-	eq(L.now(), "", "첫 아침 바로 뒤에는 쉼")
-	_go(5.0)
-	eq(L.now(), "trash", "건너뛴 사람에게도 뜸. 자리에 묶인 것이 먼저")
+	_go(50.0)
+	eq(L.now(), "", "첫 아침 바로 뒤에는 숨을 돌림")
+	_go(12.0)
+	eq(L.now(), "trash", "1분 뒤, 건너뛴 사람에게도 뜸. 자리에 묶인 것이 먼저")
 	await frames(1)
 	ok(ui.map_available() == (GameUi.shown_zone_ids().size() > 1), "지도를 막지 않음")
 	ui.refresh()
@@ -182,6 +182,28 @@ func test_한_번에_하나_틈_막지_않음() -> bool:
 	ok(L.now() == "" and not L.later("photo") and not L.done("photo"), "거둠")
 	await _from_list("photo", false)
 	eq(_said(), str(UiTutorialWords.LESSON_GO.walk[1]), "목록에서 연 것은 화면부터 이끎")
+	await _end()
+	return true
+
+
+func test_걸어서_자리를_옮기면_숨_돌리기가_끝남() -> bool:
+	await _boot()
+	_only("photo")
+	Game.state.tut = {"done": false, "step": 8, "day0": 1, "year0": 1, "g": {}}
+	ui.tutorial.finish(false)
+	var p := w.pos
+	w.pos = p + Vector2(20, 0)
+	_bird(8.0)
+	_go(8.0)
+	eq(L.now(), "", "옮겼어도 10초는 쉼")
+	w.pos = p + Vector2(5, 0)
+	_bird(8.0)
+	_go(10.0)
+	eq(L.now(), "", "가까이에서 서성이면 쉼")
+	w.pos = p + Vector2(20, 0)
+	_bird(8.0)
+	_go(1.5)
+	eq(L.now(), "photo", "걸어서 자리를 옮기면 뜸")
 	await _end()
 	return true
 
