@@ -9,6 +9,7 @@ extends PanelContainer
 
 const SP := "wfgoose"
 const CRANE := "crane"
+const CHAPTER_STEP := [1, 2, 6, 6, 7]   # 장마다 첫 차례
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
 const BAR_TIPS := ["care", "watergate"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
 ## 말과 기호의 표는 words.gd(UiTutorialWords) 한곳에 둠. 여기의 이름은 시험과 다른 파일이 읽는 짧은 이름
@@ -62,6 +63,7 @@ var _poll := 0.0
 var _skip_arm := 0.0
 var _band_t := 0.0
 var _clock := 0.0
+var _dt := 0.0
 ## 땅 위의 고리(쇠기러기 논의 앞쪽)
 var _mark: MeshInstance3D
 ## 고리의 가운데를 쇠기러기 칸 가운데에서 이만큼 떨어뜨림(미터). 고리의 어디를 눌러 걸어가도 이웃이 놀라지 않는 데서 멈춤.
@@ -478,7 +480,31 @@ func _enter(n: int) -> void:
 		s.clock = sim.phase_start("dusk") + 0.1       # 해 질 녘부터만 잠들 수 있음
 
 
-func start(replay: bool) -> void:
+## 첫 아침을 시작함. replay 는 다시 보기, ch(1~5)를 주면 그 장 하나만 하고 끝남(수첩의 "해 본 것").
+## 다시 보기는 늘 들녘의 땅에서 시작함: 집 안이면 나오고, 다른 구역이면 들녘으로 옮긴 뒤에(GD-46. 전에는 그 자리에서 시작해
+## 갯벌에서 "볏짚 놓인 논"을 찾게 되고 방 안에서는 안내가 보이지 않았음)
+func start(replay: bool, ch: int = 0) -> void:
+	if replay:
+		if ui.going():
+			return
+		_leave_room()
+		if ui.zone_id() != "field":
+			# 구역을 옮기는 동안 화면 바꾸기 알림이 이 조각을 다시 지음. 돌아와서는 새로 지은 것에서 이어 감
+			var u := ui
+			await u.go_zone("field")
+			if is_instance_valid(u) and u.is_inside_tree() and u.zone_id() == "field":
+				u.tutorial._begin(true, ch)
+			return
+	_begin(replay, ch)
+
+
+func _leave_room() -> void:
+	var r := get_tree().get_first_node_in_group("room_root")
+	if r != null and bool(r.get("on")):
+		r.call("exit_now", true)
+
+
+func _begin(replay: bool, ch: int) -> void:
 	var s: Dictionary = Game.state
 	var tally: Dictionary = s.get("tally", {})
 	s.tut = {"done": false, "step": 1, "day0": s.day, "year0": s.year, "t0": float(tally.get("tiles", 0)), "straw": "", "ai": false, "fc": -1, "dex": 0, "g": {}, "replay": replay}
@@ -490,6 +516,8 @@ func start(replay: bool) -> void:
 		Game.sim.reset_phase()
 		Bus.phase.emit(Game.sim.phase().id)
 		Bus.actors.emit()
+	if ch > 0:
+		s.tut.only = ch
 	watched = false
 	yaw_acc = 0.0
 	last_yaw = null
@@ -499,7 +527,18 @@ func start(replay: bool) -> void:
 		w.to_spawn()
 	if Game.mode != Game.MODE_WALK:
 		Game.set_mode(Game.MODE_WALK)
-	_set_step(1)
+	# 화면이 바뀌면 이 조각은 새로 지어졌음(relayout). 살아 있는 것에서 이어 감
+	ui.tutorial._first_step(ch)
+
+
+## 장의 첫 차례로. 가운데 장부터면 그 장이 바라는 때(낮, 해 질 녘)로 맞춤
+func _first_step(ch: int) -> void:
+	if ch > 1 and Game.sim.phase().id == "dawn":
+		Game.state.clock = Game.sim.phase_start("day") + 0.1
+	if ch == 4:
+		Game.state.tut.straw = "left"
+		Game.state.tut.fc = 0
+	_set_step(int(CHAPTER_STEP[clampi(ch, 1, CHAPTERS.size()) - 1]))
 
 
 ## 껐다 켠 뒤 이어서 하기: 저장된 차례(장)부터. 장 제목 띠를 다시 띄움
@@ -593,6 +632,7 @@ func frame(dt: float) -> void:
 			coach.queue_redraw()
 		return
 	t += dt
+	_dt = dt
 	_clock += dt
 	if _skip_arm > 0.0:
 		_skip_arm -= dt
@@ -655,7 +695,7 @@ func _step_frame(s: Dictionary) -> void:
 				_set_step(3)
 	elif st == 3 or st == 4:
 		# 이미 바라봐 적었으면 다가가기와 바라보기를 다시 말하지 않음
-		if watched:
+		if watched or _calm_look(w):
 			_set_step(5)
 			return
 		if not walk:
@@ -716,6 +756,20 @@ func _step_frame(s: Dictionary) -> void:
 			return
 		_line("morning", {}, BTN_NEXT, _open_recap)
 		aim(act_btn)
+
+
+## 이미 깃들고 편안함이 가득한 쇠기러기는 바라봐도 고리가 차지 않아(WalkWatch 의 calm) 바라봤다는 알림이 오지 않음.
+## 그때는 가만히 CALM_LOOK 초 바라본 것으로 침(다시 보기에서 이웃 만나기가 끝나지 않던 것, GD-46). 규칙은 그대로임
+const CALM_LOOK := 3.0
+var _calm_t := 0.0
+
+
+func _calm_look(w) -> bool:
+	if w == null or str(w.get("look_sp")) != SP or str(w.get("look_mode")) != "calm":
+		_calm_t = 0.0
+		return false
+	_calm_t += _dt
+	return _calm_t >= CALM_LOOK
 
 
 ## 여섯째 차례: 가꾸기 장(칸 둘, 볏짚과 돈)과 예보 장(두루미 고르기, 근거 보기, 근거 읽기, 귀띔 읽기)
