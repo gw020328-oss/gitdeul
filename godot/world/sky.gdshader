@@ -22,10 +22,12 @@ uniform vec3 amb_side : source_color = vec3(0.52, 0.52, 0.64);
 uniform vec3 amb_bottom : source_color = vec3(0.32, 0.28, 0.26);
 // 지평선의 뭉게구름 띠(GD-0 rich). 코드로 구운 그림(tools/bake_tex/rich_tex.py 의 cloud_bank): R 덮음의 거리장, G 틈새 그늘, BA 법선.
 // 가로는 방위 한 바퀴, 세로는 지평선에서 bank_top(라디안)까지. bank_amt 0 이면 그리지 않음(들녘만 켬. world.gd 가 구역의 env_values 에서 읽음)
-uniform sampler2D cloud_bank : filter_linear, repeat_enable;
+uniform sampler2D cloud_bank : filter_linear_mipmap, repeat_enable;
 uniform float bank_amt = 0.0;
 uniform float bank_top = 0.5236;
 uniform float bank_turn = 0.0;    // 띠를 돌리는 각(0~1)
+// 시야를 좁힌 정도(0 맨눈, 1 쌍안경. world.gd 의 _sync_zoom). 0이면 띠를 한 번만 읽어 예전과 화소까지 같음
+uniform float zoom = 0.0;
 
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -44,12 +46,40 @@ float fbm4(vec2 p) {
 	return v;
 }
 
+// 띠 그림을 부드럽게 읽음(반 크기 밉맵에서 3차 B-스플라인, 겹마다 네 번 읽기). 쌍안경에서는 그림의 한 칸이 화면의 서너 화소로 커져서,
+// 그냥 읽으면 칸의 모서리가 가장자리에 톱니로 드러남. 원래 크기에서 고르면 톱니가 반쯤 남아 반 크기를 읽음
+vec4 bank_smooth(vec2 uv) {
+	vec2 sz = vec2(textureSize(cloud_bank, 1));
+	vec2 p = uv * sz - 0.5;
+	vec2 f = fract(p);
+	p -= f;
+	vec2 f2 = f * f;
+	vec2 f3 = f2 * f;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+	vec2 w3 = f3 / 6.0;
+	vec2 g0 = w0 + w1;
+	vec2 g1 = 1.0 - g0;
+	vec2 a = (p - 0.5 + w1 / g0) / sz;
+	vec2 b = (p + 1.5 + w3 / g1) / sz;
+	// 세로는 되풀이하지 않음: 맨 위와 맨 아래 칸 안에 붙듦(반대쪽 끝이 섞이지 않게)
+	float lo = 0.5 / sz.y;
+	a.y = clamp(a.y, lo, 1.0 - lo);
+	b.y = clamp(b.y, lo, 1.0 - lo);
+	return mix(
+		mix(textureLod(cloud_bank, b, 1.0), textureLod(cloud_bank, vec2(a.x, b.y), 1.0), g0.x),
+		mix(textureLod(cloud_bank, vec2(b.x, a.y), 1.0), textureLod(cloud_bank, a, 1.0), g0.x), g0.y);
+}
+
 // 구름 띠 한 겹의 빛깔과 덮음. uv.y 는 위가 0(그림의 위), haze 는 먼 겹을 공기빛에 잠그는 몫
 vec4 bank_layer(vec2 uv, vec3 d, vec3 sd, vec3 hor_c, float haze, float edge0) {
 	if (uv.y < 0.0 || uv.y > 1.0) {
 		return vec4(0.0);
 	}
 	vec4 cb = textureLod(cloud_bank, uv, 0.0);
+	if (zoom > 0.0) {
+		cb = mix(cb, bank_smooth(uv), zoom);
+	}
 	// 덮음은 거리장(0.5 가 가장자리): 화면 화소 폭으로 잘라 또렷하게
 	float fw = max(fwidth(cb.r) * 0.85, 0.012);
 	float a = smoothstep(edge0 - fw, edge0 + fw, cb.r);

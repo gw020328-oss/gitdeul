@@ -81,3 +81,35 @@ func test_칸_기호와_이웃_종류_기호() -> bool:
 		ok(ResourceLoader.exists(UiKit.ICON_DIR + UiTileIcons.KIND_ICON[k] + ".svg"), k + " 기호 파일")
 	UiToolBar.compact = true
 	return true
+
+
+## 숫자와 동전은 늘 붙어 있음: 아이콘 줄이 이름보다 넓은 칩(폰 바닷가의 "펄")은 남는 너비가 오른쪽 여백으로 감
+func test_숫자와_동전이_붙어_있음() -> bool:
+	UiLayout.override_kind = "phone"
+	await _boot(true)
+	ui.relayout()
+	var r := Release.all_open()
+	r.on = true
+	game.release = r
+	game.sim.release = r
+	var wide := 0
+	for zid in ["field", "stream", "forest", "coast"]:
+		game.state.z[zid].open = true
+		game.state.flags["opened_" + zid] = true
+		game.sim.set_zone(zid)
+		for tab in ["tile", "earn"]:
+			ui.state.tab = tab
+			ui.refresh()
+			await frames(2)
+			for c: Button in ui.tools.chips.get_children():
+				if not c.has_meta("compact"):
+					continue
+				var spare := c.size.x - c.get_minimum_size().x
+				ok(absf(spare) < 1.0, "%s %s: 글과 동전 사이에 남는 너비 없음 (%.1f)" % [zid, c.name, spare])
+				var row: Control = c.get_node("Icons")
+				ok(row.position.x + row.size.x <= c.size.x + 0.5, "%s %s: 아이콘 줄이 칩 안" % [zid, c.name])
+				if c.get_theme_stylebox("normal").content_margin_right > c.get_theme_stylebox("normal").content_margin_left + 1.0:
+					wide += 1
+	ok(wide > 0, "아이콘 줄이 더 넓은 칩이 있음(폰의 펄)")
+	UiLayout.override_kind = ""
+	return true

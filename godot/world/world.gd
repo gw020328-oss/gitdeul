@@ -89,12 +89,34 @@ func _process(dt: float) -> void:
 	if sky_mat != null and _cloud_t - _cloud_sent > 0.25:
 		_cloud_sent = _cloud_t
 		sky_mat.set_shader_parameter("drift", _cloud_t * CLOUD_SPEED)
+	_sync_zoom()
 	if zone != null and zone_extra != null:
 		zone.process(self, zone_extra, dt)
 	if follow_clock and Game.state.has("clock"):
 		var t := fmod(float(Game.state["clock"]) / Cfg.num("dayLen"), 1.0)
 		if absf(t - time_of_day) > 0.0005:
 			set_time(t)
+
+
+## 시야를 좁히면(쌍안경, 망원 렌즈) 하늘의 구름 띠를 부드럽게 읽게 함(sky.gdshader 의 zoom).
+## ZOOM_FROM 도보다 넓은 시야(맨눈 52도, 3인칭 35도, 가꾸기 29도)는 0이라 예전 그대로. 값이 바뀌면 하늘 반사도 다시 그리므로 여덟 걸음으로 끊어 바뀔 때만 넣음
+const ZOOM_FROM := 28.0
+const ZOOM_FULL := 22.0
+var _zoom_sent := 0.0
+
+
+static func sky_zoom(fov: float) -> float:
+	return snappedf(clampf((ZOOM_FROM - fov) / (ZOOM_FROM - ZOOM_FULL), 0.0, 1.0), 0.125)
+
+
+func _sync_zoom() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or sky_mat == null:
+		return
+	var z := sky_zoom(cam.fov)
+	if z != _zoom_sent:
+		_zoom_sent = z
+		sky_mat.set_shader_parameter("zoom", z)
 
 
 # ---------------------------------------------------------------- 하늘과 빛
