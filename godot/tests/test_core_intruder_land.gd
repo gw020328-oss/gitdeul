@@ -2,6 +2,8 @@ extends TestCase
 ## 불청객이 땅을 보고 옴(GD-46, core/intruder_land.gd): 치우침과 배, 끄면 전과 같음, 난수의 횟수, 까닭과 소식의 글, 저장의 꼴
 
 const ZONES := ["stream", "forest", "coast"]
+## 불청객이 좋아하지 않는 땅 하나씩
+const PLAIN := {"stream": "riffle", "forest": "broadleaf", "coast": "channel"}
 
 
 func _setup(on: bool) -> Dictionary:
@@ -54,7 +56,7 @@ func _board(o: Dictionary, zid: String, want: Dictionary) -> void:
 
 func _leaned(il: IntruderLand, zid: String) -> Dictionary:
 	var want := {}
-	var ids: Array = il.D.zones[zid].names.keys()
+	var ids: Array = IntruderLand.liked_tiles(il.D.zones[zid])
 	for i in 37:
 		want[ids[i % ids.size()]] = want.get(ids[i % ids.size()], 0) + 1
 	return want
@@ -150,25 +152,29 @@ func test_까닭과_줄일_땅() -> bool:
 		# 말한 대로 줄이면 정말 덜 옴
 		var m := n.duplicate()
 		for t in tiles:
+			m[PLAIN[zid]] += m[t]
 			m[t] = 0.0
-		m[il.D.zones[zid].swap] += n.cells - 0.0 - il.D.zones[zid].names.keys().filter(func(t): return not t in tiles).map(func(t): return n[t]).reduce(func(x, y): return x + y, 0.0)
 		ok(il.skew(zid, m) < il.skew(zid, n), zid + ": 줄이면 치우침이 내려감")
 		# 오기 전의 소식: 날마다, 줄일 땅과 함께
 		for d in [3, 4]:
 			o.st.S.day = d
 			var w: Array = o.sim.make_news().filter(func(x): return x.id == Sim.WARN_NEWS[zid])
-			ok(w.size() == 1 and w[0].text.contains("줄이면"), zid + ": 미리 알리는 소식")
+			ok(w.size() == 1 and w[0].text.contains("뽑아 주세요" if zid == "coast" else "줄이면"), zid + ": 미리 알리는 소식")
 		# 온 날
 		Z.intruder = {"id": il.D.zones[zid].ids[0], "days": 1}
 		var why: String = o.sim.intruder_why(zid)
-		ok(why.ends_with("많아 들어왔어요."), zid + ": " + why)
+		ok(why == "펄이 넓어 번지기 쉬워요." if zid == "coast" else why.ends_with("많아 들어왔어요."), zid + ": " + why)
 		ok(not o.sim.make_news().any(func(x): return x.id == Sim.WARN_NEWS[zid]), zid + ": 와 있으면 미리 알리지 않음")
 		var said: Dictionary = o.sim.fix_intruder(zid)
-		ok(said.ok and str(said.sub).ends_with("줄이면 덜 와요."), zid + ": " + str(said.sub))
+		ok(said.ok and str(said.sub).ends_with("다행이에요." if zid == "coast" else "줄이면 덜 와요."), zid + ": " + str(said.sub))
 		eq(o.sim.intruder_why(zid), "", "걷어 내면 까닭도 없음")
 		# 고른 땅: 미리 알리지 않고, 와도 탓하지 않음
 		var even := _even(o.c, zid)
 		eq(il.blame(zid, even), [], zid + ": 고른 땅은 탓하지 않음")
+		eq(il.why_text(zid, []), "이런 땅에도 가끔 들어와요.", zid + ": 탓할 땅이 없을 때")
+		# 한 가지 땅만 넓어도 불청객이 좋아하는 땅이 아니면 더 오지 않음
+		var plain: Dictionary = _n(o.c, zid, {PLAIN[zid]: 37})
+		near(il.factor(zid, plain), float(il.D.zones[zid].min), 1e-9, zid + ": 좋아하지 않는 땅만 넓은 판")
 	return true
 
 

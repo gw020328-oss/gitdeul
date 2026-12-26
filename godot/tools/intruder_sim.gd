@@ -5,7 +5,7 @@ extends SceneTree
 ## 구역, 가꾸기, 씨앗의 토막(--from)은 따로따로 함께 돌림. 한꺼번에: python3 godot/tools/intruder_sim.py. 불청객은 온 날 걷어 냄(tools/golden/driver.gd)
 
 const Driver := preload("res://tools/golden/driver.gd")
-## 한쪽으로 가꾸기가 늘리는 땅은 data/intruder_land.json 의 names(탓할 수 있는 땅)
+## 한쪽으로 가꾸기가 늘리는 땅은 data/intruder_land.json 에서 w 가 0보다 큰 땅
 
 var dr: Driver
 var zid := "stream"
@@ -89,7 +89,7 @@ func _tend(_d: int, il: IntruderLand) -> void:
 			to = ids[_r.index(ids.size())]
 			from = ids[_r.index(ids.size())]
 		else:
-			var goal: Array = ids if policy == "even" else il.D.zones[zid].names.keys()
+			var goal: Array = ids if policy == "even" else IntruderLand.liked_tiles(il.D.zones[zid])
 			var can := goal.filter(func(t): return dr.sim.tile_cost(zid, t) <= float(dr.store.S.money))
 			var src := ids if policy == "even" else ids.filter(func(t): return not t in goal)
 			for t in can:
