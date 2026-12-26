@@ -226,6 +226,65 @@ func test_들면_이웃이_가운데에() -> bool:
 	return true
 
 
+## 가운데에 먼 이웃을 두고 들면, 곁(30도 옆)에서 바라봐지던 이웃 쪽으로 몸이 돌지 않음(바닷가의 물범과 칠게). 가운데에 아무도 없으면 곁의 이웃 쪽으로
+func test_곁의_이웃보다_가운데의_이웃() -> bool:
+	var w: WalkMode = await _rig()
+	var p := _open_spot(w, 9.0)
+	for side in [27.0, -27.0]:
+		for far in [true, false]:
+			_stand(w, p, 0.0)
+			var by := _neighbour(w, p + Vector2(0.0, -4.0).rotated(deg_to_rad(side)))
+			var mid := _neighbour(w, p + Vector2(0.0, -12.0)) if far else null
+			_run(w, 0.2)
+			eq(w.look_node, by, "%s: 들기 전에는 곁의 이웃이 바라봐짐" % side)
+			w.set_binoc(true)
+			_run(w, 0.7)
+			var want: Node3D = mid if far else by
+			ok(_off(w, WalkWatch.body_mid(want)) < 6.0, "%s %s: 그 이웃이 가운데 (%.1f도)" % [side, far, _off(w, WalkWatch.body_mid(want))])
+			eq(w.look_node, want, "%s %s: 쌍안경으로 바라봐짐" % [side, far])
+			if far:
+				near(w.yaw, 0.0, 1e-4, "%s: 보던 쪽 그대로" % side)
+			w.set_binoc(false)
+			_run(w, 0.5)
+			by.get_parent().free()
+			if mid != null:
+				mid.get_parent().free()
+			w.look_node = null
+			w.watch.reset()
+	_done(w)
+	return true
+
+
+## 자리나 보는 쪽이 바뀐 바로 그 장면에 들어도, 앞 장면의 카메라와 이웃이 아니라 지금 보는 쪽으로
+func test_돌아선_그_장면에_들어도_지금_보는_쪽() -> bool:
+	var w: WalkMode = await _rig()
+	var p := _open_spot(w, 9.0)
+	for turned in [0.3, 0.8, 1.6, PI, -1.6]:
+		for who in [true, false]:
+			_stand(w, p + Vector2(1.5, 0.0), 0.0)
+			var old := _neighbour(w, p + Vector2(1.5, -4.0))
+			_run(w, 0.2)
+			eq(w.look_node, old, "앞 장면에 바라보던 이웃")
+			var ahead := _neighbour(w, p + Vector2(0.0, -8.0).rotated(-turned)) if who else null
+			w.pos = p
+			w.yaw = turned
+			var alone := w.watch.pick(w.actor_list(), p, turned, 0.0, false)[0] as Dictionary
+			w.set_binoc(true)
+			_run(w, 0.7)
+			if who or alone.is_empty():
+				near(angle_difference(w.yaw, turned), 0.0, 1e-3, "%.1f %s: 보는 쪽 그대로" % [turned, who])
+			if who:
+				ok(_off(w, WalkWatch.body_mid(ahead)) < 6.0, "%.1f: 앞의 이웃이 가운데 (%.1f도)" % [turned, _off(w, WalkWatch.body_mid(ahead))])
+				ahead.get_parent().free()
+			w.set_binoc(false)
+			_run(w, 0.5)
+			old.get_parent().free()
+			w.look_node = null
+			w.watch.reset()
+	_done(w)
+	return true
+
+
 ## 하늘을 볼 때 들면 하늘이 그대로. 가운데의 나는 새는 가운데에. 발치의 이웃에게 끌려 내려가지 않음
 func test_하늘을_보다_들면_하늘() -> bool:
 	var w: WalkMode = await _rig()
