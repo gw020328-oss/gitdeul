@@ -73,6 +73,7 @@ class StandIn:
 	var gone := false
 	var intruder := false
 	var guest := false
+	var h := 0.0  # 키(m). 0이면 모름(고리는 발 위 0.15m)
 
 	func _ready() -> void:
 		add_to_group(WalkWatch.ACTOR_GROUP)

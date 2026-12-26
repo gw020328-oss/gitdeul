@@ -56,6 +56,7 @@ var model_scale := 1.0
 var model: Node3D = null
 var anim: ActorAnim = null
 var wings: ActorWings = null  # 받은 모형에 붙인 나는 몸(날개막, 날개). 없으면 null
+var show_fish: ActorIntruderFish = null  # 불청객 물고기의 몸빛과 물살. 다른 이웃은 null
 var pending := {}  # 세우기 전에 정한 모형과 배율({info, scale}). build_model 이 씀
 var acc := 0.0  # 덜 자주 셈할 때 쌓아 둔 시간
 var ticks := 0  # 지금까지 셈한 횟수(덜 자주 셈하는지 시험이 봄)
@@ -162,6 +163,8 @@ func set_model(info: Dictionary, scale: float, with_anim: bool, anim_offset: flo
 		anim = ActorAnim.attach(model, anim_offset)
 	if kind == "fish":
 		_no_shadow(model)
+	if ActorIntruderFish.fits(self) and show_fish == null:
+		show_fish = ActorIntruderFish.new(self)
 
 
 ## 세우기 전에 정해 둔 모형(pending)을 들임
@@ -280,6 +283,10 @@ func place() -> void:
 	y0 = y
 	if move == "swim":
 		_tint_fish()
+	if show_fish != null:
+		rotation.z = sin(clock * 0.8 + i * 2.0) * ActorCfg.INTRUDER_ROLL
+		show_fish.place(self, clock - _shown_at)
+		_shown_at = clock
 
 
 ## 줄기의 k 째 자리에 매달림
@@ -330,6 +337,7 @@ func _lie(float_y: float = -INF, lift_k: float = 1.0) -> Vector2:
 ## 물빛에 묻힌 물고기: land.fish_look 의 tint 를 amount 만큼 섞은 빛깔을 모형 재질에 곱함(재질은 이웃마다 복제해 바꿈).
 ## 0.4초마다 한 번만 물어 가볍게 함. 물빛 함수가 없으면 아무것도 안 함
 var _tint_t := 0.0
+var _shown_at := 0.0
 var _tint_mats: Array[StandardMaterial3D] = []
 
 
@@ -341,6 +349,9 @@ func _tint_fish() -> void:
 	_tint_t = clock + 0.4
 	var look := land.fish_look(p.x, p.y, position.y)
 	if look.is_empty():
+		return
+	if show_fish != null:
+		show_fish.dye(look.get("tint", Color.WHITE), float(look.get("amount", 0.0)) * ActorCfg.INTRUDER_VEIL)
 		return
 	if _tint_mats.is_empty():
 		for m in model.find_children("*", "MeshInstance3D", true, false):
@@ -361,6 +372,8 @@ func _tint_fish() -> void:
 ## 아주 얕으면 등이 물 위로 조금 나옴(웹 판처럼). 헤엄칠 때 아래위로 조금 흔들림
 func _fish_y(wy: float) -> float:
 	var depth := land.depth(p.x, p.y)
+	if show_fish != null:  # 불청객은 등이 물낯에 닿게. 얕으면 바닥에서 뜬 만큼 더 나옴
+		return maxf(wy - size * ActorCfg.INTRUDER_BACK, land.sample(p.x, p.y) + 0.03) + sin(clock * 1.7 + i) * 0.004 * U
 	var half := size * 0.5
 	var want := wy - minf(depth * float(ActorCfg.FISH_LEVEL.get(sp, 0.5)), ActorCfg.FISH_MAX_SINK)
 	var lo := land.sample(p.x, p.y) + maxf(half, 0.08)  # 바닥에서 0.08m 넘게(냇가 세션의 바람)

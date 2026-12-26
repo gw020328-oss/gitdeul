@@ -293,19 +293,20 @@ func test_건너뛰기() -> bool:
 	return true
 
 
-func test_처음_마주칠_때_한_줄() -> bool:
+func test_불청객은_해_보기로_알림() -> bool:
 	await _boot()
 	ui.intro.start_new("지킴이", "깃들 보호구역")
 	tut.finish(false)
-	for k in ["news", "trash", "trace", "guest", "intruder", "watergate", "stay", "settled"]:
-		game.state.seen[k] = 1
-	game.state.seen.erase("care")
-	game.state.flags.careOpen = true
-	tut.frame(0.6)
-	ok(tut.visible and tut.said().contains("돌봄"), "돌봄이 열린 것을 한 번 알림")
-	ok(Num.truthy(game.state.seen.get("care")), "본 것으로 적음")
-	tut.frame(11.0)
-	ok(not tut.visible, "열 초 뒤 내려감")
+	# 처음 마주칠 때의 한 줄은 모두 해 보기로 올라감(GD-46)
+	game.state.z[game.state.zone].intruder = {"id": "nutria", "days": 0}
+	ui.refresh()
+	await frames(1)
+	UiLessons.on_in_tests = true
+	for i in 700:
+		ui.lessons.frame(0.1)
+	eq(ui.lessons.now(), "intruder", "불청객이 오면 해 보기가 뜸")
+	ok(tut.visible and tut.said().contains("편안함"), "값을 말함")
+	UiLessons.on_in_tests = false
 	_done()
 	return true
 

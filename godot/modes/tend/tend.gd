@@ -18,6 +18,9 @@ const CAM_K := 4.15
 const CAM_EL := 0.54
 const CAM_AZ := 0.677
 const CAM_FOV := 29.0
+## 되돌렸음, 한 칸에 도구를 씀(해 보기가 받음, ui/tutorial/lessons.gd)
+signal undone
+signal used(tool: Dictionary)
 const CAM_LOOK_Y := -0.75 * U
 ## 손가락일 때의 높이각(라디안). 웹 판 0.54(31도)는 먼 줄 칸이 눌려 손가락 폭을 얻으려면 판이 화면을 넘음
 const TOUCH_EL := 0.8
@@ -431,6 +434,7 @@ func use_cell(k: String) -> Dictionary:
 	var res: Dictionary = Game.sim.apply(zone_id(), k, tool)
 	if res.get("ok", false):
 		undo.changed_one()
+		used.emit(tool)
 	elif pv.state == "poor":
 		# 왜 안 되는지: 드는 돈과 지금 돈
 		res.msg = "돈이 모자라요"
@@ -514,6 +518,7 @@ func undo_last() -> bool:
 	Bus.land.emit(r.zone, r.keys, false)
 	Bus.ui.emit()
 	bar.say("되돌렸어요")
+	undone.emit()
 	_refresh_bar()
 	return true
 

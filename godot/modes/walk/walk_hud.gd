@@ -264,8 +264,7 @@ class _Overlay:
 		var n = w.look_node
 		if n == null or not is_instance_valid(n) or not (n is Node3D):
 			return Vector2(INF, INF)
-		var top := maxf(float(n.get("h")) if n.get("h") != null else 0.0, float(n.get("size")) if n.get("size") != null else 0.0)
-		var p3: Vector3 = (n as Node3D).global_position + Vector3(0.0, maxf(top, 0.3) * 0.5, 0.0)
+		var p3 := WalkWatch.body_mid(n)
 		if w.cam.is_position_behind(p3):
 			return Vector2(INF, INF)
 		return w.cam.unproject_position(p3)

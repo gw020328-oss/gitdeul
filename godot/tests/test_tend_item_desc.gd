@@ -89,12 +89,8 @@ func test_돌봄_갈래의_뜻을_풀어_씀() -> bool:
 	tab.pressed.emit()
 	eq(_toasts.size(), 0, "두 번째부터는 띄우지 않음")
 	Bus.toast.disconnect(f)
-	var tut := UiTutorial.new()
-	for tip in tut._tip_list():
-		if tip[0] == "care":
-			ok(str(tip[2]).contains("날마다 더 편안해져요"), "첫 아침 안내의 돌봄 줄이 무엇이 좋은지 말함")
-		if tip[0] == "watergate":
-			ok(str(tip[2]).contains("좋아해요"), "물꼬 줄이 누구에게 좋은지 말함")
-	tut.free()
+	# 처음 마주칠 때 한 줄이던 것은 해 보기로 올라감(GD-46, words.gd)
+	ok(str(UiTutorialWords.LESSONS.care.tell).contains("날마다 더 편안해져요"), "해 보기의 돌봄 줄이 무엇이 좋은지 말함")
+	ok(str(UiTutorialWords.LESSONS.care.lines.watergate[0]).contains("좋아하는"), "물꼬 줄이 누구에게 좋은지 말함")
 	_done()
 	return true

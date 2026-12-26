@@ -5,6 +5,7 @@ extends RefCounted
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
 ## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
 ## paints(여러 칸을 칠함), more(AI 창의 자세히를 엶), long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
+## land(내 땅을 배우는 예보를 이 찍기에서만 켬: {종 id: [살펴본 날, 온 날]}. 빈 사전이면 아직 배운 것이 없는 판), land_news(그 소식 한 줄이 나온 아침)
 ## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
@@ -30,7 +31,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		game.launch_layout = game.layout_from_args(PackedStringArray(a.launch), OS.is_debug_build())
 	UiLayout.use_override_insets = bool(a.get("notch", false))
 	UiLayout.override_insets = PHONE_INSETS if UiLayout.use_override_insets else Rect2()
-	if not Num.truthy(game.state.get("started")):
+	if not Num.truthy(game.state.get("started")) or a.has("land"):
 		game.new_game("지킴이", "보호구역")
 	game.sim.paused = true
 	game.sim.speed = 0
@@ -45,6 +46,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		for zid in zs:
 			game.state.z[zid].open = true
 			game.state.flags["opened_" + zid] = true
+		# 다른 구역으로 가기: 앞 장면이 열어 둔 구역이 남아 있으면 가리키는 곳이 달라짐
+		if str(a.get("lesson", "")) == "travel":
+			for zid in game.state.z:
+				if zid != "field" and not zs.has(zid):
+					game.state.z[zid].open = false
 	# 장면이 한 과정 안에서 이어 찍히므로 구역을 늘 장면의 구역으로 맞춤
 	var here := str(a.get("here", scene.get("zone", "field")))
 	if Num.truthy(game.state.z.get(here, {}).get("open")) and game.state.zone != here:
@@ -81,6 +87,19 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		for i in mini(int(tk[2]), bk.size()):
 			game.state.money = 200.0
 			game.sim.apply("field", bk[i], {"t": "tile", "id": str(tk[1])})
+	# land: 성격은 0으로 두고 증거만 넣음. 다른 장면에는 남지 않게 늘 새로 맞춤
+	LandLearn.test_on = 1 if a.has("land") else -1
+	game.state.erase(LandLearn.KEY)
+	if a.has("land"):
+		LandLearn.ensure(game.state, game.content, 0)
+		var lv: Dictionary = game.sim.levels(here)
+		for sid in a.land:
+			var ev := {"n": [0, 0, 0], "k": [0, 0, 0]}
+			ev.n[int(lv[sid])] = int(a.land[sid][0])
+			ev.k[int(lv[sid])] = int(a.land[sid][1])
+			game.state.land.ev[sid] = ev
+		if bool(a.get("land_news", false)):
+			game.state.today.news = game.sim.make_news()
 	GameUi.test_bars_folded = 1 if bool(a.get("fold", false)) else 0
 	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
 	if bool(a.get("team", false)):
@@ -192,7 +211,25 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	else:
 		game.state.tut.done = true
 		ui.tutorial.say("")
+	# lesson: 해 보기 하나를 띄움(lesson_k: 굳은 걸음 수). 그 해 보기가 뜨는 자리와 판으로 맞춤. 장면이 이어 찍히므로 앞의 것을 먼저 거둠
+	ui.lessons.drop()
+	game.state.erase("les")
+	if a.has("lesson"):
+		await _lesson(ui, game, tree, str(a.lesson), int(a.get("lesson_k", 0)))
 	match scr:
+		"lesson_list":
+			# 몇 가지를 해 본 판. 고른 줄은 lesson_sel
+			game.state.z[game.state.zone].guest = null
+			game.state.names.clear()
+			game.state.comfort.clear()
+			for k in ["photo", "binoc", "care", "home", "hint", "trace", "watch"]:
+				ui.lessons._put("done", k)
+			ui.open_lessons()
+			ui.lesson_list.sel = str(a.get("lesson_sel", ""))
+			ui.lesson_list.rebuild()
+			for i in 3:
+				await tree.process_frame
+			ui.lesson_list.scroll.scroll_vertical = int(a.get("lesson_scroll", 0))
 		"intro":
 			ui.intro.show_intro()
 		"names":
@@ -248,7 +285,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 				while ZoneShot.busy:
 					await tree.process_frame
 				print("YEAR_PAIR build_ms=%.0f pics=%d" % [ZoneShot.pair_ms, ui.year_end._pics.size()])
-	if scr == "" and int(a.get("tut", 0)) == 0:
+	if scr == "" and int(a.get("tut", 0)) == 0 and not a.has("lesson"):
 		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
 		var came: Array = a.get("came", game.state.today.get("came", {}).get(str(game.state.zone), []))
 		if not ui.guide.visible:
@@ -272,6 +309,242 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 ## 그 칸 곁에 있는 그 땅의 수
 func _next_to(game: Node, k: String, land: String) -> int:
 	return Hex.neighbors(k).filter(func(o): return game.state.z.field.tiles.get(o, "") == land).size()
+
+
+func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> void:
+	var w = ui.walk_node()
+	var room = tree.get_first_node_in_group("room_root")
+	var Z: Dictionary = game.state.z[game.state.zone]
+	game.state.money = maxf(60.0, float(game.state.money))
+	# 게임의 시계도 낮으로(새벽이면 낮에만 나오는 쇠기러기가 숨음). 앞 장면에서 만든 손님은 보냄
+	game.state.clock = game.sim.phase_start("day") + 1.0
+	game.sim.reset_phase()
+	Z.guest = null
+	Z.intruder = null
+	ui.toasts.drop_kind("morning")
+	# 놀이에서처럼 해 보기가 짚는 것은 알림이 겹치지 않게
+	UiLessons.on_in_tests = true
+	ui.lessons.begin(key, true)
+	var face := func(p: Vector2, d: float):
+		w.pos = p + (w.pos - p).normalized() * d
+		w.yaw = atan2(-(p.x - w.pos.x), -(p.y - w.pos.y))
+	match key:
+		"trash":
+			var f := Vector2(-sin(w.yaw), -cos(w.yaw))
+			var p: Vector2 = (w.pos + f * 5.0) / UiTutorial.U
+			Z.trash = [{"x": p.x, "z": p.y}]
+			Bus.objects.emit()
+		"hide":
+			face.call(ui.lessons._hide_at(INF), 7.0)
+			if k > 0:
+				w.pos = ui.lessons._hide_at(INF)
+				w.hide = "hide"
+		"photo", "binoc", "watch", "stage", "name":
+			# 며칠 뒤의 판: 바라볼 이웃이 앞에 서 있음. 들름까지 적음(watch), 머물기 시작함(stage), 깃듦(name)
+			if key in ["watch", "stage", "name"]:
+				var c: float = {"watch": 30.0, "stage": 55.0, "name": 100.0}[key]
+				_grown(game, "wfgoose", 2 if key == "name" else 1, c)
+			if key == "stage" and k > 0:
+				_grown(game, "wfgoose", 1, 55.0)
+				game.sim.record("wfgoose")
+				ui.toasts.drop_kind("rec")
+			if (key == "photo" and k > 0) or (key == "watch" and k > 0):
+				w.set_cam(key == "photo")
+				w.set_binoc(key == "watch")
+		"invite":
+			_grown(game, "wfgoose", 1, 30.0)
+		"trace":
+			var f := Vector2(-sin(w.yaw), -cos(w.yaw))
+			var p: Vector2 = (w.pos + f * (2.4 if k == 1 else 5.0)) / UiTutorial.U
+			Z.traces = [{"sp": "crane", "type": "passed", "what": "footprint", "cell": WorldHex.at_k(p.x, p.y), "x": p.x, "z": p.y, "found": k > 1}]
+			game.state.erase("survey")
+			if k > 1:
+				Survey.add(game.state, Z.traces[0], str(game.state.zone))
+				face.call(ui.lessons._box_at(), 7.0)
+			if k > 2:
+				w.pos = ui.lessons._box_at()
+				w.hide = "hide"
+				w.yaw = atan2(w.pos.x, w.pos.y)   # 창 쪽(판의 가운데)
+			Bus.objects.emit()
+		"water_cam", "tree_hide", "mud_cam":
+			# 그 자리에서 조금 떨어져 바라봄. 1이면 그 자리에 섬(tree_hide 는 쌍안경을 들기 전)
+			var at: Vector2 = ui.lessons._cam_at(key)
+			face.call(at, 6.0 if k < 1 else 0.0)
+			if k > 0:
+				w.pos = at
+				w.hide = key
+				w.yaw = atan2(at.x, at.y)
+		"hidden":
+			var hid := {"stream": "otter", "forest": "badger"}[str(game.state.zone)] as String
+			Z.here[hid] = {"cell": "0,0"}
+			game.state.met[hid] = true
+			var f := Vector2(-sin(w.yaw), -cos(w.yaw))
+			var p: Vector2 = (w.pos + f * (2.4 if k == 1 else 5.0)) / UiTutorial.U
+			Z.traces = [{"sp": hid, "type": "hidden", "what": game.content.sp[hid].traces[0], "cell": WorldHex.at_k(p.x, p.y), "x": p.x, "z": p.y, "found": false}]
+			game.state.rec[hid] = 0
+			Bus.objects.emit()
+		"time":
+			Z.here["flyingsquirrel"] = {"cell": "0,0"}
+			game.state.met["flyingsquirrel"] = true
+			game.state.clock = game.sim.phase_start("dusk") + (-60.0 if k < 1 else 1.0)
+			game.sim.reset_phase()
+		"intruder":
+			game.state.day = 6
+			Z.intruder = {"id": {"stream": "bass", "forest": "sika", "coast": "spartina"}[str(game.state.zone)], "days": 1}
+			Bus.actors.emit()
+		"tide":
+			# 첫날 한낮은 썰물
+			game.state.day = 1
+			game.state.clock = 0.4 * float(game.cfg.dayLen)
+		"bankgrass", "nestbox", "channelopen":
+			ui.state.tab = "care" if k > 0 else "tile"
+			ui.state.ai_open = false
+			if k > 1:
+				ui.tend_node().set_tool_dict({"t": "item", "id": key})
+		"travel":
+			game.state.day = 6
+		"guest":
+			game.state.day = 6
+			Z.guest = {"state": "waiting"}
+			game.state.today.guest = {}
+		"home", "wall":
+			RoomPhotos.set_source(RoomPhotos.fake(3))
+			var d := RoomRules.door_spot(game.state)
+			w.pos = Vector2(d.x, d.z)
+			w.yaw = float(d.yaw)
+			if key == "wall" or k > 0:
+				room.enter_now()
+		"plan":
+			ui.state.ai_open = true
+			ui.ai._plan = {"key": "", "busy": false, "res": null}
+			ui.state.sel_sp = ui.lessons._plan_sp()
+			ui.refresh()
+			for i in 600:
+				await tree.process_frame
+				if ui.lessons._plan_part("PlanGo") != null:
+					break
+		"guard":
+			# 어려운 발길 이웃을 적어 푯말과 가림막이 열린 판. lesson_k 1은 돌봄을 연 때, 2는 푯말을 든 때, 3은 놓은 뒤
+			game.state.flags.careOpen = true
+			ui.state.tab = "care" if k > 0 else "tile"
+			ui.state.ai_open = false
+			if k == 2:
+				ui.tend_node().set_tool_dict({"t": "item", "id": "sign"})
+		"hint":
+			ui.state.ai_open = true
+			for sp in ui.lessons._hint_list():
+				ui.state.sel_sp = sp
+				ui.refresh()
+				for i in 600:
+					await tree.process_frame
+					if not bool(ui.ai._exp.busy):
+						break
+				ui.refresh()
+				if ui.lessons._hint_chip() != null:
+					break
+		"undo":
+			var t = ui.tend_node()
+			t.ask_here = false
+			t.set_tool_dict({"t": "tile", "id": "marsh"})
+			for c in Z.tiles:
+				if Z.tiles[c] == "paddy":
+					t._begin_stroke()
+					t.use_cell(c)
+					t._end_stroke()
+					break
+		"care", "decor":
+			ui.state.tab = key
+			if key == "care" and k < 0:
+				ui.tend_node().set_tool_dict({"t": "item", "id": "watergate"})
+		"news":
+			game.state.day = 2
+			ui.state.news_open = k > 0
+	ui.refresh()
+	await tree.process_frame
+	ui.lessons.begin(key, true)
+	# 굳지 않는 걸음(그 자리에 서 있음, 도구를 듦)은 판의 모습에서 저절로 드러남
+	var soft := key in ["travel", "water_cam", "tree_hide", "mud_cam", "bankgrass", "nestbox", "channelopen"]
+	ui.lessons._les_w().k = 0 if soft else (mini(maxi(0, k), 1) if key == "stage" else maxi(0, k))
+	if key == "plan" and k > 2:
+		# 길이 없다는 답과 그때의 한 줄
+		var sid := str(ui.state.sel_sp)
+		ui.ai._plan = {"key": ui.ai._plan_key("field", sid, game.rules.counts("field")), "busy": false, "res": {"ok": false, "reason": "money", "lack": 2.0}}
+		ui.lessons.ev = {"planned_ok": false}
+		ui.lessons._plan_was = ui.ai._plan.res
+		ui.lessons._les_w().k = 3
+		ui.ai.refresh()
+	if key == "hidden" and k > 1:
+		game.state.rec[ui.lessons._goal()] = 1
+		Z.traces = []
+		Bus.objects.emit()
+	if key == "travel" and k > 0:
+		ui.open_map()
+		for i in 6:
+			await tree.process_frame
+		if k > 1:
+			ui.map.pager.go_to(1)
+			for i in 40:
+				await tree.process_frame
+		ui.tutorial.frame(0.1)
+		for i in 4:
+			await tree.process_frame
+	if key == "invite" or (key == "stage" and k == 2):
+		ui.dex.open_dex("wfgoose")
+		for i in 4:
+			await tree.process_frame
+		ui.tutorial.frame(0.1)
+		for i in 4:
+			await tree.process_frame
+	if key == "photo" and k == 2:
+		for i in 4:
+			await tree.process_frame
+		# 찍은 사진의 카드 곁에서 별의 뜻을 말하는 걸음
+		tree.root.get_node("Main/Photo")._show_card({"sp": "wfgoose", "st": 2, "tip": "조금 더 가까이 가 봐요.", "kept": {}}, null)
+	if key in ["photo", "binoc", "watch", "stage", "name"]:
+		_stand_neighbours(game, tree, w, 11.0 if key == "binoc" or (key == "watch" and k > 0) else 4.8)
+	for i in 4:
+		await tree.process_frame
+	ui.tutorial.frame(0.1)
+	UiLessons.on_in_tests = false
+
+
+## 걷는 이의 앞 far 미터에 쇠기러기 셋을 세움(하루의 규칙과 상관없이 그림에만). 앞 장면의 것은 치움
+func _stand_neighbours(game: Node, tree: SceneTree, w: Node, far: float) -> void:
+	var actors: ActorsRoot = tree.root.get_node("Main/Actors")
+	for a in actors.list.duplicate():
+		if a.has_meta("shot"):
+			actors.list.erase(a)
+			a.queue_free()
+	game.state.met["wfgoose"] = true
+	var f := Vector2(-sin(w.yaw), -cos(w.yaw))
+	var r := Vector2(cos(w.yaw), -sin(w.yaw))
+	for i in 3:
+		var p: Vector2 = w.pos + f * (far + [0.0, 1.0, 0.4][i]) + r * [0.4, -1.1, 1.9][i]
+		var a := actors.spawn_one("wfgoose", "bird", "ground", "0,0", i, 1)
+		a.set_meta("shot", true)
+		for q in ["p", "home", "spot", "tgt"]:
+			a.set(q, p)
+		a.yaw = w.yaw + [1.2, -1.4, 0.7][i]
+		a.state = "feed"
+		a.place()
+	actors.set_process(false)
+
+
+## 며칠 지난 판: 그 이웃이 낮에 와 있고 앞선 날에 k단계까지 적었음
+func _grown(game: Node, id: String, k: int, comfort: float) -> void:
+	var s: Dictionary = game.state
+	s.day = 6
+	var Z: Dictionary = s.z[s.zone]
+	if not Z.here.has(id):
+		Z.here[id] = {"cell": "0,0"}
+	Z.here[id].erase("away")
+	s.met[id] = true
+	s.rec[id] = k
+	s.comfort[id] = comfort
+	s.names.erase(id)
+	s.recInfo[id] = range(1, k + 1).map(func(i): return {"k": i, "year": 1, "day": i + 1, "why": "논이 넓어 낟알이 많아요", "land": "논 14"})
+	s.today.recToday = {}
+	s.today.watched = {}
 
 
 ## 쇠기러기를 도감에 k단계까지 적음(장면마다 같은 그림이 나오게, 이미 적었으면 더 적지 않음)

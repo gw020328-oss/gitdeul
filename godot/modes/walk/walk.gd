@@ -11,7 +11,10 @@ extends Node3D
 ## 자리는 미터. 숫자는 WalkCfg(웹 판 config.js 의 walk x 2.7)
 
 const MODE_ID := "walk"
-const AUTO_TURN := 2.2  # 누른 곳으로 걸을 때 가는 쪽으로 몸을 돌리는 빠르기(라디안/초)
+## 누른 곳으로 걸을 때 가는 쪽으로 카메라를 돌리는 빠르기(라디안/초). 가는 쪽이 보는 쪽에서 AUTO_TURN_FROM 넘게 어긋났을 때만 돌림.
+## 2.2 로 늘 돌렸을 때 땅을 한 번 누르면 손을 안 댔는데 카메라가 50~240도 돌아 멀미가 났음(12월 26일에 잼). 사람 뒤 8m에서 돌아 화면 전체가 휨
+const AUTO_TURN := 0.6
+const AUTO_TURN_FROM := 0.6  # 이만큼(34도)까지는 어긋나도 그대로 둠(라디안). 가는 쪽이 화면 안에 보이는 동안
 const AUTO_TURN_WAIT := 1.2  # 손으로 둘러본 뒤 이만큼은 저절로 돌지 않음(초)
 const ROUTE_STUCK := 0.6  # 이만큼 못 나아가면 걷기를 멈춤(초)
 const FIRST_KEY := "controls/walk_first"  # 기기 설정 "1인칭으로 걷기"(core/settings.gd)
@@ -156,6 +159,8 @@ func set_first_person(on: bool) -> void:
 
 ## 3인칭 후보로 바꿈. "" 이면 1인칭
 func set_third(id: String) -> void:
+	if third != "" and not WalkThird.has_view(id) and not binoc and not cam_on:
+		pitch = minf(pitch, WalkThird.PITCH_HI)  # 3인칭에서 하늘을 보던 값이 1인칭의 각으로 그대로 넘어가지 않게
 	third = id if WalkThird.has_view(id) else ""
 	third_rig.set_view(third, self)
 	if third == "":
@@ -344,6 +349,8 @@ func to_spawn() -> void:
 	pitch = -0.04
 	eye_y = body.ground(body.pos.x, body.pos.y) + cfg.eye
 	stop_route()
+	third_rig.held = pitch
+	third_rig.turn = 0.0
 	third_rig.reset()
 
 
@@ -392,10 +399,10 @@ func look(rel: Vector2, by_hand: bool = false) -> void:
 		_look_t = 0.0
 
 
-## 위아래로 볼 수 있는 범위(walk.pitch). 3인칭은 좁게(카메라가 사람 둘레를 돌되 위아래로는 조금만). 쌍안경, 사진기를 들면 1인칭의 범위
+## 위아래로 볼 수 있는 범위(walk.pitch). 3인칭은 아래로 조금, 위로는 지평선 위까지(WalkThird.view_down). 쌍안경, 사진기를 들면 1인칭의 범위
 func pitch_range() -> Vector2:
 	if third != "" and not binoc and not cam_on:
-		return Vector2(WalkThird.PITCH_LO, WalkThird.PITCH_HI)
+		return Vector2(WalkThird.PITCH_LO, WalkThird.pitch_hi(WalkThird.VIEWS[third]))
 	return Vector2(-WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
 
 
@@ -469,7 +476,18 @@ func set_binoc(on: bool) -> void:
 		set_sit(false)
 		set_cam(false)
 	binoc = on
+	_lens_view(on)
 	Bus.binoc.emit(on)
+
+
+## 쌍안경이나 사진기를 들고 내릴 때 눈길을 이음(3인칭만. 1인칭은 보던 각 그대로)
+func _lens_view(on: bool) -> void:
+	if third == "" or body == null:
+		return
+	if on:
+		third_rig.raise(self)
+	else:
+		third_rig.lower(self)
 
 
 ## 사진기를 들 자리(G10). cam_ready 가 거짓이거나 방 안이면 들지 않음
@@ -482,6 +500,7 @@ func set_cam(on: bool) -> void:
 		set_sit(false)
 		set_binoc(false)
 	cam_on = on
+	_lens_view(on)
 	Bus.cam.emit(on)
 
 
@@ -632,9 +651,11 @@ func step(dt: float) -> void:
 		fast = false
 	moving = mv
 	if third != "":
-		# 3인칭: 쌍안경을 내리면 위아래로 본 만큼을 좁은 범위로 천천히 되돌림
 		var lim := pitch_range()
 		pitch += (clampf(pitch, lim.x, lim.y) - pitch) * minf(1.0, dt * 6.0)
+		if mv and _look_t > AUTO_TURN_WAIT and not binoc and not cam_on:
+			pitch = WalkThird.level(pitch, dt)  # 올려다보다 걸으면 앞의 땅과 사람이 보이는 데까지 천천히
+		yaw += third_rig.turn_step(dt)
 	still_t = 0.0 if mv else still_t + dt
 	_guide_step(dt, act, mv)
 	bin_k += ((1.0 if binoc and act else 0.0) - bin_k) * minf(1.0, dt * 7.0)
@@ -646,7 +667,8 @@ func step(dt: float) -> void:
 	sit_k += ((1.0 if sit or (survey != null and survey.surveying()) else 0.0) - sit_k) * minf(1.0, dt * 4.0)
 	var target := stand_y() + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
 	eye_y += (target - eye_y) * minf(1.0, dt * 8.0)
-	var eye := Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
+	var eye_p := pitch if third == "" or binoc or cam_on else third_rig.eye_pitch
+	var eye := Transform3D(Basis.from_euler(Vector3(eye_p, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
 	if third == "":
 		cam.transform = eye
 	else:
@@ -666,7 +688,8 @@ func _route_dir(dt: float) -> Vector2:
 	if _look_t > AUTO_TURN_WAIT and not binoc and not cam_on and to.length() > 0.6:
 		var want := atan2(-dir.x, -dir.y)
 		var da := angle_difference(yaw, want)
-		yaw += clampf(da, -AUTO_TURN * dt, AUTO_TURN * dt)
+		if absf(da) > AUTO_TURN_FROM:
+			yaw += clampf(da - signf(da) * AUTO_TURN_FROM, -AUTO_TURN * dt, AUTO_TURN * dt)
 	return dir
 
 
@@ -756,7 +779,14 @@ func _interact(dt: float, act: bool) -> void:
 			_sync_obs()
 		return
 	watch.pick_near(pos, zone_id)
-	if watch.step(dt, actor_list(), pos, yaw, still_t, watch_binoc(), hide != "", zone_id):
+	# 화면 가운데가 보는 쪽인 때(1인칭, 쌍안경과 사진기를 든 3인칭)는 위아래도 봄: 하늘을 보는데 그쪽 땅의 이웃이 잡히지 않게
+	var look := {}
+	if third == "" or third_rig.fp_k() > 0.5:
+		# 쌍안경을 내리고 3인칭으로 돌아가는 동안의 눈길은 third_rig.eye_pitch(step 의 eye_p 와 같은 식)
+		look = {"pitch": pitch if third == "" or binoc or cam_on else third_rig.eye_pitch, "eye_y": eye_y, "half": deg_to_rad(fov * 0.5)}
+	# 눈길은 선 눈높이에서 봄: 탐조대 안에 앉으면 눈(0.76m)이 창턱(0.95m)보다 낮아져, 앉은 눈으로 재면 창밖이 모두 가려짐
+	var sight := {"body": body, "x": pos.x, "z": pos.y, "eye_y": stand_y() + cfg.eye}
+	if watch.step(dt, actor_list(), pos, yaw, still_t, watch_binoc(), hide != "", zone_id, look, sight):
 		_sync_obs()
 
 

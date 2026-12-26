@@ -1,0 +1,118 @@
+{
+ "on": false,
+ "note": "방향은 연구, 숫자는 게임 값이에요.",
+ "species": [
+  {
+   "id": "crane",
+   "count": "left",
+   "need": 5,
+   "icon": "sprout",
+   "mark": "cell",
+   "what": "볏짚 남긴 논",
+   "unit": "칸",
+   "why": "철원 조사에서 한겨울에 볏짚 남긴 논에 두루미류가 2.7배 모였어요.",
+   "basis": "literature",
+   "sources": [
+    {
+     "name": "철원군 농민과 두루미류의 상생을 통한 지역 활성화 방안 연구 (2020 춘계학술대회)",
+     "url": "https://koreascience.kr/article/CFKO202020455277787.pdf",
+     "read": "원문. 두루미와 재두루미를 합친 숫자(2017년 1월 1km²에 125.85마리와 46.06마리)"
+    }
+   ]
+  },
+  {
+   "id": "stork",
+   "count": "item",
+   "item": "watergate",
+   "need": 2,
+   "icon": "drop",
+   "mark": "cell",
+   "what": "물꼬 댄 논",
+   "unit": "칸",
+   "why": "기르는 황새 두 마리는 먹이가 가장 많은 얕은 물에서 먹는 시간의 절반을 보냈어요.",
+   "basis": "literature",
+   "sources": [
+    {
+     "name": "황새 먹이 밀도와 수심 실험 (성하철 외 2009)",
+     "url": "https://koreascience.kr/article/JAKO200919061725453.pdf",
+     "read": "원문. 먹이가 가장 많은 구역에서 먹는 시간의 48%, 물 깊이 5~15cm"
+    }
+   ]
+  },
+  {
+   "id": "swan",
+   "count": "calm",
+   "need": 3,
+   "icon": "sun",
+   "mark": "day",
+   "what": "놀라게 하지 않은 날",
+   "unit": "일",
+   "why": "큰고니는 배가 평균 211m 거리에 왔을 때 날아올랐어요.",
+   "basis": "literature",
+   "sources": [
+    {
+     "name": "Water body type and group size affect the flight initiation distance of European waterbirds (Mayer, Natusch, Frank 2019, PLoS One 14(7): e0219845)",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6634859",
+     "read": "원문의 표 1, 큰고니(Cygnus cygnus) 줄: 달아난 거리 평균 211.4m, 표준편차 109.1m. 다가간 것 5번, 23마리. 노르웨이의 호수와 강, 모터보트"
+    }
+   ]
+  },
+  {
+   "id": "eoreumchi",
+   "count": "left",
+   "need": 4,
+   "icon": "wave",
+   "mark": "cell",
+   "what": "다슬기를 줍지 않은 여울",
+   "unit": "칸",
+   "why": "어름치의 돌탑은 물 깊이 30~60cm의 자갈 여울에 있었어요.",
+   "basis": "literature",
+   "sources": [
+    {
+     "name": "금강 어름치 복원과 산란탑 (송하윤 외 2024)",
+     "url": "https://koreascience.kr/article/JAKO202427157670967.pdf",
+     "read": "원문"
+    }
+   ]
+  },
+  {
+   "id": "gamdol",
+   "count": "adj",
+   "tile": "riffle",
+   "next": "pool",
+   "need": 2,
+   "icon": "wave",
+   "mark": "cell",
+   "what": "깊은 물과 맞닿은 여울",
+   "unit": "칸",
+   "why": "감돌고기는 꺽지 알자리 61곳 가운데 56곳에 알을 맡겼어요.",
+   "basis": "literature",
+   "sources": [
+    {
+     "name": "감돌고기의 탁란 (이흥헌 외 2014)",
+     "url": "https://koreascience.kr/article/JAKO201426247306538.pdf",
+     "read": "원문"
+    }
+   ]
+  },
+  {
+   "id": "otter",
+   "count": "item",
+   "item": "bankgrass",
+   "need": 2,
+   "icon": "leaf",
+   "mark": "cell",
+   "what": "물가 풀숲",
+   "unit": "곳",
+   "why": "손대지 않은 굽은 하천 27곳 모두에 수달이 있었어요.",
+   "basis": "literature",
+   "sources": [
+    {
+     "name": "낙동강 수달 서식 요인 (신지훈·노백호 2017)",
+     "url": "https://koreascience.kr/article/JAKO201707464562379.pdf",
+     "read": "원문 일부"
+    }
+   ]
+  }
+ ]
+}

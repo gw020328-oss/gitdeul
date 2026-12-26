@@ -44,6 +44,7 @@ godot/tools/run_window.sh -- --path godot --resolution 1920x1080 --fixed-fps 30 
 | `bake/` | 이웃 모형 굽기 | G5 |
 | `fonts/` | 글꼴 줄이기 | G7 |
 | `export/` | 내보내기 | G9 |
+| `opening_clips/` | 오프닝 넷째 컷의 영상 셋을 찍어 ogv 로 묶기(쓰는 법은 `make.py` 머리, `ui/opening/README.md`) | GD-46 |
 
 ## 윈도우에서 (12월 9일, G8이 영현의 메모를 읽고 적음. 윈도우에서는 G8이 돌려 보지 않음)
 
@@ -230,4 +231,13 @@ python3 godot/tools/compare.py /어디/전 /어디/후 /어디/견줌
 ```bash
 blender --background --disable-autoexec <원본 keeper.blend> --python-exit-code 1 --python godot/tools/person/fix_keeper.py -- --glb=godot/assets/person/keeper.glb
 godot --headless --path godot --import
+```
+
+## 내 땅을 배우는 예보의 모의
+
+`land_learn_sim.gd`가 저장마다 한 줄(JSON)을 내고 `land_learn_table.py`가 표로 모음. 화면 없음. 구역 넷을 나란히 돌리면 250판씩 2분쯤 걸림.
+
+```bash
+godot --headless --no-header --path godot --script res://tools/land_learn_sim.gd -- --zone=field --from=0 --n=250 --policy=light --out=/자리/field.jsonl
+python3 godot/tools/land_learn_table.py /자리/*.jsonl
 ```

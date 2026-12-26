@@ -6,6 +6,8 @@ const GO := "길잡이"
 const AGAIN := "이어 하기"
 const NO_STEP := "흔적을 조사하면 발자국을 얻어요"
 const WALK := "걷기"
+## 근거 창에 두는 설명(글 줄인 꼴)
+const NOTE := "길잡이: 바꿀 칸을 땅 위에서 하나씩 짚어 줘요. 한 번에 발자국 하나를 써요."
 const WHY := "한 가지 칸만 바꿔서는 어려워요."
 const FINDING := "찾는 중"
 const DONE := "다 됐어요"

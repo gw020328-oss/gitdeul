@@ -7,6 +7,9 @@ extends Control
 ## 길잡이(G1의 Game.request_plan): 학생 모델이 있는 구역(들녘)에서 고른 이웃 아래 단추 하나. 누를 때만 셈하고, 길이 있으면 이 창을 접고 시작함.
 ## 할 일 카드는 ui/tutorial/guide.gd, 밝은 칸과 손가락은 modes/tend/tend_plan.gd. 판을 스스로 고치지 않고 칠하는 것은 사람.
 ## 글과 막대는 plan_look.gd, 칠한 칸 짝짓기는 plan_steps.gd
+## 깃듦 조건(GD-66, Sim.settle_need): 어려운 발길 줄의 편안함 막대 아래에 기호(그림과 채워지는 칸이나 점). 글은 누르면 말풍선(ai_need.gd).
+## 글 줄인 꼴(brief. 가꾸는 화면과 같은 스위치 UiToolBar.compact_on): 고르지 않은 줄에는 문장이 없고 고른 줄에는 하나까지.
+## 막대의 뜻과 길잡이의 설명은 한 겹 뒤(근거 창). 스위치를 끄면 1.0의 글 그대로
 
 var ui: GameUi
 var m: Dictionary
@@ -32,6 +35,14 @@ var basis: UiAiBasis
 var _sel_row: Control
 ## 시험, 찍기용: "모름" 뒤 문장(unknown, 배열)과 절충 한 줄(tradeoff)을 이 글로 바꿈. 비면 규칙의 글. 견본 글 자체는 ui/dev와 시험에만 둠
 static var test_more := {}
+## 열린 말풍선의 열쇠("need:crane"). 비면 닫힘. 창을 다시 그려도 그 단추가 남아 있으면 다시 엶
+var _tip := ""
+var tip_box: PanelContainer
+
+
+## 글 줄인 꼴인가(가꾸는 화면의 칸 칩, 소식 줄과 같은 스위치 하나를 봄)
+static func brief() -> bool:
+	return UiToolBar.compact_on()
 
 
 func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
@@ -168,11 +179,14 @@ func refresh() -> void:
 	tab.visible = not open
 	sheet.visible = open
 	if not open:
+		close_tip()
 		_fill_tab(rows)
 		_place(tab, 0, false)
 		return
 	_bar_room = 0.0
 	_fill_sheet(zid, z, n, rows)
+	if _tip != "":
+		_retip.call_deferred()
 	# 폰도 PC처럼 줄들의 높이에 맞춤(판을 덜 덮게). 폰의 너비(ai_w)는 판의 오른쪽 끝만 덮을 만큼 좁힘
 	_place(sheet, _sheet_w(), false)
 	# 줄바꿈 글의 높이는 너비가 정해진 뒤에야 맞음. 한 번 더 맞춤(판 아래가 비어 늘어나지 않게)
@@ -228,6 +242,7 @@ func _rows(zid: String, z: Dictionary, n: Dictionary) -> Array:
 			"L": R.level(R.score(sp.id, n)), "SL": R.level(R.stay_score(sp.id, n, zid)),
 			"st": Game.sim.stage(sp.id), "here": Z.here.has(sp.id), "hw": _here_word(Z, sp),
 			"c": float(s.comfort.get(sp.id, 0)),
+			"need": Game.sim.settle_need(sp.id),
 		})
 	return out
 
@@ -395,6 +410,7 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l1.add_child(sp)
+	UiLandMark.add_to(l1, r)
 	var mt := UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter))
 	mt.name = "Meter"
 	mt.tooltip_text = "예보: " + ("아직 모름" if r.silent else str(Game.content.words.LV[int(r.L)]))
@@ -410,16 +426,30 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 		var cf := UiKit.Comfort.new(float(r.get("c", 0.0)), float(Game.cfg.comfort.stay), float(Game.cfg.comfort.settle), int(r.st), maxf(8.0, float(m.gap)))
 		cf.name = "Comfort"
 		head.add_child(cf)
-		if on:
-			var cap := UiKit.label("편안함 · 눈금은 머묾, 끝은 깃듦", "Small")
+		if brief():
+			# 글 줄인 꼴: 막대의 뜻은 한 겹 뒤(PC는 올려놓으면, 폰은 근거 창)
+			cf.mouse_filter = Control.MOUSE_FILTER_PASS
+			cf.tooltip_text = COMFORT_CAP
+		elif on:
+			var cap := UiKit.label(COMFORT_CAP, "Small")
 			cap.name = "ComfortCap"
 			head.add_child(cap)
+		# 깃듦 조건(GD-66): 기호만. 조건 글과 근거 한 줄은 누르면 말풍선. 도감에 깃듦을 적은 뒤에는 두지 않음
+		var nd: Dictionary = r.get("need", {})
+		if not nd.is_empty() and not bool(nd.done):
+			var nb := UiAiNeed.row(nd, m)
+			_tip_anchor(nb, "need:" + id, UiAiNeed.tip_lines(nd))
+			head.add_child(nb)
 	if not on:
 		return pc
 	# 고른 줄: 할 것 한 문장(귀띔이나 까닭), 계획. 올 가능성과 머묾의 낱말, 근거 도장, 까닭, 기여표, 모름의 까닭, 절충은
 	# 근거 창으로(3차 회의 민영: 한 줄에 같은 뜻이 여러 번). 이름 줄의 기호(단계, 어려운 발길, 막대)가 한 번씩만 말함
 	v.add_child(_explain(r, zid, z, n))
 	return pc
+
+
+## 편안함 막대의 뜻
+const COMFORT_CAP := "편안함 · 눈금은 머묾, 끝은 깃듦"
 
 
 ## 줄을 누른 자리와 그때의 굴림. 손을 뗄 때 거의 안 움직였으면 고름
@@ -482,6 +512,7 @@ static func row_scroll(now: float, top: float, h: float, view: float) -> int:
 func _pick(id: String) -> void:
 	ui.state.sel_sp = "" if ui.state.sel_sp == id else id
 	ui.state.ai_more = false
+	close_tip()
 	Bus.ai_pick.emit(id)
 	refresh()
 
@@ -581,6 +612,12 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		row.add_child(chip)
 		row.add_child(_hint_text(Text.josa(str(sp.name), "이/가") + " '" + str(LV[mini(2, int(hh.L) + 1)]) + "'으로 올라요"))
+	elif L == 2 and known and bool(Game.sim.settle_need(id).get("wait", false)):
+		# 편안함은 다 찼고 깃듦 조건만 남음: 돌봄을 권하지 않음. 글 줄인 꼴은 이름 줄 아래의 기호가 말하고, 글 꼴은 조건을 한 줄로
+		if not brief():
+			var t := _hint_text("깃들려면 " + UiAiNeed.line(Game.sim.settle_need(id)))
+			t.name = "NeedSay"
+			row.add_child(t)
 	elif L == 2 and known:
 		row.add_child(_hint_text("머물게 하려면 돌봄을 놓아 보세요."))
 	elif known and L < 2 and plan_available(zid, id):
@@ -590,10 +627,14 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		row.add_child(t)
 	else:
 		# 모름이거나, 칸 수를 말하지 않는 구역(냇가, 숲, 바닷가): 까닭 한 줄. 그 뒤의 설명(절충 등)은 근거 창에
-		var t := _hint_text(_why_of(r, id, n))
+		# 글 줄인 꼴: 까닭이 여러 문장이면 첫 문장만(나머지는 까닭 창에 그대로 있음).
+		# 모름일 때의 "다른 땅도 섞어 보세요."는 할 일이라 줄이지 않음(GD-46의 test_ui_ai_row_head.gd가 봄)
+		var why := _why_of(r, id, n)
+		var t := _hint_text(first_sentence(why) if brief() and not (r.unk or r.usp) else why)
 		t.name = "Say"
 		row.add_child(t)
 	row.name = "Hint"
+	row.visible = row.get_child_count() > 0
 	box.add_child(row)
 	# 길잡이(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
 	# "모름"(본 적 없는 땅, 기록 없음)일 때는 길도 말할 수 없고, 이미 높음이면 찾을 것이 없으니 두지 않음(하는 중에는 둠).
@@ -605,6 +646,12 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		var go: Control = pb.find_child("PlanGo", true, false)
 		if chip != null and go != null:
 			_same_width.call_deferred(chip, go)
+		if brief() and _plan.res != null and not Num.truthy(_plan.res.get("ok")):
+			# 글 줄인 꼴: 길이 없다는 한 문장이 귀띔의 글을 대신함(문장은 하나까지). 칩은 남김
+			for c in row.get_children():
+				if c is Label:
+					c.visible = false
+			row.visible = chip != null
 	return box
 
 
@@ -871,7 +918,7 @@ func _plan_box(r: Dictionary, zid: String) -> Control:
 		return box
 	# 앞의 발자국 기호와 수는 가진 발자국. 오늘 이미 연 이웃이면 또 쓰지 않으니 수 대신 "이어 하기"
 	var free := GuideSteps.opened(Game.state, id)
-	var can := GuideSteps.can_open(Game.state, id)
+	var can := GuideSteps.can_open(Game.state, id) or _gift()
 	var word := UiPlanLook.FINDING if _plan.busy else (UiPlanLook.AGAIN if free else str(GuideSteps.count(Game.state)) + "  " + UiPlanLook.GO)
 	var go := UiKit.button(word, "track", m, "Primary" if can else "")
 	if not can:
@@ -893,6 +940,12 @@ func _cost_left(steps: PlanSteps) -> float:
 	return c
 
 
+## 글의 첫 문장(마침표와 그 뒤의 빈칸까지가 한 문장). 한 문장이면 그대로
+static func first_sentence(text: String) -> String:
+	var i := text.find(". ")
+	return text if i < 0 else text.substr(0, i + 1)
+
+
 ## 두 단추의 폭을 긴 쪽에 맞춤. 글의 넓이는 테마를 받은 뒤(창에 붙은 뒤)에야 알 수 있어 미뤄 부름
 func _same_width(a: Control, b: Control) -> void:
 	if not is_instance_valid(a) or not is_instance_valid(b) or not a.is_inside_tree() or not b.is_inside_tree():
@@ -902,6 +955,11 @@ func _same_width(a: Control, b: Control) -> void:
 	var w := maxf(maxf(a.get_combined_minimum_size().x, b.get_combined_minimum_size().x), float(m.btn))
 	a.custom_minimum_size.x = w
 	b.custom_minimum_size.x = w
+
+
+## 처음 해 보는 "길잡이" 해 보기에서 발자국이 없으면 한 번은 그냥 엶
+func _gift() -> bool:
+	return ui.lessons != null and ui.lessons.guide_gift()
 
 
 ## 길잡이 단추. 이미 하는 중이면(예보를 다시 펼쳐 누름) 창만 접음
@@ -915,7 +973,7 @@ func _ask_plan(zid: String, id: String) -> void:
 		return
 	# 하던 길잡이가 다시 찾는 것(_follow)이면 또 쓰지 않음
 	var again := bool(p.get("again", false))
-	if not again and not GuideSteps.can_open(Game.state, id):
+	if not again and not GuideSteps.can_open(Game.state, id) and not _gift():
 		_plan = {"key": _plan_key(zid, id, n), "busy": false, "res": {"ok": false, "reason": "no_step"}}
 		refresh()
 		return
@@ -937,7 +995,8 @@ func _on_plan_ready(zid: String, ids: Array, result: Dictionary) -> void:
 	if ok and Num.truthy(result.get("up")):
 		_start(result)
 		return
-	if ok and _plan.best == null:
+	# 오르는 길이 끝내 없으면 그 가운데 점수가 가장 많이 오르는 것(같으면 칸이 적은 것)
+	if ok and (_plan.best == null or float(result.species[id].score_after) > float(_plan.best.species[id].score_after) + 1e-9):
 		_plan.best = result
 	if int(_plan.k) < Planner.K_MAX and (ok or str(result.reason) in [Planner.NO_GAIN, Planner.NO_VALID]):
 		_plan.k = int(_plan.k) + 1
@@ -972,7 +1031,7 @@ func _lack(zid: String, id: String, n: Dictionary) -> float:
 func _rises(id: String, n: Dictionary, spend: Dictionary, money: float) -> bool:
 	var sp := spend.duplicate()
 	sp.money = money
-	var res: Dictionary = Game.planner.plan(n, [id], Planner.K_DEFAULT, Planner.MAX_TRY, sp)
+	var res: Dictionary = Game.planner.plan(n, [id], Planner.K_DEFAULT, Planner.MAX_TRY, sp, Game.plan_lit())
 	return Num.truthy(res.ok) and Num.truthy(res.up)
 
 
@@ -1015,6 +1074,8 @@ func start_guide(zid: String, id: String, res: Dictionary) -> bool:
 ## 길잡이를 시작함: 예보 창을 접고(짚을 칸을 가리지 않게) 도구 칸을 편 뒤 칸을 고름
 func _start(res: Dictionary) -> void:
 	_fold()
+	if ui.lessons != null:
+		ui.lessons.on_guide()
 	if ui.bars_folded():
 		ui.set_bars_folded(false)
 	ui.refresh()
@@ -1022,7 +1083,7 @@ func _start(res: Dictionary) -> void:
 	ui.toasts.drop_kind("morning")
 	# 발자국은 길을 찾은 뒤에만 씀. 막대가 오르지 않는 답이면 쓰지 않음
 	if not bool(_plan.get("again", false)) and Num.truthy(res.get("up")):
-		GuideSteps.open(Game.state, str(ui.state.sel_sp))
+		GuideSteps.open(Game.state, str(ui.state.sel_sp), _gift())
 		Game.store.save()
 		_plan.key = _plan_key(ui.zone_id(), str(ui.state.sel_sp), Game.rules.counts(ui.zone_id()))
 	_plan.busy = false
@@ -1108,7 +1169,11 @@ func _chip(zid: String, z: Dictionary, h: Dictionary) -> Button:
 	b.add_child(sw)
 	b.add_theme_constant_override("h_separation", 0)
 	b.text = "     " + b.text if not ui.is_phone() else "      " + b.text
+	b.set_meta("tool", {"t": "item" if item else "tile", "id": id})
+	b.set_meta("less", Num.truthy(h.get("less")))
 	b.pressed.connect(func():
+		if ui.lessons != null and not Num.truthy(h.get("less")):
+			ui.lessons.on_hint(b.get_meta("tool"))
 		if ui.tools != null:
 			ui.tools.pick({"t": "item" if item else "tile", "id": id})
 		if ui.is_phone():
@@ -1140,6 +1205,7 @@ func fill_basis(b: VBoxContainer, id: String) -> void:
 	zh.name = "ZoneHead"
 	b.add_child(zh)
 	b.add_child(_basis(zid, n))
+	UiLandMark.add_zone(b, zid)
 
 
 ## 근거 창 안, 한 이웃의 몫
@@ -1156,6 +1222,20 @@ func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) ->
 	for k in _sp_basis(id, zid):
 		lv.add_child(UiKit.stamp(k, m))
 	v.add_child(lv)
+	# 깃듦 조건(GD-66): 조건 글과 지금 값, 근거 한 줄과 도장, "방향은 연구, 숫자는 게임 값", 출처. 깃듦을 적은 뒤에는 두지 않음
+	var nd: Dictionary = r.get("need", {})
+	if not nd.is_empty() and not bool(nd.done):
+		v.add_child(UiAiNeed.basis_block(nd, m))
+	# 글 줄인 꼴에서 상자 밖으로 보낸 글: 편안함 막대의 뜻, 길잡이의 설명
+	if brief():
+		if int(r.st) >= 1 and int(r.st) < 3:
+			var cn := UiKit.para(COMFORT_CAP, "Small")
+			cn.name = "ComfortNote"
+			v.add_child(cn)
+		if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
+			var pn := UiKit.para(UiPlanLook.NOTE, "Small")
+			pn.name = "PlanNoteBasis"
+			v.add_child(pn)
 	if _exp.busy and _exp.sp == id:
 		var b := UiKit.label("살펴보는 중", "Note", NotebookTheme.C.ink_2)
 		b.name = "Busy"
@@ -1176,6 +1256,7 @@ func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) ->
 	var wl := UiKit.para(why, "Small")
 	wl.name = "Why"
 	v.add_child(wl)
+	UiLandMark.add_why(v, r)
 	# "모름" 뒤의 문장(닮은 실제 땅, 낯선 까닭, 판단의 출처)과 절충 한 줄
 	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
 	if not unk_lines.is_empty():
@@ -1274,3 +1355,100 @@ func _on_ready(zid: String, sp: String, text: String) -> void:
 	# 근거 창이 이 이웃을 보이는 중이면 함께 새로 채움(기여표와 설명은 이 답 뒤에야 나옴)
 	if is_instance_valid(basis) and basis.visible and basis.sp_id == sp:
 		basis.rebuild()
+
+
+# ---------------------------------------------------------------- 한 겹 뒤의 글(말풍선)
+
+## 단추를 말풍선의 자리로 삼음. 누르면 열고 닫음. long 이면 길게 눌렀을 때만 엶(그 단추의 원래 일은 그대로. 폰용, PC는 풀이 글)
+func _tip_anchor(b: BaseButton, key: String, lines: Array, long: bool = false) -> void:
+	b.set_meta("tip_key", key)
+	b.set_meta("tip_lines", lines)
+	if not long:
+		b.pressed.connect(func(): toggle_tip(key))
+		return
+	b.button_down.connect(func():
+		b.set_meta("held", false)
+		var tm := b.get_tree().create_timer(UiAiNeed.LONG_SEC)
+		tm.timeout.connect(func():
+			if is_instance_valid(b) and b.button_pressed:
+				b.set_meta("held", true)
+				open_tip(key)))
+
+
+func _tip_button(key: String) -> BaseButton:
+	if not is_instance_valid(sheet) or not sheet.visible:
+		return null
+	for c in sheet.find_children("*", "BaseButton", true, false):
+		if str(c.get_meta("tip_key", "")) == key:
+			return c
+	return null
+
+
+func toggle_tip(key: String) -> void:
+	if _tip == key and is_instance_valid(tip_box):
+		close_tip()
+	else:
+		open_tip(key)
+
+
+func close_tip() -> void:
+	_tip = ""
+	if is_instance_valid(tip_box):
+		remove_child(tip_box)
+		tip_box.queue_free()
+	tip_box = null
+
+
+## 말풍선을 엶: 창과 같은 너비로, 그 단추 바로 아래(자리가 없으면 위)
+func open_tip(key: String) -> void:
+	var b := _tip_button(key)
+	close_tip()
+	if b == null:
+		return
+	_tip = key
+	var w := sheet.size.x
+	var lines: Array = b.get_meta("tip_lines", [])
+	tip_box = UiAiNeed.tip_panel(lines, m, w)
+	add_child(tip_box)
+	# 종이의 안쪽 여백은 테마를 받은 뒤에야 알 수 있음. 창보다 넓게 나왔으면 그만큼 좁혀 다시 지음
+	var over := tip_box.get_combined_minimum_size().x - w
+	if over > 0.5:
+		remove_child(tip_box)
+		tip_box.free()
+		tip_box = UiAiNeed.tip_panel(lines, m, w - over)
+		add_child(tip_box)
+	tip_box.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			close_tip())
+	tip_box.reset_size()
+	var sz := tip_box.get_combined_minimum_size()
+	sz.x = maxf(sz.x, w)
+	tip_box.size = sz
+	var vp := get_viewport_rect().size
+	var br := b.get_global_rect()
+	var gap := float(m.gap) * 0.4
+	var y := br.end.y + gap
+	if y + sz.y > vp.y - _mg.size.y - gap:
+		y = maxf(_mg.position.y + gap, br.position.y - gap - sz.y)
+	var x := clampf(sheet.get_global_rect().position.x, _mg.position.x, maxf(_mg.position.x, vp.x - _mg.size.x - sz.x))
+	tip_box.global_position = Vector2(x, y)
+
+
+## 창을 다시 그린 뒤: 그 단추가 남아 있으면 말풍선을 다시 엶(값이 바뀌었을 수 있어 새로 지음)
+func _retip() -> void:
+	if _tip == "" or not is_inside_tree():
+		return
+	open_tip(_tip)
+
+
+## 말풍선 밖을 누르면 닫음(그 단추를 누른 것은 단추가 열고 닫음)
+func _input(e: InputEvent) -> void:
+	if _tip == "" or not is_instance_valid(tip_box) or not (e is InputEventMouseButton) or not e.pressed:
+		return
+	var at: Vector2 = e.global_position
+	if tip_box.get_global_rect().has_point(at):
+		return
+	var b := _tip_button(_tip)
+	if b != null and b.get_global_rect().has_point(at):
+		return
+	close_tip()

@@ -252,6 +252,37 @@ func test_받은_수달도_물에서는_등만_물낯_위() -> bool:
 	return true
 
 
+func test_불청객_물고기만_크고_물낯에_올라와_물살을_냄() -> bool:
+	var root := _rig()
+	for sp in ["bass", "bluegill"]:
+		var tame := root.spawn_one(sp, "fish", "swim", "0,0", 0, 1)  # 불청객 표시가 없으면 예전 모습
+		var it := root.spawn_one(sp, "fish", "swim", "0,0", 1, 1, {"intruder": true})
+		ok(tame.show_fish == null and it.show_fish != null, sp + ": 불청객일 때만 모습을 바꿈")
+		near(it.model_scale, tame.model_scale * float(ActorCfg.INTRUDER_FISH[sp].grow), 1e-4, sp + ": 조금 큼")
+		it.p = STREAM
+		tame.p = STREAM
+		it.mode = "move"
+		it.clock += 1.0
+		it.place()
+		tame.place()
+		var wy := it.land.water_y
+		ok(it.position.y + it.size > tame.position.y + tame.size, sp + ": 등이 물낯 쪽으로 더 올라옴")
+		ok(it.position.y < wy and it.position.y + it.size > wy, sp + ": 배는 잠기고 등은 물낯에 닿음")
+		var wake := it.show_fish.wake
+		near(wake.global_position.y, wy, 0.03, sp + ": 물살은 물낯에 있음")
+		near(wake.global_basis.y.y, 1.0, 1e-4, sp + ": 물살은 납작함")
+		var tail := Vector2(-sin(it.yaw), -cos(it.yaw))
+		ok((Vector2(wake.global_position.x, wake.global_position.z) - it.p).dot(tail) > 0.0, sp + ": 물살은 꼬리 쪽으로 김")
+		ok(wake.global_basis.z.dot(Vector3(tail.x, 0.0, tail.y)) > 0.99, sp + ": 물살의 뒤가 꼬리 쪽")
+		ok(it.show_fish.go > 0.0, sp + ": 헤엄치면 꼬리 물살이 생김")
+		ok(it.show_fish.body.render_priority > StreamWater.material(false).render_priority, sp + ": 물보다 나중에 그림")
+	for sp in ["eoreumchi", "gamdol", "ssogari", "ayu", "pirami", "galgyeoni", "beodeulchi"]:
+		var a := root.spawn_one(sp, "fish", "swim", "0,0", 0, 1)
+		a.place()
+		ok(a.show_fish == null and a.find_child("Wake", true, false) == null, sp + ": 토종 물고기는 그대로")
+	return true
+
+
 func test_물빛_함수를_꽂으면_물고기_재질에_섞음() -> bool:
 	var root := _rig()
 	var a := _fish(root, "pirami", 1)[0]

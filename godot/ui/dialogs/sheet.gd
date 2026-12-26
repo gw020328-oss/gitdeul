@@ -54,12 +54,31 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	add_child(sheet)
 
 
+## 화면 틀이 다시 지어질 때(GameUi.relayout) 지우지 않고 남기는 창의 그룹. 화면 틀이 아니라 다른 곳(집 안)이 붙인 창이 듦.
+## 지우면 창은 사라지고 시간은 멈춘 채 남았음(GD-46: 일지 창을 연 뒤 첫 손가락)
+const KEEP := "ui_keep"
+var _vp_was := Vector2.ZERO
+
+
+## 화면 틀이 다시 지어진 뒤: 배치의 값이 그대로면 손대지 않고(막 누른 단추와 쓰던 글이 남음), 바뀌었으면 다시 채움
+func refit(metrics: Dictionary, mg: Rect2) -> void:
+	var vp := get_viewport_rect().size
+	if metrics == m and mg == _mg and vp == _vp_was:
+		return
+	m = metrics
+	_mg = mg
+	_vp_was = vp
+	if visible:
+		rebuild()
+
+
 ## 몸을 다시 채움(열린 채로 고른 것이 바뀔 때)
 func rebuild() -> void:
 	# 열린 창을 다시 지을 때(자세히, 갈래 고르기 등)는 굴림 자리를 지킴. 새로 열 때는 맨 위부터(GD-46, 3차 회의 영현
 	# "도감 아래 클릭할때 잘리는 부분": 아래쪽의 자세히를 누르면 굴림이 맨 위로 돌아가 누른 칸이 화면 밖으로 나갔음)
 	var keep := scroll.scroll_vertical if not _sheet_fresh and is_instance_valid(scroll) else 0
 	_sheet_fresh = false
+	_vp_was = get_viewport_rect().size
 	for c in sheet.get_children():
 		sheet.remove_child(c)
 		c.queue_free()
@@ -230,22 +249,24 @@ func _place_compact(vp: Vector2) -> void:
 	if ui.is_phone():
 		w = minf(avail_w, vp.x * (compact_w + 0.08))
 	sheet.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	sheet.offset_left = 0
-	sheet.offset_top = 0
-	sheet.offset_right = w
-	sheet.offset_bottom = vp.y * 0.5
+	# 높이를 재는 한 장면 동안에도 제자리에 둠(열린 창을 다시 지을 때 왼쪽 위로 튀어 보이지 않게)
+	var x := _mg.position.x if compact_side == "left" else (vp.x - w) * 0.5
+	sheet.offset_left = x
+	sheet.offset_right = x + w
+	if sheet.offset_bottom <= sheet.offset_top:
+		sheet.offset_top = vp.y * 0.25
+		sheet.offset_bottom = vp.y * 0.75
 	scroll.custom_minimum_size.y = 0
 	await get_tree().process_frame
 	if not is_instance_valid(body) or not is_inside_tree():
 		return
+	# 한 장면 안에 두 번 지었으면 앞의 것이 정한 높이가 남아 있음. 지우고 잼(남기면 창 아래가 비었음)
+	scroll.custom_minimum_size.y = 0
 	var avail_h := vp.y - _mg.position.y - _mg.size.y
 	var chrome := sheet.get_combined_minimum_size().y
 	var want := body.get_combined_minimum_size().y
 	scroll.custom_minimum_size.y = minf(want, maxf(0.0, avail_h - chrome))
 	var h := minf(avail_h, chrome + scroll.custom_minimum_size.y)
-	var x := (vp.x - w) * 0.5
-	if compact_side == "left":
-		x = _mg.position.x
 	var y := (vp.y - h) * 0.5
 	_lift = 0.0
 	sheet.offset_left = x

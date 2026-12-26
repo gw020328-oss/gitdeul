@@ -16,6 +16,10 @@ var sim: Sim
 var CFG: Dictionary
 ## 하루를 마치고 잠들기 바로 앞에 부름(d). 일지 앞뒤 표가 씀
 var at_night := Callable()
+## 새 판을 만들고 첫 아침 앞에 부름(). 내 땅을 배우는 예보의 모의가 땅의 성격을 넣음
+var at_start := Callable()
+## 있으면 이 답이 참인 날(d)에만 흔적을 줍고 이웃을 바라봄. 없으면 날마다
+var look_on := Callable()
 
 
 ## release: 구역 열림 스위치(Release). 없으면 모두 열림(웹 판과 같음)
@@ -53,6 +57,8 @@ func run(zid: String, policy: String, seed: int, max_days: int, stop_early: bool
 	var z: Dictionary = content.zone(zid)
 	var Z: Dictionary = S.z[zid]
 	var hard: Array = z.species.filter(func(s): return s.tier == "hard").map(func(s): return s.id)
+	if at_start.is_valid():
+		at_start.call()
 	sim.start_day()
 	var out := {"arr": 0, "stay": 0, "settle": 0, "who": "", "chg": 0, "m7": 0, "m14": 0, "low": S.money}
 	for d in range(1, max_days + 1):
@@ -67,11 +73,12 @@ func run(zid: String, policy: String, seed: int, max_days: int, stop_early: bool
 		for i in n_trash:
 			if i < Z.trash.size():
 				sim.pick_trash(zid, i)
-		var n_tr: int = Z.traces.size()
+		var look: bool = not look_on.is_valid() or look_on.call(d)
+		var n_tr: int = Z.traces.size() if look else 0
 		for i in n_tr:
 			if i < Z.traces.size():
 				sim.find_trace(zid, i)
-		for ph in CFG.phases:
+		for ph in CFG.phases if look else []:
 			S.clock = sim.phase_start(ph.id) + 1
 			for id in Z.here.keys():
 				if sim.can_record(zid, id):

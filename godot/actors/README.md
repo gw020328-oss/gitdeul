@@ -32,6 +32,7 @@
 | `gait_ground.gd` | `GaitGround` | 땅의 이웃(기러기, 짐승, 게) |
 | `gait_hover.gd` | `GaitHover` | 떠서 사냥하는 새(황조롱이) |
 | `gait_swim.gd` | `GaitSwim` | 물고기(틀만. 물빛은 G12) |
+| `actor_intruder_fish.gd` | `ActorIntruderFish` | 불청객 물고기(배스, 블루길)만의 몸빛(`intruder_fish.gdshader`)과 물살(`fish_wake.gdshader`) |
 | `gait_still.gd` | `GaitStill` | 앉는 이웃, 누워 쉬는 이웃, 풀, 구경꾼 |
 | `actor_anim.gd` | `ActorAnim` | 모형의 AnimationPlayer 위에 AnimationTree 하나. 몸짓 이름을 받아 0.25초에 걸쳐 섞고, 걷는 빠르기에 맞춰 TimeScale |
 | `actor_models.gd` | `ActorModels` | 모형 한 번만 불러 두기, 키와 길이, fly 토막이 있는지 |
@@ -150,6 +151,7 @@ python3 godot/tools/shots/run.py --set=actors --out=/절대/자리/폴더
 
 - 물낯의 높이(반영됨): `ActorLand.water_y`가 땅 뿌리의 `water_level()`을 읽음(바닷가는 물때로 오르내림). 밀물에 구멍이나 바위가 잠기면 게는 구멍에 숨고 물범은 물로 들어가 물이 빠질 때까지 안 나옴. 냇가는 물때로 오르내리고 냇가는 흐르는 물이라, 자리마다 물낯을 묻는 함수(`water_level(x, z)` 같은 것)가 있으면 `ActorLand.water_y`를 그것으로 바꿈. 지금은 상수 하나
 - 물고기가 서는 깊이: 종마다 물낯에서 `FISH_LEVEL`(피라미 0.25, 은어 0.5, 버들치 0.85, 감돌고기 0.9, 어름치 0.95)만큼 바닥 쪽으로 가라앉되 보이는 깊이(`FISH_MAX_SINK` 0.45m)까지만 가라앉음. 그래서 물 셰이더는 깊이 0.45m 안에서는 바닥과 물고기가 비쳐 보여야 함. 더 탁하게 하려면 그 깊이를 알려 주면 `FISH_MAX_SINK`를 줄임
+- 불청객 물고기는 위의 깊이를 따르지 않고 등이 물낯에 닿게 섬. 크기, 물살, 뒤척임, 물빛의 양은 `ActorCfg.INTRUDER_*`. 물보다 나중에 그려 물빛 막에 덮이지 않음(냇물의 `render_priority` 1보다 큼). 그리기는 마리마다 한 번 늚
 - 물고기가 들어가는 가장 얕은 물은 0.04m(`FISH_MIN_DEPTH`). 웹 판은 0.135m 였는데 여울이 얕아서 낮춤. 여울이 이보다 얕으면 알려 줄 것
 - 물빛 재질(웹 판 `material(...)`의 투명)은 모형이 아니라 재질에서 입히는 G12의 일로 G5가 적어 둠. 이웃 쪽은 모형 노드의 위치만 정하고 재질은 건드리지 않음
 - 물때: 바닷가 땅 쪽이 서면 `world.get("zone").tide_level()` 같은 값을 `ActorLand.tide_fn`에 꽂으면 갯벌의 새가 그 값을 따름(지금은 바닷가 계획의 어림: 2/3일에 한 번 드나들고 첫날 한낮에 썰물)

@@ -18,10 +18,14 @@ var main: Node
 var ui: GameUi
 var _release0: Release
 var _size0: Vector2i
+## 이 시험은 1.0의 글 꼴을 봄(GD-66: 글 줄인 꼴에서는 답이 한 문장. 그쪽은 test_ui_settle_need.gd)
+var _compact0 := true
 
 
 func _boot() -> void:
 	game = tree.root.get_node("Game")
+	_compact0 = UiToolBar.compact
+	UiToolBar.compact = false
 	_size0 = tree.root.size
 	_release0 = game.release
 	var r := Release.all_open()
@@ -41,6 +45,7 @@ func _boot() -> void:
 
 
 func _restore() -> void:
+	UiToolBar.compact = _compact0
 	game.release = _release0
 	game.sim.release = _release0
 	UiLayout.override_kind = ""

@@ -4,6 +4,9 @@ extends UiSheet
 ## 왼쪽: 이웃 목록(세 단계 표시, 이름, 와 있음). 오른쪽: 고른 이웃의 표지와 단계마다의 기록, 머묾을 적으면 실제 이야기.
 ## 까닭과 그날의 땅, 실제 이야기는 접어 둠(웹 판과 같음).
 
+## 초대 카드의 까닭을 봄(해 보기가 들음)
+signal why_shown
+
 const STK := ["", "visit", "stay", "settle"]
 
 var sel := ""
@@ -182,7 +185,9 @@ func _detail(det: VBoxContainer, sp: Dictionary) -> void:
 	# 내가 찍은 사진이 있으면 그 사진(사진첩의 표지)
 	det.add_child(_picture(sp, k))
 	# 이렇게 하면 찾아와요 카드(GD-46, invite_card.gd): 좋아하는 땅과 꺼리는 것을 칸 기호로. 자료에 없는 종이면 숨음
-	det.add_child(UiInviteCard.new(m).setup(str(sp.id)))
+	var card := UiInviteCard.new(m).setup(str(sp.id))
+	card.told.connect(func(): why_shown.emit())
+	det.add_child(card)
 	# 표지
 	var hd := UiKit.hbox(m.gap)
 	det.add_child(hd)

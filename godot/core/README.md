@@ -18,6 +18,7 @@
 | `text.gd` | `Text` | `U.josa`, `U.joinNames` | 조사, 이름 잇기 |
 | `hex.gd` | `Hex` | `GD.hex` | 육각 칸의 셈 |
 | `cfg.gd` | `Cfg` | `GD.CFG`, 낱말 | `data/config.json`, `data/words.json` |
+| `land_learn.gd` | `LandLearn` | 없음(고도만) | 내 땅을 배우는 예보: 저장마다 다른 땅의 성격(`state.land`)과 살펴본 날로 알아 가는 셈. 스위치와 숫자는 `data/config.json`의 `landLearn`. 끄거나 `state.land`가 없으면 규칙은 1.1.0과 같음 |
 | `content.gd` | `Content` | `content.js`, `data_base.js`, `visuals.js`의 칸 높이 | 구역과 종 |
 | `store.gd` | `Store` | `state.js` | 지금 판(S)과 저장 |
 | `field_model.gd` | `FieldModel` | `field_model.js` | 겨울 들녘의 학생 모델, 판단 창구 |
@@ -184,6 +185,11 @@ Game.request_plan("field", ["swan"], 3)   # 구역, 부르고 싶은 종 1~3, �
 - 그래서 예산 안의 상태 가운데 그날 가진 돈으로 할 수 있는 것만 따짐(사양의 `allowed`): 비닐하우스를 먼저 헐어 돈을 받고 나머지를 바꾸는 차례로, 걸음마다 값이 있어야 함. `Game.plan_spend(구역)`이 가진 돈, 칸마다 값, 돌아오는 돈을 넘김
 - 돈이 하나도 없으면 바꿀 수 있는 상태가 없어 `no_gain`
 
+문헌대로만(`lit`, 12월 26일)
+
+- `Game.request_plan`은 부르는 종의 문헌 방향이 좋은 땅만 늘리고, 좋은 땅은 줄이지 않는 답만 냄. 자료와 함수는 귀띔과 같음(`FieldModel._ok_add`, `likes`). 켜고 끄는 값은 `config.json`의 `guide.literature`(기본 켬)
+- `Planner.plan`의 마지막 인자. 안 주면 거르지 않아 기준 구현과 같은 답이 나옴(금본 비교는 이것으로 봄)
+
 사양과 다른 곳
 
 - 상태 열쇠를 64진수 대신 128진수로 씀. 판을 넓히면(91칸) 한 종류가 64칸을 넘을 수 있어서. 모든 열이 64 아래면 차례가 같아 답이 같음
@@ -226,7 +232,7 @@ flags{careOpen, allOpen, opened_<구역>}, comfort{종: 0~100}, met{}, rec{종: 
 settledOn{}, firstDay{}, photo{lens, use, n, alb}, house{wall}, today{...}, annals[], tally{}, watchedYesterday
 z.<구역>: open, done, rings, tiles{"q,r": 칸}, items{"q,r": {아이템: 1}}, stock{}, sold{}, decor{}, here{종: {cell, away}},
           traces[{sp, type, what, cell, x, z, found}], trash[{cell, x, z, got}], guest{state}, intruder{id, days}, hardCame, cleaned
-journal: pages[{y, d, zone, seen[], new[], up[[종, 단계]], m, g}]   (관찰 일지. 고도만의 것, 첫 쪽을 쓸 때 생김)
+journal: pages[{y, d, zone, seen[], new[], up[[종, 단계]], m, g, memo, sv, sm}]   (관찰 일지. memo 직접 남긴 한 줄, sv 그날 낸 조사 기록 수, sm 그 돈은 있을 때만. 고도만의 것, 첫 쪽을 쓸 때 생김)
 first.<구역>: rings, tiles{}, items{}, decor{}   (구역을 처음 연 날의 판. 고도만의 것, Game이 남김. 옛 저장에서 이미 열려 있던 구역은 없음)
 ```
 

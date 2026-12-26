@@ -39,14 +39,14 @@ static func can_open(state: Dictionary, id: String) -> bool:
 	return opened(state, id) or count(state) >= int(float(cfg().cost))
 
 
-## 길잡이를 엶. 모자라면 거짓(아무것도 바꾸지 않음). 저장은 부르는 쪽이 함
-static func open(state: Dictionary, id: String) -> bool:
+## 길잡이를 엶. 모자라면 거짓(아무것도 바꾸지 않음). gift 면 모자라도 있는 만큼만 쓰고 엶(처음 해 보는 안내). 저장은 부르는 쪽이 함
+static func open(state: Dictionary, id: String, gift: bool = false) -> bool:
 	if opened(state, id):
 		return true
-	if not can_open(state, id):
+	if not gift and not can_open(state, id):
 		return false
 	var g := _own(state)
-	g.n = count(state) - int(float(cfg().cost))
+	g.n = maxi(0, count(state) - int(float(cfg().cost)))
 	if str(g.get("openDay", "")) != _today(state) or not (g.get("open") is Array):
 		g.openDay = _today(state)
 		g.open = []

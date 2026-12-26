@@ -227,6 +227,7 @@ func _boot_rules() -> void:
 	loaded_save = store.load()
 	# 구역이 이 판의 규칙으로 열리기 전에 남김(아직 안 열린 구역의 판이 곧 처음 모습)
 	_keep_first()
+	_keep_land()
 	_fit_release()
 
 
@@ -244,6 +245,7 @@ func has_save() -> bool:
 func new_game(keeper: String = "", park: String = "") -> void:
 	store.reset()
 	_keep_first(true)
+	_keep_land()
 	state.started = true
 	state.keeper = keeper
 	state.park = park
@@ -251,6 +253,13 @@ func new_game(keeper: String = "", park: String = "") -> void:
 	Bus.land.emit(state.zone, PackedStringArray(), true)
 	Bus.actors.emit()
 	Bus.ui.emit()
+
+
+## 이 판에 땅의 성격이 없으면 만듦(core/land_learn.gd. 새 판, 그리고 1.0과 1.1.0의 저장을 열 때). 만난 이웃과 깃든 이웃은 손대지 않음.
+## 시험과 도구에서는 만들지 않음(누가 오는지가 돌 때마다 달라짐). 이것을 보는 시험은 LandLearn.test_on을 1로 둠
+func _keep_land() -> void:
+	if not _is_tool_run() or LandLearn.test_on == 1:
+		LandLearn.ensure(state, content)
 
 
 ## 구역마다 처음 연 날의 판 모습(칸, 놓은 것, 꾸밈, 넓이)을 한 번 남김(GD-46 한 해의 변화). state.first[구역] = {rings, tiles, items, decor}.
@@ -442,15 +451,20 @@ func request_plan(zone_id: String, species_ids: Array, budget: int = Planner.K_D
 		return
 	var n := rules.counts(zone_id)
 	var spend := plan_spend(zone_id)
-	if planner.ready(n, ids, budget, Planner.MAX_TRY, spend):
-		plan_ready.emit(zone_id, ids, planner.plan(n, ids, budget, Planner.MAX_TRY, spend))
+	if planner.ready(n, ids, budget, Planner.MAX_TRY, spend, plan_lit()):
+		plan_ready.emit(zone_id, ids, planner.plan(n, ids, budget, Planner.MAX_TRY, spend, plan_lit()))
 		return
 	plan_busy.emit(zone_id, ids)
 	var key := zone_id + "|" + ",".join(PackedStringArray(ids)) + "|" + str(budget) + "|" + Rules.n_key(n) + "|" + Num.js_json(spend)
 	if _plan_jobs.has(key):
 		return
-	var job := WorkerThreadPool.add_task(planner.plan.bind(n, ids, budget, Planner.MAX_TRY, spend), false, "깃들 계획")
+	var job := WorkerThreadPool.add_task(planner.plan.bind(n, ids, budget, Planner.MAX_TRY, spend, plan_lit()), false, "깃들 계획")
 	_plan_jobs[key] = {"id": job, "zone": zone_id, "ids": ids, "n": n, "budget": budget, "spend": spend}
+
+
+## 길잡이가 부르는 이웃의 문헌 방향대로만 권하는가(규원 12월 26일). 끄면 문헌에 방향이 없는 땅도 권함
+func plan_lit() -> bool:
+	return bool(GuideSteps.cfg().get("literature", true))
 
 
 ## 계획이 그날 할 수 있는 바꾸기만 내도록 넘기는 값: 가진 돈, 칸마다 바꾸는 값(Sim.tile_cost), 비닐하우스를 헐면 돌아오는 돈
@@ -478,7 +492,7 @@ func _poll_plan() -> void:
 		WorkerThreadPool.wait_for_task_completion(j.id)
 		_plan_jobs.erase(key)
 		# 셈은 기억에 있음. 판이 그사이 바뀌었으면 청한 때의 판에 대한 답이니 다시 청할지는 화면이 정함
-		plan_ready.emit(j.zone, j.ids, planner.plan(j.n, j.ids, j.budget, Planner.MAX_TRY, j.spend))
+		plan_ready.emit(j.zone, j.ids, planner.plan(j.n, j.ids, j.budget, Planner.MAX_TRY, j.spend, plan_lit()))
 
 
 ## 따로 도는 계획 셈이 남아 있는가

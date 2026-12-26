@@ -24,6 +24,7 @@
 | `hud/toasts.gd` | 잠깐 뜨는 알림 |
 | `hud/step_gain.gd` | 발자국을 얻는 순간(`Bus.footprint`): 발자국이 위쪽 종이로 날아가 쌓이고, 셋이 차면 "가득 찼어요". 잠깐 뒤 사라짐 |
 | `ai_panel/ai_panel.gd` | AI 패널 |
+| `ai_panel/land_mark.gd` (`UiLandMark`) | 예보 창의 "내 땅" 표시와 까닭 창의 줄. 글은 `core/land_learn.gd` |
 | `dialogs/settlement/settlement.gd` | 오늘의 결산 창 |
 | `dialogs/sheet.gd` (`UiSheet`) | 창 하나의 틀(뒤 흐림, 종이, 제목, 굴림 몸, 단추 줄). PC는 가운데, 폰은 화면을 덮는 한 장. 열린 동안 시간이 멈춤 |
 | `dialogs/intro/intro.gd` | 시작 화면과 이름 짓기. 앱을 켜면 뜸(시험과 도구에서는 안 뜸). 새 판이면 쇠기러기가 반드시 오고 첫 아침을 엶 |
@@ -77,7 +78,7 @@ UiHit.blocks(get_tree(), pos)             # 이 점 위에 누르는 UI가 있�
 - 패널은 바탕까지 `MOUSE_FILTER_STOP`이라 마우스는 패널에서 멈춤. 손가락은 고도가 3D 쪽까지 내려보내므로 땅을 쓰는 쪽이 `UiHit`으로 거름
 - 이 판에 든 것은 G1의 `Game` 한 곳에서만 읽음: 구역 `Game.visible_zones()`(화면 쪽 줄임 `GameUi.shown_zone_ids()`), 이웃 `Game.visible_species()`(`GameUi.shown_species(구역)`), 지도 `Game.has_map()`, 처리방침과 지원 주소 `Game.release.privacy_url`, `support_url`(비면 설정에 줄이 안 나옴). `Game.content.zones`, `allsp`, `state.z`를 바로 돌지 않음
 - 맺음: `Game.zone_completed(구역)`이 오면 `Game.ending_shown`이 거짓일 때만 띄움. "계속 가꾸기"로 닫으면 `Game.ending_seen`. 이어 하기에서 완성됐는데 안 본 맺음이 있으면 다시 띄움. 글은 `Game.release.ending_title`, `ending_text`가 채워져 있으면 그것, 비면 웹 판 글("겨울 들녘을 완성했어요", "어려운 발길의 이웃이 모두 깃들었어요. …")
-- 길잡이(`Game.request_plan`, GD-46에 "계획 세우기"를 고침): 예보 창에서 이웃을 고르면 단추 하나. 들녘의 일곱 종만이고, 이미 높음이거나 모름이거나 첫 아침 안내 중이면 없음. 3칸으로 찾고 막대가 오르는 길이 없으면 4, 5칸으로 스스로 넓힘. 길이 있으면 예보 창이 접히고 할 일 카드(`ui/tutorial/guide.gd`)가 위에 뜸. 판은 어두워지고 바꿀 칸만 밝게 남으며 손가락(`ui/tutorial/hand.gd`)이 다음 칸을 짚음(`modes/tend/tend_plan.gd`). 도구는 저절로 들리고, 같은 땅의 다른 칸을 칠해도 하나로 침(`plan_steps.gd`). 다 하면 "다 됐어요"가 2.4초 뒤 저절로 닫힘. 길이 없으면 단추 자리에 까닭 한 줄. 글은 `plan_look.gd`에 모음. 한 번에 발자국 하나를 씀(`core/guide_steps.gd`, 단추에 가진 수). 길이 없거나 막대가 오르지 않는 답이면 쓰지 않고, 그날 이미 연 이웃은 "이어 하기"로 공짜. 발자국이 없으면 단추가 흐려지고, 누르면 얻는 법 한 줄과 걷기 단추(노드 GuideWalk). 상태는 `ui.state.plan`에 있어 화면 틀을 다시 지어도 이어지고, `ai.close_guide()`가 닫고 `ai.drop_plan()`이 상태만 걷음. 지금은 들녘만이지만, 다른 구역은 `ai.start_guide(구역, 이웃, {moves: [{from, to, n}]})`에 답만 넣으면 같은 화면이 돎(단추와 답을 찾는 셈은 붙이는 쪽의 몫. 시험 `test_ui_plan_other_zone.gd`)
+- 길잡이(`Game.request_plan`, GD-46에 "계획 세우기"를 고침): 예보 창에서 이웃을 고르면 단추 하나. 들녘의 일곱 종만이고, 이미 높음이거나 모름이거나 첫 아침 안내 중이면 없음. 부르는 이웃의 문헌 방향이 좋은 땅만 권함(`config.json`의 `guide.literature`). 3칸으로 찾고 막대가 오르는 길이 없으면 4, 5칸으로 스스로 넓힘. 그래도 없으면 점수가 가장 많이 오르는 답. 길이 있으면 예보 창이 접히고 할 일 카드(`ui/tutorial/guide.gd`)가 위에 뜸. 판은 어두워지고 바꿀 칸만 밝게 남으며 손가락(`ui/tutorial/hand.gd`)이 다음 칸을 짚음(`modes/tend/tend_plan.gd`). 도구는 저절로 들리고, 같은 땅의 다른 칸을 칠해도 하나로 침(`plan_steps.gd`). 다 하면 "다 됐어요"가 2.4초 뒤 저절로 닫힘. 길이 없으면 단추 자리에 까닭 한 줄. 글은 `plan_look.gd`에 모음. 한 번에 발자국 하나를 씀(`core/guide_steps.gd`, 단추에 가진 수). 길이 없거나 막대가 오르지 않는 답이면 쓰지 않고, 그날 이미 연 이웃은 "이어 하기"로 공짜. 발자국이 없으면 단추가 흐려지고, 누르면 얻는 법 한 줄과 걷기 단추(노드 GuideWalk). 상태는 `ui.state.plan`에 있어 화면 틀을 다시 지어도 이어지고, `ai.close_guide()`가 닫고 `ai.drop_plan()`이 상태만 걷음. 지금은 들녘만이지만, 다른 구역은 `ai.start_guide(구역, 이웃, {moves: [{from, to, n}]})`에 답만 넣으면 같은 화면이 돎(단추와 답을 찾는 셈은 붙이는 쪽의 몫. 시험 `test_ui_plan_other_zone.gd`)
 - 네 구역 판: 들녘을 완성하면 "봄 냇가가 열렸어요" 창이 먼저 뜨고, 닫으면 구역의 맺는 창("겨울 들녘을 완성했어요"). 판 전체의 맺는 글("보호구역이 자리 잡았어요")은 네 구역이 다 완성된 뒤에만(`Game.release.ending_title`). 구역 맺음 제목은 받침에 맞춰 을/를을 고름(웹 판은 늘 "을"이라 "봄 냇가을"이 됨)
 - 들녘만 하던 1.0.0 저장을 이어 할 때 규칙이 연 구역(`Game.opened_on_load`)은 "이어 하기" 뒤에 열렸다는 창으로 한 번 알리고 비움(`GameUi.announce_opened_on_load`)
 - 시작 화면, 한 해의 끝, 맺음, 이름 짓기는 내용만큼의 작은 창(`UiSheet.compact`)이라 뒤의 들녘이 보임

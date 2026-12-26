@@ -190,10 +190,12 @@ func refresh() -> void:
 		b.pressed.connect(func():
 			ui.state.tab = id
 			# '돌봄'이 무엇인지 모르겠다는 말(3차 회의). 처음 열 때 한 번 풀어 줌
-			if id == "care" and not _care_told:
+			# 해 보기가 같은 것을 짚어 줄 때는 알림을 겹치지 않음(GD-46)
+			var taught: bool = ui.lessons != null and ui.lessons.covers(id)
+			if id == "care" and not _care_told and not taught:
 				_care_told = true
 				Bus.toast.emit("돌봄 도구 · 칸에 놓는 물건", CARE_TOLD, 0)
-			if id == "decor" and not _decor_told:
+			if id == "decor" and not _decor_told and not taught:
 				_decor_told = true
 				Bus.toast.emit("꾸밈 · 이웃의 예보와는 상관이 없어요", DECOR_TOLD, 0)
 			Bus.pal_tab.emit(id))

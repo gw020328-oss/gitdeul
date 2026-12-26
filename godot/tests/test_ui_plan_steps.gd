@@ -228,7 +228,7 @@ func test_스스로_넓히고_까닭을_말함() -> bool:
 	ok(not ui.guide.visible and tend.plan._marks.is_empty(), "길잡이는 시작하지 않음")
 	var sp: Dictionary = Game.plan_spend("field")
 	sp.money = float(ui.ai._plan.res.lack) - 1.0
-	ok(not Game.planner.plan(Game.rules.counts("field"), ["crane"], 3, Planner.MAX_TRY, sp).up, "말한 돈보다 1 적으면 세 칸으로는 아직 길이 없음")
+	ok(not Game.planner.plan(Game.rules.counts("field"), ["crane"], 3, Planner.MAX_TRY, sp, true).up, "말한 돈보다 1 적으면 세 칸으로는 아직 길이 없음")
 	# 모자란 만큼 채우면 시작됨
 	Game.state.money = float(ui.ai._plan.res.lack)
 	ui.refresh()

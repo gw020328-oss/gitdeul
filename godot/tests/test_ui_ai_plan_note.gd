@@ -5,9 +5,13 @@ extends TestCase
 var main: Node
 var ui: GameUi
 var _size0: Vector2i
+## 이 시험은 1.0의 글 꼴을 봄(GD-66: 글 줄인 꼴에서는 이 글이 한 겹 뒤로 감. 그쪽은 test_ui_settle_need.gd)
+var _compact0 := true
 
 
 func _boot() -> void:
+	_compact0 = UiToolBar.compact
+	UiToolBar.compact = false
 	_size0 = tree.root.size
 	UiLayout.override_kind = UiLayout.PHONE
 	GameUi.test_bars_folded = 0
@@ -27,6 +31,7 @@ func _boot() -> void:
 
 
 func _done() -> void:
+	UiToolBar.compact = _compact0
 	GameUi.test_bars_folded = -1
 	UiLayout.use_override_insets = false
 	UiLayout.override_insets = Rect2()

@@ -44,7 +44,10 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	book = PanelContainer.new()
 	book.name = "Notebook"
 	book.theme_type_variation = "Card"
-	book.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 누르면 "해 본 것" 목록(GD-46). 사진기를 든 동안은 찍는 손이 걸리지 않게 받지 않음(_process)
+	book.mouse_filter = Control.MOUSE_FILTER_STOP
+	book.tooltip_text = UiTutorialWords.LIST_TITLE
+	book.gui_input.connect(_book_input)
 	add_child(book)
 	var row := UiKit.hbox(float(m.gap) * 0.5)
 	book.add_child(row)
@@ -104,6 +107,12 @@ func book_center() -> Vector2:
 	return book.get_global_rect().get_center()
 
 
+func _book_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		book.accept_event()
+		ui.open_lessons()
+
+
 func _walk():
 	return ui.walk_node() if ui != null else null
 
@@ -118,6 +127,7 @@ func _process(dt: float) -> void:
 		_walk_bound = w.survey
 		if not w.survey.submitted.is_connected(_on_submitted):
 			w.survey.submitted.connect(_on_submitted)
+	book.mouse_filter = Control.MOUSE_FILTER_IGNORE if bool(w.cam_on) else Control.MOUSE_FILTER_STOP
 	var n := Survey.pending(Game.state)
 	if n != pips.full:
 		pips.flash = 0.8 if n > pips.full else 0.0

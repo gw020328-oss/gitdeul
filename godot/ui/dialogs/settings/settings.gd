@@ -148,6 +148,12 @@ func _fill(b: VBoxContainer) -> void:
 		if ui.tutorial != null:
 			ui.tutorial.start(true))
 	tut_btns.add_child(tb)
+	var lb2 := _action_btn(UiTutorialWords.LIST_TITLE)
+	lb2.name = "Lessons"
+	lb2.pressed.connect(func():
+		close()
+		ui.open_lessons())
+	tut_btns.add_child(lb2)
 	# 오프닝 다시 보기(GD-46). 끝나면 시작 화면에서 "이어서 하기". 집 안에서는 카메라를 방이 쥐고 있어 두지 않음
 	if ui.opening != null and not ui.in_room():
 		var ob := _action_btn("첫 이야기 다시 보기")
