@@ -1,0 +1,6 @@
+outs:
+- md5: a6d91abddc46217a6b2dfe96195b1416.dir
+  size: 3019373145
+  nfiles: 10
+  hash: md5
+  path: farmmap

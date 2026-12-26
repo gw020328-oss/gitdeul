@@ -4,7 +4,8 @@
 3) 모든 자료로 학생을 만들고, 지역 하나씩 뺀 학생 다섯도 만든다 (설명이 흔들리지 않는가를 보려고)
 4) 단계 문턱(실제 지점 순위의 50%, 90%)과 가린 지역에서 단계마다 실제로 기록된 비율
 5) 아직 모름: 판의 땅 비율이 학습 지점과 얼마나 먼지 (Meyer와 Pebesma 2021의 거리 지수)
-나오는 것: results/student.json, export/student_field.json"""
+나오는 것: results/student_1+5.json, cache/student_06.json (학생 JSON 의 첫 판. 06b, 13b 가 이어 받음), export/student_check.json
+12월 7일: 한 파일을 여러 단계가 덮어쓰지 않게, 학생 JSON 을 export 가 아니라 cache/student_06.json 에 씀 (GD-48)"""
 import json, sys, time, numpy as np, pandas as pd, torch
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.metrics import roc_auc_score
@@ -167,7 +168,7 @@ for c, gid in enumerate(IDS):
                            "model": export_tree(students[gid]), "folds": [export_tree(m, FOLD_TREES) for m in fold_students[gid]]}
 EXP = ROOT / "model/export"; EXP.mkdir(exist_ok=True)
 import pickle; pickle.dump({"students": students, "folds": fold_students, "names": names}, open(C / "students.pkl", "wb"))
-json.dump(out, open(EXP / "student_field.json", "w"), ensure_ascii=False, separators=(",", ":"))
+json.dump(out, open(C / "student_06.json", "w"), ensure_ascii=False, separators=(",", ":"))
 # 내보낸 나무가 파이썬과 같은 값을 내는지 확인할 표본
 chk = {"X": np.round(XS[:50], 6).tolist(), "pred": {gid: np.round(students[gid].predict(np.round(XS[:50], 6)), 6).tolist() for gid in IDS}}
 json.dump(chk, open(EXP / "student_check.json", "w"))
@@ -175,4 +176,4 @@ json.dump(chk, open(EXP / "student_check.json", "w"))
 np.savez_compressed(C / "student_oof.npz", **SV, cuts=np.array([TH[g] for g in IDS]), ids=np.array(IDS))
 np.savez_compressed(C / "student_sites.npz", XS=XS, sfold=sfold, loc=Ls["loc"].values)
 json.dump(res, open(ROOT / f"model/results/student_{'+'.join(WU)}.json", "w"), ensure_ascii=False, indent=1)
-log("끝. 내보낸 파일 크기 KB", round((EXP / "student_field.json").stat().st_size / 1024))
+log("끝. 학생 JSON 크기 KB", round((C / "student_06.json").stat().st_size / 1024))

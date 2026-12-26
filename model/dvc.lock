@@ -1,0 +1,1239 @@
+schema: '2.0'
+stages:
+  field_extract:
+    cmd: python scripts/01_extract_gbif.py > cache/01_extract.log 2>&1
+    deps:
+    - path: ../data_raw/ebird
+      hash: md5
+      md5: ee87efa643023d3034c5d0e6b6d81701.dir
+      size: 398133031
+      nfiles: 157
+    - path: scripts/01_extract_gbif.py
+      hash: md5
+      md5: 5ae3a6866cd4bf1e74d188cfedd6fc09
+      size: 1503
+    outs:
+    - path: cache/01_extract.log
+      hash: md5
+      md5: 3719b10a45d0910bd768644db7166df3
+      size: 295
+    - path: cache/obs_all.parquet
+      hash: md5
+      md5: b484671a76277bc2f6a13401fc6eb64d
+      size: 23363576
+  field_farmmap:
+    cmd: python scripts/02_farmmap.py > cache/02_farmmap.log 2>&1
+    deps:
+    - path: ../data_raw/farmmap
+      hash: md5
+      md5: a6d91abddc46217a6b2dfe96195b1416.dir
+      size: 3019373145
+      nfiles: 10
+    - path: scripts/02_farmmap.py
+      hash: md5
+      md5: 2660f16bc71edabadb62be19d07d15f8
+      size: 1704
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: cache/02_farmmap.log
+      hash: md5
+      md5: 146cd0b7c33001c31896fc5a160fd480
+      size: 902
+    - path: cache/farm_parcels.parquet
+      hash: md5
+      md5: 6129d199de28d46c8d84bbc71dca6175
+      size: 240145541
+  field_visits:
+    cmd: python scripts/03_visits.py
+    deps:
+    - path: cache/obs_all.parquet
+      hash: md5
+      md5: b484671a76277bc2f6a13401fc6eb64d
+      size: 23363576
+    - path: scripts/03_visits.py
+      hash: md5
+      md5: 0f142dc7eb30c7d61c8b109f5ece35ee
+      size: 4935
+    outs:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+  field_land:
+    cmd: python scripts/04_land.py
+    deps:
+    - path: ../data_raw/wetland_inland
+      hash: md5
+      md5: f0a5a94991c72ceec20ef70cafe15420.dir
+      size: 5713059
+      nfiles: 1
+    - path: ../data_raw/worldcover
+      hash: md5
+      md5: 4a60a3b48e782969a869f9488a13b56f.dir
+      size: 183208191
+      nfiles: 6
+    - path: cache/farm_parcels.parquet
+      hash: md5
+      md5: 6129d199de28d46c8d84bbc71dca6175
+      size: 240145541
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: scripts/04_land.py
+      hash: md5
+      md5: e061f2970c96d3b2a7955b51b178c320
+      size: 8508
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: cache/seamask.npz
+      hash: md5
+      md5: 9ffa488c4c3701bc044a7c26425c13cc
+      size: 172552
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/wetland_cells.npy
+      hash: md5
+      md5: 2ab4892abf7d49e30001fc74a8cd7e5c
+      size: 3691384
+  check:
+    cmd: python -m pipeline tables proj
+    deps:
+    - path: ../data_raw/wetland_inland
+      hash: md5
+      md5: f0a5a94991c72ceec20ef70cafe15420.dir
+      size: 5713059
+      nfiles: 1
+    - path: cache/01_extract.log
+      hash: md5
+      md5: 3719b10a45d0910bd768644db7166df3
+      size: 295
+    - path: cache/02_farmmap.log
+      hash: md5
+      md5: 146cd0b7c33001c31896fc5a160fd480
+      size: 902
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/farm_parcels.parquet
+      hash: md5
+      md5: 6129d199de28d46c8d84bbc71dca6175
+      size: 240145541
+    - path: cache/obs_all.parquet
+      hash: md5
+      md5: b484671a76277bc2f6a13401fc6eb64d
+      size: 23363576
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: pipeline/__main__.py
+      hash: md5
+      md5: 5adaaa08af55340a77e2ff26325ea592
+      size: 6338
+    - path: pipeline/common.py
+      hash: md5
+      md5: ea36a5abaa16f812144564ebee84ad70
+      size: 1189
+    - path: pipeline/proj.py
+      hash: md5
+      md5: 4c8a7ecabe532ad3e052a33f47871ba6
+      size: 5602
+    - path: pipeline/tables.py
+      hash: md5
+      md5: c42f58b9c05687231050a5401f57242d
+      size: 18826
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: pipeline/결과/검사_결과.json
+      hash: md5
+      md5: 9ceb515469ac26e442d9d34b98b92a94
+      size: 48518
+    - path: pipeline/결과/검사_결과.md
+      hash: md5
+      md5: 1f228e7873a461d8588c53b0c017bd62
+      size: 19962
+  field_student:
+    cmd: python scripts/06_student.py 1+5 120 ens
+    deps:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: pipeline/결과/검사_결과.json
+      hash: md5
+      md5: 9ceb515469ac26e442d9d34b98b92a94
+      size: 48518
+    - path: scripts/06_student.py
+      hash: md5
+      md5: a1b8d6d4e98a6af76ff3896ef2b0f98f
+      size: 13699
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: cache/student_06.json
+      hash: md5
+      md5: 6817ce6bd7fff860d6589fb49ab56af5
+      size: 617643
+    - path: cache/student_oof.npz
+      hash: md5
+      md5: eba82df82226b8f97b6fa38c113a1b2d
+      size: 605478
+    - path: cache/student_sites.npz
+      hash: md5
+      md5: 19607f652d45b4927526721b8a7a228c
+      size: 761588
+    - path: cache/students.pkl
+      hash: md5
+      md5: a1b08f9506f345bb0a5d0ef71ebd08ee
+      size: 5401216
+    - path: export/student_check.json
+      hash: md5
+      md5: ca9deaac6f7072a7f3ad5111de4998c9
+      size: 12378
+    - path: results/student_1+5.json
+      hash: md5
+      md5: 7de8b9bf0083838b861a11f11a88dbaf
+      size: 12138
+  field_bands:
+    cmd: python scripts/06b_bands.py
+    deps:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/student_06.json
+      hash: md5
+      md5: 6817ce6bd7fff860d6589fb49ab56af5
+      size: 617643
+    - path: cache/students.pkl
+      hash: md5
+      md5: a1b08f9506f345bb0a5d0ef71ebd08ee
+      size: 5401216
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: scripts/06b_bands.py
+      hash: md5
+      md5: acea4d3a42d715a03730d49f8ddd4bba
+      size: 4517
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: cache/student_06b.json
+      hash: md5
+      md5: f3e83f684d6f38c63706cfcaebb85a10
+      size: 805834
+    - path: results/bands.json
+      hash: md5
+      md5: f1c043e31ccad9d9156046bf9e918d32
+      size: 3290
+  field_aoa:
+    cmd: python scripts/13_aoa_species.py
+    deps:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/student_06b.json
+      hash: md5
+      md5: f3e83f684d6f38c63706cfcaebb85a10
+      size: 805834
+    - path: cache/student_oof.npz
+      hash: md5
+      md5: eba82df82226b8f97b6fa38c113a1b2d
+      size: 605478
+    - path: cache/students.pkl
+      hash: md5
+      md5: a1b08f9506f345bb0a5d0ef71ebd08ee
+      size: 5401216
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: scripts/13_aoa_species.py
+      hash: md5
+      md5: fc281d6eff351c3b64b015f1e0ccb8a9
+      size: 6706
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: cache/aoaSp.json
+      hash: md5
+      md5: 0aa7f109198394481b5bd04f8cfa4740
+      size: 426906
+    - path: results/aoa_species.json
+      hash: md5
+      md5: aa42b911cdc7c998f6a099ba3c202a54
+      size: 5849
+  field_export:
+    cmd: python scripts/13b_export_aoa.py
+    deps:
+    - path: cache/aoaSp.json
+      hash: md5
+      md5: 0aa7f109198394481b5bd04f8cfa4740
+      size: 426906
+    - path: cache/student_06b.json
+      hash: md5
+      md5: f3e83f684d6f38c63706cfcaebb85a10
+      size: 805834
+    - path: scripts/13b_export_aoa.py
+      hash: md5
+      md5: 3b0dce467177403355d545fe1c87429e
+      size: 1037
+    outs:
+    - path: export/student_field.json
+      hash: md5
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
+  field_js:
+    cmd: python scripts/09_export_js.py
+    deps:
+    - path: export/student_field.json
+      hash: md5
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
+    - path: scripts/09_export_js.py
+      hash: md5
+      md5: 027049ad21449a35d84a55acc9e5e60c
+      size: 848
+    outs:
+    - path: export/student_field.js
+      hash: md5
+      md5: 926dbad38d62a542c4f5a75508d26f42
+      size: 807113
+  field_stay:
+    cmd: python scripts/07_stay.py
+    deps:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/student_oof.npz
+      hash: md5
+      md5: eba82df82226b8f97b6fa38c113a1b2d
+      size: 605478
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: scripts/07_stay.py
+      hash: md5
+      md5: 524339a02c1500125c24b745f26d402b
+      size: 3495
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: results/stay.json
+      hash: md5
+      md5: 58a764ce19302d44327bb10c041806a6
+      size: 3454
+  field_site_boards:
+    cmd: python scripts/08_site_boards.py
+    deps:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: scripts/08_site_boards.py
+      hash: md5
+      md5: 69199d912d0cdf4407ef320b9eaaf4dc
+      size: 1120
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: results/site_boards.json
+      hash: md5
+      md5: 400dc7b817439e4acd810e83052dfc4e
+      size: 56808
+  field_connect_check:
+    cmd: node connect/check.js && node connect/explain_check.js && node 
+      connect/judge_check.js
+    deps:
+    - path: connect/check.js
+      hash: md5
+      md5: 4cb93d8b15a792a1dcb0db2b3a5ce74e
+      size: 3434
+    - path: connect/explain_check.js
+      hash: md5
+      md5: 465ca28047a401354592758e58ea2624
+      size: 2027
+    - path: connect/field_model.js
+      hash: md5
+      md5: ff74924ebf599c77c273a8e42e8345ed
+      size: 19032
+    - path: connect/judge_check.js
+      hash: md5
+      md5: 5222eae50a7b3ea864873564a2423574
+      size: 1514
+    - path: export/student_check.json
+      hash: md5
+      md5: ca9deaac6f7072a7f3ad5111de4998c9
+      size: 12378
+    - path: export/student_field.json
+      hash: md5
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
+    - path: results/site_boards.json
+      hash: md5
+      md5: 400dc7b817439e4acd810e83052dfc4e
+      size: 56808
+    - path: serve/judge.py
+      hash: md5
+      md5: 2a8186be430474d6512fa97ae381d13d
+      size: 10943
+    outs:
+    - path: results/boards.json
+      hash: md5
+      md5: fd143f44c6909c3260d0ef28f25b2837
+      size: 9594
+    - path: results/explain.json
+      hash: md5
+      md5: 64380c8ea2cc66ea17e6f95b8dc7882f
+      size: 1476
+  field_start_search:
+    cmd: node connect/start_search.js
+    deps:
+    - path: connect/field_model.js
+      hash: md5
+      md5: ff74924ebf599c77c273a8e42e8345ed
+      size: 19032
+    - path: connect/start_search.js
+      hash: md5
+      md5: 4d54b88dfcfd41434a254211b015949b
+      size: 3900
+    - path: export/student_field.json
+      hash: md5
+      md5: 959ede99b06472ebfc47527438f80258
+      size: 806831
+    outs:
+    - path: results/start_search.json
+      hash: md5
+      md5: 1672015724ce2452520fed877375160a
+      size: 8488
+    - path: results/start_search_lit.json
+      hash: md5
+      md5: 999f45109a334c50a928c801aa79342b
+      size: 9002
+  field_teacher_compare:
+    cmd: python scripts/05_compare.py
+    deps:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: scripts/05_compare.py
+      hash: md5
+      md5: 22fb51112eb5a7f7d43c3617bce86332
+      size: 4586
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: cache/teacher_oof_1+5.npz
+      hash: md5
+      md5: 1e344c3905228d2dcfaa3bdebef2ab2d
+      size: 18048888
+    - path: cache/teacher_oof_1.npz
+      hash: md5
+      md5: 97a036e7d3392684043bca308910e27f
+      size: 18025278
+    - path: results/compare.json
+      hash: md5
+      md5: 9920fcbfab94b5a0d41ae9dedda5fdaa
+      size: 9260
+  field_teacher_pick:
+    cmd: python scripts/05b_teacher.py
+    deps:
+    - path: cache/Y.npz
+      hash: md5
+      md5: efafc14a4a19e640fd26e66cf711e1e6
+      size: 338942
+    - path: cache/sites.parquet
+      hash: md5
+      md5: 31a14159976a29ff52584883d16ce198
+      size: 1489392
+    - path: cache/species.csv
+      hash: md5
+      md5: 5b61a8546547f5b61358f85ae930b6f4
+      size: 4593
+    - path: cache/teacher_oof_1+5.npz
+      hash: md5
+      md5: 1e344c3905228d2dcfaa3bdebef2ab2d
+      size: 18048888
+    - path: cache/visits.parquet
+      hash: md5
+      md5: 7f6dbc5123d8c94ff1926be0594ad36f
+      size: 729022
+    - path: scripts/05b_teacher.py
+      hash: md5
+      md5: be0a497c95178dc3bd5d471bbc7fdcac
+      size: 4946
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: cache/teacher_oof_sqrt.npz
+      hash: md5
+      md5: fadcdc813f60c460d8b8cdd3e7ab71a8
+      size: 19998589
+    - path: results/teacher.json
+      hash: md5
+      md5: 07fbb5208a6745a7d74be2306ff20a55
+      size: 3685
+  forest_extract:
+    cmd: python forest/scripts/01_extract.py
+    deps:
+    - path: ../data_raw/knps
+      hash: md5
+      md5: bdf2d9e3862b0247c2432aad8ffd8bd8.dir
+      size: 34630671
+      nfiles: 24
+    - path: ../data_raw/nes34_birds
+      hash: md5
+      md5: 956e9b323dd983adc999cd0bb8cdb4e7.dir
+      size: 11266310
+      nfiles: 1
+    - path: ../data_raw/nes5
+      hash: md5
+      md5: 1994de8d9337b02c4577e6a00cda505a.dir
+      size: 52559113
+      nfiles: 1
+    - path: ../data_raw/nes5_mammal_points
+      hash: md5
+      md5: c6be677fcfc14a3a9385636b016d3069.dir
+      size: 4338112
+      nfiles: 1
+    - path: forest/scripts/01_extract.py
+      hash: md5
+      md5: c6f615851ebf127f8789178ef03d81e6
+      size: 5855
+    - path: forest/scripts/gdb.py
+      hash: md5
+      md5: 65e66c4c9e9afcdfe9662d57a74531d5
+      size: 6139
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: forest/cache/raw_knps.parquet
+      hash: md5
+      md5: 4a7abde51b35bcc88606681fd1fe7b6e
+      size: 6698342
+    - path: forest/cache/raw_mammal_points.parquet
+      hash: md5
+      md5: 96eabba2f2682678aeb7394d15b8bce4
+      size: 2026641
+    - path: forest/cache/rec_nes34_bird.parquet
+      hash: md5
+      md5: 5350c563d6aa924dca0631fda7af0a8d
+      size: 5217613
+    - path: forest/cache/rec_nes5_bird.parquet
+      hash: md5
+      md5: 1f1100a370ba7723afd9f76426d41bb8
+      size: 2444797
+    - path: forest/cache/rec_nes5_mammal.parquet
+      hash: md5
+      md5: 6defc59d07f1a4a5a3b271f140e8cf42
+      size: 1192999
+  forest_events:
+    cmd: python forest/scripts/02_events.py
+    deps:
+    - path: forest/cache/raw_knps.parquet
+      hash: md5
+      md5: 4a7abde51b35bcc88606681fd1fe7b6e
+      size: 6698342
+    - path: forest/cache/rec_nes34_bird.parquet
+      hash: md5
+      md5: 5350c563d6aa924dca0631fda7af0a8d
+      size: 5217613
+    - path: forest/cache/rec_nes5_bird.parquet
+      hash: md5
+      md5: 1f1100a370ba7723afd9f76426d41bb8
+      size: 2444797
+    - path: forest/cache/rec_nes5_mammal.parquet
+      hash: md5
+      md5: 6defc59d07f1a4a5a3b271f140e8cf42
+      size: 1192999
+    - path: forest/scripts/02_events.py
+      hash: md5
+      md5: da47d66121ed74d7ff36930b61a6879c
+      size: 4566
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/cells.parquet
+      hash: md5
+      md5: c319010e1006d90c7f9507a14c5ac764
+      size: 32429
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/records.parquet
+      hash: md5
+      md5: a14f57de6538fdb1046c06662a47d168
+      size: 6879983
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+  forest_table:
+    cmd: python forest/scripts/03_table.py
+    deps:
+    - path: ../data_raw/gbif_mammals
+      hash: md5
+      md5: 9ccdc96bd36926d3b0229f9021ff589d.dir
+      size: 491011
+      nfiles: 1
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/rec_nes34_bird.parquet
+      hash: md5
+      md5: 5350c563d6aa924dca0631fda7af0a8d
+      size: 5217613
+    - path: forest/cache/records.parquet
+      hash: md5
+      md5: a14f57de6538fdb1046c06662a47d168
+      size: 6879983
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+    - path: forest/scripts/03_table.py
+      hash: md5
+      md5: 6ef6eb8b0d982af3bd8195d4eeeef5d4
+      size: 3265
+    outs:
+    - path: forest/results/data_table.json
+      hash: md5
+      md5: 1886fdc0b4d83273202735100778f635
+      size: 6737
+  forest_gbif_cells:
+    cmd: python forest/scripts/04b_gbif_cells.py
+    deps:
+    - path: ../data_raw/gbif_mammals
+      hash: md5
+      md5: 9ccdc96bd36926d3b0229f9021ff589d.dir
+      size: 491011
+      nfiles: 1
+    - path: forest/cache/cells.parquet
+      hash: md5
+      md5: c319010e1006d90c7f9507a14c5ac764
+      size: 32429
+    - path: forest/scripts/04b_gbif_cells.py
+      hash: md5
+      md5: 9ce29fa5e63ff1e56803377275f083d9
+      size: 1429
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: forest/cache/fsq_cells.parquet
+      hash: md5
+      md5: 36424467db09fbb3e340433c87f342be
+      size: 2649
+    - path: forest/cache/fsq_extra_cells.parquet
+      hash: md5
+      md5: 1a8c836490a11776a6aa180ec41d64ba
+      size: 2009
+  forest_land:
+    cmd: python forest/scripts/04_land.py
+    deps:
+    - path: ../data_raw/dem
+      hash: md5
+      md5: 404291605b87a6ba3338b492c49d9f34.dir
+      size: 768368141
+      nfiles: 35
+    - path: ../data_raw/worldcover
+      hash: md5
+      md5: 4a60a3b48e782969a869f9488a13b56f.dir
+      size: 183208191
+      nfiles: 6
+    - path: cache/seamask.npz
+      hash: md5
+      md5: 9ffa488c4c3701bc044a7c26425c13cc
+      size: 172552
+    - path: forest/cache/cells.parquet
+      hash: md5
+      md5: c319010e1006d90c7f9507a14c5ac764
+      size: 32429
+    - path: forest/scripts/04_land.py
+      hash: md5
+      md5: a41786ac8bff6ae44a50d22e3bac1800
+      size: 7046
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: forest/cache/dem3.npz
+      hash: md5
+      md5: a9146d0306d20294a7f38bccf1a00b18
+      size: 42276578
+    - path: forest/cache/land.parquet
+      hash: md5
+      md5: b0b115cace8e496811ee4bf9c8c2c0dc
+      size: 3120324
+  forest_fsq_land:
+    cmd: python forest/scripts/04_land.py fsq_extra_cells.parquet 
+      fsq_land.parquet
+    deps:
+    - path: ../data_raw/worldcover
+      hash: md5
+      md5: 4a60a3b48e782969a869f9488a13b56f.dir
+      size: 183208191
+      nfiles: 6
+    - path: cache/seamask.npz
+      hash: md5
+      md5: 9ffa488c4c3701bc044a7c26425c13cc
+      size: 172552
+    - path: forest/cache/dem3.npz
+      hash: md5
+      md5: a9146d0306d20294a7f38bccf1a00b18
+      size: 42276578
+    - path: forest/cache/fsq_extra_cells.parquet
+      hash: md5
+      md5: 1a8c836490a11776a6aa180ec41d64ba
+      size: 2009
+    - path: forest/scripts/04_land.py
+      hash: md5
+      md5: a41786ac8bff6ae44a50d22e3bac1800
+      size: 7046
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: forest/cache/fsq_land.parquet
+      hash: md5
+      md5: bb36b03f8c9f5d675df7093713e22392
+      size: 26271
+  forest_teacher:
+    cmd: python forest/scripts/05_teacher.py
+    deps:
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/land.parquet
+      hash: md5
+      md5: b0b115cace8e496811ee4bf9c8c2c0dc
+      size: 3120324
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+    - path: forest/scripts/05_teacher.py
+      hash: md5
+      md5: 552ef85b65cb2a28e8f3e6d82da53450
+      size: 7797
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: forest/cache/oof.npz
+      hash: md5
+      md5: 3513fae6bf53f624d27c777a827b06da
+      size: 52133158
+    - path: forest/results/teacher.json
+      hash: md5
+      md5: 0be9606736b76f4a18338e5e0c4217bb
+      size: 2201
+    - path: forest/results/teacher_species.csv
+      hash: md5
+      md5: 9c43ab9a4817c80c17141059a2e655ff
+      size: 15117
+  forest_teacher_landonly:
+    cmd: LANDONLY=1 python forest/scripts/05_teacher.py
+    deps:
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/land.parquet
+      hash: md5
+      md5: b0b115cace8e496811ee4bf9c8c2c0dc
+      size: 3120324
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+    - path: forest/scripts/05_teacher.py
+      hash: md5
+      md5: 552ef85b65cb2a28e8f3e6d82da53450
+      size: 7797
+    - path: scripts/feat.py
+      hash: md5
+      md5: 66cad4bcd42aebd25a67ff3051afa287
+      size: 3817
+    outs:
+    - path: forest/cache/oof_landonly.npz
+      hash: md5
+      md5: fa59f2ddd0e031c64e35f743163a1829
+      size: 42341856
+    - path: forest/results/teacher_landonly.json
+      hash: md5
+      md5: 32bf1eb4d2b22bbc4aa7b77044d1971d
+      size: 2205
+    - path: forest/results/teacher_species_landonly.csv
+      hash: md5
+      md5: 82b336c9a94f12a068e6ef6abf5689ee
+      size: 15121
+  forest_within_source:
+    cmd: python forest/scripts/05b_within_source.py
+    deps:
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/land.parquet
+      hash: md5
+      md5: b0b115cace8e496811ee4bf9c8c2c0dc
+      size: 3120324
+    - path: forest/cache/oof.npz
+      hash: md5
+      md5: 3513fae6bf53f624d27c777a827b06da
+      size: 52133158
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+    - path: forest/scripts/05_teacher.py
+      hash: md5
+      md5: 552ef85b65cb2a28e8f3e6d82da53450
+      size: 7797
+    - path: forest/scripts/05b_within_source.py
+      hash: md5
+      md5: fcd4910f4dc22acf15de1ff8370cb8c4
+      size: 1158
+    outs:
+    - path: forest/results/teacher_species_within_source.csv
+      hash: md5
+      md5: 46da7a5ce193d25e8e215cff133e5447
+      size: 22918
+  forest_rare:
+    cmd: python forest/scripts/06_rare.py
+    deps:
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/fsq_cells.parquet
+      hash: md5
+      md5: 36424467db09fbb3e340433c87f342be
+      size: 2649
+    - path: forest/cache/fsq_land.parquet
+      hash: md5
+      md5: bb36b03f8c9f5d675df7093713e22392
+      size: 26271
+    - path: forest/cache/land.parquet
+      hash: md5
+      md5: b0b115cace8e496811ee4bf9c8c2c0dc
+      size: 3120324
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+    - path: forest/scripts/05_teacher.py
+      hash: md5
+      md5: 552ef85b65cb2a28e8f3e6d82da53450
+      size: 7797
+    - path: forest/scripts/06_rare.py
+      hash: md5
+      md5: 1b2815ab9eef00f0d602eba606d72762
+      size: 5728
+    outs:
+    - path: forest/cache/fsq_oof.npz
+      hash: md5
+      md5: 8ae1b8439aa8406dc98816a9cecdb82f
+      size: 271745
+    - path: forest/results/rare.json
+      hash: md5
+      md5: 8e813f8c1d864341ad1e4139ab1d63a2
+      size: 1627
+  forest_student:
+    cmd: python forest/scripts/07_student.py
+    deps:
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/land.parquet
+      hash: md5
+      md5: b0b115cace8e496811ee4bf9c8c2c0dc
+      size: 3120324
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+    - path: forest/scripts/05_teacher.py
+      hash: md5
+      md5: 552ef85b65cb2a28e8f3e6d82da53450
+      size: 7797
+    - path: forest/scripts/07_student.py
+      hash: md5
+      md5: 4ee31293595452647cda7bd5bf3163dd
+      size: 5137
+    outs:
+    - path: forest/results/student.json
+      hash: md5
+      md5: 9f4c8cd81393b75ebe8fbbe96d943933
+      size: 2304
+  forest_figs:
+    cmd: mkdir -p forest/figs && python forest/scripts/08_figs.py
+    deps:
+    - path: forest/results/rare.json
+      hash: md5
+      md5: 8e813f8c1d864341ad1e4139ab1d63a2
+      size: 1627
+    - path: forest/results/teacher_species.csv
+      hash: md5
+      md5: 9c43ab9a4817c80c17141059a2e655ff
+      size: 15117
+    - path: forest/results/teacher_species_landonly.csv
+      hash: md5
+      md5: 82b336c9a94f12a068e6ef6abf5689ee
+      size: 15121
+    - path: forest/scripts/08_figs.py
+      hash: md5
+      md5: 905003775e96a5dc1c271471c97d6479
+      size: 4894
+    outs:
+    - path: forest/figs
+      hash: md5
+      md5: f919ea0781bd0c9a81269e6f134d25d7.dir
+      size: 389561
+      nfiles: 3
+  check_forest:
+    cmd: python -m pipeline.zones forest
+    deps:
+    - path: forest/cache/Y.npz
+      hash: md5
+      md5: 85465a37fa9f6504e70c724f7175506b
+      size: 186342
+    - path: forest/cache/events.parquet
+      hash: md5
+      md5: 296e03f646ce0955678941cf3e12dbc7
+      size: 314760
+    - path: forest/cache/rec_nes34_bird.parquet
+      hash: md5
+      md5: 5350c563d6aa924dca0631fda7af0a8d
+      size: 5217613
+    - path: forest/cache/records.parquet
+      hash: md5
+      md5: a14f57de6538fdb1046c06662a47d168
+      size: 6879983
+    - path: forest/cache/species.csv
+      hash: md5
+      md5: ad2592d9bd851ab5e68b08e671150cb3
+      size: 4633
+    - path: pipeline/tables.py
+      hash: md5
+      md5: c42f58b9c05687231050a5401f57242d
+      size: 18826
+    - path: pipeline/zones.py
+      hash: md5
+      md5: 909f980458c6849bd8bcb9e081ef5300
+      size: 17368
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: pipeline/결과/검사_숲.json
+      hash: md5
+      md5: 0eb3a79bda1329057ca66f59dc125cdc
+      size: 11010
+    - path: pipeline/결과/검사_숲.md
+      hash: md5
+      md5: 2db8d2bcbe74ded44ee1921623490162
+      size: 5112
+  coast_flat:
+    cmd: python coast/scripts/01_flat.py
+    deps:
+    - path: ../data_raw/sea_data/저서동물.csv
+      hash: md5
+      md5: 8ef2f0a4d41571ddde4ff89fe783b95f
+      size: 52783940
+    - path: ../data_raw/sea_data/조사지점.csv
+      hash: md5
+      md5: efabd3472d4240ef9176fde4fa348e2f
+      size: 7081666
+    - path: ../data_raw/sea_data/퇴적환경.csv
+      hash: md5
+      md5: f266c702b9c36e4882662a7bb3a7ebac
+      size: 738348
+    - path: coast/scripts/01_flat.py
+      hash: md5
+      md5: 841cbc5fb53fad64c32c3246e03f70d1
+      size: 8787
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: coast/cache/flat_Y.npz
+      hash: md5
+      md5: f4b323f89d5f151b8524103453e2631d
+      size: 39061
+    - path: coast/cache/flat_log.json
+      hash: md5
+      md5: 6e2569665575e82dfb9e2301ddfb05e1
+      size: 677
+    - path: coast/cache/flat_records.parquet
+      hash: md5
+      md5: 7eff4c1f22de6cce9247e4a7c45659c4
+      size: 197014
+    - path: coast/cache/flat_species.csv
+      hash: md5
+      md5: 2e5352ab3c02ddfc4860110313cad390
+      size: 14611
+    - path: coast/cache/flat_visits.parquet
+      hash: md5
+      md5: 6ac2735374e6422e2c00ddadbe4f18bc
+      size: 103792
+  coast_birds:
+    cmd: python coast/scripts/02_birds.py
+    deps:
+    - path: ../data_raw/sea_data/바닷새.csv
+      hash: md5
+      md5: f08d3c23411b798e2757b784ce0e284a
+      size: 2635048
+    - path: ../data_raw/sea_data/조사지점.csv
+      hash: md5
+      md5: efabd3472d4240ef9176fde4fa348e2f
+      size: 7081666
+    - path: coast/scripts/02_birds.py
+      hash: md5
+      md5: 527193656f1c997e39028a95db7f5419
+      size: 7305
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: coast/cache/bird_Y.npz
+      hash: md5
+      md5: 46006f06fd9895101fa2ef85cc3535fb
+      size: 5858
+    - path: coast/cache/bird_log.json
+      hash: md5
+      md5: 132c0b3376cb3605cd151302ded2c2f2
+      size: 1063
+    - path: coast/cache/bird_records.parquet
+      hash: md5
+      md5: b1d54bc6d96dff18fc7605689a13e253
+      size: 41666
+    - path: coast/cache/bird_species.csv
+      hash: md5
+      md5: 66bc069a11f4036a9e0895bd21ff1556
+      size: 2403
+    - path: coast/cache/bird_visits.parquet
+      hash: md5
+      md5: e435fdb6e012117a7de209d7dfd773ec
+      size: 25303
+  check_coast:
+    cmd: python -m pipeline.zones coast
+    deps:
+    - path: coast/cache/bird_Y.npz
+      hash: md5
+      md5: 46006f06fd9895101fa2ef85cc3535fb
+      size: 5858
+    - path: coast/cache/bird_log.json
+      hash: md5
+      md5: 132c0b3376cb3605cd151302ded2c2f2
+      size: 1063
+    - path: coast/cache/bird_records.parquet
+      hash: md5
+      md5: b1d54bc6d96dff18fc7605689a13e253
+      size: 41666
+    - path: coast/cache/bird_species.csv
+      hash: md5
+      md5: 66bc069a11f4036a9e0895bd21ff1556
+      size: 2403
+    - path: coast/cache/bird_visits.parquet
+      hash: md5
+      md5: e435fdb6e012117a7de209d7dfd773ec
+      size: 25303
+    - path: coast/cache/flat_Y.npz
+      hash: md5
+      md5: f4b323f89d5f151b8524103453e2631d
+      size: 39061
+    - path: coast/cache/flat_log.json
+      hash: md5
+      md5: 6e2569665575e82dfb9e2301ddfb05e1
+      size: 677
+    - path: coast/cache/flat_records.parquet
+      hash: md5
+      md5: 7eff4c1f22de6cce9247e4a7c45659c4
+      size: 197014
+    - path: coast/cache/flat_species.csv
+      hash: md5
+      md5: 2e5352ab3c02ddfc4860110313cad390
+      size: 14611
+    - path: coast/cache/flat_visits.parquet
+      hash: md5
+      md5: 6ac2735374e6422e2c00ddadbe4f18bc
+      size: 103792
+    - path: pipeline/tables.py
+      hash: md5
+      md5: c42f58b9c05687231050a5401f57242d
+      size: 18826
+    - path: pipeline/zones.py
+      hash: md5
+      md5: 909f980458c6849bd8bcb9e081ef5300
+      size: 17368
+    - path: scripts/geo.py
+      hash: md5
+      md5: 9e2d785455d2c22546c316e644d1648a
+      size: 3827
+    outs:
+    - path: pipeline/결과/검사_바닷가.json
+      hash: md5
+      md5: 558fdb73fe547a2c66c371ef96a451ad
+      size: 19205
+    - path: pipeline/결과/검사_바닷가.md
+      hash: md5
+      md5: 395717f4b43769c427798686b1264c8e
+      size: 10091

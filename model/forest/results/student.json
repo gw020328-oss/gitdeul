@@ -1,0 +1,117 @@
+{
+ "방향": {
+  "솔부엉이": {
+   "숲": 1
+  },
+  "오소리": {
+   "숲": 1
+  },
+  "다람쥐": {
+   "숲": 1
+  }
+ },
+ "student_params": {
+  "max_iter": 120,
+  "learning_rate": 0.1,
+  "max_leaf_nodes": 6,
+  "l2_regularization": 1.0,
+  "min_samples_leaf": 40,
+  "random_state": 0
+ },
+ "spatial": {
+  "소쩍새": {
+   "있음": 561,
+   "teacher": 0.8026,
+   "student": 0.7878,
+   "student_free": 0.7878,
+   "hard_small": 0.7816,
+   "teacher_stdeffort": 0.66,
+   "student_stdeffort": 0.6607
+  },
+  "솔부엉이": {
+   "있음": 188,
+   "teacher": 0.7552,
+   "student": 0.7153,
+   "student_free": 0.7136,
+   "hard_small": 0.715,
+   "teacher_stdeffort": 0.6133,
+   "student_stdeffort": 0.6197
+  },
+  "오소리": {
+   "있음": 3604,
+   "teacher": 0.8483,
+   "student": 0.8483,
+   "student_free": 0.848,
+   "hard_small": 0.8462,
+   "teacher_stdeffort": 0.6701,
+   "student_stdeffort": 0.6697
+  },
+  "노루": {
+   "있음": 1932,
+   "teacher": 0.8786,
+   "student": 0.8695,
+   "student_free": 0.8695,
+   "hard_small": 0.8703,
+   "teacher_stdeffort": 0.7404,
+   "student_stdeffort": 0.7289
+  },
+  "다람쥐": {
+   "있음": 2702,
+   "teacher": 0.7954,
+   "student": 0.7899,
+   "student_free": 0.7905,
+   "hard_small": 0.7874,
+   "teacher_stdeffort": 0.6729,
+   "student_stdeffort": 0.6804
+  },
+  "청설모": {
+   "있음": 3536,
+   "teacher": 0.7629,
+   "student": 0.7605,
+   "student_free": 0.7605,
+   "hard_small": 0.7599,
+   "teacher_stdeffort": 0.5863,
+   "student_stdeffort": 0.5735
+  },
+  "멧토끼": {
+   "있음": 1460,
+   "teacher": 0.8293,
+   "student": 0.8277,
+   "student_free": 0.8277,
+   "hard_small": 0.8257,
+   "teacher_stdeffort": 0.6337,
+   "student_stdeffort": 0.6423
+  },
+  "꽃사슴": {
+   "있음": 23,
+   "teacher": 0.7132,
+   "student": 0.7379,
+   "student_free": 0.7379,
+   "hard_small": 0.7282,
+   "teacher_stdeffort": 0.6429,
+   "student_stdeffort": 0.6301
+  },
+  "평균": {
+   "teacher": 0.7982,
+   "student": 0.7921,
+   "student_free": 0.7919,
+   "hard_small": 0.7893,
+   "teacher_stdeffort": 0.6524,
+   "student_stdeffort": 0.6507
+  }
+ },
+ "반대로_움직인_칸": {
+  "솔부엉이": {
+   "teacher": 0.375,
+   "student": 0.0479
+  },
+  "오소리": {
+   "teacher": 0.1087,
+   "student": 0.024
+  },
+  "다람쥐": {
+   "teacher": 0.1926,
+   "student": 0.0385
+  }
+ }
+}

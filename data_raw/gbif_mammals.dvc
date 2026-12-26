@@ -1,0 +1,6 @@
+outs:
+- md5: 9ccdc96bd36926d3b0229f9021ff589d.dir
+  size: 491011
+  nfiles: 1
+  hash: md5
+  path: gbif_mammals

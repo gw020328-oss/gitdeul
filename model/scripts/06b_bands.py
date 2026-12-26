@@ -3,13 +3,14 @@
 - 낮음: 들녘 지점 순위 하위 50%, 높음: 상위 10% (점검 문서의 방법을 들녘 지점에 적용)
 - 가린 지역에서 단계마다 실제로 기록된 비율을 센다. 문턱은 그 학생이 배운 지역의 들녘 지점으로 정한다
 - 판의 둘레 바탕(5km)은 들녘 지점의 가운데 값 (게임 규칙)
-나오는 것: export/student_field.json 의 cuts 를 고침, results/bands.json"""
+나오는 것: cache/student_06b.json (cache/student_06.json 에 cuts, aoa5, boardMode 를 넣은 것), results/bands.json
+12월 7일: 읽는 파일과 쓰는 파일을 갈랐음 (GD-48)"""
 import json, pickle, numpy as np, pandas as pd
 from sklearn.metrics import roc_auc_score
 from feat import *
 P = pickle.load(open(C / "students.pkl", "rb")); ST, FS = P["students"], P["folds"]
 v, Y, SP, L = load(); fold = blocks(v.lat.values, v.lon.values); n = len(v)
-EXP = ROOT / "model/export"; M = json.load(open(EXP / "student_field.json")); se = np.array(M["stdEffort"])
+M = json.load(open(C / "student_06.json")); se = np.array(M["stdEffort"])
 LC = cols(["1", "5"]); Ls = L[L[LC].notna().all(1)].reset_index(drop=True); XS = np.c_[Ls[LC].values, np.tile(se, (len(Ls), 1))]
 lf = pd.Series(fold, index=v["loc"].values); lf = lf[~lf.index.duplicated()]; sfold = lf.reindex(Ls["loc"].values).fillna(-1).astype(int).values
 farm = ((Ls["논_5"] >= 0.15) & (Ls["바다_5"] < 0.02)).values
@@ -45,5 +46,5 @@ q1, q3 = np.quantile(di, [.25, .75]); thr5 = float(q3 + 1.5 * (q3 - q1))
 M["aoa5"] = {"cols": LAND, "mu": np.round(mu5, 5).tolist(), "sd": np.round(sd5, 5).tolist(), "w": np.round(imp, 5).tolist(), "dbar": round(dbar, 5), "threshold": round(thr5, 4), "ref": np.round(Zs, 4).tolist()}
 M["boardMode"] = "landscape"   # 규원이 정함 (11월 30일): 판은 둘레 5km 풍경을 줄여 그린 것
 res["aoa5"] = {"importance": dict(zip(LAND, np.round(imp, 3).tolist())), "threshold": thr5}
-json.dump(M, open(EXP / "student_field.json", "w"), ensure_ascii=False, separators=(",", ":"))
+json.dump(M, open(C / "student_06b.json", "w"), ensure_ascii=False, separators=(",", ":"))
 json.dump(res, open(ROOT / "model/results/bands.json", "w"), ensure_ascii=False, indent=1)

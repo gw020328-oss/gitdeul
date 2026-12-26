@@ -1,0 +1,6 @@
+outs:
+- md5: bdf2d9e3862b0247c2432aad8ffd8bd8.dir
+  size: 34630671
+  nfiles: 24
+  hash: md5
+  path: knps

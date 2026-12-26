@@ -337,6 +337,14 @@
 
 ## 10. 다시 돌리는 법
 
+12월 7일부터는 DVC가 단계를 묶음(GD-48). `model/`에서 아래 한 명령이 바뀐 단계와 그 뒤만 다시 돌림. 환경은 `pipeline/setup_env.sh`로 만들고, 단계와 읽고 내는 파일은 `dvc.yaml`, 검사 결과는 `pipeline/결과/`, 자세한 기록은 `흐름_일지.md`에 있음.
+
+```bash
+bash pipeline/repro.sh
+```
+
+앱 파일까지만 돌리려면 `bash pipeline/repro.sh field_js`. 아래는 DVC 전의 손으로 돌리는 차례임. 06, 06b, 13b는 이제 단계마다 제 파일(`cache/student_06.json`, `cache/student_06b.json`)을 쓰고 13b만 `export/student_field.json`을 씀.
+
 파이썬은 `/opt/anaconda3/bin/python`(torch, scikit-learn, tifffile, pyarrow가 있음)을 씀. 이 폴더(`model/`)에서 차례로 돌림. 전부 30분쯤 걸림.
 
 ```bash

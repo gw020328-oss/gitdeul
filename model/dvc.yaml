@@ -1,0 +1,505 @@
+# 깃들 모델의 자료 흐름 (GD-48). model/ 에서 돌림:  bash pipeline/repro.sh
+# 단계마다 읽는 것(deps)과 내는 것(outs)을 적음. DVC 가 해시를 dvc.lock 에 남기고, 바뀐 단계와 그 뒤만 다시 돌림.
+# cache: false 인 것은 git 에 올리는 작은 결과(JSON, 그림). 나머지 큰 중간 자료는 DVC 저장소(~/gitdeul_dvc)에 둠.
+# 앱 파일까지 가는 길만 돌리려면:  bash pipeline/repro.sh field_js
+stages:
+
+  # ---------------- 겨울 들녘: 자료 ----------------
+  field_extract:
+    desc: 01 GBIF eBird zip 에서 열 14개만 뽑음
+    cmd: python scripts/01_extract_gbif.py > cache/01_extract.log 2>&1
+    deps:
+      - scripts/01_extract_gbif.py
+      - ../data_raw/ebird
+    outs:
+      - cache/obs_all.parquet
+      - cache/01_extract.log
+
+  field_farmmap:
+    desc: 02 팜맵 SHP 에서 필지마다 중심, 넓이, 구분
+    cmd: python scripts/02_farmmap.py > cache/02_farmmap.log 2>&1
+    deps:
+      - scripts/02_farmmap.py
+      - scripts/geo.py
+      - ../data_raw/farmmap
+    outs:
+      - cache/farm_parcels.parquet
+      - cache/02_farmmap.log
+
+  field_visits:
+    desc: 03 겨울 방문표와 종 표
+    cmd: python scripts/03_visits.py
+    deps:
+      - scripts/03_visits.py
+      - cache/obs_all.parquet
+    outs:
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+
+  field_land:
+    desc: 04 장소마다 둘레 1km, 5km 의 땅 조건
+    cmd: python scripts/04_land.py
+    deps:
+      - scripts/04_land.py
+      - scripts/geo.py
+      - ../data_raw/worldcover
+      - ../data_raw/wetland_inland
+      - cache/farm_parcels.parquet
+      - cache/visits.parquet
+    outs:
+      - cache/seamask.npz
+      - cache/wetland_cells.npy
+      - cache/sites.parquet
+
+  check:
+    desc: 자료 검사(pandera)와 좌표 검증(pyproj). 멈춤 수준이 걸리면 여기서 멈춤
+    cmd: python -m pipeline tables proj
+    deps:
+      - pipeline/__main__.py
+      - pipeline/tables.py
+      - pipeline/proj.py
+      - pipeline/common.py
+      - scripts/feat.py
+      - scripts/geo.py
+      - ../data_raw/wetland_inland
+      - cache/obs_all.parquet
+      - cache/01_extract.log
+      - cache/farm_parcels.parquet
+      - cache/02_farmmap.log
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+    outs:
+      - pipeline/결과/검사_결과.json:
+          cache: false
+      - pipeline/결과/검사_결과.md:
+          cache: false
+
+  # ---------------- 겨울 들녘: 학생 모델과 앱 파일 ----------------
+  field_student:
+    desc: 06 선생을 따라 배우는 학생(문헌 방향 묶음)
+    cmd: python scripts/06_student.py 1+5 120 ens
+    deps:
+      - scripts/06_student.py
+      - scripts/feat.py
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+      - pipeline/결과/검사_결과.json
+    outs:
+      - cache/students.pkl
+      - cache/student_oof.npz
+      - cache/student_sites.npz
+      - cache/student_06.json
+      - export/student_check.json:
+          cache: false
+      - results/student_1+5.json:
+          cache: false
+
+  field_bands:
+    desc: 06b 들녘 지점 기준의 단계 문턱, 판 방식
+    cmd: python scripts/06b_bands.py
+    deps:
+      - scripts/06b_bands.py
+      - scripts/feat.py
+      - cache/students.pkl
+      - cache/student_06.json
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+    outs:
+      - cache/student_06b.json
+      - results/bands.json:
+          cache: false
+
+  field_aoa:
+    desc: 13 종마다 아직 모름 기준
+    cmd: python scripts/13_aoa_species.py
+    deps:
+      - scripts/13_aoa_species.py
+      - scripts/feat.py
+      - cache/students.pkl
+      - cache/student_oof.npz
+      - cache/student_06b.json
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+    outs:
+      - cache/aoaSp.json
+      - results/aoa_species.json:
+          cache: false
+
+  field_export:
+    desc: 13b 앱과 서버가 읽는 학생 JSON
+    cmd: python scripts/13b_export_aoa.py
+    deps:
+      - scripts/13b_export_aoa.py
+      - cache/student_06b.json
+      - cache/aoaSp.json
+    outs:
+      - export/student_field.json:
+          cache: false
+
+  field_js:
+    desc: 09 브라우저용 JS 로 감쌈
+    cmd: python scripts/09_export_js.py
+    deps:
+      - scripts/09_export_js.py
+      - export/student_field.json
+    outs:
+      - export/student_field.js:
+          cache: false
+
+  field_stay:
+    desc: 07 들름과 머묾
+    cmd: python scripts/07_stay.py
+    deps:
+      - scripts/07_stay.py
+      - scripts/feat.py
+      - cache/student_oof.npz
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+    outs:
+      - results/stay.json:
+          cache: false
+
+  field_site_boards:
+    desc: 08 실제 장소 400곳의 판
+    cmd: python scripts/08_site_boards.py
+    deps:
+      - scripts/08_site_boards.py
+      - scripts/feat.py
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+    outs:
+      - results/site_boards.json:
+          cache: false
+
+  field_connect_check:
+    desc: 파이썬과 JS 가 같은 값을 내는지, 설명이 흔들리지 않는지, 서버와 브라우저가 같은 답인지
+    cmd: node connect/check.js && node connect/explain_check.js && node connect/judge_check.js
+    deps:
+      - connect/check.js
+      - connect/explain_check.js
+      - connect/judge_check.js
+      - connect/field_model.js
+      - serve/judge.py
+      - export/student_field.json
+      - export/student_check.json
+      - results/site_boards.json
+    outs:
+      - results/boards.json:
+          cache: false
+      - results/explain.json:
+          cache: false
+
+  field_start_search:
+    desc: landscape 에서 처음 땅 안 찾기
+    cmd: node connect/start_search.js
+    deps:
+      - connect/start_search.js
+      - connect/field_model.js
+      - export/student_field.json
+    outs:
+      - results/start_search.json:
+          cache: false
+      - results/start_search_lit.json:
+          cache: false
+
+  # 선생 고르기의 근거 (앱 파일 길에는 들지 않음. 30분쯤)
+  field_teacher_compare:
+    desc: 05 선생 견주기 (신경망 대 부스팅)
+    cmd: python scripts/05_compare.py
+    deps:
+      - scripts/05_compare.py
+      - scripts/feat.py
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+    outs:
+      - cache/teacher_oof_1.npz
+      - cache/teacher_oof_1+5.npz
+      - results/compare.json:
+          cache: false
+
+  field_teacher_pick:
+    desc: 05b 선생 고르기, 기록이 적을 때
+    cmd: python scripts/05b_teacher.py
+    deps:
+      - scripts/05b_teacher.py
+      - scripts/feat.py
+      - cache/teacher_oof_1+5.npz
+      - cache/visits.parquet
+      - cache/Y.npz
+      - cache/species.csv
+      - cache/sites.parquet
+    outs:
+      - cache/teacher_oof_sqrt.npz
+      - results/teacher.json:
+          cache: false
+
+  # ---------------- 여름 숲 ----------------
+  forest_extract:
+    desc: 숲 01 조사 원본(5차, 3·4차, 포유류 지점, 국립공원)을 같은 모양의 표로
+    cmd: python forest/scripts/01_extract.py
+    deps:
+      - forest/scripts/01_extract.py
+      - forest/scripts/gdb.py
+      - scripts/geo.py
+      - ../data_raw/nes5
+      - ../data_raw/nes34_birds
+      - ../data_raw/nes5_mammal_points
+      - ../data_raw/knps
+    outs:
+      - forest/cache/rec_nes5_bird.parquet
+      - forest/cache/rec_nes5_mammal.parquet
+      - forest/cache/rec_nes34_bird.parquet
+      - forest/cache/raw_mammal_points.parquet
+      - forest/cache/raw_knps.parquet
+
+  forest_events:
+    desc: 숲 02 1km 칸 x 해 x 출처 사건표, 종 x 사건 표
+    cmd: python forest/scripts/02_events.py
+    deps:
+      - forest/scripts/02_events.py
+      - scripts/geo.py
+      - forest/cache/rec_nes5_bird.parquet
+      - forest/cache/rec_nes5_mammal.parquet
+      - forest/cache/rec_nes34_bird.parquet
+      - forest/cache/raw_knps.parquet
+    outs:
+      - forest/cache/records.parquet
+      - forest/cache/events.parquet
+      - forest/cache/cells.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+
+  forest_table:
+    desc: 숲 03 숲 이웃마다 건수 표
+    cmd: python forest/scripts/03_table.py
+    deps:
+      - forest/scripts/03_table.py
+      - forest/cache/records.parquet
+      - forest/cache/events.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+      - forest/cache/rec_nes34_bird.parquet
+      - ../data_raw/gbif_mammals
+    outs:
+      - forest/results/data_table.json:
+          cache: false
+
+  forest_gbif_cells:
+    desc: 숲 04b 하늘다람쥐 GBIF 점을 칸으로
+    cmd: python forest/scripts/04b_gbif_cells.py
+    deps:
+      - forest/scripts/04b_gbif_cells.py
+      - scripts/geo.py
+      - ../data_raw/gbif_mammals
+      - forest/cache/cells.parquet
+    outs:
+      - forest/cache/fsq_cells.parquet
+      - forest/cache/fsq_extra_cells.parquet
+
+  forest_land:
+    desc: 숲 04 칸마다 땅과 높이 (바다는 들녘 04 의 seamask 를 읽음)
+    cmd: python forest/scripts/04_land.py
+    deps:
+      - forest/scripts/04_land.py
+      - scripts/geo.py
+      - ../data_raw/dem
+      - ../data_raw/worldcover
+      - cache/seamask.npz
+      - forest/cache/cells.parquet
+    outs:
+      - forest/cache/dem3.npz
+      - forest/cache/land.parquet
+
+  forest_fsq_land:
+    desc: 숲 04 를 하늘다람쥐 칸에 한 번 더 (높이 격자는 위 단계의 것을 읽음)
+    cmd: python forest/scripts/04_land.py fsq_extra_cells.parquet fsq_land.parquet
+    deps:
+      - forest/scripts/04_land.py
+      - scripts/geo.py
+      - ../data_raw/worldcover
+      - cache/seamask.npz
+      - forest/cache/dem3.npz
+      - forest/cache/fsq_extra_cells.parquet
+    outs:
+      - forest/cache/fsq_land.parquet
+
+  forest_teacher:
+    desc: 숲 05 선생과 드문 종 견주기
+    cmd: python forest/scripts/05_teacher.py
+    deps:
+      - forest/scripts/05_teacher.py
+      - scripts/feat.py
+      - forest/cache/events.parquet
+      - forest/cache/land.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+    outs:
+      - forest/cache/oof.npz
+      - forest/results/teacher.json:
+          cache: false
+      - forest/results/teacher_species.csv:
+          cache: false
+
+  forest_teacher_landonly:
+    desc: 숲 05 를 조사 조건 없이 (땅과 높이만)
+    cmd: LANDONLY=1 python forest/scripts/05_teacher.py
+    deps:
+      - forest/scripts/05_teacher.py
+      - scripts/feat.py
+      - forest/cache/events.parquet
+      - forest/cache/land.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+    outs:
+      - forest/cache/oof_landonly.npz
+      - forest/results/teacher_landonly.json:
+          cache: false
+      - forest/results/teacher_species_landonly.csv:
+          cache: false
+
+  forest_within_source:
+    desc: 숲 05b 출처마다 따로 잰 점수
+    cmd: python forest/scripts/05b_within_source.py
+    deps:
+      - forest/scripts/05b_within_source.py
+      - forest/scripts/05_teacher.py
+      - forest/cache/oof.npz
+      - forest/cache/events.parquet
+      - forest/cache/land.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+    outs:
+      - forest/results/teacher_species_within_source.csv:
+          cache: false
+
+  forest_rare:
+    desc: 숲 06 기록 줄이기, 하늘다람쥐
+    cmd: python forest/scripts/06_rare.py
+    deps:
+      - forest/scripts/06_rare.py
+      - forest/scripts/05_teacher.py
+      - forest/cache/events.parquet
+      - forest/cache/land.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+      - forest/cache/fsq_cells.parquet
+      - forest/cache/fsq_land.parquet
+    outs:
+      - forest/cache/fsq_oof.npz
+      - forest/results/rare.json:
+          cache: false
+
+  forest_student:
+    desc: 숲 07 숲 학생
+    cmd: python forest/scripts/07_student.py
+    deps:
+      - forest/scripts/07_student.py
+      - forest/scripts/05_teacher.py
+      - forest/cache/events.parquet
+      - forest/cache/land.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+    outs:
+      - forest/results/student.json:
+          cache: false
+
+  forest_figs:
+    desc: 숲 08 발표용 그림
+    cmd: mkdir -p forest/figs && python forest/scripts/08_figs.py
+    deps:
+      - forest/scripts/08_figs.py
+      - forest/results/rare.json
+      - forest/results/teacher_species.csv
+      - forest/results/teacher_species_landonly.csv
+    outs:
+      - forest/figs:
+          cache: false
+
+  # ---------------- 여름 숲: 모델용 표 검사 (GD-60 의 표 몫) ----------------
+  check_forest:
+    desc: 숲 모델용 표(02 가 낸 기록, 조사, 종, Y) 검사와 좌표 검증. 결과는 pipeline/결과/검사_숲.md
+    cmd: python -m pipeline.zones forest
+    deps:
+      - pipeline/zones.py
+      - pipeline/tables.py
+      - scripts/geo.py
+      - forest/cache/records.parquet
+      - forest/cache/events.parquet
+      - forest/cache/Y.npz
+      - forest/cache/species.csv
+      - forest/cache/rec_nes34_bird.parquet
+    outs:
+      - pipeline/결과/검사_숲.json:
+          cache: false
+      - pipeline/결과/검사_숲.md:
+          cache: false
+
+  # ---------------- 가을 바닷가: 모델용 표 (GD-60 의 표 몫) ----------------
+  coast_flat:
+    desc: 바닷가 01 갯벌 바닥 동물. 한 줄 = (해, 조사선, 정점, 날) 한 번의 조사
+    cmd: python coast/scripts/01_flat.py
+    deps:
+      - coast/scripts/01_flat.py
+      - scripts/geo.py
+      - ../data_raw/sea_data/저서동물.csv
+      - ../data_raw/sea_data/조사지점.csv
+      - ../data_raw/sea_data/퇴적환경.csv
+    outs:
+      - coast/cache/flat_visits.parquet
+      - coast/cache/flat_records.parquet
+      - coast/cache/flat_Y.npz
+      - coast/cache/flat_species.csv
+      - coast/cache/flat_log.json
+
+  coast_birds:
+    desc: 바닷가 02 바닷가 물새. 한 줄 = (정점, 날) 한 번의 조사
+    cmd: python coast/scripts/02_birds.py
+    deps:
+      - coast/scripts/02_birds.py
+      - scripts/geo.py
+      - ../data_raw/sea_data/바닷새.csv
+      - ../data_raw/sea_data/조사지점.csv
+    outs:
+      - coast/cache/bird_visits.parquet
+      - coast/cache/bird_records.parquet
+      - coast/cache/bird_Y.npz
+      - coast/cache/bird_species.csv
+      - coast/cache/bird_log.json
+
+  check_coast:
+    desc: 바닷가 모델용 표 검사와 좌표 검증. 결과는 pipeline/결과/검사_바닷가.md
+    cmd: python -m pipeline.zones coast
+    deps:
+      - pipeline/zones.py
+      - pipeline/tables.py
+      - scripts/geo.py
+      - coast/cache/flat_visits.parquet
+      - coast/cache/flat_records.parquet
+      - coast/cache/flat_Y.npz
+      - coast/cache/flat_species.csv
+      - coast/cache/flat_log.json
+      - coast/cache/bird_visits.parquet
+      - coast/cache/bird_records.parquet
+      - coast/cache/bird_Y.npz
+      - coast/cache/bird_species.csv
+      - coast/cache/bird_log.json
+    outs:
+      - pipeline/결과/검사_바닷가.json:
+          cache: false
+      - pipeline/결과/검사_바닷가.md:
+          cache: false

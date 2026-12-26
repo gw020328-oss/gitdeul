@@ -1,0 +1,6 @@
+outs:
+- md5: c6be677fcfc14a3a9385636b016d3069.dir
+  size: 4338112
+  nfiles: 1
+  hash: md5
+  path: nes5_mammal_points

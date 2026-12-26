@@ -1,0 +1,6 @@
+outs:
+- md5: 4a60a3b48e782969a869f9488a13b56f.dir
+  size: 183208191
+  nfiles: 6
+  hash: md5
+  path: worldcover
