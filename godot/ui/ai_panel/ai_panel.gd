@@ -822,8 +822,16 @@ func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hin
 		l.name = "PlanLine0"
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		out.add_child(l)
+		# 드는 돈은 칠할지 정할 때 보는 값이라 "자세히" 뒤로 보내지 않고 밖에 둠
+		var ci := plan_cost(res, lines)
+		if ci >= 0:
+			var c := UiKit.para(str(lines[ci]), "")
+			c.name = "PlanCost"
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			out.add_child(c)
 		if lines.size() > 1:
 			all = UiKit.button("자세히", "", m, "Flat")
+			_pad_flat(all)
 			all.name = "PlanAll"
 			all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			all.tooltip_text = " ".join(PackedStringArray(lines))
@@ -868,6 +876,27 @@ static func first_sentence(text: String) -> String:
 ## 글 줄인 꼴에서 답으로 남기는 한 문장의 자리: 찾았으면 "이렇게 바꾸면 이렇게 돼요"(둘째 줄), 못 찾았으면 까닭(첫 줄)
 static func plan_one(res: Dictionary, lines: Array) -> int:
 	return 1 if Num.truthy(res.get("ok")) and lines.size() > 1 else 0
+
+
+## 글 줄인 꼴에서 답 아래에 따로 보이는 "드는 돈" 줄의 자리(plan_lines 의 셋째 줄: 들어요, 늘어요, 들지 않아요). 계획을 못 찾았으면 없음(-1)
+static func plan_cost(res: Dictionary, lines: Array) -> int:
+	return 2 if Num.truthy(res.get("ok")) and lines.size() > 2 else -1
+
+
+## 글만 있는 Flat 단추("자세히")의 안쪽 여백을 맞춤. Flat 은 눌린 꼴과 올려놓은 꼴에만 안쪽 여백(테마의 _box: 좌우 gap, 위아래 gap 의 0.4)이 있어,
+## 글이 단추 폭을 거의 채우면 눌렀을 때 글 자리가 모자라 글이 잘림("자세히"가 "자세"로). 안 눌린 꼴에도 같은 여백을 둬 처음부터 그만큼 넓게 잡음.
+## 손가락 화면에서는 손을 뗀 뒤에도 올려놓은 꼴(흰 네모)이 남으므로 그 꼴을 비움(누르는 동안의 꼴은 그대로)
+func _pad_flat(b: Button) -> void:
+	var g := float(m.gap)
+	for st in ["normal", "disabled", "hover"]:
+		if st == "hover" and not UiLayout.touch():
+			continue
+		var sb := StyleBoxEmpty.new()
+		sb.content_margin_left = g
+		sb.content_margin_right = g
+		sb.content_margin_top = g * 0.4
+		sb.content_margin_bottom = g * 0.4
+		b.add_theme_stylebox_override(st, sb)
 
 
 ## 계획 세우기의 설명 세 줄. 폰 상자에서 굴리지 않고 다 보이게 줄마다 한 줄 길이로 짧게(12월 11일). 사실만: 셈만 하고 판과 돈을 바꾸지 않음(칸을 칠하는 것은 사람). 칠할 때 돈이 듦.
