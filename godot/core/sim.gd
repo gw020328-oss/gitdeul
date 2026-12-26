@@ -56,6 +56,8 @@ var release: Release = null:
 			v.all_done_fn = all_zones_done
 ## 불청객이 땅을 보고 오는 셈(GD-46). null이면 전의 규칙 그대로(웹 판, 금본). Game이 config의 intruderLand가 켜졌을 때 넣음
 var intruder_land: IntruderLand = null
+## 불청객이 땅을 바꿔야 떠나는 규칙(core/intruder_stay.gd). null이면 걷어 내면 끝
+var intruder_stay: IntruderStay = null
 ## 어제의 소식(미리 알렸는가를 봄). start_day가 오늘을 비우기 앞에 남김
 var _news_before: Variant = null
 var _last_phase := ""
@@ -438,11 +440,13 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 	# 손님과 불청객: 첫 어려운 발길이 온 뒤에만 나타남
 	var gid = z.earn.guest.get("id") if Num.truthy(z.earn.get("guest")) else null
 	var iid = z.intruder.get("id") if Num.truthy(z.get("intruder")) else null
+	# 땅이 바뀌어 떠나거나, 걷어 낸 뒤 다시 옴(난수를 쓰지 않음)
+	var no_new: bool = intruder_stay != null and not force and intruder_stay.morning(z.id, Z, n, _day_no())
 	if Num.truthy(Z.hardCame) and came.size() > 0 and not force:
 		var g_need = z.earn.guest.get("needs") if Num.truthy(gid) else null
 		if Num.truthy(gid) and (not Num.truthy(g_need) or g(n, g_need) > 0) and r.next() < float(z.earn.guest.get("p", CFG.guestP)):
 			Z.guest = {"state": "waiting"}
-		if Num.truthy(iid) and iid != gid and not Num.truthy(Z.intruder):
+		if Num.truthy(iid) and iid != gid and not Num.truthy(Z.intruder) and not no_new:
 			var money := 0.0
 			for t in z.tiles:
 				if t.money:
@@ -460,6 +464,8 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 				if by_land:
 					Z.intruder = {"id": intruder_land.pick(z.id, n, r), "days": 0}
 					intruder_land.came(z.id, n, Z.intruder.id, _day_no())
+					if intruder_stay != null:
+						intruder_stay.arrived(z.id, Z, n)
 				else:
 					Z.intruder = {"id": r.pick(ids) if ids.size() > 0 else iid, "days": 0}
 	if Num.truthy(Z.intruder):
@@ -538,7 +544,10 @@ func make_news() -> Array:
 		out.append({"id": "land_learn", "text": land_news})
 	if Num.truthy(Z.guest):
 		add.call([GUEST_NEWS.get(zid), "guest"])
-	if Num.truthy(Z.intruder):
+	var stay_news := intruder_stay.news_text(Z, _day_no()) if intruder_stay != null else ""
+	if stay_news != "":
+		out.append({"id": "intruder" if Num.truthy(Z.intruder) else "intruder_left", "text": stay_news})
+	elif Num.truthy(Z.intruder):
 		add.call("intruder")
 	var by_land: bool = intruder_land != null and intruder_land.has(zid)
 	if by_land and Num.truthy(Z.hardCame) and not Num.truthy(Z.intruder) and intruder_land.is_high(zid, n):
@@ -1483,14 +1492,17 @@ func fix_intruder(zone_id: String) -> Dictionary:
 	var Z: Dictionary = s.z[zone_id]
 	if not Num.truthy(Z.intruder):
 		return {"ok": false}
-	if s.money < float(CFG.intruderFixCost):
+	var cost := intruder_cost(zone_id)
+	if s.money < cost:
 		return _poor()
-	s.money -= float(CFG.intruderFixCost)
+	s.money -= cost
 	did().fixed.append(Z.intruder.id)
 	var id: String = Z.intruder.id
 	var sub := "이웃이 다시 편히 지내요."
 	if intruder_land != null and intruder_land.has(zone_id):
 		sub = intruder_land.fix_text(zone_id, intruder_blame(zone_id))
+	if intruder_stay != null and intruder_land.has(zone_id):
+		sub = intruder_stay.fixed(zone_id, Z, rules.counts(zone_id), _day_no(), intruder_blame(zone_id))
 	Z.intruder = null
 	_save()
 	actors.emit()
@@ -1514,7 +1526,24 @@ func intruder_blame(zone_id: String) -> Array:
 func intruder_why(zone_id: String) -> String:
 	if intruder_land == null or not intruder_land.has(zone_id) or not Num.truthy(S().z[zone_id].get("intruder")):
 		return ""
+	if intruder_status(zone_id) in ["stay", "leaving"]:
+		return intruder_stay.path_text(zone_id, S().z[zone_id], rules.counts(zone_id))
 	return intruder_land.why_text(zone_id, intruder_blame(zone_id))
+
+
+## 와 있는 불청객의 처지(IntruderStay.status). 규칙이 꺼졌으면 ""
+func intruder_status(zone_id: String) -> String:
+	return intruder_stay.status(zone_id, S().z[zone_id], rules.counts(zone_id)) if intruder_stay != null else ""
+
+
+## 걷어 내는 값. 다시 올 때마다(바닷가는 내버려 둔 날마다) 오름
+func intruder_cost(zone_id: String) -> float:
+	return intruder_stay.cost(zone_id, S().z[zone_id]) if intruder_stay != null else float(CFG.intruderFixCost)
+
+
+## 걷어 내는 단추 아래의 작은 글. 없으면 ""
+func intruder_note(zone_id: String) -> String:
+	return intruder_stay.note_text(zone_id, S().z[zone_id], rules.counts(zone_id)) if intruder_stay != null else ""
 
 
 # ---------- 구역 ----------

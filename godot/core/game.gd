@@ -206,6 +206,8 @@ func _boot_rules() -> void:
 	# 불청객이 땅을 보고 옴(GD-46). 끄면 전의 규칙 그대로
 	if IntruderLand.is_on():
 		sim.intruder_land = IntruderLand.new(content)
+	if IntruderStay.is_on():
+		sim.intruder_stay = IntruderStay.new(sim.intruder_land)
 	planner = Planner.new(FieldModel.shared())
 	release = Release.load_file()
 	sim.release = release

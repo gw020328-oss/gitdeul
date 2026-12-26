@@ -10,6 +10,26 @@
   "fix": "%s 줄이면 덜 와요.",
   "fixNone": "이웃이 다시 편히 지내요."
  },
+ "stay": {
+  "from": "게임 규칙(규원 12월 26일: 단추 한 번으로 끝나지 않게). line 떠나는 선(치우침), max 길을 보여 줄 가장 많은 칸, back 걷어 낸 뒤 다시 오는 날, quiet 떠난 뒤 안 오는 날, costUp 과 costMax 는 돈",
+  "line": 0.15,
+  "max": 6,
+  "back": 2,
+  "quiet": 5,
+  "costUp": 4,
+  "costMax": 20,
+  "text": {
+   "pathOne": "%s 많아요. %d칸 줄이면 스스로 떠나요.",
+   "pathMany": "%s 많아요. %s을 줄이면 스스로 떠나요.",
+   "leaving": "땅이 바뀌었어요. 내일 아침이면 떠나요.",
+   "noteStay": "땅이 그대로면 이틀 뒤 또 와요.",
+   "noteSpread": "두면 번져서 뽑는 값이 날마다 올라요.",
+   "fixStay": "땅이 그대로면 이틀 뒤 또 와요.",
+   "left": "땅이 바뀌어 %s 떠났어요.",
+   "gone": "땅이 바뀌어 %s 다시 오지 않았어요.",
+   "back": "땅이 그대로라 %s 또 왔어요."
+  }
+ },
  "zones": {
   "stream": {
    "ids": [
@@ -62,6 +82,7 @@
     "spartina"
    ],
    "min": 0.3,
+   "spread": true,
    "names": {
     "mud": "펄"
    },

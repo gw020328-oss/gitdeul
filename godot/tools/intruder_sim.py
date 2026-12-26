@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """불청객 모의(intruder_sim.gd)를 구역, 가꾸기, 씨앗 토막으로 나눠 넷씩 함께 돌리고 표로 모음(GD-46).
 
-    python3 godot/tools/intruder_sim.py [--runs=200] [--jobs=4] [--zones=stream,forest,coast] [--policies=normal,even,lean,random]
+    python3 godot/tools/intruder_sim.py [--runs=200] [--jobs=4] [--zones=stream,forest,coast] [--policies=normal,even,lean,random] [--stay=1] [--from=0]
 """
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -10,6 +10,7 @@ GODOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 a = dict(x.lstrip("-").split("=", 1) for x in sys.argv[1:])
 runs, jobs = int(a.get("runs", 200)), int(a.get("jobs", 4))
 zones = a.get("zones", "stream,forest,coast").split(",")
+stay, base = a.get("stay", "0"), int(a.get("from", 0))
 pols = a.get("policies", "normal,even,lean,random").split(",")
 CHUNK = 50
 
@@ -17,7 +18,7 @@ CHUNK = 50
 def one(t):
     z, p, f = t
     c = ["godot", "--headless", "--no-header", "--path", GODOT, "--script", "res://tools/intruder_sim.gd", "--",
-         f"--zone={z}", f"--policy={p}", f"--from={f}", f"--runs={min(CHUNK, runs - f)}"]
+         f"--zone={z}", f"--policy={p}", f"--stay={stay}", f"--from={base + f}", f"--runs={min(CHUNK, runs - f)}"]
     r = subprocess.run(c, capture_output=True, text=True)
     lines = [l for l in r.stdout.splitlines() if l.startswith("{")]
     if r.returncode or not lines or "ERROR" in r.stderr:

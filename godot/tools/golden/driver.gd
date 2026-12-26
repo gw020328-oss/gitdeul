@@ -20,6 +20,8 @@ var at_night := Callable()
 var at_start := Callable()
 ## 있으면 이 답이 참인 날(d)에만 흔적을 줍고 이웃을 바라봄. 없으면 날마다
 var look_on := Callable()
+## 있으면 이 답이 참일 때만 불청객을 걷어 냄(그 자리에서 땅을 바꿀 수도 있음). 없으면 늘
+var fix_on := Callable()
 
 
 ## release: 구역 열림 스위치(Release). 없으면 모두 열림(웹 판과 같음)
@@ -66,7 +68,7 @@ func run(zid: String, policy: String, seed: int, max_days: int, stop_early: bool
 		Z = S.z[zid]
 		if Num.truthy(Z.guest) and Z.guest.state == "waiting":
 			sim.answer_guest(zid, false)
-		if Num.truthy(Z.intruder):
+		if Num.truthy(Z.intruder) and (not fix_on.is_valid() or fix_on.call()):
 			sim.fix_intruder(zid)
 		# 웹 판 forEach와 같게: 처음 길이만큼, 그 자리에 있는 것만
 		var n_trash: int = Z.trash.size()

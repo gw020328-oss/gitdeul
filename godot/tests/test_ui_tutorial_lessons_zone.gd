@@ -361,7 +361,7 @@ func test_불청객() -> bool:
 			ui.refresh()
 			await frames(1)
 			_go(1.0)
-			eq(_said(), "두면 날마다 이웃의 편안함이 6 깎이고, 걷어 내면 더 깎이지 않아요.", "불청객이 오면 뜸")
+			eq(_said(), "두면 날마다 이웃의 편안함이 6 깎이고 뽑는 값도 올라요. 빨리 뽑을수록 싸요." if pair[0] == "coast" else "두면 날마다 이웃의 편안함이 6 깎이고, 걷어 내면 더 깎이지 않아요.", "불청객이 오면 뜸")
 			ok(UiKit.plain((ui.news.guest.find_child("IntruderWhy", true, false) as Label).text).length() > 0, "까닭 한 줄")
 			eq(ui.tutorial.coach.target, ui.news.guest.find_child("IntruderFix", true, false), "걷어 내는 단추를 가리킴")
 			await frames(1)

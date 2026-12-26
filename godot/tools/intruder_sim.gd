@@ -17,6 +17,7 @@ func _initialize() -> void:
 	var runs := 200
 	var days := 84
 	var from := 0
+	var stay := false
 	var out := ""
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
@@ -26,6 +27,7 @@ func _initialize() -> void:
 			"runs": runs = int(kv[1])
 			"days": days = int(kv[1])
 			"from": from = int(kv[1])
+			"stay": stay = kv[1] == "1"
 			"out": out = kv[1]
 	dr = Driver.new()
 	for z in dr.content.zones:
@@ -37,6 +39,8 @@ func _initialize() -> void:
 	var res := {"zone": zid, "policy": policy, "from": from, "runs": runs, "days": days}
 	for on in [false, true]:
 		dr.sim.intruder_land = il if on else null
+		# --stay=1 이면 켠 판에 땅을 바꿔야 떠나는 규칙까지
+		dr.sim.intruder_stay = IntruderStay.new(il) if on and stay else null
 		var o := {"came": 0, "chance": 0, "settled": 0.0, "warn": 0, "who": {}, "days_in": 0, "blamed": 0}
 		var skews := []
 		var facs := []
