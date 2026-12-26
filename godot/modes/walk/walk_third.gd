@@ -48,20 +48,33 @@ const FP_TIME := 0.3  # 쌍안경, 사진기를 들고 내릴 때 1인칭과 3�
 ## 0.8 이었을 때 막대로 비스듬히 12초 걸으면 카메라가 390도 돌아 맴돌았음(12월 26일에 잼).
 ## 막대는 미는 쪽이 카메라를 따라 함께 돌아서, 돌려도 어긋남이 줄지 않고 끝없이 맴돎. 그래서 누른 곳으로 걷기(WalkMode.AUTO_TURN)와 달리 끔
 const RECENTER := 0.0
-const PULL_IN := 6.0  # 가려서 당길 때의 빠르기(1/초)
-## 가림이 이만큼 이어져야 당기거나 내려다보는 각을 바꿈(초). 걷다가 나무 하나를 스치는 짧은 가림(잰 열여덟 번 가운데 열네 번)에는 카메라를 그대로 둠
-const PULL_WAIT := 0.35
-const TRY_RATE := 1.5  # 가림을 피해 바꾼 각으로 옮겨 가는 빠르기(1/초). 손으로 둘러본 각은 곧바로 따름
-const LEAD_RATE := 6.0  # 앞이 막혀 겨눔점을 당기거나 다시 내밀 때의 빠르기(1/초)
-const PULL_OUT := 2.0  # 가림이 풀려 다시 물러날 때의 빠르기
+## 가림을 피해 움직이는 것(거리, 각, 겨눔점, 높이)은 모두 _glide 로 따라감: [가장 큰 빠르기, 빠르기가 바뀌는 끝(1초에), 가까워질 때의 비율].
+## 빠르기가 한 장면에 확 바뀌지 않아야 튀어 보이지 않음(12월 26일 잰 것: 목표가 계단처럼 바뀌는데 첫 장면이 가장 빨라서 튀었음)
+const PULL_IN := [8.0, 16.0, 4.5]  # 가려서 당길 때(m)
+const PULL_OUT := [3.5, 6.0, 1.6]  # 가림이 풀려 물러날 때(m)
+const TURN_BY := [0.7, 1.4, 2.2]  # 가림을 피해 바꾼 내려다보는 각(라디안). 손으로 둘러본 각은 곧바로 따름
+const LEAD_BY := [3.0, 9.0, 5.0]  # 앞이 막혀 겨눔점을 당기거나 다시 내밀 때(m)
+const RISE_BY := [6.0, 25.0, 9.0]  # 딛는 높이와 땅을 피해 올린 높이(m)
+## 걷는 쪽과 도는 쪽으로 이만큼 앞(초)까지 가림을 미리 봄. 이어질 가림이면 닿기 전에 당기기 시작하고, 곧 지나갈 가림이면 그대로 둠
+const AHEAD := [0.0, 0.25, 0.5, 0.75, 1.0]
+const AHEAD_EVERY := 0.1333  # 앞의 때를 모두 한 번씩 다시 보는 간격(초). 한 장면에 몰지 않고 차례로 하나씩 봄
+const AHEAD_V := 3.0  # 앞의 가림까지 남은 1초에 이만큼(m)은 아직 덜 당겨도 됨
+const BRIEF := 0.4  # 이보다 짧게 스치는 가림에는 당기지 않음(초)
+const NEAR := 2.5  # 이보다 가까이(m)는
+const NEAR_T := 0.9  # 가림이 이만큼 이어질 때만 당김(초). 줄기 하나 때문에 사람 코앞까지 들어가지 않게
+const OUT_WAIT := 0.6  # 트인 지 이만큼 지나야 물러남(초). 나무 사이에서 당겼다 물러났다 하지 않게
+const INSIDE := 3.5  # 숨는 자리에서 눈높이로 보는 동안 쥐고 있을 거리(m). 나올 때 한 번에 제 거리까지 물러나지 않고 여기서부터 천천히 물러남
 const MIN_DIST := 0.3
 const STEP := 0.25  # 가림을 찍어 보는 간격(m)
 ## 막힌 것의 둘레에서 카메라를 이만큼 떨어뜨림. 12월 19일 0.35m에서 줄임: 0.75배로 놓인 정자는 지붕 밑이 마루 위 1.5m라 0.35m면 카메라를 놓을 데가 없었음
 const CAM_PAD := 0.2
 ## 가림을 피해 바꿔 볼 내려다보는 각(라디안, 기본 각에 더함). 낮게(탐조대와 정자 지붕 밑, 나무 가지 밑), 높게(울타리, 바위 너머)
-const TRY := [-0.2, -0.36, -0.5, 0.25, 0.5, 0.8]
-const TRY_EVERY := 0.1  # 각을 바꿔 보는 간격(초)
-const TRY_COST := 3.0  # 각을 1라디안 바꾸는 것을 거리 몇 m 손해로 치는가
+const TRY := [-0.2, -0.36, -0.5, 0.25, 0.5]
+const TRY_EVERY := 0.2  # 각을 모두 한 번씩 바꿔 보는 간격(초). 이것도 차례로 나눠 봄
+const TRY_COST := 2.5  # 각을 1라디안 바꾸는 것을 거리 몇 m 손해로 치는가
+const TRY_UNDER := 0.7  # 손으로 정한 각에서 물러날 수 있는 거리가 제 거리의 이만큼보다 짧을 때만 각을 바꿔 봄
+const TRY_KEEP := 1.5  # 지금 고른 각은 이만큼(m) 좋게 쳐서, 비슷한 두 각을 오가지 않게 함
+const TRY_STAY := 0.8  # 가림이 풀려도 이만큼은 고른 각을 지킴(초)
 ## 가림으로 치는 것. 나무는 WalkLeaves.crown_shapes 의 높이별 둘레(CROWN_K 만큼 줄여 봄). 나무가 아닌 가는 막힘(말뚝, 작은 바위)은 POST_H,
 ## 집과 큰 바위는 SOLID_H 까지(땅에서). 12월 18일 첫 그림에서 모든 나무를 8m 기둥으로 봤더니 키 2~3m 눈 소나무 옆만 지나도 카메라가 코앞까지 당겨졌음
 const CROWN_K := 0.8
@@ -96,9 +109,22 @@ var _obs: Array = []
 var _obs_at := Vector2(INF, INF)
 var _obs_t := 0.0
 var _try_t := 0.0
+var _try_i := 0  # 다음에 볼 각(0은 손으로 정한 각, 그 뒤로 TRY)
+var _try_got: Array = []  # 이번 차례에 본 각마다의 트인 정도
 var _try_off := 0.0  # 가림을 피해 고른 내려다보는 각의 차이
-var _try_now := 0.0  # 그 차이 가운데 지금 화면에 든 만큼(TRY_RATE 로 따라감)
+var _try_now := 0.0  # 그 차이 가운데 지금 화면에 든 만큼
+var _try_clear := 0.0  # 손으로 정한 각이 트여 있은 시간
 var _block_t := 0.0  # 가림이 이어진 시간
+var _near_t := 0.0  # NEAR 안으로 당겨야 하는 가림이 이어진 시간
+var _out_t := 0.0  # 물러날 수 있게 된 뒤의 시간
+var _fits: Array = []  # AHEAD 의 때마다 물러날 수 있는 거리
+var _fit_t := 0.5
+var _fit_i := 0  # 다음에 볼 앞의 때
+var _lift := 0.0  # 땅을 피해 올린 높이
+var _v := {}  # _glide 로 따라가는 것들의 지금 빠르기
+var _go := Vector2.ZERO  # 걷는 빠르기(m/초, 앞을 미리 볼 때)
+var _spin := 0.0  # 보는 쪽이 도는 빠르기(라디안/초)
+var _last_yaw := 0.0
 var _list: Array = []  # 이번 장면의 카메라 쪽에 걸칠 수 있는 가림 후보
 var _sight: Array = []  # 이번 장면의 사람 가슴과 머리
 
@@ -143,6 +169,15 @@ func set_ears(on: bool) -> void:
 func reset() -> void:
 	_started = false
 	_obs_at = Vector2(INF, INF)
+	_v.clear()
+	_fits.clear()
+	_try_i = 0
+	_try_t = 0.0
+	_fit_t = 0.5  # 각을 보는 장면과 앞을 보는 장면이 엇갈리게(초당 60장면)
+	_block_t = 0.0
+	_near_t = 0.0
+	_out_t = 0.0
+	_try_off = 0.0
 	if avatar != null:
 		avatar.reset()
 
@@ -154,72 +189,47 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	var stand: float = walk.stand_y()
 	if _started and pos.distance_to(_last_pos) > JUMP:
 		reset()
-	_last_pos = pos
+	var yaw := float(walk.yaw)
+	_track(pos, yaw, dt)
 	var want_fp := 1.0 if act and (walk.binoc or walk.cam_on) else 0.0
 	if not _started:
 		base_y = stand
 		fp = want_fp
 	else:
-		base_y += (stand - base_y) * minf(1.0, dt * 8.0)
+		base_y = _glide("base", base_y, stand, dt, RISE_BY)
 		fp = move_toward(fp, want_fp, dt / FP_TIME)
-	var yaw := float(walk.yaw)
 	var full := float(v.dist)
 	_gather(walk, pos, full, dt)
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var chest := Vector3(pos.x, base_y + float(v.aim_h), pos.y)
 	var lead_to := _free_along(walk, chest, fwd, float(v.lead))
-	lead = lead_to if not _started else lead + (lead_to - lead) * minf(1.0, dt * LEAD_RATE)
+	lead = lead_to if not _started else _glide("lead", lead, lead_to, dt, LEAD_BY)
 	var aim := chest + fwd * lead + right * float(v.side)
-	_sight = [Vector3(pos.x, base_y + 0.9, pos.y), Vector3(pos.x, base_y + 1.3, pos.y)]
-	_list = _along(Vector2(aim.x, aim.z), Vector2(-fwd.x, -fwd.z), full, lead + 0.6)
 	var look_down := view_down(v, held if walk.binoc or walk.cam_on else float(walk.pitch))
 	var p0 := orbit(look_down)
-	var best_p := p0
-	var c0 := fit_dist(walk, aim, back_dir(p0, yaw), full)
-	var best_c := c0
-	_block_t = _block_t + dt if c0 < full - 0.05 else 0.0
-	var hold := _started and _block_t < PULL_WAIT  # 짧은 가림: 카메라를 그대로 둠
-	tried = c0 < full - 0.01 and not hold
-	_try_t += dt
-	if not tried:
-		_try_off = 0.0
-	elif _try_t >= TRY_EVERY or not _started:
-		# 막혔으면 내려다보는 각을 바꿔 봄(TRY_EVERY 초마다 한 번. 그 사이에는 앞에 고른 각)
-		_try_t = 0.0
-		_try_off = 0.0
-		var best_s := c0
-		for off: float in TRY:
-			var p := clampf(p0 + off, PITCH_MIN, PITCH_MAX)
-			var c := fit_dist(walk, aim, back_dir(p, yaw), full)
-			var sc := c - absf(p - p0) * TRY_COST
-			if sc > best_s + 0.05:
-				best_s = sc
-				_try_off = p - p0
-	if tried:
-		best_p = clampf(p0 + _try_off, PITCH_MIN, PITCH_MAX)
+	_pick_off(walk, v, p0, dt)
 	# 손으로 둘러본 각(p0)은 곧바로, 가림을 피해 바꾼 각만 천천히
-	if not _started:
-		_try_now = best_p - p0
-	else:
-		_try_now += ((best_p - p0) - _try_now) * minf(1.0, dt * TRY_RATE)
+	_try_now = _try_off if not _started else _glide("try", _try_now, _try_off, dt, TURN_BY)
 	cam_pitch = clampf(p0 + _try_now, PITCH_MIN, PITCH_MAX)
 	var back := back_dir(cam_pitch, yaw)
-	var want := c0 if is_equal_approx(cam_pitch, p0) else fit_dist(walk, aim, back, full)
-	# 당길 때도 한 장면에 옮기지 않음. 예전에는 dist = minf(dist, want) 로 곧바로 맞춰 8m 에서 0.3m 로 한 장면에 튀었음.
-	# 그 대신 당기는 0.3초쯤 동안 카메라가 잎이나 벽을 스칠 수 있음
-	var goal := maxf(want, dist) if hold else want
+	var want := _fit_at(walk, v, 0.0, cam_pitch)
+	pulled = want < full - 0.05
+	_block_t = _block_t + dt if pulled else 0.0
+	_near_t = _near_t + dt if want < NEAR else 0.0
 	if not _started:
 		dist = want
-	elif goal < dist:
-		dist += (goal - dist) * minf(1.0, dt * PULL_IN)
 	else:
-		dist += (goal - dist) * minf(1.0, dt * PULL_OUT)
-	pulled = want < full - 0.05
-	_started = true
+		var goal := _goal(walk, v, want, p0, dt)
+		if walk.hide_view.settling(walk):
+			goal = maxf(goal, minf(dist, INSIDE))
+		_follow_dist(goal, dt)
+		if walk.hide_view.k >= 1.0 and dist > INSIDE:  # 이때 3인칭의 자리는 화면에 나오지 않음
+			dist = INSIDE
+			_v.erase("dist")
 	var at := aim + back * dist
-	var gy: float = walk.body.ground(at.x, at.z) + 0.4
-	at.y = maxf(at.y, gy)
+	at.y += _ground_lift(walk, at, dt)
+	_started = true
 	# 올려다볼수록 손으로 정한 각을 그대로 씀(가림을 피해 바꾼 각은 카메라의 자리에만)
 	var down := lerpf(cam_pitch, look_down, smoothstep(0.0, 1.0, (LOW - look_down) / LOW))
 	var tp := Transform3D(Basis.from_euler(Vector3(-down, yaw, 0.0)), at)
@@ -233,6 +243,153 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 		var head := Vector3(pos.x, base_y + 1.25, pos.y)
 		avatar.visible = k < HIDE_K and walk.cam.transform.origin.distance_to(head) > walk.hide_view.head_clear(HEAD_CLEAR)
 		avatar.step(walk, Vector3(pos.x, base_y, pos.y), dt, fp)
+
+
+# ---------------------------------------------------------------- 가림과 땅을 피해 부드럽게 따라가기
+
+## x 를 goal 로 옮김. 빠르기의 끝, 빠르기가 바뀌는 끝을 지켜서 떠날 때와 닿을 때 모두 매끄러움. 초당 장면 수가 달라도 같은 길
+func _glide(key: String, x: float, goal: float, dt: float, by: Array) -> float:
+	var e := goal - x
+	var to := signf(e) * minf(float(by[0]), minf(absf(e) * float(by[2]), sqrt(1.4 * float(by[1]) * absf(e))))
+	var now := move_toward(float(_v.get(key, 0.0)), to, float(by[1]) * dt)
+	_v[key] = now
+	return x + now * dt
+
+
+## 걷는 빠르기와 도는 빠르기(앞을 미리 볼 때 씀)
+func _track(pos: Vector2, yaw: float, dt: float) -> void:
+	if not _started or dt <= 0.0:
+		_go = Vector2.ZERO
+		_spin = 0.0
+	else:
+		var k := minf(1.0, dt * 12.0)
+		_go += ((pos - _last_pos) / dt - _go) * k
+		var d := angle_difference(_last_yaw, yaw)
+		_spin += ((clampf(d / dt, -3.0, 3.0) if absf(d) < 0.5 else 0.0) - _spin) * k
+	_last_pos = pos
+	_last_yaw = yaw
+
+
+## t 초 뒤의 사람과 보는 쪽에서, 내려다보는 각 p 로 물러날 수 있는 거리. 그때의 가림 후보(_list, _sight)도 정해 둠
+func _fit_at(walk, v: Dictionary, t: float, p: float) -> float:
+	var pos: Vector2 = walk.pos + _go * t
+	var yaw := float(walk.yaw) + _spin * minf(t, 0.3)
+	var y := base_y
+	if t > 0.0:
+		y += float(walk.body.ground(pos.x, pos.y)) - float(walk.body.ground(walk.pos.x, walk.pos.y))
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var aim := Vector3(pos.x, y + float(v.aim_h), pos.y) + fwd * lead + Vector3(cos(yaw), 0.0, -sin(yaw)) * float(v.side)
+	_sight = [Vector3(pos.x, y + 0.9, pos.y), Vector3(pos.x, y + 1.3, pos.y)]
+	_list = _along(Vector2(aim.x, aim.z), Vector2(-fwd.x, -fwd.z), float(v.dist), lead + 0.6)
+	return fit_dist(walk, aim, back_dir(p, yaw), float(v.dist))
+
+
+## 막혔으면 내려다보는 각을 바꿔 봄(TRY_EVERY 초에 걸쳐 하나씩). 지금과 조금 뒤를 함께 보고, 지금 고른 각을 좋게 쳐서 오가지 않게 함
+func _pick_off(walk, v: Dictionary, p0: float, dt: float) -> void:
+	var n := TRY.size() + 1
+	if not _started:
+		for i in n:
+			_try_one(walk, v, p0)
+		return
+	_try_t += dt * n / TRY_EVERY
+	for i in mini(n, int(_try_t + 1e-4)):
+		_try_t -= 1.0
+		_try_one(walk, v, p0)
+
+
+func _try_one(walk, v: Dictionary, p0: float) -> void:
+	var full := float(v.dist)
+	if _try_i == 0:
+		_try_got = [_worth(walk, v, p0)]
+		tried = float(_try_got[0]) < full * TRY_UNDER  # 조금 당기면 되는 가림에는 각을 바꾸지 않고, 바꿨던 각도 되돌림
+		_try_clear = 0.0 if tried or not _started else _try_clear + TRY_EVERY
+		if not tried and (_try_clear >= TRY_STAY or not _started):
+			_try_off = 0.0
+	elif tried:
+		_try_got.append(_worth(walk, v, clampf(p0 + float(TRY[_try_i - 1]), PITCH_MIN, PITCH_MAX)))
+	_try_i = (_try_i + 1) % (TRY.size() + 1)
+	if _try_i != 0 or not tried:
+		return
+	var best := float(_try_got[0]) + (TRY_KEEP if _started and _try_off == 0.0 else 0.0)
+	var pick := 0.0
+	for i in TRY.size():
+		var off := clampf(p0 + float(TRY[i]), PITCH_MIN, PITCH_MAX) - p0
+		var sc := float(_try_got[i + 1]) - absf(off) * TRY_COST
+		if _started and absf(_try_off - off) < 0.05:
+			sc += TRY_KEEP
+		if sc > best + 0.05:
+			best = sc
+			pick = off
+	_try_off = pick
+
+
+## 내려다보는 각 p 가 얼마나 트였나: 지금과 0.3초 뒤에 물러날 수 있는 거리의 평균
+func _worth(walk, v: Dictionary, p: float) -> float:
+	var c := _fit_at(walk, v, 0.0, p)
+	return c if not _started or (_go.length() < 0.2 and absf(_spin) < 0.1) else (c + _fit_at(walk, v, 0.3, p)) * 0.5
+
+
+## 이번 장면에 카메라가 향할 거리. want 는 지금 물러날 수 있는 거리
+func _goal(walk, v: Dictionary, want: float, p0: float, dt: float) -> float:
+	var full := float(v.dist)
+	var n := AHEAD.size() - 1
+	var still := _go.length() < 0.2 and absf(_spin) < 0.1 and absf(_try_off - _try_now) < 0.02
+	_fit_t += dt * n / AHEAD_EVERY
+	var todo := mini(n, int(_fit_t + 1e-2))
+	_fit_t = maxf(0.0, _fit_t - todo)
+	if _fits.size() != AHEAD.size():
+		_fits.resize(AHEAD.size())
+		_fits.fill(want)
+		todo = n
+	if still:
+		_fits.fill(want)
+	elif todo > 0:
+		var now_list := _list  # 가림 후보는 지금 것을 돌려 둠
+		var now_sight := _sight
+		for i in todo:
+			_fit_i = _fit_i % n + 1
+			_fits[_fit_i] = _fit_at(walk, v, AHEAD[_fit_i], clampf(p0 + lerpf(_try_now, _try_off, AHEAD[_fit_i] / 0.6), PITCH_MIN, PITCH_MAX))
+		_list = now_list
+		_sight = now_sight
+	_fits[0] = want
+	var goal := full
+	var i := 0
+	while i < AHEAD.size():
+		if float(_fits[i]) >= full - 0.05:
+			i += 1
+			continue
+		# 이어진 가림 한 토막(i 부터 j 앞까지)
+		var j := i
+		var need := full
+		var close := _near_t if i == 0 else 0.0  # NEAR 안으로 당겨야 하는 때의 길이
+		while j < AHEAD.size() and float(_fits[j]) < full - 0.05:
+			need = minf(need, float(_fits[j]) + AHEAD_V * float(AHEAD[j]))
+			if float(_fits[j]) < NEAR and j > 0:
+				close += float(AHEAD[j]) - float(AHEAD[j - 1])
+			j += 1
+		var last: float = float(AHEAD[j - 1]) - float(AHEAD[i]) + (_block_t if i == 0 else 0.15)
+		if last >= BRIEF:
+			goal = minf(goal, need if close >= NEAR_T else maxf(need, minf(NEAR, dist)))
+		elif i == 0:
+			goal = minf(goal, dist)  # 곧 지나갈 가림: 당기지도 물러나지도 않음
+		i = j
+	return goal
+
+
+func _follow_dist(goal: float, dt: float) -> void:
+	_out_t = _out_t + dt if goal > dist + 0.05 else 0.0
+	if goal > dist and _out_t < OUT_WAIT:
+		goal = dist
+	dist = maxf(MIN_DIST, _glide("dist", dist, goal, dt, PULL_IN if goal < dist or float(_v.get("dist", 0.0)) < 0.0 else PULL_OUT))
+
+
+## 카메라 자리 at 이 땅(물낯) 0.4m 위에 있도록 올릴 높이. 걷는 쪽 앞의 땅을 미리 보고 천천히 올리고, 땅에 묻히는 것만 바로 막음
+func _ground_lift(walk, at: Vector3, dt: float) -> float:
+	var need := 0.0
+	for t: float in [0.0, 0.2, 0.4]:
+		need = maxf(need, float(walk.body.ground(at.x + _go.x * t, at.z + _go.y * t)) + 0.4 - at.y)
+	_lift = need if not _started else maxf(0.0, _glide("lift", _lift, need, dt, RISE_BY))
+	return maxf(_lift, float(walk.body.ground(at.x, at.z)) + 0.15 - at.y)
 
 
 ## 걷는 동안 카메라를 사람 뒤로 돌릴 만큼(라디안). 앞으로 걸을수록 세게, 옆걸음과 뒷걸음은 0(돌면 막대 쪽이 바뀌어 맴돌게 됨)
@@ -465,7 +622,17 @@ func clear_dist(walk, aim: Vector3, back: Vector3, full: float) -> float:
 		var t := full * float(i) / float(n)
 		var q := aim + back * t
 		if ((i & 1) == 0 or i == n) and q.y < float(walk.body.ground(q.x, q.z)) + 0.25 or _hit(walk, list, q, CAM_PAD, false):
-			d = full * float(i - 1) / float(n)
+			# 닿는 자리를 STEP 보다 잘게 좁힘(찍는 간격만큼 계단처럼 바뀌지 않게)
+			var lo := full * float(i - 1) / float(n)
+			var hi := t
+			for k in 5:
+				var mid := (lo + hi) * 0.5
+				var m := aim + back * mid
+				if m.y < float(walk.body.ground(m.x, m.z)) + 0.25 or _hit(walk, list, m, CAM_PAD, false):
+					hi = mid
+				else:
+					lo = mid
+			d = lo
 			break
 	while d > MIN_DIST and _hit(walk, list, aim + back * d, CAM_PAD, true):
 		d -= STEP
