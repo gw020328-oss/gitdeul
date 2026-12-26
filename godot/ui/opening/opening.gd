@@ -813,7 +813,11 @@ func _run_clip(i: int, a0: float, al: float, vp: Vector2) -> bool:
 		return false
 	if t >= a0 - CLIP_PRE and not v.has_meta("on"):
 		v.set_meta("on", true)
+		# 첫 장면만 1.5배로 흘려 영상의 때를 화면의 때와 반 장 어긋나게 둠. 딱 맞물리면 셈의 끝자리에 따라 한 장이 가끔 늦어 움직임이 떪
+		v.speed_scale = 1.5
 		v.play()
+	elif v.stream_position > 0.0:
+		v.speed_scale = 1.0
 	# 첫 장이 풀렸는가. 시간을 정해 보는 중(test_hold)에는 장면이 흐르지 않으므로 튼 것으로 침
 	if not v.has_meta("live") and v.is_playing() and (test_hold or v.stream_position > 0.0) and (test_hold or t < a0 + CLIP_WAIT):
 		v.set_meta("live", true)
