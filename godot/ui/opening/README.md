@@ -25,8 +25,9 @@
 
 ## 넷째 컷의 영상
 
-- `clips/stream.ogv`, `forest.ogv`, `coast.ogv`. 1280x720, 초당 30장, 3.6초, 셋 합쳐 5.8MB. Theora(ogv)는 고도가 폰에서도 스스로 트는 하나뿐인 형식이고 iOS 템플릿에 해독기가 들어 있음
+- `clips/stream.ogv`, `forest.ogv`, `coast.ogv`. 1280x720, 초당 30장, 3.6초, 셋 합쳐 7.8MB. Theora(ogv)는 고도가 폰에서도 스스로 트는 하나뿐인 형식이고 iOS 템플릿에 해독기가 들어 있음
 - 다시 찍기: `python3 godot/tools/opening_clips/make.py shoot stream forest coast --tmp=<폴더>` 다음에 `pack`. 고른 숫자는 `make.py` 의 `CLIPS`, 대본은 `reel.gd`(트레일러의 수달, 하늘다람쥐, 물범 컷을 단추 없이 다시 찍은 것). 땅이나 모형이 바뀌면 다시 찍음
+- 폰은 화면이 넓고 위아래 띠가 있어 영상의 가운데 65%쯤(위에서 17~82%)만 보임. 이웃과 그 철의 나무(버들, 꽃나무, 숲지붕)를 그 안에 두기
 - 컷보다 0.15초 먼저 소리 없이 틀어 첫 장을 풀어 둠. 파일이 없거나 컷이 시작되고 0.12초 안에 첫 장이 안 나오면 그 컷은 끝까지 그림(`stills/`)으로 나옴
 
 ## 저장과 화면을 건드리지 않는 법

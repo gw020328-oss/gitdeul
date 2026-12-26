@@ -281,16 +281,47 @@ func s_forest() -> void:
 	stand(c[3], a.p)
 	var eye := Vector3(c[3].x, w.eye_y + num("rise", 0.0), c[3].y)
 	print("GLIDE pick %s dist=%.1f len=%.1f meshy=%s" % [c, (c[3] as Vector2).distance_to(a.p), f3.distance_to(t3), a.meshy])
-	var at := [f3.lerp(t3, num("from", 0.3))]
+	var lift := Vector3(0, num("up", 0.0), 0)
+	var at := [f3.lerp(t3, num("from", 0.3)) + lift]
+	_shafts(eye, at[0])
 	await warm(1.0, func(_u, _t): look(eye, at[0], 0.0))
 	var gone := [false]
+	var land := [0.0, 0.0]
 	await run(num("sec", 3.6), func(u, t):
 		if t >= num("go", 0.3) and not gone[0]:
 			gone[0] = true
 			GaitPerch._start_hop(a, t3)
 			a.hop.dur = float(a.hop.dur) * num("slow", 1.0)
-		at[0] = (at[0] as Vector3).lerp(f3.lerp(t3, num("to", 0.75)), DT * num("rate", 1.2) if gone[0] else 0.0)
+		# 내려앉고 --nod 초 뒤에 게임의 "고개를 돌림"(look) 몸짓을 시킴(가만히 매달려만 있지 않게)
+		if gone[0] and a.hop.is_empty():
+			land[0] += DT
+			if land[0] >= num("nod", 0.15) and land[1] == 0.0:
+				land[1] = 1.0
+				a.state = "look"
+				a.t = 9.0
+			elif land[1] == 1.0 and land[0] >= num("nod", 0.15) + num("nodsec", 0.7):
+				land[1] = 2.0
+				a.state = "idle"  # 고개를 다시 내림. 끝까지 매달려 있게 다음 일은 멀리 미룸
+				a.t = 9.0
+		at[0] = (at[0] as Vector3).lerp(f3.lerp(t3, num("to", 0.75)) + lift, DT * num("rate", 1.2) if gone[0] else 0.0)
 		look(eye, at[0], u))
+
+
+## 숲의 빛줄기(ForestShafts)는 숲에 흩어져 있어 이 자리에서는 안 보임. 찍는 동안만 --shafts 가닥을 두 나무 뒤로 옮겨 놓음(기울기와 세기는 게임 그대로)
+func _shafts(eye: Vector3, at: Vector3) -> void:
+	var n := world.find_child("ForestShafts", true, false) as MultiMeshInstance3D
+	if n == null or num("shafts", 0) <= 0:
+		return
+	var f := Vector3(at.x - eye.x, 0, at.z - eye.z).normalized()
+	var side := f.cross(Vector3.UP)
+	var down: Vector3 = -world.sun.global_transform.basis.z.normalized()
+	for i in mini(int(num("shafts", 0)), n.multimesh.instance_count):
+		var t := n.multimesh.get_instance_transform(i)
+		var foot := eye + f * (6.0 + 1.6 * (i % 3)) + side * (-3.4 + 2.1 * i)
+		foot.y = gnd(Vector2(foot.x, foot.z))
+		t.origin = foot - down * ForestShafts.HEIGHT * 0.5
+		n.multimesh.set_instance_transform(i, t)
+	print("SHAFTS vis=%s n=%d" % [n.visible, n.multimesh.instance_count])
 
 
 # ---------------------------------------------------------------- 바닷가
@@ -424,3 +455,4 @@ func s_coast() -> void:
 		pose.call(t + num("lead", 0.4), DT)
 		ls[0] += (float(st.s) + 0.4 - ls[0]) * minf(1.0, DT * num("rate", 0.9))
 		aim.call(u))
+
