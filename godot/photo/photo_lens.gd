@@ -59,7 +59,7 @@ static func buy(id: String) -> Dictionary:
 		return {"ok": false}
 	var cost := float(l.cost)
 	if float(Game.state.money) < cost:
-		return {"ok": false, "msg": "돈이 모자라요", "sub": Text.josa(String(l.name), "은/는") + " " + Num.js_str(cost) + "이에요."}
+		return {"ok": false, "msg": "돈이 모자라요", "sub": Text.josa(String(l.name), "은/는") + " " + Text.josa(Num.js_str(cost), "이에요/예요") + "."}
 	Game.state["money"] = float(Game.state.money) - cost
 	(PhotoAlbum.p().lens as Array).append(id)
 	PhotoAlbum.p()["use"] = id
