@@ -156,6 +156,8 @@ func set_first_person(on: bool) -> void:
 
 ## 3인칭 후보로 바꿈. "" 이면 1인칭
 func set_third(id: String) -> void:
+	if third != "" and not WalkThird.has_view(id) and not binoc and not cam_on:
+		pitch = minf(pitch, WalkThird.PITCH_HI)  # 3인칭에서 하늘을 보던 값이 1인칭의 각으로 그대로 넘어가지 않게
 	third = id if WalkThird.has_view(id) else ""
 	third_rig.set_view(third, self)
 	if third == "":
@@ -344,6 +346,8 @@ func to_spawn() -> void:
 	pitch = -0.04
 	eye_y = body.ground(body.pos.x, body.pos.y) + cfg.eye
 	stop_route()
+	third_rig.held = pitch
+	third_rig.turn = 0.0
 	third_rig.reset()
 
 
@@ -392,10 +396,10 @@ func look(rel: Vector2, by_hand: bool = false) -> void:
 		_look_t = 0.0
 
 
-## 위아래로 볼 수 있는 범위(walk.pitch). 3인칭은 좁게(카메라가 사람 둘레를 돌되 위아래로는 조금만). 쌍안경, 사진기를 들면 1인칭의 범위
+## 위아래로 볼 수 있는 범위(walk.pitch). 3인칭은 아래로 조금, 위로는 지평선 위까지(WalkThird.view_down). 쌍안경, 사진기를 들면 1인칭의 범위
 func pitch_range() -> Vector2:
 	if third != "" and not binoc and not cam_on:
-		return Vector2(WalkThird.PITCH_LO, WalkThird.PITCH_HI)
+		return Vector2(WalkThird.PITCH_LO, WalkThird.pitch_hi(WalkThird.VIEWS[third]))
 	return Vector2(-WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
 
 
@@ -469,7 +473,18 @@ func set_binoc(on: bool) -> void:
 		set_sit(false)
 		set_cam(false)
 	binoc = on
+	_lens_view(on)
 	Bus.binoc.emit(on)
+
+
+## 쌍안경이나 사진기를 들고 내릴 때 눈길을 이음(3인칭만. 1인칭은 보던 각 그대로)
+func _lens_view(on: bool) -> void:
+	if third == "" or body == null:
+		return
+	if on:
+		third_rig.raise(self)
+	else:
+		third_rig.lower(self)
 
 
 ## 사진기를 들 자리(G10). cam_ready 가 거짓이거나 방 안이면 들지 않음
@@ -482,6 +497,7 @@ func set_cam(on: bool) -> void:
 		set_sit(false)
 		set_binoc(false)
 	cam_on = on
+	_lens_view(on)
 	Bus.cam.emit(on)
 
 
@@ -632,9 +648,11 @@ func step(dt: float) -> void:
 		fast = false
 	moving = mv
 	if third != "":
-		# 3인칭: 쌍안경을 내리면 위아래로 본 만큼을 좁은 범위로 천천히 되돌림
 		var lim := pitch_range()
 		pitch += (clampf(pitch, lim.x, lim.y) - pitch) * minf(1.0, dt * 6.0)
+		if mv and _look_t > AUTO_TURN_WAIT and not binoc and not cam_on:
+			pitch = WalkThird.level(pitch, dt)  # 올려다보다 걸으면 앞의 땅과 사람이 보이는 데까지 천천히
+		yaw += third_rig.turn_step(dt)
 	still_t = 0.0 if mv else still_t + dt
 	_guide_step(dt, act, mv)
 	bin_k += ((1.0 if binoc and act else 0.0) - bin_k) * minf(1.0, dt * 7.0)
@@ -646,7 +664,8 @@ func step(dt: float) -> void:
 	sit_k += ((1.0 if sit or (survey != null and survey.surveying()) else 0.0) - sit_k) * minf(1.0, dt * 4.0)
 	var target := stand_y() + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
 	eye_y += (target - eye_y) * minf(1.0, dt * 8.0)
-	var eye := Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
+	var eye_p := pitch if third == "" or binoc or cam_on else third_rig.eye_pitch
+	var eye := Transform3D(Basis.from_euler(Vector3(eye_p, yaw, 0.0)), Vector3(pos.x, eye_y, pos.y))
 	if third == "":
 		cam.transform = eye
 	else:

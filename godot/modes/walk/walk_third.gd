@@ -5,8 +5,10 @@ extends RefCounted
 ##
 ## - 카메라: 사람의 발 위 aim_h 에 있는 겨눔점에서 보는 쪽(walk.yaw)의 뒤로, 내려다보는 각만큼 올라간 dist 떨어진 자리.
 ##   카메라는 늘 walk.yaw 쪽을 봄. 그래서 막대와 W A S D 는 화면에서 보이는 쪽으로 걷고(walk.gd 는 1인칭과 같은 식), 끌면 사람 둘레를 돎
-## - 위아래 끌기(walk.pitch)는 좁은 범위(PITCH_LO~PITCH_HI)에서만 내려다보는 각을 바꿈
-## - 쌍안경과 사진기를 들면 FP_TIME 초 동안 1인칭 눈자리로 옮겨 가고, 모형을 숨김. 내리면 같은 빠르기로 돌아옴
+## - 위아래 끌기(walk.pitch)는 내려다보는 각을 바꿈(view_down). LOW 까지는 카메라가 겨눔점 둘레를 오르내리고,
+##   더 올리면 카메라는 땅 가까이(ORBIT_LO)에 머물고 고개만 들어 지평선 위로 UP_MAX 까지 봄(GD-46, 12월 26일)
+## - 쌍안경과 사진기를 들면 FP_TIME 초 동안 1인칭 눈자리로 옮겨 가고, 모형을 숨김. 내리면 같은 빠르기로 돌아옴.
+##   들 때는 3인칭 화면 가운데에 있던 것(바라보던 이웃이 있으면 그 이웃)이 그대로 가운데에 오게 눈의 각을 정하고(raise), 내리면 들기 전의 각으로(lower)
 ## - 가림: 겨눔점에서 카메라 쪽으로 나무(높이마다의 둘레), 바위, 집, 탐조대와 정자의 벽과 지붕(WalkWalls.CAM_BOXES)이 있으면,
 ##   내려다보는 각을 조금 바꿔 트인 길을 찾고(탐조대 안에서는 낮게 깔아 트인 뒤로 봄), 그래도 막히면 막힌 것 앞까지 당김. 벽은 뚫지 않음
 ## - 바라보기, 놀람, 도감 적기는 이 파일과 상관없이 사람 자리(walk.pos)와 보는 쪽(walk.yaw)으로 셈함(1인칭과 같은 값)
@@ -22,9 +24,21 @@ const VIEWS := {
 	"high": {"dist": 16.0, "pitch": 0.84, "fov": 35.0, "aim_h": 0.7, "side": 0.0, "lead": 0.6},
 }
 const PITCH_K := 0.6  # 손으로 위아래로 둘러본 만큼(walk.pitch)을 내려다보는 각에 더하는 비율
-## 3인칭에서 walk.pitch 가 움직이는 범위. 중간 시점에서 내려다보는 각 16~44도(기본 30도)
+## 3인칭에서 walk.pitch 의 아래 끝(중간 시점에서 44도 내려다봄)
 const PITCH_LO := -0.45
+## walk.pitch 가 여기까지면(중간 시점에서 16도 내려다봄) 곧은 비율(PITCH_K)이고, 더 올리면 갈수록 빨리 올려다봄(PITCH_UP). 끝은 pitch_hi
 const PITCH_HI := 0.35
+const PITCH_UP := 0.65  # PITCH_HI 를 넘은 만큼의 제곱에 곱해 더함. 기본 시선에서 끝까지 화면 높이의 0.7배쯤 끌면 닿음
+const UP_MAX := 0.61  # 지평선 위로 올려다보는 끝(라디안, 35도)
+## 내려다보는 각이 LOW 보다 작아지면 카메라는 ORBIT_LO 까지만 내려가고 눈길만 따로 올라감(그대로 돌면 땅 밑으로 들어감)
+const LOW := 0.28
+const ORBIT_LO := 0.1
+const LEVEL := 0.5  # 지평선 가까이나 위를 보다가 걸으면 PITCH_HI 로 돌아오는 가장 큰 빠르기(walk.pitch, 1초에)
+## 쌍안경, 사진기를 들 때 가운데로 삼을 이웃: 화면 안에 있고, 화면 가운데에서 아래로는 이 각(라디안) 안
+const AIM_BELOW := 0.14
+const AIM_NEAR := 0.1  # 나는 새처럼 바라보기에 잡히지 않는 이웃은 화면 가운데에서 이 각 안이면
+const AIM_TURN := 0.6  # 이웃 쪽으로 몸을 돌리는 끝(라디안)
+const AIM_FAR := 60.0  # 화면 가운데에 있는 나무나 집을 찾는 거리(m)
 const PITCH_MIN := 0.04
 const PITCH_MAX := 1.35
 const FP_TIME := 0.3  # 쌍안경, 사진기를 들고 내릴 때 1인칭과 3인칭 사이를 옮겨 가는 시간(초)
@@ -62,6 +76,9 @@ var dist := -1.0  # 지금의 카메라 거리(가림으로 당긴 것)
 var cam_pitch := 0.0  # 지금 내려다보는 각(가림을 피해 바꾼 것)
 var base_y := 0.0
 var fp := 0.0  # 1인칭으로 들어간 정도(0~1, 곧게. 쓸 때는 smoothstep)
+var held := -0.04  # 쌍안경, 사진기를 든 동안 간직한 3인칭의 walk.pitch
+var eye_pitch := -0.04  # 내린 뒤 돌아오는 동안의 1인칭 눈길(마지막으로 보던 각)
+var turn := 0.0  # 이웃 쪽으로 더 돌 만큼(라디안. 드는 동안 나눠 돎)
 var lead := 0.0  # 겨눔점을 앞당긴 만큼(앞이 막히면 줄임)
 var pulled := false  # 지금 가림으로 당겼는가(시험과 보고용)
 var tried := false  # 이번 장면에 내려다보는 각을 바꿔 봤는가(시험과 보고용)
@@ -82,6 +99,8 @@ static func has_view(id: String) -> bool:
 
 func set_view(id: String, walk: Node3D) -> void:
 	view = id if VIEWS.has(id) else ""
+	held = -0.04
+	turn = 0.0
 	reset()
 	if view != "" and avatar == null:
 		avatar = WalkAvatar.new()
@@ -143,7 +162,8 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	var aim := chest + fwd * lead + right * float(v.side)
 	_sight = [Vector3(pos.x, base_y + 0.9, pos.y), Vector3(pos.x, base_y + 1.3, pos.y)]
 	_list = _along(Vector2(aim.x, aim.z), Vector2(-fwd.x, -fwd.z), full, lead + 0.6)
-	var p0 := look_pitch(v, float(walk.pitch))
+	var look_down := view_down(v, held if walk.binoc or walk.cam_on else float(walk.pitch))
+	var p0 := orbit(look_down)
 	var best_p := p0
 	var c0 := fit_dist(walk, aim, back_dir(p0, yaw), full)
 	var best_c := c0
@@ -183,7 +203,9 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	var at := aim + back * dist
 	var gy: float = walk.body.ground(at.x, at.z) + 0.4
 	at.y = maxf(at.y, gy)
-	var tp := Transform3D(Basis.from_euler(Vector3(-cam_pitch, yaw, 0.0)), at)
+	# 올려다볼수록 손으로 정한 각을 그대로 씀(가림을 피해 바꾼 각은 카메라의 자리에만)
+	var down := lerpf(cam_pitch, look_down, smoothstep(0.0, 1.0, (LOW - look_down) / LOW))
+	var tp := Transform3D(Basis.from_euler(Vector3(-down, yaw, 0.0)), at)
 	var k := smoothstep(0.0, 1.0, fp)
 	walk.cam.transform = tp.interpolate_with(eye, k) if k > 0.001 else tp
 	walk.cam.fov = lerpf(float(v.fov), float(walk.fov), k)
@@ -210,9 +232,140 @@ func fp_k() -> float:
 	return smoothstep(0.0, 1.0, fp)
 
 
-## 손으로 위아래로 둘러본 만큼을 더한 내려다보는 각
+## 손으로 위아래로 둘러본 만큼을 더한 내려다보는 각(음수면 올려다봄)
+static func view_down(v: Dictionary, walk_pitch: float) -> float:
+	var over := maxf(0.0, walk_pitch - PITCH_HI)
+	return clampf(float(v.pitch) - (walk_pitch + 0.04) * PITCH_K - over * over * PITCH_UP, -UP_MAX, PITCH_MAX)
+
+
+## 올려다보는 끝(UP_MAX)에 닿는 walk.pitch
+static func pitch_hi(v: Dictionary) -> float:
+	var rest := maxf(0.0, float(v.pitch) - (PITCH_HI + 0.04) * PITCH_K + UP_MAX)
+	return PITCH_HI + (sqrt(PITCH_K * PITCH_K + 4.0 * PITCH_UP * rest) - PITCH_K) / (2.0 * PITCH_UP)
+
+
+## 내려다보는 각 down 일 때 카메라가 겨눔점 위로 올라간 각. LOW 까지는 같고, 그 아래로는 매끄럽게 ORBIT_LO 로
+static func orbit(down: float) -> float:
+	return down if down >= LOW else ORBIT_LO + (LOW - ORBIT_LO) * exp((down - LOW) / (LOW - ORBIT_LO))
+
+
 static func look_pitch(v: Dictionary, walk_pitch: float) -> float:
-	return clampf(float(v.pitch) - (walk_pitch + 0.04) * PITCH_K, PITCH_MIN, PITCH_MAX)
+	return orbit(view_down(v, walk_pitch))
+
+
+## 걷는 동안 지평선 가까이나 위를 보던 눈길을 PITCH_HI 로 천천히 되돌린 walk.pitch(그 아래는 손으로 정한 그대로)
+static func level(walk_pitch: float, dt: float) -> float:
+	var over := walk_pitch - PITCH_HI
+	return walk_pitch if over <= 0.0 else walk_pitch - minf(over, minf(LEVEL, over * 1.5 + 0.02) * dt)
+
+
+# ---------------------------------------------------------------- 쌍안경, 사진기를 들고 내릴 때의 눈길
+
+## 쌍안경이나 사진기를 듦: 3인칭의 각을 간직하고, 화면 가운데에 있던 것을 눈자리에서 보는 각을 walk.pitch 로
+func raise(walk) -> void:
+	held = float(walk.pitch)
+	if _started and fp > 0.001:
+		walk.pitch = eye_pitch  # 내리던 중이거나 쌍안경과 사진기를 바꿔 듦: 보던 눈길 그대로
+		return
+	if not _started:
+		walk.cam.transform = view_xform(VIEWS[view], walk.pos, walk.stand_y(), walk.yaw, held)
+		walk.cam.fov = float(VIEWS[view].fov)
+	var eye := Vector3(walk.pos.x, walk.stand_y() + walk.cfg.eye, walk.pos.y)
+	var to := _center(walk, eye) - eye
+	walk.pitch = clampf(atan2(to.y, maxf(0.05, Vector2(to.x, to.z).length())), -WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
+	turn = clampf(angle_difference(float(walk.yaw), atan2(-to.x, -to.z)), -AIM_TURN, AIM_TURN)
+
+
+## 내림: 들기 전의 3인칭 각으로 돌아감(돌아오는 동안 눈길은 보던 각에서 시작)
+func lower(walk) -> void:
+	eye_pitch = float(walk.pitch)
+	walk.pitch = held
+	turn = 0.0
+
+
+## 이번 장면에 이웃 쪽으로 돌 만큼. 눈자리에 닿을 때(FP_TIME) 다 돎
+func turn_step(dt: float) -> float:
+	if turn == 0.0:
+		return 0.0
+	var d := turn * clampf(dt / maxf(1e-4, (1.0 - fp) * FP_TIME), 0.0, 1.0)
+	turn -= d
+	return d
+
+
+## 3인칭 화면 가운데에 있는 것의 자리: 바라보던 이웃, 쌍안경에 잡힐 이웃, 가운데의 나는 새, 나무나 집이나 땅, 없으면 그쪽 먼 하늘
+func _center(walk, eye: Vector3) -> Vector3:
+	var xf: Transform3D = walk.cam.transform
+	var dir := -xf.basis.z
+	var n: Variant = walk.look_node
+	if not _aimable(walk, n, xf):
+		n = (walk.watch.pick(walk.actor_list(), walk.pos, walk.yaw, 1.0, walk.hide != "")[0] as Dictionary).get("node") if walk.watch != null else null
+	if _aimable(walk, n, xf):
+		return WalkWatch.body_mid(n)
+	var best := AIM_NEAR
+	var bird: Node3D = null
+	for a: Dictionary in walk.actor_list():
+		if a.gone or a.state == "away" or not (a.node is Node3D):
+			continue
+		var to := WalkWatch.body_mid(a.node) - xf.origin
+		if to.length() < AIM_FAR and to.angle_to(dir) < best:
+			best = to.angle_to(dir)
+			bird = a.node
+	if bird != null:
+		return WalkWatch.body_mid(bird)
+	return _ray_end(walk, xf.origin, dir, eye)
+
+
+## 들 때 가운데로 삼을 만한 이웃인가: 화면 안에 보이고, 화면 가운데보다 한참 아래(하늘을 볼 때 발치)가 아님
+func _aimable(walk, n: Variant, xf: Transform3D) -> bool:
+	if n == null or not is_instance_valid(n) or not (n is Node3D):
+		return false
+	var q := xf.affine_inverse() * WalkWatch.body_mid(n)
+	if q.z > -0.1:
+		return false
+	var sz: Vector2 = walk.get_viewport().get_visible_rect().size
+	var t := tan(deg_to_rad(float(walk.cam.fov)) * 0.5)
+	return absf(q.y / -q.z) < t and absf(q.x / -q.z) < t * sz.x / maxf(1.0, sz.y) and atan2(q.y, -q.z) > -AIM_BELOW
+
+
+## from 에서 dir 로 본 눈길이 처음 닿는 곳(사람보다 앞의 나무, 집, 벽, 땅). 아무것도 없으면 eye 에서 그쪽으로 아주 먼 곳
+func _ray_end(walk, from: Vector3, dir: Vector3, eye: Vector3) -> Vector3:
+	var flat := Vector2(dir.x, dir.z).normalized()
+	var a2 := Vector2(from.x, from.z)
+	var list := []
+	if walk.body.leaves != null:
+		for t: Dictionary in walk.body.leaves.crown_shapes_near(walk.pos.x, walk.pos.y, AIM_FAR):
+			if (t.c as Vector2).distance_to(WalkWalls.closest(t.c, a2, a2 + flat * AIM_FAR)) < float(t.r):
+				list.append(t)
+	var boxes: Array = walk.body.walls.cam_boxes_near(walk.pos.x, walk.pos.y, AIM_FAR) if walk.body.walls != null else []
+	var prev := 0.0
+	var t := 0.0
+	while t < AIM_FAR * 2.0:
+		var q := from + dir * t
+		var q2 := Vector2(q.x, q.z)
+		if (q2 - (walk.pos as Vector2)).dot(flat) > 0.6:
+			var g: float = walk.body.ground(q.x, q.z)
+			if q.y <= g:
+				for i in 10:
+					var mid := (prev + t) * 0.5
+					var m := from + dir * mid
+					if m.y <= float(walk.body.ground(m.x, m.z)):
+						t = mid
+					else:
+						prev = mid
+				return from + dir * t
+			for c: Dictionary in list:
+				if q2.distance_to(c.c) < WalkLeaves.crown_r_at(c, q.y) * CROWN_K:
+					return q
+			for b: Dictionary in boxes:
+				if WalkWalls.in_box(b, q, 0.0):
+					return q
+			if q.y - g < SOLID_H:
+				for s: Vector3 in walk.world.solids_near(q.x, q.z):
+					if s.z > 0.5 and q2.distance_to(Vector2(s.x, s.y)) < s.z:
+						return q
+		prev = t
+		t += 0.2 if t < 20.0 else 0.5
+	return eye + dir * 1000.0
 
 
 ## 겨눔점에서 카메라 쪽(뒤 위)
@@ -228,10 +381,8 @@ static func aim_point(v: Dictionary, pos: Vector2, y: float, yaw: float) -> Vect
 
 ## 가림이 없을 때의 카메라(자리와 보는 쪽)
 static func view_xform(v: Dictionary, pos: Vector2, y: float, yaw: float, look_p: float) -> Transform3D:
-	var p := look_pitch(v, look_p)
-	var b := Basis.from_euler(Vector3(-p, yaw, 0.0))
 	var aim := aim_point(v, pos, y, yaw)
-	return Transform3D(b, aim + b.z * float(v.dist))
+	return Transform3D(Basis.from_euler(Vector3(-view_down(v, look_p), yaw, 0.0)), aim + back_dir(look_pitch(v, look_p), yaw) * float(v.dist))
 
 
 ## 카메라를 놓을 거리: 겨눔점에서 back 쪽으로 넓은 것(벽, 지붕, 잎, 집)에 막히지 않고(clear_dist),
