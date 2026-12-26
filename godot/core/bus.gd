@@ -40,6 +40,8 @@ signal watched(species_id: String)
 signal record(info: Dictionary)
 ## 흔적을 주움
 signal trace(info: Dictionary)
+## 흔적 조사 기록을 냄. info는 GuideSteps.earn의 답(got 얻은 발자국, n 가진 수, full 가득 참)
+signal footprint(info: Dictionary)
 ## 너무 가까이 가서 이웃이 놀람
 signal spooked(species_id: String)
 ## 관찰 사진을 찍음. info는 웹 판 photo의 결과(종, 별, 장면)

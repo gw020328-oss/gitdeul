@@ -126,6 +126,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	if "plan" in a and "pick" in a:
 		if "money" in a:
 			game.state.money = float(a.money)
+		game.state.erase("guide")
+		if "steps" in a:
+			game.state.guide = {"n": int(a.steps)}
 		ui.ai.drop_plan()
 		ui.refresh()
 		if str(a.plan) != "before":

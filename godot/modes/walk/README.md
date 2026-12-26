@@ -134,7 +134,7 @@ dlg.picked.connect(w.set_look)    # 견본을 누를 때마다 바뀐 값 전체
 - 바라보기: 0.4초 넘게 가만히 서서, 화면 가운데에서 코사인 0.86(쌍안경 0.975) 안, 7.56m(떠 있는 새와 떠서 사냥하는 새 1.25배, 쌍안경 3.5배, 탐조대 3배) 안의 이웃을 3.5초 보면 `Game.sim.record`. 적을 수 없는 이웃을 3초 보면 `Game.sim.watched`와 "조용히 지켜봤어요"
 - 쌍안경: 시야 52도에서 14도로 천천히(초당 7배 빠르기의 따라가기), 걷기 0.15배. 앉기, 사진기와 함께 들 수 없음
 - 줍기: 폐비닐은 1.215m 안이면 주움(`Game.sim.pick_trash`)
-- 흔적 살피기(GD-46, `walk_survey.gd`): 다가가기만 해서는 찾아지지 않음. 3m(`config.json`의 `survey.reach`) 안의 흔적을 1.5초(`survey.time`) 살피면 `Game.sim.find_trace`를 그대로 부르고 수첩에 적음(`core/survey.gd`). 살피는 동안 앉는 몸짓(`sit_k`)과 땅의 고리가 참. 걷거나 멀어지면 그만둠. 탐조대(`world.hide_at`이 잡는 자리 모두)에서 G나 조사함 단추로 냄
+- 흔적 살피기(GD-46, `walk_survey.gd`): 다가가기만 해서는 찾아지지 않음. 3m(`config.json`의 `survey.reach`) 안의 흔적을 1.5초(`survey.time`) 살피면 `Game.sim.find_trace`를 그대로 부르고 수첩에 적음(`core/survey.gd`). 살피는 동안 앉는 몸짓(`sit_k`)과 땅의 고리가 참. 걷거나 멀어지면 그만둠. 탐조대(`world.hide_at`이 잡는 자리 모두)에서 G나 조사함 단추로 냄. 내면 길잡이의 발자국을 하루 하나 얻고 `Bus.footprint`로 알림(`core/guide_steps.gd`)
 - 숫자는 `tests/test_walk_cfg.gd`가 웹 판 `config.js`를 직접 읽어 견줌
 
 ## 화면 오가기

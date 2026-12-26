@@ -87,12 +87,13 @@ func test_들녘에서_누르면_길잡이() -> bool:
 	for id in ids:
 		ui.ai.drop_plan()
 		ui.state.ai_pc_open = true
+		game.state.guide = {"n": 3}
 		await _pick(id)
 		var go: Button = ui.ai.find_child("PlanGo", true, false)
 		if game.rules.level(game.rules.score(id, game.rules.counts("field"))) == 2:
 			ok(go == null, id + ": 이미 높음이면 단추가 없음")
 			continue
-		ok(go != null and go.text == "길잡이", id + ": 길잡이 단추")
+		ok(go != null and UiKit.plain(go.text) == "3  길잡이", id + ": 길잡이 단추")
 		if go == null:
 			continue
 		go.pressed.emit()
@@ -102,6 +103,7 @@ func test_들녘에서_누르면_길잡이() -> bool:
 				break
 		await frames(2)
 		var res: Dictionary = ui.ai._plan.res
+		eq(GuideSteps.count(game.state), 2 if Num.truthy(res.ok) and Num.truthy(res.up) else 3, id + ": 막대가 오르는 길일 때만 발자국을 씀")
 		if not Num.truthy(res.ok):
 			eq(_lines().size(), 1, id + ": 길이 없으면 한 줄")
 			ok(not ui.guide.visible, id + ": 카드 없음")
@@ -132,7 +134,7 @@ func test_까닭마다_한_줄() -> bool:
 	var id := "swan"
 	await _pick(id)
 	var n: Dictionary = game.rules.counts("field")
-	var cases := {"money": "돈이 3 모자라요", "no_valid": "다른 이웃이 떠날 수 있어요", "no_gain": "칸 몇 개로는 아직 어려워요", "out_of_range": "이런 땅은 본 적이 없어요", "already_high": "이미 오기 좋은 땅이에요"}
+	var cases := {"money": "돈이 3 모자라요", "no_valid": "다른 이웃이 떠날 수 있어요", "no_gain": "칸 몇 개로는 아직 어려워요", "out_of_range": "이런 땅은 본 적이 없어요", "no_step": "흔적을 조사하면 발자국을 얻어요", "already_high": "이미 오기 좋은 땅이에요"}
 	for reason in cases:
 		ui.ai._plan = {"key": ui.ai._plan_key("field", id, n), "busy": false, "res": {"ok": false, "reason": reason, "lack": 3.0}}
 		ui.refresh()

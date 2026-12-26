@@ -23,6 +23,7 @@
 | `field_model.gd` | `FieldModel` | `field_model.js` | 겨울 들녘의 학생 모델, 판단 창구 |
 | `rules.gd` | `Rules` | `rules.js` + `FM.install` | AI 판단(점수, 단계, 설명, 귀띔) |
 | `sim.gd` | `Sim` | `sim.js` | 하루의 흐름과 게임 규칙 |
+| `guide_steps.gd` | `GuideSteps` | 없음(GD-46) | 길잡이를 쓰는 값, 발자국. 흔적 조사 기록을 낼 때 하루 하나(셋까지) 얻고 길잡이를 열 때 하나 씀. 숫자는 `config.json`의 `guide`. 저장은 `state.guide` 하나이고 처음 쓰거나 얻을 때 생김. 없으면 `start`개로 읽어 옛 저장이 그대로 열림. `Survey.submit`의 답에 `step`(얻은 수, 가진 수, 가득)이 붙음 |
 | `game.gd` | 자동 로드 `Game` | `GD`, `main.js`의 시작 | 지금 판을 쥐고, 규칙의 알림을 `Bus`로 넘김 |
 
 ## 화면 쪽이 부르는 것 (G2, G3, G4, G6, G7, G10, G11)

@@ -36,6 +36,8 @@ var settlement: UiSettlement
 var tutorial: UiTutorial
 ## 길잡이의 할 일 카드(예보의 길잡이 단추가 엶)
 var guide: UiGuide
+## 길잡이에 쓰는 발자국을 얻는 순간
+var step_gain: UiStepGain
 var intro: UiIntro
 ## 오프닝(ui/opening). 다시 지어도 남게 root 밖(이 CanvasLayer 바로 아래)에 둠
 var opening: UiOpening
@@ -344,6 +346,10 @@ func relayout() -> void:
 	intro.setup(self, m, mg)
 	for sh in [dex, settings, year_end, credits, ending, name_spot, look_dlg, map, album, zone_open, intro]:
 		(sh as UiSheet).closed.connect(_next_queued)
+
+	step_gain = UiStepGain.new()
+	root.add_child(step_gain)
+	step_gain.setup(self, m, mg)
 
 	fade = ColorRect.new()
 	fade.name = "Fade"

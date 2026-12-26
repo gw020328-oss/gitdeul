@@ -3,6 +3,9 @@ extends RefCounted
 ## 길잡이(GD-46)에 쓰는 글과 막대. 상태는 UiAiPanel, 짝짓기는 PlanSteps, 카드는 UiGuide, 판 위의 밝은 칸과 손가락은 TendPlan.
 
 const GO := "길잡이"
+const AGAIN := "이어 하기"
+const NO_STEP := "흔적을 조사하면 발자국을 얻어요"
+const WALK := "걷기"
 const WHY := "한 가지 칸만 바꿔서는 어려워요."
 const FINDING := "찾는 중"
 const DONE := "다 됐어요"
@@ -46,6 +49,8 @@ static func kept(res: Dictionary, id: String) -> Array:
 ## 길이 없을 때 단추 자리의 한 줄. 까닭이 먼저 보이게
 static func fail_line(res: Dictionary) -> String:
 	match str(res.get("reason", "")):
+		"no_step":
+			return NO_STEP
 		"money":
 			return "돈이 " + Num.js_str(res.lack) + " 모자라요"
 		"no_valid":

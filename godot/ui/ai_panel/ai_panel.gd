@@ -705,7 +705,7 @@ static func plan_available(zid: String, id: String) -> bool:
 
 
 func _plan_key(zid: String, id: String, n: Dictionary) -> String:
-	return zid + "|" + id + "|" + Rules.n_key(n) + "|" + Num.js_str(Game.state.money)
+	return zid + "|" + id + "|" + Rules.n_key(n) + "|" + Num.js_str(Game.state.money) + "|" + str(GuideSteps.count(Game.state))
 
 
 ## 판 위의 밝은 칸과 손가락(가꾸는 화면). 없으면 null
@@ -716,6 +716,9 @@ func _board() -> TendPlan:
 
 ## 길잡이를 걷음(닫기, 다른 이웃을 고름, 새 판. 안내가 처음부터 다시 보일 때도 부름)
 func drop_plan() -> void:
+	if bool(_plan.get("done", false)):
+		GuideSteps.finish(Game.state, (_plan.steps as PlanSteps).sp)
+		Game.store.save()
 	_plan = {"key": "", "busy": false, "res": null}
 	_sync_board()
 
@@ -761,8 +764,13 @@ func _follow(steps: PlanSteps, n: Dictionary, moved: bool) -> void:
 	var then: int = Game.rules.level(Game.rules.score(id, steps.counts_after(n)))
 	var fin := steps.finished()
 	if not fin and (steps.lost() or then < int(spd.get("after", then))):
+		# 답을 밖에서 받은 구역(start_guide)은 다시 물을 데가 없어 걷음
+		if not plan_available(steps.zone, id):
+			drop_plan()
+			return
 		# 그사이 다른 칸을 칠해 이 길로는 안 됨. 지금 판에서 다시 찾음
 		p.erase("steps")
+		p.again = true
 		_ask_plan(steps.zone, id)
 		return
 	var k := float(steps.done_count()) / maxf(1.0, steps.slots.size())
@@ -825,15 +833,14 @@ func _cell_rate(k: String) -> float:
 
 
 func _plan_morning() -> void:
-	# 다 칠한 길잡이는 하룻밤이 지나면 걷음. 덜 칠한 것은 이어 감
-	var s: PlanSteps = _plan.get("steps")
-	if s != null and s.finished():
+	# 하룻밤이 지나면 걷음. 발자국 하나는 그날까지임
+	if is_inside_tree() and _plan.get("steps") != null:
 		drop_plan()
 
 
 ## 판 전체가 바뀌면(새로 하기, 땅 넓히기, 해 넘김) 앞의 답은 맞지 않음
 func _plan_land(_z: String, _k: PackedStringArray, all: bool) -> void:
-	if all and _plan.key != "":
+	if all and is_inside_tree() and _plan.key != "":
 		drop_plan()
 
 
@@ -855,12 +862,24 @@ func _plan_box(r: Dictionary, zid: String) -> Control:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		out.add_child(l)
+		if str(_plan.res.reason) == "no_step":
+			var w := UiKit.button(UiPlanLook.WALK, "walk", m, "Primary")
+			w.name = "GuideWalk"
+			w.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			w.pressed.connect(func(): Game.set_mode(Game.MODE_WALK))
+			box.add_child(w)
 		return box
-	var go := UiKit.button(UiPlanLook.FINDING if _plan.busy else UiPlanLook.GO, "track", m, "Primary")
+	# 앞의 발자국 기호와 수는 가진 발자국. 오늘 이미 연 이웃이면 또 쓰지 않으니 수 대신 "이어 하기"
+	var free := GuideSteps.opened(Game.state, id)
+	var can := GuideSteps.can_open(Game.state, id)
+	var word := UiPlanLook.FINDING if _plan.busy else (UiPlanLook.AGAIN if free else str(GuideSteps.count(Game.state)) + "  " + UiPlanLook.GO)
+	var go := UiKit.button(word, "track", m, "Primary" if can else "")
+	if not can:
+		go.modulate.a = 0.62
 	go.name = "PlanBusy" if _plan.busy else "PlanGo"
 	go.disabled = _plan.busy
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	go.tooltip_text = Text.josa(str(r.name), "이/가") + " 오기 좋게 바꿀 칸을 땅 위에서 하나씩 짚어 줘요"
+	go.tooltip_text = Text.josa(str(r.name), "이/가") + " 오기 좋게 바꿀 칸을 땅 위에서 하나씩 짚어 줘요" + ("" if free else "\n발자국 " + Num.js_str(GuideSteps.cfg().cost) + "개를 써요")
 	go.pressed.connect(func(): _ask_plan(zid, id))
 	box.add_child(go)
 	return box
@@ -894,7 +913,13 @@ func _ask_plan(zid: String, id: String) -> void:
 		_fold()
 		ui.refresh()
 		return
-	_plan = {"key": _plan_key(zid, id, n), "busy": true, "res": null, "k": Planner.K_DEFAULT, "best": null, "was_open": bool(p.get("was_open", false)) or _is_open()}
+	# 하던 길잡이가 다시 찾는 것(_follow)이면 또 쓰지 않음
+	var again := bool(p.get("again", false))
+	if not again and not GuideSteps.can_open(Game.state, id):
+		_plan = {"key": _plan_key(zid, id, n), "busy": false, "res": {"ok": false, "reason": "no_step"}}
+		refresh()
+		return
+	_plan = {"key": _plan_key(zid, id, n), "again": again, "busy": true, "res": null, "k": Planner.K_DEFAULT, "best": null, "was_open": bool(p.get("was_open", false)) or _is_open()}
 	refresh.call_deferred()
 	Game.request_plan.call_deferred(zid, [id], Planner.K_DEFAULT)
 
@@ -958,6 +983,35 @@ func _fold() -> void:
 		ui.state.ai_pc_open = false
 
 
+## 답을 바로 받아 길잡이를 시작하는 문. 다른 구역에 붙일 때 씀(들녘은 계획기의 답이 _on_plan_ready 로 옴).
+## res 에 꼭 있어야 하는 것은 moves([{from, to, n}]) 하나. 이웃의 단계(species)와 up 은 없으면 규칙의 지금 점수로 채움.
+## 시작했으면 참. 지금 구역이 아니거나, 바꿀 칸이 판에 모자라거나, 발자국이 없으면 거짓(아무것도 바꾸지 않음)
+func start_guide(zid: String, id: String, res: Dictionary) -> bool:
+	# 다 하고 닫히기를 기다리는 카드는 먼저 닫음
+	if bool(_plan.get("done", false)):
+		drop_plan()
+	if zid != ui.zone_id() or not GuideSteps.can_open(Game.state, id):
+		return false
+	var steps := PlanSteps.new(zid, id, res, Game.state.z[zid].tiles)
+	if steps.slots.is_empty() or steps.lost():
+		return false
+	var n: Dictionary = Game.rules.counts(zid)
+	var full := res.duplicate(true)
+	full.ok = true
+	if not full.has("species"):
+		full.species = {}
+	if not full.species.has(id):
+		full.species[id] = {"before": Game.rules.level(Game.rules.score(id, n)), "after": Game.rules.level(Game.rules.score(id, steps.counts_after(n)))}
+	if not full.has("up"):
+		full.up = int(full.species[id].after) > int(full.species[id].before)
+	var was_open := _is_open()
+	drop_plan()
+	ui.state.sel_sp = id
+	_plan = {"key": _plan_key(zid, id, n), "again": false, "busy": true, "res": null, "was_open": was_open}
+	_start(full)
+	return true
+
+
 ## 길잡이를 시작함: 예보 창을 접고(짚을 칸을 가리지 않게) 도구 칸을 편 뒤 칸을 고름
 func _start(res: Dictionary) -> void:
 	_fold()
@@ -966,6 +1020,11 @@ func _start(res: Dictionary) -> void:
 	ui.refresh()
 	# 짚는 동안에는 아침 띠를 걷어 할 일 카드만 보이게
 	ui.toasts.drop_kind("morning")
+	# 발자국은 길을 찾은 뒤에만 씀. 막대가 오르지 않는 답이면 쓰지 않음
+	if not bool(_plan.get("again", false)) and Num.truthy(res.get("up")):
+		GuideSteps.open(Game.state, str(ui.state.sel_sp))
+		Game.store.save()
+		_plan.key = _plan_key(ui.zone_id(), str(ui.state.sel_sp), Game.rules.counts(ui.zone_id()))
 	_plan.busy = false
 	_plan.res = res
 	ui.refresh()

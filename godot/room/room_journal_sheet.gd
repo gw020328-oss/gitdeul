@@ -174,6 +174,8 @@ func write() -> void:
 	var sv := Survey.submit(Game.state)  # 들녘의 집에서는 흔적 조사 기록도 함께 냄
 	Game.store.save_now()
 	Bus.ui.emit()
+	if sv.has("step"):
+		Bus.footprint.emit(sv.step)
 	if pg.has("g"):
 		grant = pg
 		rebuild()

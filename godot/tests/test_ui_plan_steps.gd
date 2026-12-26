@@ -184,6 +184,7 @@ func test_닫기와_움직임_줄이기() -> bool:
 	ok(not ui.guide.visible and tend.plan._marks.is_empty(), "닫으면 카드와 밝은 칸이 걷힘")
 	eq(Game.state.money, money, "닫아도 돈은 그대로")
 	ok(ui.ai.sheet.visible, "PC는 접어 둔 예보를 다시 폄")
+	eq(GuideSteps.count(Game.state), 0, "처음 하나를 씀")
 	# 걷는 화면에서는 숨고, 돌아오면 이어짐
 	ui.ai._ask_plan("field", "crane")
 	for i in 600:
@@ -196,6 +197,10 @@ func test_닫기와_움직임_줄이기() -> bool:
 	Game.set_mode(Game.MODE_TEND)
 	await frames(3)
 	ok(ui.guide.visible, "돌아오면 이어짐")
+	eq(GuideSteps.count(Game.state), 0, "그날 다시 열어도 또 쓰지 않음")
+	Bus.morning.emit()
+	await frames(2)
+	ok(not ui.guide.visible, "하룻밤이 지나면 걷힘")
 	TendPlan.test_still = -1
 	await _end()
 	return true
@@ -206,6 +211,7 @@ func test_스스로_넓히고_까닭을_말함() -> bool:
 	ok(steps != null, "시작")
 	ui.ai.drop_plan()
 	ui.state.ai_open = true
+	Game.state.guide = {"n": 2}
 	Game.state.money = 0
 	ui.refresh()
 	ui.ai._ask_plan("field", "crane")
@@ -216,6 +222,7 @@ func test_스스로_넓히고_까닭을_말함() -> bool:
 	await frames(2)
 	eq(int(ui.ai._plan.k), 5, "세 칸에서 다섯 칸까지 넓혀 봄")
 	eq(str(ui.ai._plan.res.reason), "money", "돈 때문임을 앎")
+	eq(GuideSteps.count(Game.state), 2, "길이 없으면 발자국이 줄지 않음")
 	var l: Label = ui.ai.find_child("PlanLine0", true, false)
 	ok(l != null and UiKit.plain(l.text) == "돈이 " + Num.js_str(ui.ai._plan.res.lack) + " 모자라요", "모자란 돈")
 	ok(not ui.guide.visible and tend.plan._marks.is_empty(), "길잡이는 시작하지 않음")
@@ -233,5 +240,57 @@ func test_스스로_넓히고_까닭을_말함() -> bool:
 		if ui.ai._plan.res != null:
 			break
 	ok(Num.truthy(ui.ai._plan.res.ok) and Num.truthy(ui.ai._plan.res.up), "그 돈이면 길이 있음")
+	await _end()
+	return true
+
+
+func test_발자국이_없을_때와_얻을_때() -> bool:
+	TendPlan.test_still = 0
+	var steps := await _start(UiLayout.PHONE)
+	ok(steps != null, "시작")
+	# 하는 중에 길이 어긋나 다시 찾아도 또 쓰지 않음
+	Game.state.guide.n = 1
+	for k in Game.state.z.field.tiles:
+		if Game.state.z.field.tiles[k] == "grass":
+			Game.state.z.field.tiles[k] = "paddy"
+	ui.refresh()
+	for i in 1200:
+		await frames(1)
+		if not ui.ai._plan.busy:
+			break
+	eq(GuideSteps.count(Game.state), 1, "다시 찾는 것은 공짜")
+	Game.new_game("", "")
+	Game.state.tut = {"done": true, "step": 0}
+	Game.set_mode(Game.MODE_TEND)
+	Game.state.guide = {"n": 0}
+	ui.state.ai_open = true
+	ui.state.sel_sp = ""
+	ui.ai._pick("crane")
+	for i in 300:
+		await frames(1)
+		if ui.ai.find_child("PlanGo", true, false) != null:
+			break
+	var go: Button = ui.ai.find_child("PlanGo", true, false)
+	ok(go != null and not go.disabled and go.modulate.a < 1.0, "흐리지만 눌림")
+	go.pressed.emit()
+	await frames(3)
+	var l: Label = ui.ai.find_child("PlanLine0", true, false)
+	ok(l != null and UiKit.plain(l.text) == UiPlanLook.NO_STEP, "얻는 법 한 줄")
+	ok(not ui.guide.visible, "길잡이는 시작하지 않음")
+	var w: Button = ui.ai.find_child("GuideWalk", true, false)
+	ok(w != null and ui.ai.sheet.get_global_rect().encloses(w.get_global_rect()), "걷기 단추가 창 안")
+	w.pressed.emit()
+	await frames(3)
+	eq(Game.mode, Game.MODE_WALK, "걷기로 감")
+	# 얻는 순간의 그림
+	ui.step_gain.show_gain({"got": 0, "n": 1, "full": false})
+	ok(not ui.step_gain.visible, "얻은 것이 없으면 뜨지 않음")
+	ui.step_gain.show_gain({"got": 1, "n": 3, "full": true})
+	ok(ui.step_gain.visible, "얻으면 날아감")
+	ok(Rect2(Vector2.ZERO, tree.root.get_visible_rect().size).encloses(ui.step_gain.strip()), "화면 안")
+	ui.step_gain._process(10.0)
+	ok(not ui.step_gain.visible, "잠깐 뒤 사라짐")
+	Game.set_mode(Game.MODE_TEND)
+	TendPlan.test_still = -1
 	await _end()
 	return true

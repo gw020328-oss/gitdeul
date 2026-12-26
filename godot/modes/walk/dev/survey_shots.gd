@@ -27,6 +27,10 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	game.sim.speed = 0
 	game.state.tut.done = true
 	game.state.erase("survey")
+	# steps: 가진 발자국(길잡이에 쓰는 것). 없으면 새 판의 값
+	game.state.erase("guide")
+	if "steps" in a:
+		game.state.guide = {"n": int(a.steps)}
 	var flags = game.state.get("flags")
 	if flags is Dictionary:
 		flags.walkGuide = true

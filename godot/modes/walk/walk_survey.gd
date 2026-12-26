@@ -159,6 +159,7 @@ func submit() -> Dictionary:
 		Game.store.save()
 	Bus.ui.emit()
 	submitted.emit(res)
+	Bus.footprint.emit(res.step)
 	return res
 
 
