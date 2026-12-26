@@ -11,7 +11,7 @@ extends RefCounted
 ##   뺌: 자리를 잡아 돌아오는 날(returnP), 안내나 도구가 일부러 부른 날, 앉을 칸이 없던 날, 예보가 "모름"이던 날.
 ## 저장: state.land = {v, bias {종: b}, ev {종: {n [셋], k [셋]}}(그날의 예보 낮음, 보통, 높음마다 날 수와 온 날 수), day {구역: {종: [L, 0|1]}}, look {구역: 1}, told {종: 1|-1}, news {구역: {key, sp, dir}}}
 ##   Game이 새 판과 저장을 열 때 만듦(ensure). 이 열쇠가 없으면 모든 함수가 아무 일도 안 하므로 금본과 균형 모의는 1.1.0과 같음.
-## 숫자는 data/config.json의 landLearn: on(켬), sd(치우침의 표준편차), strongShare(뚜렷한 이웃의 몫), calm(나머지의 표준편차), max(가장 큰 치우침), sure(이만큼 뚜렷해야 말함)
+## 숫자는 data/config.json의 landLearn: on(켬), sd(치우침의 표준편차), strongShare(뚜렷한 이웃의 몫), calm(나머지의 표준편차), max(가장 큰 치우침), sure(이만큼 뚜렷해야 말함), looks(그 이웃의 살펴본 날이 이만큼 되기 전에는 말하지 않음)
 
 const KEY := "land"
 const PROTECTED := ["wfgoose"]
@@ -211,7 +211,7 @@ static func learned_p(state: Dictionary, sp: Dictionary, L: int) -> float:
 static func said(state: Dictionary, sp: Dictionary) -> Dictionary:
 	var t := tally(state, sp.id)
 	var out := {"dir": 0, "sure": 0.0, "n": t.n, "k": t.k}
-	if int(t.n) == 0:
+	if int(t.n) < maxi(1, int(cfg().looks)):
 		return out
 	var w := posterior(state, sp)
 	var half := (w.size() - 1) / 2

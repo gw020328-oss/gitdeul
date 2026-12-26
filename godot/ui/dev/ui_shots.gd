@@ -31,7 +31,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 		game.launch_layout = game.layout_from_args(PackedStringArray(a.launch), OS.is_debug_build())
 	UiLayout.use_override_insets = bool(a.get("notch", false))
 	UiLayout.override_insets = PHONE_INSETS if UiLayout.use_override_insets else Rect2()
-	if not Num.truthy(game.state.get("started")):
+	if not Num.truthy(game.state.get("started")) or a.has("land"):
 		game.new_game("지킴이", "보호구역")
 	game.sim.paused = true
 	game.sim.speed = 0
