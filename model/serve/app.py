@@ -13,9 +13,10 @@
 허용하는 주소(CORS)는 아래 ORIGINS 다. 더 넣으려면 환경 변수 GD_ORIGINS 에 쉼표로 이어 적는다.
 
 공개 주소에 두는 것이라 세 가지를 막아 둔다.
-    - 칸 수와 signs 의 위쪽 끝(MAX_CELLS), 본문 크기(MAX_BODY)
+    - 칸 수와 signs 의 위쪽 끝(MAX_CELLS), 본문 크기(MAX_BODY). 본문은 MAX_BODY 까지만 읽고 넘으면 더 받지 않음
     - intruder 는 JSON 의 true, false 만 받음. "false" 같은 글은 참으로 읽히므로 400
-    - judge() 는 한 번에 몇 초가 걸리므로 한꺼번에 도는 수(WORKERS)와 기다리는 수(QUEUE)를 묶음. 넘치면 503
+    - judge() 는 한 번에 몇 초가 걸리므로 한꺼번에 도는 수(WORKERS)와 기다리는 수(QUEUE)를 묶음. 넘치면 503.
+      차례를 기다리다 끊긴 요청은 줄에서 뺌(기다리는 사람이 없는 판은 셈하지 않음)
 """
 import asyncio
 import hashlib
@@ -42,6 +43,7 @@ MAX_BODY = 2048   # 요청 본문의 바이트 수
 WORKERS = max(1, int(os.environ.get("GD_JUDGE_WORKERS", "2")))   # 한꺼번에 도는 judge() 의 수
 QUEUE = max(0, int(os.environ.get("GD_JUDGE_QUEUE", "8")))       # 차례를 기다리는 요청의 수
 CACHE = 512       # 적어 두는 답의 수
+LOOK = 0.25       # 기다리는 요청이 끊겼는지 보는 간격(초)
 
 # 떠 있는 모델. judge.py 가 읽은 것과 같은 파일
 MODEL_PATH = Path(os.environ.get("GD_MODEL_JSON") or (Path(__file__).resolve().parents[1] / "export/student_field.json"))
@@ -98,7 +100,7 @@ def compute(key):
 # 같은 요청은 같은 답이라 한 번 셈한 것은 적어 둔다. 셈하는 중인 같은 요청은 그 셈을 함께 기다린다.
 # 아래 셋은 서버의 한 줄기(이벤트 루프)에서만 만지므로 잠금이 필요 없다. judge() 는 함께 쓰는 값을 고치지 않아 여럿이 한꺼번에 돌아도 답이 같다
 _done = OrderedDict()   # 열쇠 -> 답
-_going = {}             # 열쇠 -> 셈하는 중인 것(Future)
+_going = {}             # 열쇠 -> 셈하는 중이거나 차례를 기다리는 일(Job)
 _slots = asyncio.Semaphore(WORKERS)
 
 
@@ -106,31 +108,77 @@ class Busy(Exception):
     pass
 
 
-async def answer(key):
+class Gone(Exception):
+    """묻던 쪽이 끊김"""
+
+
+class Job:
+    """판 하나의 셈. 요청과 따로 돌아서, 묻던 쪽이 끊겨도 함께 기다리는 다른 요청은 답을 받는다"""
+
+    def __init__(self, key):
+        self.key = key
+        self.fut = asyncio.get_running_loop().create_future()
+        self.waiters = 0       # 이 답을 기다리는 요청의 수
+        self.started = False   # 셈을 시작했는가(시작한 셈은 멈출 수 없음)
+        self.task = None
+
+
+async def work(job):
+    try:
+        async with _slots:
+            job.started = True
+            out = await run_in_threadpool(compute, job.key)
+        _done[job.key] = out
+        if len(_done) > CACHE:
+            _done.popitem(last=False)
+        job.fut.set_result(out)
+    except asyncio.CancelledError:
+        job.fut.cancel()
+        raise
+    except Exception as e:
+        job.fut.set_exception(e)
+        job.fut.exception()   # 기다리는 요청이 없어도 경고가 남지 않게
+    finally:
+        if _going.get(job.key) is job:
+            del _going[job.key]
+
+
+async def answer(key, request):
     if key in _done:
         _done.move_to_end(key)
         return _done[key]
-    if key in _going:
-        return await asyncio.shield(_going[key])
-    if len(_going) >= WORKERS + QUEUE:
-        raise Busy()
-    fut = _going[key] = asyncio.get_running_loop().create_future()
+    job = _going.get(key)
+    if job is None:
+        if len(_going) >= WORKERS + QUEUE:
+            raise Busy()
+        job = _going[key] = Job(key)
+        job.task = asyncio.create_task(work(job))
+    job.waiters += 1
     try:
-        async with _slots:
-            out = await run_in_threadpool(compute, key)
-        _done[key] = out
-        if len(_done) > CACHE:
-            _done.popitem(last=False)
-        fut.set_result(out)
-        return out
-    except Exception as e:
-        fut.set_exception(e)
-        fut.exception()   # 함께 기다리는 요청이 없어도 경고가 남지 않게
-        raise
+        while True:
+            await asyncio.wait({job.fut}, timeout=LOOK)
+            if job.fut.done():
+                return job.fut.result()
+            if await request.is_disconnected():
+                raise Gone()
     finally:
-        _going.pop(key, None)
-        if not fut.done():
-            fut.cancel()
+        job.waiters -= 1
+        # 기다리는 요청이 하나도 없고 아직 차례가 오지 않은 판은 줄에서 뺀다. 묻자마자 끊은 요청이 줄을 채워 남의 요청이 503 을 받던 것
+        if job.waiters == 0 and not job.started and not job.fut.done():
+            job.task.cancel()
+            if _going.get(key) is job:
+                del _going[key]
+
+
+async def read_body(request):
+    """본문을 MAX_BODY 까지만 읽어 돌려준다. 넘으면 None.
+    request.body() 는 길이를 알리지 않은 본문(Transfer-Encoding: chunked)을 끝까지 메모리에 받아서, 300MB 를 보내면 서버가 그만큼 먹었다"""
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf += chunk
+        if len(buf) > MAX_BODY:
+            return None
+    return bytes(buf)
 
 
 def bad(why, status=400, headers=None):
@@ -147,9 +195,9 @@ async def judge(request: Request):
     size = request.headers.get("content-length", "")
     if size.isdigit() and int(size) > MAX_BODY:
         return bad("요청 본문이 너무 커요")
-    body = await request.body()
-    if len(body) > MAX_BODY:
-        return bad("요청 본문이 너무 커요")
+    body = await read_body(request)
+    if body is None:
+        return bad("요청 본문이 너무 커요", headers={"Connection": "close"})
     try:
         inp = json.loads(body)
     except Exception:
@@ -158,6 +206,8 @@ async def judge(request: Request):
     if why:
         return bad(why)
     try:
-        return await answer(key)
+        return await answer(key, request)
+    except Gone:
+        return bad("요청이 끊겼어요", 499)   # 받을 쪽이 없는 답. 기록에만 남음
     except Busy:
         return bad("지금 판단이 밀려 있어요. 조금 뒤에 다시 물어 주세요", 503, {"Retry-After": "5"})
