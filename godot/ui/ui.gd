@@ -260,7 +260,11 @@ func relayout() -> void:
 		screens["album"] = func(): open_album()
 	else:
 		screens.erase("album")
+	var kept: Array[UiSheet] = []
 	for c in root.get_children():
+		if c is UiSheet and c.is_in_group(UiSheet.KEEP):
+			kept.append(c)
+			continue
 		root.remove_child(c)
 		c.queue_free()
 	var mg := UiLayout.margins(get_viewport())
@@ -360,6 +364,9 @@ func relayout() -> void:
 	root.add_child(fade)
 	cover = _make_cover()
 	root.add_child(cover)
+	for sh in kept:
+		root.move_child(sh, -1)
+		sh.refit(m, mg)
 
 	_quiet_dev_bars()
 	_dirty = false

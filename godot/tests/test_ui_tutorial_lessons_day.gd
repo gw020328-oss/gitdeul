@@ -48,7 +48,13 @@ func test_집() -> bool:
 	Journal.write(Game.state)
 	room.journal_sheet.close()
 	_go(0.1)
-	eq(_said(), _line("home", "rest"), "쓰면 쉬는 동안의 말")
+	# GD-46: 쓴 뒤 저절로 쉬지 않고 "쉬기"를 눌러야 쉼. 닫기만 했으면 쉬는 걸음을 건너뜀
+	eq(_said(), _line("home", "bed"), "쓰고 닫기만 하면 잠자리의 말")
+	ok(room.rest(), "쉼")
+	_go(0.1)
+	eq(_said(), _line("home", "rest"), "쉬는 동안의 말")
+	eq(ui.tutorial.coach.target, room.hud.stand_btn, "일어나기를 가리킴")
+	room.stop_rest()
 	_go(1.0)
 	eq(_said(), _line("home", "bed"), "일어나면 잠자리")
 	_hit_btn(UiTutorialWords.BTN_GOT)
@@ -65,7 +71,7 @@ func test_집() -> bool:
 	_go(0.1)
 	room.journal_sheet.close()
 	_go(0.1)
-	eq(_said(), _line("home", "rest"), "펴 보면 넘어감")
+	eq(_said(), _line("home", "bed"), "펴 보면 넘어감(쉬지 않았으니 잠자리로)")
 	room.exit_now(false)
 	await _end()
 	return true

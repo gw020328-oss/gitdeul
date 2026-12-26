@@ -231,6 +231,10 @@ func _show(go: bool) -> void:
 		stop_rest()
 		on = false
 		visible = false
+		# 집을 나오면 집의 창도 닫음(화면 틀이 다시 지어져도 남는 창이라)
+		for sh in [journal_sheet, wall_sheet]:
+			if is_instance_valid(sh):
+				(sh as UiSheet).close()
 		gestures.enabled = false
 		gestures.reset()
 		for p in _hidden:
@@ -446,7 +450,7 @@ func act(id: String) -> void:
 
 # ---------------------------------------------------------------- 관찰 일지와 흔들의자로 쉬기
 
-## 일지 창을 엶. 오늘 것을 쓰거나(쓰면 다음 때까지 쉼) 지난 쪽을 넘겨 봄
+## 일지 창을 엶. 오늘 것을 쓰거나(쓴 뒤 "쉬기"를 누르면 다음 때까지 쉼) 지난 쪽을 넘겨 봄
 func open_journal() -> void:
 	if not on:
 		return
@@ -458,6 +462,7 @@ func open_journal() -> void:
 		journal_sheet = RoomJournalSheet.new()
 		journal_sheet.name = "JournalSheet"
 		ui.root.add_child(journal_sheet)
+		journal_sheet.add_to_group(UiSheet.KEEP)
 		journal_sheet.setup(ui, ui.m, UiLayout.margins(get_viewport()))
 		journal_sheet.rest_requested.connect(_rest_after_journal)
 		journal_sheet.closed.connect(func(): hud.refresh_tags())
@@ -567,6 +572,7 @@ func open_wall() -> void:
 		wall_sheet.name = "WallSheet"
 		wall_sheet.room = self
 		ui.root.add_child(wall_sheet)
+		wall_sheet.add_to_group(UiSheet.KEEP)
 		wall_sheet.setup(ui, ui.m, UiLayout.margins(get_viewport()))
 		wall_sheet.hang_requested.connect(hang)
 		wall_sheet.closed.connect(func():

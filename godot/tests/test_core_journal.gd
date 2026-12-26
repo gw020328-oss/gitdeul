@@ -68,3 +68,43 @@ func test_결산에_한_줄() -> bool:
 	eq(rows[-1], ["관찰 일지를 씀", "돈 +1"], "글")
 	ok(n <= n1, "일지 전에는 줄이 없음")
 	return true
+
+
+func test_쪽의_글과_한_줄() -> bool:
+	Game.new_game("", "")
+	var sp: Dictionary = Game.content.sp
+	var zn := func(z): return str(Game.content.zone(z).name)
+	_day([], [])
+	eq(Journal.lines(Journal.draft(Game.state), sp, zn), ["겨울 들녘에서 조용한 하루를 보냈어요. 만난 이웃은 없어요."] as Array[String], "만난 이웃이 없는 날도 한 줄")
+	_day(["crane", "kestrel"], [{"sp": "crane", "k": 1}])
+	eq(Journal.lines(Journal.draft(Game.state), sp, zn), ["겨울 들녘에서 두루미와 황조롱이를 만났어요.", "처음 본 이웃은 두루미예요."] as Array[String], "만난 이웃과 처음 본 이웃")
+	_day(["crane", "kestrel", "swan", "mallard", "stork"], [])
+	ok(Journal.lines(Journal.draft(Game.state), sp, zn)[0].ends_with(" 외 2종을 만났어요."), "다섯부터는 셋과 나머지 수")
+	# 하루에 두 구역을 다닌 날
+	var other := ""
+	for id in sp:
+		if str(sp[id].zone) == "stream":
+			other = id
+			break
+	_day(["crane", other], [])
+	ok(Journal.lines(Journal.draft(Game.state), sp, zn)[0].begins_with("겨울 들녘과 " + str(Game.content.zone("stream").name) + "에서 "), "두 구역을 모두 적음")
+	# 직접 남긴 한 줄: 앞뒤 빈칸을 떼고 30자까지. 비면 열쇠가 없음(옛 쪽과 같은 꼴)
+	_day([], [])
+	var pg := Journal.write(Game.state, "   ")
+	ok(not pg.has("memo") and not pg.has("sv") and not pg.has("sm"), "안 적으면 새 열쇠가 없음")
+	Game.state.day += 1
+	pg = Journal.write(Game.state, " " + "가".repeat(40))
+	eq(pg.memo, "가".repeat(30), "30자까지")
+	ok(Game.store.import_text(Game.store.export_text()), "저장을 거침")
+	eq(Journal.pages(Game.state)[-1].memo, "가".repeat(30), "한 줄이 남음")
+	# 조사 기록: 그날 낸 수와 함께 받은 돈
+	Game.state.day += 1
+	Game.state.today.surveyN = 0
+	Survey.add(Game.state, {"sp": "crane", "what": "track", "type": "passed"}, "field")
+	pg = Journal.write(Game.state)
+	var m0 := float(Game.state.money)
+	Journal.note_survey(Game.state, pg, Survey.submit(Game.state))
+	eq(pg.sv, 1, "기록 수")
+	eq(pg.sm, float(Game.state.money) - m0, "함께 받은 돈")
+	eq(Journal.lines(pg, sp, zn)[-1], "흔적 조사 기록을 1장 냈어요.", "글")
+	return true
