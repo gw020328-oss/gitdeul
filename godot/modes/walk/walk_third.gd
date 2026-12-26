@@ -273,6 +273,8 @@ func raise(walk) -> void:
 	if not _started:
 		walk.cam.transform = view_xform(VIEWS[view], walk.pos, walk.stand_y(), walk.yaw, held)
 		walk.cam.fov = float(VIEWS[view].fov)
+	else:
+		_catch_up(walk)
 	var eye := Vector3(walk.pos.x, walk.stand_y() + walk.cfg.eye, walk.pos.y)
 	var n := _target(walk)
 	var xf: Transform3D = walk.cam.transform
@@ -306,14 +308,28 @@ func turn_step(dt: float) -> float:
 	return d
 
 
-## 들 때 볼 이웃: 바라보던 이웃, 쌍안경에 잡힐 이웃, 화면 가운데의 나는 새. 없으면 null
+## 카메라는 앞 장면에 놓은 것이라, 그 뒤에 자리나 보는 쪽이 바뀌었으면 사람 둘레로 그만큼 옮겨 맞춤(드는 셈이 앞 장면의 쪽을 보지 않게)
+func _catch_up(walk) -> void:
+	var xf: Transform3D = walk.cam.transform
+	var spin := Basis(Vector3.UP, angle_difference(atan2(xf.basis.z.x, xf.basis.z.z), float(walk.yaw)))
+	var was := Vector3(_last_pos.x, base_y, _last_pos.y)
+	var now := Vector3(walk.pos.x, base_y if _last_pos.distance_to(walk.pos) < JUMP else float(walk.stand_y()), walk.pos.y)
+	walk.cam.transform = Transform3D(spin * xf.basis, now + spin * (xf.origin - was))
+
+
+## 들 때 볼 이웃: 보는 쪽 가까이의 바라보던 이웃, 쌍안경에 잡힐 이웃, 옆쪽의 바라보던 이웃, 화면 가운데의 나는 새. 없으면 null.
+## 바라보기의 폭(30도)은 쌍안경(13도)보다 넓어서, 곁의 이웃을 늘 먼저 고르면 가운데에 둔 먼 이웃을 두고 몸이 옆으로 돎(바닷가의 물범과 칠게)
 func _target(walk) -> Node3D:
 	var xf: Transform3D = walk.cam.transform
-	var n: Variant = walk.look_node
-	if not _aimable(walk, n, xf):
-		n = (walk.watch.pick(walk.actor_list(), walk.pos, walk.yaw, 1.0, walk.hide != "")[0] as Dictionary).get("node") if walk.watch != null else null
+	var near: Variant = walk.look_node
+	var off := _cos_off(walk, near)
+	if off > WalkCfg.CONE_BINOC and _aimable(walk, near, xf):
+		return near
+	var n: Variant = (walk.watch.pick(walk.actor_list(), walk.pos, walk.yaw, 1.0, walk.hide != "")[0] as Dictionary).get("node") if walk.watch != null else null
 	if _aimable(walk, n, xf):
 		return n
+	if off > WalkCfg.CONE and _aimable(walk, near, xf):
+		return near
 	var best := AIM_NEAR
 	var bird: Node3D = null
 	for a: Dictionary in walk.actor_list():
@@ -324,6 +340,14 @@ func _target(walk) -> Node3D:
 			best = to.angle_to(-xf.basis.z)
 			bird = a.node
 	return bird
+
+
+## 사람에게서 본 이웃의 쪽과 보는 쪽 사이의 코사인(이웃이 없으면 -1)
+func _cos_off(walk, n: Variant) -> float:
+	if n == null or not is_instance_valid(n) or not (n is Node3D):
+		return -1.0
+	var d: Vector2 = Vector2(n.global_position.x, n.global_position.z) - walk.pos
+	return cos(angle_difference(float(walk.yaw), atan2(-d.x, -d.y)))
 
 
 ## 들 때 가운데로 삼을 만한 이웃인가: 화면 안에 보이고, 화면 가운데보다 한참 아래(하늘을 볼 때 발치)가 아님
