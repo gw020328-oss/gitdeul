@@ -11,7 +11,10 @@ extends Node3D
 ## 자리는 미터. 숫자는 WalkCfg(웹 판 config.js 의 walk x 2.7)
 
 const MODE_ID := "walk"
-const AUTO_TURN := 2.2  # 누른 곳으로 걸을 때 가는 쪽으로 몸을 돌리는 빠르기(라디안/초)
+## 누른 곳으로 걸을 때 가는 쪽으로 카메라를 돌리는 빠르기(라디안/초). 가는 쪽이 보는 쪽에서 AUTO_TURN_FROM 넘게 어긋났을 때만 돌림.
+## 2.2 로 늘 돌렸을 때 땅을 한 번 누르면 손을 안 댔는데 카메라가 50~240도 돌아 멀미가 났음(12월 26일에 잼). 사람 뒤 8m에서 돌아 화면 전체가 휨
+const AUTO_TURN := 0.6
+const AUTO_TURN_FROM := 0.6  # 이만큼(34도)까지는 어긋나도 그대로 둠(라디안). 가는 쪽이 화면 안에 보이는 동안
 const AUTO_TURN_WAIT := 1.2  # 손으로 둘러본 뒤 이만큼은 저절로 돌지 않음(초)
 const ROUTE_STUCK := 0.6  # 이만큼 못 나아가면 걷기를 멈춤(초)
 const FIRST_KEY := "controls/walk_first"  # 기기 설정 "1인칭으로 걷기"(core/settings.gd)
@@ -685,7 +688,8 @@ func _route_dir(dt: float) -> Vector2:
 	if _look_t > AUTO_TURN_WAIT and not binoc and not cam_on and to.length() > 0.6:
 		var want := atan2(-dir.x, -dir.y)
 		var da := angle_difference(yaw, want)
-		yaw += clampf(da, -AUTO_TURN * dt, AUTO_TURN * dt)
+		if absf(da) > AUTO_TURN_FROM:
+			yaw += clampf(da - signf(da) * AUTO_TURN_FROM, -AUTO_TURN * dt, AUTO_TURN * dt)
 	return dir
 
 
@@ -775,7 +779,14 @@ func _interact(dt: float, act: bool) -> void:
 			_sync_obs()
 		return
 	watch.pick_near(pos, zone_id)
-	if watch.step(dt, actor_list(), pos, yaw, still_t, watch_binoc(), hide != "", zone_id):
+	# 화면 가운데가 보는 쪽인 때(1인칭, 쌍안경과 사진기를 든 3인칭)는 위아래도 봄: 하늘을 보는데 그쪽 땅의 이웃이 잡히지 않게
+	var look := {}
+	if third == "" or third_rig.fp_k() > 0.5:
+		# 쌍안경을 내리고 3인칭으로 돌아가는 동안의 눈길은 third_rig.eye_pitch(step 의 eye_p 와 같은 식)
+		look = {"pitch": pitch if third == "" or binoc or cam_on else third_rig.eye_pitch, "eye_y": eye_y, "half": deg_to_rad(fov * 0.5)}
+	# 눈길은 선 눈높이에서 봄: 탐조대 안에 앉으면 눈(0.76m)이 창턱(0.95m)보다 낮아져, 앉은 눈으로 재면 창밖이 모두 가려짐
+	var sight := {"body": body, "x": pos.x, "z": pos.y, "eye_y": stand_y() + cfg.eye}
+	if watch.step(dt, actor_list(), pos, yaw, still_t, watch_binoc(), hide != "", zone_id, look, sight):
 		_sync_obs()
 
 

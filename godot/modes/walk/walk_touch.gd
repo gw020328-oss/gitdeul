@@ -30,6 +30,8 @@ var _stick_i := -1
 var _look_i := -1
 var _look_moved := 0.0
 var _on_ui := {}  # UI 위에 닿은 손가락
+## 끌기의 첫 사건은 누른 자리에서 문턱(Gestures.SLOP 24화소)을 넘기까지 쌓인 거리가 한꺼번에 옴. 둘러보기에 그대로 쓰면 끌 때마다 2도 넘게 튐
+var _drag_first := false
 
 
 func _ready() -> void:
@@ -39,6 +41,7 @@ func _ready() -> void:
 	gestures.set_process_unhandled_input(false)  # 손가락은 이 노드가 먼저 보고 넘김(_unhandled_input)
 	gestures.tap.connect(_on_tap)
 	gestures.double_tap.connect(_on_double_tap)
+	gestures.drag_start.connect(func(_p, _s): _drag_first = true)
 	gestures.drag.connect(_on_drag)
 	gestures.finger_down.connect(_on_finger_down)
 	gestures.finger_move.connect(_on_finger_move)
@@ -133,6 +136,9 @@ func _on_double_tap(pos: Vector2) -> void:
 
 
 func _on_drag(_pos: Vector2, rel: Vector2) -> void:
+	if _drag_first:
+		_drag_first = false
+		return
 	if mode == Settings.WALK_TAP:
 		walk.look(rel * LOOK_PER_H / _vh(), true)
 
