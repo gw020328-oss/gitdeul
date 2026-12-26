@@ -42,6 +42,7 @@ var _vp: SubViewport
 var _cam: Camera3D
 var _m := {}
 var _t := 0.0
+var _laid_btn := Rect2()
 
 
 func setup(l: StreamLand, w: Node3D) -> void:
@@ -313,16 +314,23 @@ func _relayout() -> void:
 	box.add_child(_bar)
 	var pad := 16.0 if not touch else 12.0
 	var bottom := float(_m.get("btn", 44.0)) * (1.9 if touch else 1.5)
+	# 폰: 오른쪽 단추 줄의 왼쪽에 붙임(갯벌 카메라와 같음)
+	var right := pad
+	_laid_btn = _btn_rect()
+	if _laid_btn.size.x > 0.0 and _laid_btn.position.x < vs.x - right:
+		right = maxf(right, vs.x - _laid_btn.position.x + pad)
 	# 오른쪽 아래에 제 크기만큼만(미리 정한 너비로 붙박음)
 	_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var ms := _panel.get_combined_minimum_size()
-	_panel.offset_right = -pad
+	_panel.offset_right = -right
 	_panel.offset_bottom = -bottom
-	_panel.offset_left = -pad - ms.x
+	_panel.offset_left = -right - ms.x
 	_panel.offset_top = -bottom - ms.y
 	_vp.size = Vector2i(int(w), int(w * 9.0 / 16.0))
+	if open_i >= 0:
+		_title.text = "물속 카메라 · " + side_name(open_i)
 	_show_state()
 
 
@@ -330,6 +338,22 @@ func _relayout() -> void:
 
 func _walk() -> Node:
 	return get_tree().get_first_node_in_group("walk_mode") if is_inside_tree() else null
+
+
+## 걷는 화면의 오른쪽 단추 줄 자리. 없거나 숨었으면 빈 칸
+func _btn_rect() -> Rect2:
+	var out := Rect2()
+	var w := _walk()
+	if w == null:
+		return out
+	var ui: Node = w.get_node_or_null("../../UI")
+	var bar: Variant = ui.get("walkbar") if ui != null else null
+	var hud: Variant = w.get("hud")
+	for b in [bar.buttons if bar != null else null, hud.buttons if hud != null else null]:
+		if b != null and is_instance_valid(b) and (b as Control).is_visible_in_tree() and (b as Control).size.x > 0.0:
+			var r := (b as Control).get_global_rect()
+			out = r if out.size.x <= 0.0 else out.merge(r)
+	return out
 
 
 ## 사람이 선 카메라(-1 이면 없음)
@@ -351,6 +375,8 @@ func _process(dt: float) -> void:
 		_open(i)
 	if open_i < 0:
 		return
+	if _btn_rect() != _laid_btn:
+		_relayout()
 	_aim(open_i)
 	step(dt, float(w.get("still_t")))
 

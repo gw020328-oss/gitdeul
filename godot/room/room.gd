@@ -22,6 +22,8 @@ const WALL_BACK_SEC := 3.8
 const WAKE_BACK_SEC := 2.6
 
 signal entered
+## 사진을 벽에 걺(해 보기가 받음, ui/tutorial/lessons.gd)
+signal hung
 signal left
 
 var on := false
@@ -273,7 +275,9 @@ func _process(dt: float) -> void:
 		near = n
 		hud.set_near(near)
 		Bus.walk_state.emit()
-		if near:
+		var ui := _ui()
+		# 해 보기가 문을 짚어 줄 때는 알림을 겹치지 않음(GD-46)
+		if near and not (ui != null and ui.lessons != null and ui.lessons.covers("home")):
 			_tip_once("door", "집 문 앞이에요", "들어가려면 단추를 눌러요." if UiLayout.touch() else "R 을 누르면 들어가요.")
 	if not on:
 		return
@@ -579,6 +583,7 @@ func hang(photo: Dictionary, slot: int = -1) -> bool:
 	if s < 0:
 		return false
 	Game.store.save_now()
+	hung.emit()
 	refresh_wall()
 	if on:
 		set_view("wall")

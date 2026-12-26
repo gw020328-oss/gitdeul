@@ -200,7 +200,9 @@ func _over_ui(p: Vector2) -> bool:
 	for c: Control in [shutter_btn, close_btn, chips, card]:
 		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
 			return true
-	return false
+	# 해 보기의 종이("다음", "나중에")를 누른 것은 찍기가 아님(GD-46)
+	var ui := get_tree().get_first_node_in_group("game_ui") as GameUi
+	return ui != null and ui.tutorial != null and ui.tutorial.is_visible_in_tree() and ui.tutorial.get_global_rect().has_point(p)
 
 
 # ---------------------------------------------------------------- 찍기

@@ -14,6 +14,9 @@ var m: Dictionary = {}
 ## 이 카드가 보이는 이웃의 id(예: "wfgoose")
 var species_id := ""
 
+## 기호의 까닭이 떴음(올려놓은 풀이, 길게 누른 말풍선). 해 보기(초대 카드)가 들음
+signal told
+
 ## 못 만난 이웃의 기호를 흐리게 하는 정도
 const UNMET_ALPHA := 0.5
 ## 누른 채 이만큼(기준 화소) 넘게 움직이면 길게 누르기가 아니라 밀기로 침
@@ -112,6 +115,12 @@ func _get_tooltip(at: Vector2) -> String:
 	return str(mark.get_meta("line")) if mark != null else ""
 
 
+## 풀이가 실제로 뜨는 때를 알림. 꼴은 엔진의 것 그대로(null)
+func _make_custom_tooltip(_text: String) -> Object:
+	told.emit()
+	return null
+
+
 ## 폰: 길게 누르면 말풍선(가꾸는 화면의 칩과 같은 시간, 같은 꼴). 손을 떼거나 밀면 닫힘
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -130,6 +139,7 @@ func _show_held() -> void:
 	var host := _host()
 	if host != null and is_instance_valid(_held) and is_visible_in_tree():
 		UiTileIcons.show_balloon(_held, str(_held.get_meta("line")), m, host)
+		told.emit()
 
 
 ## 누르기가 끝남: 기다리던 것을 무르고, 떠 있는 말풍선을 닫음
