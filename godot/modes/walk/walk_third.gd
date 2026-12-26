@@ -224,13 +224,14 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	var down := lerpf(cam_pitch, look_down, smoothstep(0.0, 1.0, (LOW - look_down) / LOW))
 	var tp := Transform3D(Basis.from_euler(Vector3(-down, yaw, 0.0)), at)
 	var k := smoothstep(0.0, 1.0, fp)
+	tp = walk.hide_view.blend(tp)  # 숨는 자리 안의 눈높이(walk_hide.gd)
 	walk.cam.transform = tp.interpolate_with(eye, k) if k > 0.001 else tp
-	walk.cam.fov = lerpf(float(v.fov), float(walk.fov), k)
+	walk.cam.fov = lerpf(walk.hide_view.blend_fov(float(v.fov)), float(walk.fov), k)
 	if listener != null:
 		listener.global_transform = Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)), Vector3(pos.x, base_y + 1.25, pos.y))
 	if avatar != null:
 		var head := Vector3(pos.x, base_y + 1.25, pos.y)
-		avatar.visible = k < HIDE_K and walk.cam.transform.origin.distance_to(head) > HEAD_CLEAR
+		avatar.visible = k < HIDE_K and walk.cam.transform.origin.distance_to(head) > walk.hide_view.head_clear(HEAD_CLEAR)
 		avatar.step(walk, Vector3(pos.x, base_y, pos.y), dt, fp)
 
 

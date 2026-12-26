@@ -32,7 +32,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	var view := str(scene.get("args", {}).get("view", "cam"))
 	var c: Dictionary = cam.cams[0]
 	if view == "cam":
-		StreamCam.told = true  # 안내 쪽지는 따로 시험함. 그림에서는 창을 가리지 않게
+		w._told["water_cam"] = true  # 안내 쪽지는 따로 시험함. 그림에서는 창을 가리지 않게
 		var st: Vector2 = c.stand * Terrain.U
 		w.pos = st
 		var lk: Vector2 = c.water * Terrain.U - st

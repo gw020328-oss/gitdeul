@@ -49,6 +49,8 @@ func _stand(w: WalkMode, p: Vector2, yaw: float) -> void:
 	w.yaw = yaw
 	w.pitch = -0.04
 	w.third_rig.reset()
+	w.hide_view.reset()  # 막 온 것으로 침. 숨는 자리에서 0.7초 서 있으면 눈높이로 옮겨 감(test_walk_hide_view.gd 가 봄)
+	w.still_t = 0.0
 	for i in 20:
 		w.step(DT)
 

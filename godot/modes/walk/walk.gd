@@ -74,6 +74,8 @@ var dev_ui := false
 ## 기기 설정 controls/walk_first 가 참이면 1인칭(set_first_person). 디버그 판은 `-- --walk-3rd=near|mid|high|off` 로 열어 고를 수 있음
 var third := ""
 var third_rig := WalkThird.new()
+## 숨는 자리 안에서 보기(GD-46, walk_hide.gd): 눈높이로 옮기기, 이웃의 이름, 기다리면 다가옴
+var hide_view := WalkHide.new()
 ## 이번 장면에 걸은 쪽(땅 위 x, z. 걷지 않았으면 앞 값). 3인칭 모형이 몸을 돌릴 때 읽음
 var move_dir := Vector2.ZERO
 
@@ -206,6 +208,7 @@ func _apply(mode_id: String) -> void:
 		_nav_dirty()
 		touch.reset()
 		third_rig.reset()
+		hide_view.reset()
 		_apply_look()
 	elif not on and _on:
 		release_mouse()
@@ -214,6 +217,7 @@ func _apply(mode_id: String) -> void:
 		set_cam(false)
 		stop_route()
 		touch.reset()
+		hide_view.reset()
 		if watch and (watch.obs > 0.0 or watch.obs_sp != "" or watch.look_sp != ""):
 			watch.reset()
 			_sync_obs()
@@ -352,6 +356,7 @@ func to_spawn() -> void:
 	third_rig.held = pitch
 	third_rig.turn = 0.0
 	third_rig.reset()
+	hide_view.reset()
 
 
 ## 지금 자리에 설 수 없으면 처음 자리로 (웹 판 ensure)
@@ -391,12 +396,14 @@ func active() -> bool:
 func look(rel: Vector2, by_hand: bool = false) -> void:
 	if not active():
 		return
-	var k := maxf(0.27, fov / WalkCfg.FOV) * _look_mul()
+	var k := maxf(0.27, minf(fov, lerpf(WalkCfg.FOV, WalkHide.FOV, hide_view.ease_k())) / WalkCfg.FOV) * _look_mul()
 	yaw -= rel.x * k
-	var lim := pitch_range()
-	pitch = clampf(pitch - rel.y * k, minf(lim.x, pitch), maxf(lim.y, pitch))
 	if by_hand:
 		_look_t = 0.0
+	if not binoc and not cam_on and hide_view.look(-rel.y * k):
+		return
+	var lim := pitch_range()
+	pitch = clampf(pitch - rel.y * k, minf(lim.x, pitch), maxf(lim.y, pitch))
 
 
 ## 위아래로 볼 수 있는 범위(walk.pitch). 3인칭은 아래로 조금, 위로는 지평선 위까지(WalkThird.view_down). 쌍안경, 사진기를 들면 1인칭의 범위
@@ -664,6 +671,7 @@ func step(dt: float) -> void:
 	if third == "":
 		cam.fov = fov
 	_walk_state(act)
+	hide_view.step(self, dt, act)
 	sit_k += ((1.0 if sit or (survey != null and survey.surveying()) else 0.0) - sit_k) * minf(1.0, dt * 4.0)
 	var target := stand_y() + cfg.eye - sit_k * cfg.sit_drop + sin(bob) * cfg.bob
 	eye_y += (target - eye_y) * minf(1.0, dt * 8.0)
@@ -707,13 +715,13 @@ func _route_after(before: Vector2, dt: float, _dir: Vector2) -> void:
 		_route_stuck = 0.0
 
 
-## 숨는 자리(world.hide_at 이 돌려주는 이름)마다 처음 들어올 때의 안내. 없는 이름은 hide 의 글
+## 숨는 자리(world.hide_at 이 돌려주는 이름)마다 처음 들어올 때의 안내(폰에서는 첫 줄만 보임). 없는 이름은 hide 의 글
 const HIDE_TIPS := {
-	"hide": ["탐조대에 들어왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요."],
-	"pavilion": ["정자에 올라왔어요", "여기 서 있으면 이웃이 알아채지 않아요. 멀리 있는 이웃도 바라볼 수 있어요."],
-	"water_cam": ["물속 카메라 앞이에요", "여기서는 물속 이웃을 놀라게 하지 않고 볼 수 있어요."],
-	"mud_cam": ["갯벌 카메라 앞이에요", "여기서는 펄 위의 게를 놀라게 하지 않고 가까이서 볼 수 있어요."],
-	"tree_hide": ["나무 위 관찰대에 올라왔어요", "여기 서 있으면 숲의 이웃이 알아채지 않아요. 높은 데서 멀리까지 바라볼 수 있어요."],
+	"hide": ["탐조대 안에서는 도감에 빨리 적혀요", "이웃의 이름이 보이고, 이웃은 나를 알아채지 못해요."],
+	"pavilion": ["정자에서는 도감에 빨리 적혀요", "이웃의 이름이 보이고, 이웃은 나를 알아채지 못해요."],
+	"water_cam": ["물속 카메라 앞에서는 도감에 빨리 적혀요", "물고기가 놀라지 않아요. 가만히 서서 창을 봐요."],
+	"mud_cam": ["갯벌 카메라 앞에서는 도감에 빨리 적혀요", "게가 놀라지 않아요. 가만히 서서 창을 봐요."],
+	"tree_hide": ["나무 위 관찰대에서는 도감에 빨리 적혀요", "이웃의 이름이 보이고, 이웃은 나를 알아채지 못해요."],
 }
 
 
@@ -784,6 +792,8 @@ func _interact(dt: float, act: bool) -> void:
 	if third == "" or third_rig.fp_k() > 0.5:
 		# 쌍안경을 내리고 3인칭으로 돌아가는 동안의 눈길은 third_rig.eye_pitch(step 의 eye_p 와 같은 식)
 		look = {"pitch": pitch if third == "" or binoc or cam_on else third_rig.eye_pitch, "eye_y": eye_y, "half": deg_to_rad(fov * 0.5)}
+	elif hide_view.ease_k() > 0.5:
+		look = {"pitch": hide_view.pitch, "eye_y": hide_view.xf.origin.y, "half": deg_to_rad(WalkHide.FOV * 0.5)}
 	# 눈길은 선 눈높이에서 봄: 탐조대 안에 앉으면 눈(0.76m)이 창턱(0.95m)보다 낮아져, 앉은 눈으로 재면 창밖이 모두 가려짐
 	var sight := {"body": body, "x": pos.x, "z": pos.y, "eye_y": stand_y() + cfg.eye}
 	if watch.step(dt, actor_list(), pos, yaw, still_t, watch_binoc(), hide != "", zone_id, look, sight):

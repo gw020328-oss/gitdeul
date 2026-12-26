@@ -5,6 +5,7 @@ extends Node
 ##   - 막대 방식이면 손가락을 댄 자리에 막대
 ##   - 바라보는 동안 화면 가운데에 작은 진행 고리(도감에 적기 obs, 조용히 지켜보기 look_k)
 ##   - 바라보는 대상(look_sp) 머리 위에 작은 세모(겹친 이웃 가운데 누구를 보는지. 12월 10일 회의)
+##   - 숨는 자리 안에서는 보이는 이웃마다 작은 점, 종마다 하나에 이름(WalkHide.marks)
 ##   - 누른 곳으로 걸을 때 가려는 땅에 둥근 표시(3D)
 ##   - 개발 판에서만: 걷는 방식 바꾸기, 대역 이웃 부르기
 ## 단추, 키 안내, 개발용 단추는 처음에 꺼져 있음(G7 의 화면 ui/hud/walk_bar.gd 가 같은 일을 함). 켜는 법은 WalkMode.set_dev_ui.
@@ -40,6 +41,7 @@ var marker: MeshInstance3D
 var binoc_mask: ColorRect
 var _marker_t := 0.0
 var _btn := {}
+var names_k := 0.0  # 숨는 자리 안의 이름이 드러난 정도
 
 
 func _ready() -> void:
@@ -204,6 +206,8 @@ func _process(dt: float) -> void:
 		_marker_t += dt
 		var s := 1.0 + 0.12 * sin(_marker_t * 5.0)
 		marker.scale = Vector3(s, 0.25, s)
+	var show_names: bool = walk.hide != "" and walk.active() and not walk.binoc and not walk.cam_on
+	names_k = move_toward(names_k, 1.0 if show_names else 0.0, dt / 0.4)
 	overlay.queue_redraw()
 	var bk: float = walk.bin_k
 	binoc_mask.visible = bk > 0.02
@@ -217,6 +221,10 @@ func _process(dt: float) -> void:
 class _Overlay:
 	extends Control
 	var hud: WalkHud
+	var _pill := StyleBoxFlat.new()  # 숨는 자리 안의 이름 바탕
+
+	func _init() -> void:
+		_pill.set_corner_radius_all(8)
 
 	func _draw() -> void:
 		var w = hud.walk
@@ -252,9 +260,13 @@ class _Overlay:
 		var k := float(w.obs) if float(w.obs) > 0.0 else float(w.look_k)
 		var c2 := _ring_at(w, sz)
 		if k > 0.0 and c2.x != INF:
-			draw_arc(c2, 34.0, 0, TAU, 40, Color(0.1, 0.09, 0.08, 0.35), 8.0, true)
-			draw_arc(c2, 34.0, 0, TAU, 40, Color(1, 1, 1, 0.3), 5.0, true)
-			draw_arc(c2, 34.0, -PI / 2, -PI / 2 + TAU * k, 40, Color(1, 0.95, 0.8, 0.95), 6.0, true)
+			# 숨는 자리 안에서 도감에 적는 중이면 굵고 노란 고리(더 빨리 참)
+			var quick: bool = str(w.hide) != "" and float(w.obs) > 0.0
+			var th := 9.0 if quick else 6.0
+			draw_arc(c2, 34.0, 0, TAU, 40, Color(0.1, 0.09, 0.08, 0.35), th + 2.0, true)
+			draw_arc(c2, 34.0, 0, TAU, 40, Color(1, 1, 1, 0.3), th - 1.0, true)
+			draw_arc(c2, 34.0, -PI / 2, -PI / 2 + TAU * k, 40, Color(1, 0.84, 0.42, 0.98) if quick else Color(1, 0.95, 0.8, 0.95), th, true)
+		_draw_names(w, sz)
 		_draw_target(w)
 
 	## 바라보기 고리의 자리. 1인칭(쌍안경, 사진기를 든 3인칭도)은 화면 가운데. 3인칭은 가운데가 사람이라 바라보는 이웃의 몸 가운데(없거나 카메라 뒤면 INF)
@@ -268,6 +280,46 @@ class _Overlay:
 		if w.cam.is_position_behind(p3):
 			return Vector2(INF, INF)
 		return w.cam.unproject_position(p3)
+
+	## 숨는 자리 안에서 보이는 이웃: 저마다 머리 위에 작은 점, 종마다 가장 가까운 하나에 이름.
+	## 바라보는 이웃은 세모와 이름 카드가 있으므로 그 종의 이름은 뺌
+	func _draw_names(w, sz: Vector2) -> void:
+		var al := hud.names_k
+		if al <= 0.0 or w.cam == null:
+			return
+		var font := NotebookTheme.font("body")
+		var fs := int(maxf(18.0, sz.y * 0.032))
+		var named := {str(w.look_sp): true}
+		var used: Array[Rect2] = [w.hide_view.card]
+		for m: Dictionary in w.hide_view.marks:
+			var n = m.node
+			if not is_instance_valid(n) or n == w.look_node or bool(n.get("gone")):
+				continue
+			var top := maxf(WalkWatch.head_h(n), 0.3)
+			var p3: Vector3 = (n as Node3D).global_position + Vector3(0.0, top + 0.15, 0.0)
+			if w.cam.is_position_behind(p3):
+				continue
+			var p: Vector2 = w.cam.unproject_position(p3)
+			if p.x < 0.0 or p.x > sz.x or p.y < 0.0 or p.y > sz.y:
+				continue
+			draw_circle(p, 5.0, Color(0.17, 0.15, 0.13, 0.45 * al))
+			draw_circle(p, 3.5, Color(1, 0.97, 0.88, 0.85 * al))
+			if named.has(m.sp):
+				continue
+			named[m.sp] = true
+			var txt := WalkWatch.display_name(m.sp)
+			var ts := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			var r := Rect2(p + Vector2(-ts.x * 0.5, -ts.y - 10.0), ts).grow_individual(8.0, 1.0, 8.0, 1.0)
+			for _i in 6:  # 다른 이름과 겹치면 위로
+				for u in used:
+					if r.intersects(u):
+						r.position.y = u.position.y - r.size.y - 3.0
+			r.position.x = clampf(r.position.x, 8.0, sz.x - r.size.x - 8.0)
+			used.append(r)
+			var at := r.position + Vector2(8.0, 1.0 + font.get_ascent(fs))
+			_pill.bg_color = Color(0.17, 0.15, 0.13, 0.55 * al)
+			draw_style_box(_pill, r)
+			draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.99, 0.95, 0.96 * al))
 
 	## 바라보는 이웃의 머리 위(키 h 또는 몸 크기 size 위 0.25m)에 아래를 가리키는 세모
 	func _draw_target(w) -> void:

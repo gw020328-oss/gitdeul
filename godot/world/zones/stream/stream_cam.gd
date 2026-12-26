@@ -6,22 +6,20 @@ extends Node3D
 ##   탐조대 규칙이 그대로 붙음(이웃이 알아채지 않음, 바라보기가 멀리까지 닿음)
 ## - 모형: 둑의 말뚝과 작은 화면 상자, 물속으로 내린 대와 렌즈. 코드로 지은 둥근 덩이(그림 방향의 glb 가 나오면 바꿈)
 ## - 물속 창: 그 자리에 서면 화면 오른쪽 아래에 물속을 비추는 창이 뜸. 렌즈 둘레(4m)의 물고기가 보이고,
-##   가만히 서서 3.5초 비추면 도감에 적힘(적을 수 없는 이웃이면 "조용히 지켜봤어요"). 곁의 칸(여울, 깊은 물)에 따라 오는 물고기가 다름
+##   가만히 서서 2초 비추면 도감에 적힘(적을 수 없는 이웃이면 "조용히 지켜봤어요"). 곁의 칸(여울, 깊은 물)에 따라 오는 물고기가 다름
 ## 규칙(점수, 깃듦)은 건드리지 않음. Game.sim.record 와 watched 만 부름(걷는 화면의 바라보기와 같은 길)
 
 const U := 2.7
 const NEAR_M := 4.3  # 렌즈에서 이 거리 안의 물고기만 창에 잡힘
 const MIN_M := 0.45  # 이보다 가까운 물고기는 창에 그리지 않고 잡지도 않음(렌즈 바로 앞에서 몸이 창을 덮었음)
 const FOLLOW_M := 1.6  # 렌즈가 따라 돌아보는 물고기의 거리
-const WATCH_SEC := 3.5  # 웹 판 바라보기와 같은 시간
+const WATCH_SEC := WalkCfg.HIDE_WATCH  # 다른 숨는 자리와 같은 시간
 const STILL_SEC := 0.4
-const TIP := ["물속 카메라예요", "물속 이웃을 놀라게 하지 않고 볼 수 있어요. 가만히 서서 창을 보면 도감에 적혀요."]
 const WOOD := Color(0.42, 0.29, 0.19)
 const BODY := Color(0.24, 0.3, 0.33)
 const LENS := Color(0.09, 0.12, 0.14)
 const LENS_LAYER := 1 << 19
 
-static var told := false
 
 var land: StreamLand
 var world: Node3D
@@ -291,7 +289,7 @@ func _relayout() -> void:
 	head.add_child(_title)
 	box.add_child(head)
 	var svc := SubViewportContainer.new()
-	svc.stretch = true
+	svc.stretch = true  # 물속 그림(_vp)의 크기는 이 칸이 제 크기에 맞춤. _vp.size 를 손으로 놓으면 경고만 나고 듣지 않음
 	svc.custom_minimum_size = Vector2(w, w * 9.0 / 16.0)
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	svc.add_child(_vp)
@@ -328,7 +326,6 @@ func _relayout() -> void:
 	_panel.offset_bottom = -bottom
 	_panel.offset_left = -right - ms.x
 	_panel.offset_top = -bottom - ms.y
-	_vp.size = Vector2i(int(w), int(w * 9.0 / 16.0))
 	if open_i >= 0:
 		_title.text = "물속 카메라 · " + side_name(open_i)
 	_show_state()
@@ -393,9 +390,6 @@ func _open(i: int) -> void:
 		return
 	if world != null:
 		_vp.world_3d = world.get_world_3d()
-	if not told:
-		told = true
-		Bus.toast.emit(TIP[0], TIP[1], 0)
 	_title.text = "물속 카메라 · " + side_name(i)
 	_aim(i)
 	_show_state()

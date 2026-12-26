@@ -9,11 +9,11 @@ extends Control
 
 ## 숨는 자리(world.hide_at 의 이름)마다 상태 한 줄. 없는 이름은 hide 의 글
 const HIDE_STATUS := {
-	"hide": "탐조대 안 · 이웃이 알아채지 않아요",
-	"pavilion": "정자 위 · 이웃이 알아채지 않아요",
-	"water_cam": "물속 카메라 앞 · 물속 이웃이 놀라지 않아요",
-	"mud_cam": "갯벌 카메라 앞 · 게가 놀라지 않아요",
-	"tree_hide": "나무 위 관찰대 · 이웃이 알아채지 않아요",
+	"hide": "탐조대 안 · 이웃 이름이 보이고 도감에 빨리 적혀요",
+	"pavilion": "정자 위 · 이웃 이름이 보이고 도감에 빨리 적혀요",
+	"water_cam": "물속 카메라 앞 · 물고기가 도감에 빨리 적혀요",
+	"mud_cam": "갯벌 카메라 앞 · 게가 도감에 빨리 적혀요",
+	"tree_hide": "나무 위 관찰대 · 이웃 이름이 보이고 도감에 빨리 적혀요",
 }
 
 ## 쌍안경 기호. 민영의 그림(GD-68). GD-46에 그린 ui/theme/binoc.svg 는 규원이 고를 때까지 남겨 둠
@@ -94,6 +94,9 @@ func _card() -> void:
 	var w = ui.walk_node()
 	var sp: String = str(w.get("look_sp")) if w != null and w.get("look_sp") != null else ""
 	card.visible = sp != "" and bool(w.active())
+	var hv: WalkHide = w.get("hide_view") if w != null else null
+	if hv != null:
+		hv.card = Rect2()
 	if not card.visible:
 		return
 	var mode := str(w.look_mode)
@@ -133,6 +136,8 @@ func _card() -> void:
 	else:
 		# 1인칭(쌍안경, 사진기를 든 3인칭도): 화면 가운데 고리 바로 아래
 		card.position = Vector2((vp.x - cs.x) * 0.5, vp.y * 0.5 + 34.0 + 8.0 + float(m.gap))
+	if hv != null:
+		hv.card = card.get_rect()
 
 
 ## 3인칭 중간 시점으로 보는 중인가(쌍안경, 사진기를 들어 1인칭으로 옮겨 간 동안은 아님)
@@ -228,7 +233,7 @@ func _head_screen(w) -> Vector2:
 func avatar_rect(w) -> Rect2:
 	var av = w.third_rig.avatar if w.get("third_rig") != null else null
 	var cam = w.get("cam")
-	if av == null or not is_instance_valid(av) or cam == null:
+	if av == null or not is_instance_valid(av) or cam == null or w.hide_view.k > 0.0 and not (av as Node3D).visible:
 		return Rect2()
 	var foot: Vector3 = (av as Node3D).global_position
 	var top := foot + Vector3(0.0, 1.8, 0.0)
@@ -248,6 +253,8 @@ func _status_text(w) -> String:
 	if bool(w.binoc):
 		return "쌍안경으로 보는 중 · 가만히 바라보면 도감에 적혀요" if _any_recordable(w) else "쌍안경으로 보는 중"
 	if str(w.hide) != "":
+		if w.hide_view.empty_line != "":
+			return w.hide_view.empty_line
 		return str(HIDE_STATUS.get(str(w.hide), HIDE_STATUS.hide))
 	if bool(w.sit):
 		return "숨죽이고 기다리는 중 · 시간이 빨리 가요"
@@ -383,6 +390,17 @@ func refresh() -> void:
 	var st := _status_shown(w)
 	status.text = st
 	status.visible = st != ""
+	# 숨는 자리의 글은 밝은 창밖과 창턱 위에 놓이므로 어두운 바탕을 옅게 깖
+	if w != null and str(w.hide) != "":
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.17, 0.15, 0.13, 0.62)
+		sb.set_corner_radius_all(int(m.gap))
+		sb.set_content_margin_all(float(m.gap) * 0.5)
+		sb.content_margin_left = float(m.gap) * 1.5
+		sb.content_margin_right = float(m.gap) * 1.5
+		status.add_theme_stylebox_override("normal", sb)
+	else:
+		status.remove_theme_stylebox_override("normal")
 	status.add_theme_font_size_override("font_size", int(m.body))
 	status.reset_size()
 	var ss := status.get_combined_minimum_size()
