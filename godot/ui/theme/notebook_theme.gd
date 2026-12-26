@@ -142,6 +142,20 @@ static func _box(m: Dictionary, bg: Color, edge: Color, bw: int, shadow: bool = 
 	return sb
 
 
+## Flat 단추의 올려놓은 꼴과 누른 꼴: _box 와 같은 상자인데 안 여백이 없음(보통 꼴과 같아 글 자리가 줄지 않음).
+## 글이 상자 가장자리에 붙지 않게 상자만 좌우로 FLAT_GROW 만큼 넓혀 그림. 그리는 자리만 넓어지고 단추의 크기와 자리는 그대로
+const FLAT_GROW := 0.5  # m.gap 의 몫
+
+static func _flat_box(m: Dictionary, bg: Color, edge: Color, bw: int) -> StyleBoxFlat:
+	var sb := _box(m, bg, edge, bw)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		sb.set_content_margin(side, 0.0)
+	var grow := roundf(float(m.gap) * FLAT_GROW)
+	sb.expand_margin_left = grow
+	sb.expand_margin_right = grow
+	return sb
+
+
 ## 강조 단추(GD-46): 초록 먹을 묻혀 한 번 그은 붓 자국
 static func _ink(m: Dictionary, bg: Color) -> UiShape:
 	var sb := UiShape.brush(m, bg, 14)
@@ -232,12 +246,16 @@ static func build(m: Dictionary) -> Theme:
 	t.set_stylebox("hover_pressed", "Slip", _box(m, Color(C.tape, 0.6), C.line, 0))
 	t.set_stylebox("disabled", "Slip", slip)
 
-	# 기호만 있는 단추(위 띠)
+	# 기호만 있는 단추(위 띠). 글을 넣은 단추도 씀(구역 갈래, "까닭 보기", "40 사기", 설정의 판 번호).
+	# 보통 꼴은 안 여백이 없는데 올려놓은 꼴과 누른 꼴에만 있어서, 누르는 동안 글 자리가 줄어 글이 잘렸음("까닭 보기" -> "까닭", 12월 26일).
+	# 그래서 모든 꼴의 안 여백을 0으로 맞춤(_flat_box): 단추의 크기와 자리는 그대로, 글 자리도 그대로.
+	# 손가락은 뗀 뒤에도 올려놓은 꼴이 남으므로(흰 네모와 잘린 글이 남았음) 그때는 올려놓은 꼴을 그리지 않음. 누르는 동안의 꼴은 그대로 보임
 	t.add_type("Flat")
 	t.set_type_variation("Flat", "Button")
 	t.set_stylebox("normal", "Flat", StyleBoxEmpty.new())
-	t.set_stylebox("hover", "Flat", _box(m, C.paper_hi, C.paper_2, bw))
-	t.set_stylebox("pressed", "Flat", _box(m, C.paper_2, C.line, bw))
+	t.set_stylebox("hover", "Flat", StyleBoxEmpty.new() if UiLayout.touch() else _flat_box(m, C.paper_hi, C.paper_2, bw))
+	t.set_stylebox("pressed", "Flat", _flat_box(m, C.paper_2, C.line, bw))
+	t.set_stylebox("hover_pressed", "Flat", _flat_box(m, C.paper_2, C.line, bw))
 	t.set_stylebox("disabled", "Flat", StyleBoxEmpty.new())
 
 	# 종이 판. GD-46: 네모 카드 대신 손으로 찢은 종이(UiShape.TORN)

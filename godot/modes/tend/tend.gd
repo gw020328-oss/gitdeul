@@ -425,7 +425,7 @@ func use_cell(k: String) -> Dictionary:
 	elif pv.state == "poor":
 		# 왜 안 되는지: 드는 돈과 지금 돈
 		res.msg = "돈이 모자라요"
-		res.sub = Num.js_str(pv.cost) + " 들어요. 지금 " + Num.js_str(float(Game.state.money)) + "이에요. 아침마다 수입이 들어와요."
+		res.sub = Num.js_str(pv.cost) + " 들어요. 지금 " + Text.josa(Num.js_str(float(Game.state.money)), "이에요/예요") + ". 아침마다 수입이 들어와요."
 	var msg: String = str(res.get("msg", ""))
 	if msg != "":
 		Bus.toast.emit(msg, str(res.get("sub", "")), 0)
