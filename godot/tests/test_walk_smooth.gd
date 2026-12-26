@@ -127,3 +127,38 @@ func test_숲에서_튀지_않음() -> bool:
 
 func test_냇가에서_튀지_않음() -> bool:
 	return await _smooth("stream")
+
+
+## 탐조대에 들어가 눈높이로 보다가 걸어 나올 때도 한 번에 제 거리까지 물러나지 않음(고치기 전에는 0.5초에 8m, 가장 빠를 때 20m/초 넘음)
+func test_탐조대에_드나들_때_튀지_않음() -> bool:
+	var w: WalkMode = await _rig("field")
+	var h: Vector2 = w.world.hide_spots()[0]
+	var b := h.normalized()  # 창은 바깥쪽을 봄
+	var p := h + b * 6.0
+	if not w.body.ok_spot(p.x, p.y):
+		p = h - b * 6.0
+	for fps in [30, 60]:
+		w.stop_route()
+		w.pos = p
+		w.yaw = atan2(b.x, b.y)
+		w.pitch = -0.04
+		w.third_rig.reset()
+		for i in fps:
+			w.step(1.0 / fps)
+		var fast := 0.0
+		var seen := 0.0
+		w.walk_to(h)
+		for i in int(14.0 * fps):
+			if i == int(9.0 * fps):
+				w.walk_to(p)
+			var was := w.cam.transform.origin
+			w.step(1.0 / fps)
+			fast = maxf(fast, was.distance_to(w.cam.transform.origin) * fps)
+			seen = maxf(seen, w.hide_view.k)
+		eq(seen, 1.0, "%d장면: 눈높이로 옮겨 갔음" % fps)
+		eq(w.hide_view.k, 0.0, "%d장면: 다시 3인칭" % fps)
+		ok(fast < 13.0, "%d장면: 카메라가 한 번에 물러나지 않음 (%.1fm/초)" % [fps, fast])
+	Game.set_mode(Game.MODE_TEND)
+	w.release_mouse()
+	Game.new_game("", "")
+	return true

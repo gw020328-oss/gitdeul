@@ -63,6 +63,7 @@ const BRIEF := 0.4  # 이보다 짧게 스치는 가림에는 당기지 않음(�
 const NEAR := 2.5  # 이보다 가까이(m)는
 const NEAR_T := 0.9  # 가림이 이만큼 이어질 때만 당김(초). 줄기 하나 때문에 사람 코앞까지 들어가지 않게
 const OUT_WAIT := 0.6  # 트인 지 이만큼 지나야 물러남(초). 나무 사이에서 당겼다 물러났다 하지 않게
+const INSIDE := 3.5  # 숨는 자리에서 눈높이로 보는 동안 쥐고 있을 거리(m). 나올 때 한 번에 제 거리까지 물러나지 않고 여기서부터 천천히 물러남
 const MIN_DIST := 0.3
 const STEP := 0.25  # 가림을 찍어 보는 간격(m)
 ## 막힌 것의 둘레에서 카메라를 이만큼 떨어뜨림. 12월 19일 0.35m에서 줄임: 0.75배로 놓인 정자는 지붕 밑이 마루 위 1.5m라 0.35m면 카메라를 놓을 데가 없었음
@@ -214,6 +215,9 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 		dist = want
 	else:
 		_follow_dist(_goal(walk, v, want, p0, dt), dt)
+		if walk.hide_view.k >= 1.0 and dist > INSIDE:  # 이때 3인칭의 자리는 화면에 나오지 않음
+			dist = INSIDE
+			_v.erase("dist")
 	var at := aim + back * dist
 	at.y += _ground_lift(walk, at, dt)
 	_started = true
