@@ -1,7 +1,7 @@
 extends TestCase
 ## 걷는 화면의 멀미와 바라보기 고침(GD-46, 12월 26일 제안). 화면 없이 돎.
 ## - 누른 곳으로 걸을 때 카메라는 가는 쪽이 많이 어긋났을 때만 천천히 돎. 막대로 걸을 때는 돌지 않음
-## - 벽이 가려도 카메라가 한 장면에 튀지 않음(짧은 가림은 넘기고, 당길 때도 여러 장면에 걸쳐)
+## - 벽이 가려도 카메라가 한 장면에 튀지 않음(당기는 빠르기가 천천히 바뀜. 걷다가 스치는 것은 test_walk_smooth.gd)
 ## - 바라보기: 하늘을 보면 잡히지 않고, 벽 뒤는 잡히지 않고, 창밖은 잡힘
 ## - 서서 이웃을 바라보면 몸이 그 이웃 쪽으로 돎
 ## - 둘러보기를 시작하는 첫 장면이 튀지 않음
@@ -164,22 +164,21 @@ func test_벽이_가려도_카메라가_한_장면에_튀지_않음() -> bool:
 	w.yaw = win + PI * 0.5  # 탐조대를 등지게 홱 돌림: 카메라 자리에 탐조대의 벽이 옴
 	var last := d0
 	var worst := 0.0
-	var held := 0.0
+	var jerk := 0.0
+	var v := 0.0
 	var low := d0
-	var t := 0.0
 	for i in 60:
 		w.step(DT)
-		t += DT
 		var d: float = w.third_rig.dist
 		worst = maxf(worst, last - d)
+		jerk = maxf(jerk, absf((d - last) / DT - v))
+		v = (d - last) / DT
 		low = minf(low, d)
-		if t <= WalkThird.PULL_WAIT - DT:
-			held = maxf(held, d0 - d)
 		last = d
-	ok(held < 0.05, "가림이 %.2f초 이어지기 전에는 카메라를 당기지 않음 (%.2fm)" % [WalkThird.PULL_WAIT, held])
 	ok(low < d0 - 0.4, "가림이 이어지면 당김 (%.1fm -> 가장 가까이 %.1fm)" % [d0, low])
-	# 예전에는 막힌 데까지 한 장면에 당겼음(8m 에서 0.3m 로). 이제는 한 장면에 남은 거리의 PULL_IN x dt 만큼만
-	ok(worst <= d0 * WalkThird.PULL_IN * DT + 0.05, "한 장면에 다 당기지 않음 (가장 큰 한 장면 %.2fm, 끝 %.2fm)" % [worst, d0 * WalkThird.PULL_IN * DT])
+	# 예전에는 막힌 데까지 한 장면에 당겼음(8m 에서 0.3m 로). 이제는 빠르기에도, 빠르기가 바뀌는 데에도 끝이 있음
+	ok(worst <= float(WalkThird.PULL_IN[0]) * DT + 0.01, "한 장면에 다 당기지 않음 (가장 큰 한 장면 %.2fm)" % worst)
+	ok(jerk <= float(WalkThird.PULL_IN[1]) * DT + 0.01, "당기기 시작할 때도 천천히 빨라짐 (한 장면에 %.2fm/초)" % jerk)
 	_done(w)
 	return true
 
