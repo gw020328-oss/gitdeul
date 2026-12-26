@@ -1,7 +1,7 @@
 extends TestCase
 ## 3인칭 걷기(GD-0 walk-ctl, walk_third.gd, walk_avatar.gd). 기본은 3인칭 중간 시점이고 기기 설정으로 1인칭.
 ## 막대와 키를 민 쪽이 화면에서 보이는 쪽, 모형이 걷는 쪽으로 부드럽게 돎, 서기/걷기/뛰기/앉기가 모형에서 갈림,
-## 끌면 카메라가 사람 둘레를 돌고 위아래는 좁게, 걸으면 사람 뒤로 돌아옴, 쌍안경과 사진기는 0.3초 안팎에 1인칭으로,
+## 끌면 카메라가 사람 둘레를 돌고, 걸으면 사람 뒤로 돌아옴, 쌍안경과 사진기는 0.3초 안팎에 1인칭으로,
 ## 바라보기와 도감 적기는 1인칭 때와 같은 값. 화면 없이 돎.
 
 const DT := 1.0 / 30.0
@@ -319,7 +319,7 @@ func test_끌면_카메라가_사람_둘레를_돎() -> bool:
 	near(Vector2(c1.x, c1.z).distance_to(p), Vector2(c0.x, c0.z).distance_to(p), 0.3, "카메라는 사람에게서 같은 거리")
 	ok(c1.distance_to(c0) > 1.5, "카메라가 사람 둘레를 옮겨 감 (%.1fm)" % c1.distance_to(c0))
 	near(a.face, f0, 0.001, "서 있으면 모형은 그대로")
-	# 위아래는 좁게
+	# 아래로는 44도까지, 위로는 지평선 위까지
 	_touch(w, 1, Vector2(vh * 0.6, vh * 0.2), true)
 	for i in 30:
 		_drag(w, 1, Vector2(vh * 0.6, vh * 0.2 + st * (i + 1)), Vector2(0, st))
@@ -328,12 +328,11 @@ func test_끌면_카메라가_사람_둘레를_돎() -> bool:
 	near(w.pitch, WalkThird.PITCH_LO, 0.01, "아래로 끝까지 끌어도 좁은 범위")
 	ok(rad_to_deg(_down(w)) < 46.0, "가장 높이 내려다봐도 46도 아래 (%.0f)" % rad_to_deg(_down(w)))
 	_touch(w, 1, Vector2(vh * 0.6, vh * 0.9), true)
-	for i in 30:
+	for i in 36:
 		_drag(w, 1, Vector2(vh * 0.6, vh * 0.9 - st * (i + 1)), Vector2(0, -st))
-	_touch(w, 1, Vector2(vh * 0.6, vh * 0.9 - st * 30), false)
+	_touch(w, 1, Vector2(vh * 0.6, vh * 0.9 - st * 36), false)
 	_run(w, 0.5)
-	near(w.pitch, WalkThird.PITCH_HI, 0.01, "위로 끝까지 끌어도 좁은 범위")
-	ok(rad_to_deg(_down(w)) > 14.0, "가장 낮게 봐도 14도 넘게 내려다봄 (%.0f)" % rad_to_deg(_down(w)))
+	near(rad_to_deg(_down(w)), -rad_to_deg(WalkThird.UP_MAX), 0.5, "위로 끝까지 끌면 지평선 위 끝까지 올려다봄")
 	# 마우스(PC): 누른 채 끌기
 	var y0 := w.yaw
 	var m := InputEventMouseMotion.new()
@@ -410,7 +409,7 @@ func test_쌍안경을_들면_0점3초에_1인칭으로() -> bool:
 	_run(w, 1.0)
 	near(w.cam.fov, w.cfg.binoc_fov, 0.5, "쌍안경 시야")
 	# 쌍안경으로 위를 봐도 됨(1인칭의 범위)
-	w.look(Vector2(0.0, -2.0))
+	w.look(Vector2(0.0, -4.0))
 	ok(w.pitch > WalkThird.PITCH_HI, "쌍안경으로는 위아래를 넓게 봄 (%.2f)" % w.pitch)
 	w.set_binoc(false)
 	_run(w, 0.15)
@@ -419,7 +418,8 @@ func test_쌍안경을_들면_0점3초에_1인칭으로() -> bool:
 	ok(w.cam.transform.origin.distance_to(_eye(w)) > 5.0, "0.4초에 다시 3인칭")
 	ok(w.third_rig.avatar.visible, "내리면 모형이 보임")
 	_run(w, 1.0)
-	ok(w.pitch <= WalkThird.PITCH_HI + 0.001, "내리면 위아래를 좁은 범위로 되돌림 (%.2f)" % w.pitch)
+	near(w.pitch, -0.04, 0.001, "내리면 들기 전의 3인칭 각으로")
+	near(rad_to_deg(_down(w)), 30.0, 1.0, "다시 30도 내려다봄")
 	# 사진기도 같음
 	w.cam_ready = true
 	w.set_cam(true)

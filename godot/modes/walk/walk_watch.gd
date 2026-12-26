@@ -56,6 +56,18 @@ static func info(a: Node) -> Dictionary:
 	}
 
 
+## 이웃의 몸 가운데(바라보기 고리, 쌍안경을 들 때 화면 가운데로 삼는 자리)
+static func body_mid(n: Node3D) -> Vector3:
+	var top := maxf(float(n.get("h")) if n.get("h") != null else 0.0, float(n.get("size")) if n.get("size") != null else 0.0)
+	return n.global_position + Vector3(0.0, maxf(top, 0.3) * 0.5, 0.0)
+
+
+## 이웃의 발(물낯)에서 머리끝까지(m). 모르면 0. 큰고니의 size 는 물 위로 보이는 키보다 커서 h 를 먼저 씀
+static func head_h(n: Node3D) -> float:
+	var h := float(n.get("h")) if n.get("h") != null else 0.0
+	return h if h > 0.0 or n.get("size") == null else float(n.get("size"))
+
+
 ## 바라보는 대상 고르기: 거리 안, 바라보는 폭 안의 이웃 가운데 가운데에 가장 가까운 이웃(겹치면 가까운 쪽). [정보 사전, 거리] 또는 [{}, 0]
 func pick(list: Array, pos: Vector2, yaw: float, binoc: float, hide: bool) -> Array:
 	var f := Vector2(-sin(yaw), -cos(yaw))
