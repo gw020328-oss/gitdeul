@@ -17,6 +17,11 @@ extends RefCounted
 const ACTOR_GROUP := "actors"
 const TIE := 0.07  # 라디안(4도). 이보다 가까이 겹친 두 이웃은 나와 가까운 쪽
 const WATCH_TIME := 3.0  # 적을 수 없는 이웃을 이만큼 바라보면 "조용히 지켜봤어요"
+## 눈길이 막혔는지 보는 것(벽 뒤의 이웃이 바라봐지던 것, 12월 26일)
+const SIGHT_STEP := 0.25  # 눈길을 찍어 보는 간격(m)
+const SIGHT_EVERY := 0.25  # 같은 이웃의 눈길을 다시 보는 간격(초)
+const SIGHT_THIN := 0.5  # 가로 세로가 모두 이보다 작은 상자(기둥, 다리)는 눈길을 가리지 않음
+const SIGHT_ON := 0.4  # 이웃이 상자에서 이만큼 안이면 그 위에 올라앉은 것으로 봄(m). 그 상자는 눈길을 가리지 않음
 
 var cfg: WalkCfg
 var obs := 0.0  # 바라보기의 진행 0~1
@@ -26,6 +31,8 @@ var look_sp := ""  # 바라보는 대상(가운데에 가장 가까운 이웃). 
 var look_node: Node = null  # 그 이웃의 노드(머리 위 표시)
 var look_mode := ""  # record, watch, done, calm
 var look_k := 0.0  # watch 의 진행 0~1
+var _sight := {}  # 이웃 노드의 id -> [본 때(초), 보이는가]
+var _clock := 0.0
 
 
 func _init(c: WalkCfg) -> void:
@@ -40,13 +47,55 @@ func reset() -> void:
 	look_node = null
 	look_mode = ""
 	look_k = 0.0
+	_sight = {}
+
+
+## 눈(from)에서 이웃의 몸(to)까지 벽이나 지붕(탐조대, 정자, 나무 위 관찰대. WalkWalls.CAM_BOXES)이 가로막는가.
+## 나무, 바위, 집, 기둥, 울타리는 치지 않음: 높이를 모르는 것까지 막으면 눈에 보이는데 바라봐지지 않는 일이 생김
+## (바닷가에서 바위 위의 점박이물범이 그랬음). 이웃이 올라앉은 지붕도 치지 않음
+static func blocked(body: WalkBody, from: Vector3, to: Vector3) -> bool:
+	if body == null:
+		return false
+	var span := from.distance_to(to)
+	var n := maxi(1, ceili(span / SIGHT_STEP))
+	var mid := (from + to) * 0.5
+	var boxes := []
+	if body.walls != null:
+		for b: Dictionary in body.walls.cam_boxes_near(mid.x, mid.z, span * 0.5 + 0.5):
+			var sz: Vector3 = (b.box as AABB).size * float(b.k)
+			if (sz.x > SIGHT_THIN or sz.z > SIGHT_THIN) and not WalkWalls.in_box(b, to, SIGHT_ON) and not WalkWalls.in_box(b, from, 0.0):
+				boxes.append(b)
+	for i in range(1, n):
+		var q := from.lerp(to, float(i) / float(n))
+		for b: Dictionary in boxes:
+			if WalkWalls.in_box(b, q, 0.0):
+				return true
+	return false
+
+
+## 이웃 하나가 눈에 보이는가(몸 가운데나 머리 가운데 하나라도). SIGHT_EVERY 초 동안은 앞에 본 것을 씀
+func _sees(a: Dictionary, sight: Dictionary) -> bool:
+	var body = sight.get("body")
+	if body == null or a.get("node") == null:
+		return true
+	var id: int = (a.node as Object).get_instance_id()
+	var got: Array = _sight.get(id, [])
+	if not got.is_empty() and _clock - float(got[0]) < SIGHT_EVERY:
+		return bool(got[1])
+	var top := maxf(float(a.get("top", 0.0)), 0.3)
+	var eye := Vector3(float(sight.x), float(sight.eye_y), float(sight.z))
+	var y := float(a.get("y", 0.0))
+	var ok := not blocked(body, eye, Vector3(a.x, y + top * 0.5, a.z)) or not blocked(body, eye, Vector3(a.x, y + top * 0.95, a.z))
+	_sight[id] = [_clock, ok]
+	return ok
 
 
 ## 이웃 노드의 정보(미터). 없는 값은 비움
 static func info(a: Node) -> Dictionary:
 	var p: Vector3 = a.global_position if a is Node3D else Vector3.ZERO
 	return {
-		"x": p.x, "z": p.z, "sp": String(a.get("sp")) if a.get("sp") != null else "",
+		"x": p.x, "z": p.z, "y": p.y, "top": maxf(float(a.get("h")) if a.get("h") != null else 0.0, float(a.get("size")) if a.get("size") != null else 0.0),
+		"sp": String(a.get("sp")) if a.get("sp") != null else "",
 		"move": String(a.get("move")) if a.get("move") != null else "",
 		"state": String(a.get("state")) if a.get("state") != null else "",
 		"gone": bool(a.get("gone")) if a.get("gone") != null else false,
@@ -69,7 +118,10 @@ static func head_h(n: Node3D) -> float:
 
 
 ## 바라보는 대상 고르기: 거리 안, 바라보는 폭 안의 이웃 가운데 가운데에 가장 가까운 이웃(겹치면 가까운 쪽). [정보 사전, 거리] 또는 [{}, 0]
-func pick(list: Array, pos: Vector2, yaw: float, binoc: float, hide: bool) -> Array:
+## look 을 주면({pitch 올려다보는 각, eye_y 눈높이, half 세로 시야의 반. 라디안과 m) 위아래도 봄: 이웃의 몸이 화면 세로 안에 걸쳐야 함.
+## 비우면 예전처럼 좌우와 거리만 봄(3인칭 중간 시점은 화면 가운데가 사람이라 비움)
+## sight 를 주면({body 걷는 몸, x, z 사람 자리, eye_y 눈높이}) 벽이나 지붕 뒤의 이웃은 고르지 않음
+func pick(list: Array, pos: Vector2, yaw: float, binoc: float, hide: bool, look: Dictionary = {}, sight: Dictionary = {}) -> Array:
 	var f := Vector2(-sin(yaw), -cos(yaw))
 	var bin := binoc > 0.8
 	var far := maxf(cfg.binoc_range if bin else 1.0, cfg.hide_range if hide else 1.0)
@@ -85,26 +137,43 @@ func pick(list: Array, pos: Vector2, yaw: float, binoc: float, hide: bool) -> Ar
 		var c := d.dot(f) / maxf(l, 1e-6)
 		if l >= range_m or c <= cone:
 			continue
+		if not look.is_empty():
+			var half_body := maxf(float(a.get("top", 0.0)), 0.3) * 0.5
+			var elev := atan2(float(a.get("y", 0.0)) + half_body - float(look.eye_y), maxf(l, 0.01))
+			if absf(elev - float(look.pitch)) > float(look.half) + atan2(half_body, maxf(l, 0.01)):
+				continue
 		var ang := acos(clampf(c, -1.0, 1.0))
 		cands.append([ang, l, a])
 		ba = minf(ba, ang)
-	var best := {}
-	var bd := INF
-	for cd in cands:
-		if float(cd[0]) <= ba + TIE and float(cd[1]) < bd:
-			bd = cd[1]
-			best = cd[2]
-	return [best, bd if not best.is_empty() else 0.0]
+	# 고른 이웃이 벽 뒤라 안 보이면 빼고 다시 고름(sight 에 body 가 있을 때만)
+	while true:
+		var best := {}
+		var bd := INF
+		var bi := -1
+		for i in cands.size():
+			var cd: Array = cands[i]
+			if float(cd[0]) <= ba + TIE and float(cd[1]) < bd:
+				bd = cd[1]
+				best = cd[2]
+				bi = i
+		if best.is_empty() or not sight.has("body") or _sees(best, sight):
+			return [best, bd if not best.is_empty() else 0.0]
+		cands.remove_at(bi)
+		ba = INF
+		for cd: Array in cands:
+			ba = minf(ba, float(cd[0]))
+	return [{}, 0.0]
 
 
 ## 한 장면. pos 사람 자리, yaw 바라보는 쪽, still 가만히 선 시간, binoc 쌍안경(0~1), hide 탐조대 안.
 ## 바뀌었으면 참(Bus.obs 를 보냄)
-func step(dt: float, list: Array, pos: Vector2, yaw: float, still: float, binoc: float, hide: bool, zone_id: String) -> bool:
+func step(dt: float, list: Array, pos: Vector2, yaw: float, still: float, binoc: float, hide: bool, zone_id: String, look: Dictionary = {}, sight: Dictionary = {}) -> bool:
 	var sim = Game.sim
 	var before := [obs, obs_sp, look_sp, look_mode, snappedf(look_k, 0.01)]
 	var tgt := ""
 	var any := ""
-	var got := pick(list, pos, yaw, binoc, hide)
+	_clock += dt
+	var got := pick(list, pos, yaw, binoc, hide, look, sight)
 	var a: Dictionary = got[0]
 	look_sp = String(a.get("sp", ""))
 	look_node = a.get("node") if not a.is_empty() else null
