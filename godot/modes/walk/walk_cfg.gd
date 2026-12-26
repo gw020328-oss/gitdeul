@@ -23,6 +23,7 @@ const FOV := 52.0  # 걷는 화면의 시야(세로, 도). 웹 판 three.js 의 
 const TURN := 1.5  # Q, E, 화살표로 도는 빠르기(라디안/초)
 const PITCH_MAX := 1.1  # 위아래로 볼 수 있는 끝(라디안)
 const MOUSE_LOOK := 0.0026  # 마우스 한 화소에 도는 라디안(웹 판 그대로)
+const HIDE_WATCH := 2.0  # 숨는 자리 안에서 도감에 적히기까지(초). 밖은 watch_time(3.5초). 웹 판에는 없음(GD-46)
 const STILL_WATCH := 0.4  # 이만큼 가만히 서 있어야 바라보기가 시작됨(초)
 const CONE := 0.86  # 바라보기: 화면 가운데에서 이웃까지의 코사인
 const CONE_BINOC := 0.975

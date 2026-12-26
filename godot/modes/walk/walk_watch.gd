@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 바라보기: 가만히 0.4초 넘게 서서 이웃을 화면 가운데 가까이 두면 3.5초 뒤 도감에 적힘(Game.sim.record).
 ##   거리는 2.8 땅 단위(7.56m). 떠 있는 새와 떠서 사냥하는 새는 1.25배. 쌍안경을 들면 3.5배(시야가 좁아 더 가운데에),
-##   탐조대 안이면 3배. 적을 수 없는 이웃(오늘 이미 적음, 다음 단계가 아직)을 3초 바라보면 "조용히 지켜봤어요"(Game.sim.watched).
+##   탐조대 안이면 3배이고 2초(WalkCfg.HIDE_WATCH) 만에 적힘. 적을 수 없는 이웃(오늘 이미 적음, 다음 단계가 아직)을 3초 바라보면 "조용히 지켜봤어요"(Game.sim.watched).
 ## 고르는 규칙(12월 10일 회의, 겹친 이웃): 거리와 바라보는 폭 안의 이웃 가운데 화면 가운데에 가장 가까운(바라보는 쪽과 각이 가장 작은) 이웃.
 ##   둘이 TIE(4도) 안으로 겹쳐 보이면 나와 가까운 쪽. 예전에는 폭 안에서 가장 가까운 이웃이라 가운데의 이웃 대신 옆의 가까운 이웃이 잡혔음.
 ## 바라보는 대상(look_sp)은 적을 수 있든 없든 늘 정함. 걷는 띠(ui/hud/walk_bar.gd)가 이름 카드를, WalkHud 가 머리 위 표시를 그림.
@@ -74,7 +74,7 @@ static func blocked(body: WalkBody, from: Vector3, to: Vector3) -> bool:
 
 
 ## 이웃 하나가 눈에 보이는가(몸 가운데나 머리 가운데 하나라도). SIGHT_EVERY 초 동안은 앞에 본 것을 씀
-func _sees(a: Dictionary, sight: Dictionary) -> bool:
+func sees(a: Dictionary, sight: Dictionary) -> bool:
 	var body = sight.get("body")
 	if body == null or a.get("node") == null:
 		return true
@@ -156,7 +156,7 @@ func pick(list: Array, pos: Vector2, yaw: float, binoc: float, hide: bool, look:
 				bd = cd[1]
 				best = cd[2]
 				bi = i
-		if best.is_empty() or not sight.has("body") or _sees(best, sight):
+		if best.is_empty() or not sight.has("body") or sees(best, sight):
 			return [best, bd if not best.is_empty() else 0.0]
 		cands.remove_at(bi)
 		ba = INF
@@ -190,7 +190,7 @@ func step(dt: float, list: Array, pos: Vector2, yaw: float, still: float, binoc:
 		if obs_sp != tgt:
 			obs_sp = tgt
 			obs = 0.0
-		obs += dt / cfg.watch_time
+		obs += dt / (minf(WalkCfg.HIDE_WATCH, cfg.watch_time) if hide else cfg.watch_time)
 		if obs >= 1.0:
 			obs = 0.0
 			obs_sp = ""

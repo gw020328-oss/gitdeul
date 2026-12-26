@@ -87,6 +87,8 @@ func setup(t: Terrain, q: Dictionary) -> void:
 		if not meshes.has(nm):
 			# 코드로 지은 그물(대역 물건)은 mesh 로, glb 는 path 로
 			meshes[nm] = props[nm]["mesh"] if props[nm].has("mesh") else _load_mesh(props[nm]["path"], nm)
+			if not t.snowy and not props[nm].has("mesh"):
+				meshes[nm] = PropLook.bare(meshes[nm], nm)
 		if props[nm].get("fade", false):
 			_set_fade(nm)
 		PropLook.set_rich(meshes[nm], bool(q.get("rich", true)))

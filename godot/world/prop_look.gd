@@ -295,6 +295,43 @@ static func material(src: BaseMaterial3D, nm: String, aabb: AABB, prop_nm_tex: T
 	return m
 
 
+## 지붕과 창턱에 눈이 따로 얹힌 겨울 들녘의 모형. 눈은 저마다 떨어진 흰 조각이라 떼어 내도 밑의 지붕이 그대로 있음
+const SNOW_CAPS := ["bird_hide", "farm_hut", "pavilion"]
+
+
+## 눈이 없는 구역(여름 숲, 가을 바닷가)이 들녘의 물건을 빌려 쓸 때: 얹힌 눈 조각을 떼고, 윗면의 서리와 흰 데를 눈으로 바꾸는 셈을 끔
+static func bare(mesh: ArrayMesh, nm: String) -> ArrayMesh:
+	var out := mesh
+	if base_name(nm) in SNOW_CAPS:
+		out = ArrayMesh.new()
+		for i in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(i)
+			arr[Mesh.ARRAY_INDEX] = _no_snow(arr[Mesh.ARRAY_INDEX], arr[Mesh.ARRAY_COLOR])
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			out.surface_set_material(i, mesh.surface_get_material(i))
+	for i in out.get_surface_count():
+		var m := out.surface_get_material(i) as ShaderMaterial
+		if m != null:
+			m.set_shader_parameter("frost_amt", 0.0)
+			m.set_shader_parameter("no_snow_auto", 1.0)
+	return out
+
+
+## 세 꼭짓점이 모두 눈빛인 세모를 뺀 차례
+static func _no_snow(idx: PackedInt32Array, col: PackedColorArray) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		if not (is_snow(col[idx[t]]) and is_snow(col[idx[t + 1]]) and is_snow(col[idx[t + 2]])):
+			out.append_array([idx[t], idx[t + 1], idx[t + 2]])
+	return out
+
+
+## 눈빛인가(밝고 빛깔이 옅음). 회벽(0.8, 0.65, 0.47)과 주춧돌(0.48)은 아님
+static func is_snow(c: Color) -> bool:
+	var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+	return lum > 0.5 and maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < lum * 0.2
+
+
 ## 품질 단계가 촘촘한 질감을 켜고 끔(WorldTier 의 rich. 폰 낮음은 끔). 그물의 재질에 씀
 static func set_rich(mesh: Mesh, on: bool) -> void:
 	if mesh == null:
