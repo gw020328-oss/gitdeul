@@ -166,6 +166,12 @@ func reset() -> void:
 	_last_at = Vector2(INF, INF)
 
 
+## 지금 바라보는 이웃의 노드(없으면 null). 시험의 가짜 걷는 이처럼 look_node 가 없는 것도 받음
+func _look_at(walk) -> Node3D:
+	var n = walk.get("look_node")
+	return n as Node3D if n != null and is_instance_valid(n) else null
+
+
 ## 한 장면. at 은 발밑(땅 높이), fp 는 쌍안경이나 사진기를 든 정도(0~1)
 func step(walk, at: Vector3, dt: float, fp: float = 0.0) -> void:
 	var d: Vector2 = walk.move_dir
@@ -178,6 +184,11 @@ func step(walk, at: Vector3, dt: float, fp: float = 0.0) -> void:
 		face += angle_difference(face, float(walk.yaw)) * minf(1.0, dt * TURN * 1.5)  # 쌍안경으로 보는 쪽
 	elif walk.moving and d != Vector2.ZERO:
 		face += angle_difference(face, atan2(-d.x, -d.y)) * minf(1.0, dt * TURN)
+	elif _look_at(walk) != null:
+		# 서서 이웃을 바라보는 동안은 그 이웃 쪽으로 몸을 돌림(등을 진 채 바라봐지는 것처럼 보이던 것)
+		var to: Vector3 = _look_at(walk).global_position - at
+		if Vector2(to.x, to.z).length() > 0.3:
+			face += angle_difference(face, atan2(-to.x, -to.z)) * minf(1.0, dt * TURN * 0.5)
 	face = wrapf(face, -PI, PI)
 	_mv += ((1.0 if walk.moving else 0.0) - _mv) * minf(1.0, dt * 8.0)
 	_run += ((1.0 if walk.moving and walk.fast else 0.0) - _run) * minf(1.0, dt * 6.0)

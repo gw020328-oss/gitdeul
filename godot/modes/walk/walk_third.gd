@@ -44,10 +44,16 @@ const AIM_FAR := 60.0  # 화면 가운데에 있는 나무나 집을 찾는 거�
 const PITCH_MIN := 0.04
 const PITCH_MAX := 1.35
 const FP_TIME := 0.3  # 쌍안경, 사진기를 들고 내릴 때 1인칭과 3인칭 사이를 옮겨 가는 시간(초)
-const RECENTER := 0.8  # 걷는 동안 카메라가 사람 뒤로 돌아오는 가장 큰 빠르기(라디안/초). 옆걸음과 뒷걸음에는 돌지 않음
-const PULL_IN := 14.0  # 가려서 당길 때의 빠르기(1/초)
+## 막대나 키로 걷는 동안 카메라가 사람 뒤로 돌아오는 가장 큰 빠르기(라디안/초). 0 이면 돌지 않음.
+## 0.8 이었을 때 막대로 비스듬히 12초 걸으면 카메라가 390도 돌아 맴돌았음(12월 26일에 잼).
+## 막대는 미는 쪽이 카메라를 따라 함께 돌아서, 돌려도 어긋남이 줄지 않고 끝없이 맴돎. 그래서 누른 곳으로 걷기(WalkMode.AUTO_TURN)와 달리 끔
+const RECENTER := 0.0
+const PULL_IN := 6.0  # 가려서 당길 때의 빠르기(1/초)
+## 가림이 이만큼 이어져야 당기거나 내려다보는 각을 바꿈(초). 걷다가 나무 하나를 스치는 짧은 가림(잰 열여덟 번 가운데 열네 번)에는 카메라를 그대로 둠
+const PULL_WAIT := 0.35
+const TRY_RATE := 1.5  # 가림을 피해 바꾼 각으로 옮겨 가는 빠르기(1/초). 손으로 둘러본 각은 곧바로 따름
+const LEAD_RATE := 6.0  # 앞이 막혀 겨눔점을 당기거나 다시 내밀 때의 빠르기(1/초)
 const PULL_OUT := 2.0  # 가림이 풀려 다시 물러날 때의 빠르기
-const PITCH_RATE := 5.0  # 가림을 피해 바꾼 내려다보는 각으로 옮겨 가는 빠르기(1/초)
 const MIN_DIST := 0.3
 const STEP := 0.25  # 가림을 찍어 보는 간격(m)
 ## 막힌 것의 둘레에서 카메라를 이만큼 떨어뜨림. 12월 19일 0.35m에서 줄임: 0.75배로 놓인 정자는 지붕 밑이 마루 위 1.5m라 0.35m면 카메라를 놓을 데가 없었음
@@ -91,6 +97,8 @@ var _obs_at := Vector2(INF, INF)
 var _obs_t := 0.0
 var _try_t := 0.0
 var _try_off := 0.0  # 가림을 피해 고른 내려다보는 각의 차이
+var _try_now := 0.0  # 그 차이 가운데 지금 화면에 든 만큼(TRY_RATE 로 따라감)
+var _block_t := 0.0  # 가림이 이어진 시간
 var _list: Array = []  # 이번 장면의 카메라 쪽에 걸칠 수 있는 가림 후보
 var _sight: Array = []  # 이번 장면의 사람 가슴과 머리
 
@@ -160,7 +168,8 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var chest := Vector3(pos.x, base_y + float(v.aim_h), pos.y)
-	lead = _free_along(walk, chest, fwd, float(v.lead))
+	var lead_to := _free_along(walk, chest, fwd, float(v.lead))
+	lead = lead_to if not _started else lead + (lead_to - lead) * minf(1.0, dt * LEAD_RATE)
 	var aim := chest + fwd * lead + right * float(v.side)
 	_sight = [Vector3(pos.x, base_y + 0.9, pos.y), Vector3(pos.x, base_y + 1.3, pos.y)]
 	_list = _along(Vector2(aim.x, aim.z), Vector2(-fwd.x, -fwd.z), full, lead + 0.6)
@@ -169,7 +178,9 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	var best_p := p0
 	var c0 := fit_dist(walk, aim, back_dir(p0, yaw), full)
 	var best_c := c0
-	tried = c0 < full - 0.01
+	_block_t = _block_t + dt if c0 < full - 0.05 else 0.0
+	var hold := _started and _block_t < PULL_WAIT  # 짧은 가림: 카메라를 그대로 둠
+	tried = c0 < full - 0.01 and not hold
 	_try_t += dt
 	if not tried:
 		_try_off = 0.0
@@ -187,19 +198,23 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 				_try_off = p - p0
 	if tried:
 		best_p = clampf(p0 + _try_off, PITCH_MIN, PITCH_MAX)
+	# 손으로 둘러본 각(p0)은 곧바로, 가림을 피해 바꾼 각만 천천히
 	if not _started:
-		cam_pitch = best_p
+		_try_now = best_p - p0
 	else:
-		cam_pitch += (best_p - cam_pitch) * minf(1.0, dt * PITCH_RATE)
+		_try_now += ((best_p - p0) - _try_now) * minf(1.0, dt * TRY_RATE)
+	cam_pitch = clampf(p0 + _try_now, PITCH_MIN, PITCH_MAX)
 	var back := back_dir(cam_pitch, yaw)
 	var want := c0 if is_equal_approx(cam_pitch, p0) else fit_dist(walk, aim, back, full)
+	# 당길 때도 한 장면에 옮기지 않음. 예전에는 dist = minf(dist, want) 로 곧바로 맞춰 8m 에서 0.3m 로 한 장면에 튀었음.
+	# 그 대신 당기는 0.3초쯤 동안 카메라가 잎이나 벽을 스칠 수 있음
+	var goal := maxf(want, dist) if hold else want
 	if not _started:
 		dist = want
-	elif want < dist:
-		dist += (want - dist) * minf(1.0, dt * PULL_IN)
+	elif goal < dist:
+		dist += (goal - dist) * minf(1.0, dt * PULL_IN)
 	else:
-		dist += (want - dist) * minf(1.0, dt * PULL_OUT)
-	dist = minf(dist, want)  # 당기는 중에도 막힌 것을 뚫지 않음
+		dist += (goal - dist) * minf(1.0, dt * PULL_OUT)
 	pulled = want < full - 0.05
 	_started = true
 	var at := aim + back * dist
