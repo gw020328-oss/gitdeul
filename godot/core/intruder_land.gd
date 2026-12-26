@@ -2,7 +2,8 @@ class_name IntruderLand
 extends RefCounted
 ## 불청객이 땅을 보고 옴(GD-46). 구역마다 "치우침" 0~1을 세어 불청객이 올 문턱에 0.3~1.6배를 곱하고, 까닭과 줄일 땅을 말해 줌.
 ## 스위치는 config.json 의 intruderLand. Game 이 켜졌을 때만 Sim.intruder_land 에 꽂음. 안 꽂은 Sim(웹 판과의 금본, 균형 모의)은 전과 똑같음.
-## 값과 글은 data/intruder_land.json. 냇가는 학생 모델 파일이 있으면 그 점수와 깊은 물 규칙을 함께 씀.
+## 값과 글은 data/intruder_land.json. 냇가의 값은 학생 모델이 낸 칸마다의 변화와 깊은 물의 문헌 값.
+## 모델의 점수를 바로 쓰지 않는 까닭: 고르게 가꾼 판의 점수가 가장 높아 "고르면 드물게"와 거꾸로임(data/intruder_land.json 의 from).
 ## 저장에는 아무것도 더하지 않음.
 ##
 ##   var il := IntruderLand.new(content)
@@ -16,8 +17,6 @@ const PATH := "res://data/intruder_land.json"
 
 var content: Content
 var D: Dictionary
-## 냇가의 학생 모델(없으면 null)
-var model: FieldModel = null
 ## 들어온 아침의 땅으로 정한 까닭: 구역 -> [불청객, 들어온 날, 땅 목록]. 저장하지 않고, 없으면 지금 땅으로 셈함
 var _why := {}
 
@@ -25,9 +24,6 @@ var _why := {}
 func _init(c: Content, data: Variant = null) -> void:
 	content = c
 	D = data if data is Dictionary else Cfg.read_json(PATH)
-	var mp := str(D.zones.get("stream", {}).get("model", ""))
-	if mp != "" and FileAccess.file_exists(mp):
-		model = FieldModel.shared_at(mp)
 
 
 static func is_on() -> bool:
@@ -48,20 +44,9 @@ static func _by_tiles(tiles: Dictionary, n: Dictionary) -> float:
 	return s
 
 
-## 그 불청객이 좋아하는 땅의 몫(0에서 자르지 않음). 냇가는 모델의 점수와 깊은 물, 다른 구역은 땅의 몫
+## 그 불청객이 좋아하는 땅의 몫(0과 1에서 자르지 않음)
 func liked(zone_id: String, id: String, n: Dictionary) -> float:
-	var z: Dictionary = D.zones[zone_id]
-	var s := 0.0
-	if model != null and z.has("model") and model.has(id):
-		var sc := 0.0 if model.no_land(n) else model.model_score(id, n)
-		s = float(z.modelW) * Rules.cl((sc - float(z.modelLo)) / (float(z.modelHi) - float(z.modelLo)))
-	else:
-		s = _by_tiles(z.get("tiles", {}), n)
-	var mo = content.zone(zone_id).intruder.get("more")
-	if Num.truthy(mo) and z.has("moreW"):
-		# 전부터 있던 깊은 물 규칙(0~0.5)을 0~1로 펴서 더함
-		s += float(z.moreW) * Rules.over_part(mo.weight, Rules.g(n, mo.tile)) / 0.5
-	return s
+	return _by_tiles(D.zones[zone_id].tiles[id], n)
 
 
 ## 한 가지 땅만 넓은 정도 0~1(게임 규칙). 가장 넓은 땅의 몫으로 봄
