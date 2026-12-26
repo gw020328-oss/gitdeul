@@ -29,3 +29,23 @@ func test_하늘은_시간을_쓰지_않음() -> bool:
 		used = used or line.split("//")[0].contains("TIME")
 	ok(not used, "sky.gdshader 에 TIME 없음(풀이 글 밖)")
 	return true
+
+
+func test_쌍안경에서만_구름을_부드럽게() -> bool:
+	eq(WorldRoot.sky_zoom(52.0), 0.0, "맨눈은 예전 그대로")
+	eq(WorldRoot.sky_zoom(35.0), 0.0, "3인칭도 그대로")
+	eq(WorldRoot.sky_zoom(29.0), 0.0, "가꾸기도 그대로")
+	eq(WorldRoot.sky_zoom(14.0), 1.0, "쌍안경은 끝까지")
+	var w := _world("field")
+	var cam := Camera3D.new()
+	add_node(cam)
+	cam.current = true
+	cam.fov = 14.0
+	await frames(2)
+	eq(float(w.sky_mat.get_shader_parameter("zoom")), 1.0, "쌍안경이면 하늘에 들어감")
+	cam.fov = 52.0
+	await frames(2)
+	eq(float(w.sky_mat.get_shader_parameter("zoom")), 0.0, "내리면 돌아옴")
+	# 부드럽게 읽는 길은 반 크기 밉맵을 씀
+	ok((load("res://assets/textures/rich/rich_cloud.png") as Texture2D).get_image().has_mipmaps(), "띠 그림에 밉맵이 있음")
+	return true

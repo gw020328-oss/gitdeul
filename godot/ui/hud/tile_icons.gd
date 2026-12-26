@@ -63,7 +63,15 @@ static func decorate(b: Button, zid: String, tile_id: String, m: Dictionary, hos
 			b.add_theme_stylebox_override(st, sb)
 	b.custom_minimum_size.y = float(m.btn) + rh
 	var rw := row.get_combined_minimum_size().x
-	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, rw + float(m.gap) * 1.6)
+	# 아이콘 줄이 이름과 값보다 넓으면 칩만 넓히고, 남는 너비는 오른쪽 여백으로 둠.
+	# 그냥 넓히면 동전(단추의 오른쪽 기호)이 칩 끝에 붙어 숫자와 벌어짐(폰 바닷가의 "펄 3")
+	var need := maxf(b.custom_minimum_size.x, rw + float(m.gap) * 1.6)
+	var spare := need - b.get_minimum_size().x
+	if spare > 0.0:
+		for st in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+			if b.has_theme_stylebox_override(st):
+				b.get_theme_stylebox(st).content_margin_right += spare
+	b.custom_minimum_size.x = need
 	row.position = Vector2(float(m.gap) * 0.8, float(m.btn) - float(m.gap) * 0.15)
 	row.size = Vector2(rw, ic)
 	b.set_meta("compact", true)
