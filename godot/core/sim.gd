@@ -352,7 +352,7 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 
 ## 오늘 이 이웃이 왔는가를 땅의 성격을 알아 가는 증거로 쳐도 되는가: 예보가 "모름"이 아니고 앉을 칸이 있음
 func _land_counts(z: Dictionary, Z: Dictionary, sp: Dictionary, n: Dictionary, unk: bool, used: Dictionary) -> bool:
-	if unk or rules.silent(sp.id) or rules.unknown_sp(sp.id, n):
+	if unk or not LandLearn.has_bias(sp) or rules.silent(sp.id) or rules.unknown_sp(sp.id, n):
 		return false
 	if PLACE.has(sp.id):
 		return not _cells_of(Z, PLACE[sp.id], used).is_empty()

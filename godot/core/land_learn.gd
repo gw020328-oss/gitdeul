@@ -5,6 +5,7 @@ extends RefCounted
 ## 예보의 막대, 귀띔, 계획은 이 파일을 모름(전국 기록의 답 그대로).
 ##
 ## 성격: 이웃마다 치우침 하나(b). 오는 확률(CFG.arriveP)의 로짓에 더함. 대부분은 0 가까이, 몇만 뚜렷함.
+##   풀(해당화, 갈대, 칠면초)에는 성격을 주지 않음(날마다 오고 안 오는 것처럼 들려 어색함. 12월 26일).
 ##   어려운 발길의 이웃과 첫 아침의 이웃(PROTECTED)은 0 아래로 내려가지 않음.
 ## 증거: 살펴본 날(그 구역의 이웃을 바라보거나 적거나 흔적을 찾은 날)에 이웃마다 왔는가 하나. 다음 아침에 셈에 넣음(close_day).
 ##   뺌: 자리를 잡아 돌아오는 날(returnP), 안내나 도구가 일부러 부른 날, 앉을 칸이 없던 날, 예보가 "모름"이던 날.
@@ -34,6 +35,11 @@ static func on() -> bool:
 ## 스위치가 켜져 있고 이 저장에 성격이 있는가
 static func active(state: Dictionary) -> bool:
 	return on() and state.get(KEY) is Dictionary and state[KEY].get("bias") is Dictionary
+
+
+## 땅의 성격을 갖는 이웃인가(풀은 아님)
+static func has_bias(sp: Dictionary) -> bool:
+	return sp.kind != "plant"
 
 
 static func _protected(sp: Dictionary) -> bool:
@@ -67,7 +73,7 @@ static func ensure(state: Dictionary, content: Content, land_seed: int = -1) -> 
 	for sp in content.allsp:
 		var strong := r.randf() < float(c.strongShare)
 		var b := clampf(r.randfn(0.0, wide if strong else float(c.calm)), -float(c.max), float(c.max))
-		if not bias.has(sp.id):
+		if has_bias(sp) and not bias.has(sp.id):
 			bias[sp.id] = snappedf(maxf(0.0, b) if _protected(sp) else b, 0.001)
 	return fresh
 
@@ -230,7 +236,7 @@ static func said(state: Dictionary, sp: Dictionary) -> Dictionary:
 # ---------------------------------------------------------------- 화면의 글(모두 그림/land_learn/글_목록.md에 있음)
 
 static func mark_text(dir: int) -> String:
-	return "내 땅 자주" if dir > 0 else "내 땅 드묾"
+	return "이 땅엔 자주" if dir > 0 else "이 땅엔 드물게"
 
 
 static func mark_tip(dir: int) -> String:
@@ -242,13 +248,12 @@ static func why_line(state: Dictionary, sp: Dictionary) -> String:
 	var s := said(state, sp)
 	if s.dir == 0:
 		return ""
-	var plant: bool = sp.kind == "plant"
 	var head := "내가 살펴본 %d일 " % s.n
 	if s.k == 0:
-		head += "동안 한 번도 " + ("보이지" if plant else "오지") + " 않았어요."
+		head += "동안 한 번도 오지 않았어요."
 	else:
-		head += "가운데 %d일 " % s.k + ("보였어요." if plant else "왔어요.")
-	return head + " 이 땅에는 예보보다 " + ("자주" if s.dir > 0 else "드물게") + (" 보이는" if plant else " 오는") + " 편이에요."
+		head += "가운데 %d일 왔어요." % s.k
+	return head + " 이 땅에는 예보보다 " + ("자주" if s.dir > 0 else "드물게") + " 오는 편이에요."
 
 
 ## 까닭 보기, 이 구역의 예보 아래 줄들: 이 땅의 성격을 모아 보임. 꺼져 있으면 빈 목록
@@ -272,7 +277,7 @@ static func zone_lines(state: Dictionary, species: Array) -> Array:
 		out.append("내 땅에 자주 오는 이웃: " + ", ".join(PackedStringArray(often)))
 	if not rare.is_empty():
 		out.append("내 땅에 드물게 오는 이웃: " + ", ".join(PackedStringArray(rare)))
-	out.append("'내 땅' 표시는 이 보호구역에서 내가 살펴본 날로만 붙어요. 예보의 막대는 그대로예요.")
+	out.append("'이 땅엔' 표시는 이 보호구역에서 내가 살펴본 날로만 붙어요. 예보의 막대는 그대로예요.")
 	return out
 
 
@@ -299,5 +304,5 @@ static func news_line(state: Dictionary, z: Dictionary) -> String:
 		d.told[had.sp] = had.dir
 	for sp in z.species:
 		if sp.id == had.sp:
-			return "이 땅은 " + Text.josa(sp.name, "이/가") + (" 유난히 자주 " if int(had.dir) > 0 else " 드물게 ") + ("보이는" if sp.kind == "plant" else "찾는") + " 곳이에요."
+			return "이 땅은 " + Text.josa(sp.name, "이/가") + (" 유난히 자주" if int(had.dir) > 0 else " 드물게") + " 찾는 곳이에요."
 	return ""

@@ -34,7 +34,7 @@ func test_성격은_대부분_작고_몇만_뚜렷함() -> bool:
 	var low := 0.0
 	for i in 400:
 		var S := _fresh(dr, i)
-		for sp in dr.content.allsp:
+		for sp in dr.content.allsp.filter(LandLearn.has_bias):
 			var b: float = S.land.bias[sp.id]
 			if sp.tier == "hard" or sp.id == "wfgoose":
 				low = minf(low, b)
@@ -121,6 +121,18 @@ func test_일부러_부른_날과_자리_잡은_이웃은_뺌() -> bool:
 	return _done()
 
 
+func test_풀에는_성격이_없음() -> bool:
+	var dr := _dr()
+	var S := _fresh(dr)
+	S.z.coast.open = true
+	dr.sim.start_day()
+	ok(not S.land.day.coast.is_empty(), "바닷가의 그날 칸은 참")
+	for id in ["rugosa", "reed", "suaeda"]:
+		ok(not S.land.bias.has(id), id + ": 성격이 없음")
+		ok(not S.land.day.coast.has(id), id + ": 증거로 세지 않음")
+	return _done()
+
+
 func test_앉을_칸이_없으면_뺌() -> bool:
 	var dr := _dr()
 	var S := _fresh(dr)
@@ -204,7 +216,7 @@ func test_옛_저장을_열면_성격이_생기고_잃는_것이_없음() -> boo
 	var S: Dictionary = dr.store.S
 	var before := Num.js_json(S)
 	ok(LandLearn.ensure(S, dr.content), "성격이 생김")
-	eq(S.land.bias.size(), dr.content.allsp.size(), "모든 이웃에게 하나씩")
+	eq(S.land.bias.size(), dr.content.allsp.size() - 3, "풀 셋을 뺀 모든 이웃에게 하나씩")
 	var kept := S.duplicate(true)
 	kept.erase("land")
 	eq(Num.js_json(kept), before, "만난 이웃, 기록, 깃든 이웃 등 나머지는 그대로")

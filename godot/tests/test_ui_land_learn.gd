@@ -65,7 +65,7 @@ func test_표시와_줄() -> bool:
 			var row: Control = _find("Row_" + sp.id)
 			var mark: Label = row.find_child("LandMark", true, false)
 			var meter: Control = row.find_child("Meter", true, false)
-			ok(mark != null and mark.text == "내 땅 자주", at + " " + sp.id + ": 표시")
+			ok(mark != null and mark.text == "이 땅엔 자주", at + " " + sp.id + ": 표시")
 			ok(meter.get_global_rect().end.x <= row.get_global_rect().end.x + 0.5, at + " " + sp.id + ": 막대가 줄 안에 있음")
 			ok(mark.get_global_rect().end.x <= meter.get_global_rect().position.x + 0.5, at + " " + sp.id + ": 막대와 겹치지 않음")
 			eq(meter.get("lv"), levels[sp.id], at + " " + sp.id + ": 막대는 그대로")
@@ -80,13 +80,22 @@ func test_긴_이름의_구역() -> bool:
 		for sp in GameUi.shown_species(zid):
 			Game.state.comfort[sp.id] = 40
 			Game.state.met[sp.id] = true
-			Game.state.land.ev[sp.id] = {"n": [9, 9, 9], "k": [9, 9, 9]}
+			if LandLearn.has_bias(sp):
+				Game.state.land.ev[sp.id] = {"n": [9, 9, 9], "k": [9, 9, 9]}
 		ui.refresh()
 		await frames(4)
 		eq(ui.ai.sheet.size.x, w0, zid + ": 창의 너비가 그대로")
 		for sp in GameUi.shown_species(zid):
 			var row: Control = _find("Row_" + sp.id)
 			var meter: Control = row.find_child("Meter", true, false)
+			var mark: Label = row.find_child("LandMark", true, false)
+			eq(mark != null, LandLearn.has_bias(sp) and not bool(meter.get("silent")), sp.id + ": 풀과 모름에는 표시가 없음")
+			if mark != null:
+				# 더 긴 글로 바꿔도 줄이 넓어지지 않아야 함
+				mark.text = LandLearn.mark_text(-1)
+				await frames(2)
+				eq(ui.ai.sheet.size.x, w0, sp.id + ": 드물게여도 창의 너비가 그대로")
+				ok(mark.get_global_rect().end.x <= meter.get_global_rect().position.x + 0.5, sp.id + ": 막대와 겹치지 않음")
 			ok(meter.get_global_rect().end.x <= row.get_global_rect().end.x + 0.5, sp.id + ": 막대가 줄 안에 있음")
 		await _done()
 	return true
