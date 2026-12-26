@@ -10,7 +10,12 @@
 - `forest_light.gd`: 하루 빛 여덟 마디(해 질 녘 끝 0.78 포함), 안개, 먼 산 네 겹
 - `forest_trees.gd`: 판 칸과 둘레의 나무 놓기, 앉을 자리와 막힘, 먼 숲, 탐조대
 - `forest_shafts.gd`: 걷는 화면의 빛줄기
+- `forest_traces.gd`: 와 있는 이웃의 흔적(들름 발자국이나 떨어진 잎, 머묾 다져진 자리, 깃듦 종마다의 표식). 종마다의 표식은 도감의 확인된 이야기에 있는 것만
 - `forest_props.gd`: 먼 숲용 낮은 판 대역(`oak_mid`, `fir_mid`)과 실제 물건이 없을 때의 대역
+
+## 나무 위 관찰대
+
+처음부터 하나 있음(`ForestLand.tree_hide`, 고리 길 바깥). 마루에 서면 `world.hide_at` 이 "tree_hide"(이웃이 알아채지 않고 멀리까지 바라봄), 걷는 화면은 마루 높이(1.9m)만큼 눈을 올림(`walk_walls.gd` 의 FLOORS).
 
 ## 물건
 

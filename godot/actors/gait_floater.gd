@@ -22,6 +22,7 @@ static func update(a: Actor, dt: float, P: Dictionary) -> void:
 		ActorMove.start_fly(a, ActorMove.rot(a.p - ActorMove.person(P), (a.i - 1) * 0.3))
 		return
 	if d < r_a:
+		ActorMove.warn(a, P)
 		a.state = "alert"
 		want_alert = 1.0
 		if d < r_b:

@@ -7,11 +7,15 @@ extends PanelContainer
 const SP := "wfgoose"
 const U := 2.7   # 땅 단위 하나 = 2.7m (WalkCfg.U)
 const BAR_TIPS := ["care", "watergate"]   # 아래 도구 칸의 갈래를 가리키는 한 줄
+## 첫 화면의 세 걸음(GD-46). 첫 아침의 차례가 어느 걸음인지 줄 앞에 그림으로 보임. [기호, 말, 이 걸음에 드는 차례]
+const STEPS := [["sprout", "땅을 가꾸면", [6]], ["bird", "이웃이 찾아와", [1, 2, 3, 4, 5]], ["feather", "깃들어요", [7, 8]]]
 
 var ui: GameUi
 var m: Dictionary
 var _mg: Rect2
 var line: Label
+## 줄 앞의 세 걸음 표시(지금 걸음은 짙게와 말, 한 걸음은 채운 빛, 남은 걸음은 옅게)
+var steps_box: HBoxContainer
 var act_btn: Button
 var skip_btn: Button
 var t := 0.0
@@ -47,6 +51,10 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	visible = false
 	var row := UiKit.hbox(m.gap)
 	add_child(row)
+	steps_box = UiKit.hbox(float(m.gap) * 0.4)
+	steps_box.name = "Steps"
+	steps_box.visible = false
+	row.add_child(steps_box)
 	line = UiKit.para("", "")
 	line.name = "Line"
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -131,6 +139,7 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 		return
 	_shown = key
 	_btn_fn = fn
+	_fill_steps(not tip and active())
 	visible = text != ""
 	line.text = text
 	act_btn.visible = btn != ""
@@ -138,6 +147,40 @@ func say(text: String, btn: String = "", fn: Callable = Callable(), tip: bool = 
 	skip_btn.visible = not tip
 	if visible:
 		_place.call_deferred()
+
+
+## 세 걸음 표시를 지금 차례에 맞게 채움
+func _fill_steps(on: bool) -> void:
+	for c in steps_box.get_children():
+		steps_box.remove_child(c)
+		c.queue_free()
+	steps_box.visible = on
+	if not on:
+		return
+	var st := int(_tut().get("step", 0))
+	var cur := -1
+	for i in STEPS.size():
+		if st in STEPS[i][2]:
+			cur = i
+	for i in STEPS.size():
+		var done: bool = cur >= 0 and STEPS[i][2].max() < st and i != cur
+		var col: Color = NotebookTheme.C.accent if i == cur else (Color(NotebookTheme.C.accent, 0.45) if done else Color(NotebookTheme.C.line, 0.9))
+		var ic := UiKit.icon(str(STEPS[i][0]), float(m.icon) * 0.8, col)
+		ic.name = "Step%d" % i + ("_now" if i == cur else ("_done" if done else ""))
+		ic.tooltip_text = str(STEPS[i][1])
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		steps_box.add_child(ic)
+		if i == cur:
+			var l := UiKit.label(str(STEPS[i][1]), "Small", NotebookTheme.C.accent)
+			l.name = "StepWord"
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			steps_box.add_child(l)
+
+
+## 지금 걸음의 말(시험과 찍기가 읽음). 첫 아침이 아니면 ""
+func step_word() -> String:
+	var l: Label = steps_box.get_node_or_null("StepWord") if steps_box.visible else null
+	return l.text if l != null else ""
 
 
 ## 이 줄이 아래 띠의 단추를 가리키는 중인가(그동안 띠는 펴 두고 접기 단추를 숨김)
@@ -179,6 +222,8 @@ func _fit_line(w: float) -> void:
 		side += act_btn.get_combined_minimum_size().x + float(m.gap)
 	if skip_btn.visible:
 		side += skip_btn.get_combined_minimum_size().x + float(m.gap)
+	if steps_box.visible:
+		side += steps_box.get_combined_minimum_size().x + float(m.gap)
 	var lw := maxf(float(m.body) * 6.0, w - side)
 	line.custom_minimum_size = Vector2(lw, 0)
 	# 줄바꿈 글의 높이는 지금 너비로 셈하므로 너비를 먼저 씌움
@@ -329,7 +374,8 @@ func frame(dt: float) -> void:
 			if walked > 0.9 * U and d < 3.2 * U:
 				_set_step(3)
 	elif st == 3 or st == 4:
-		if st == 4 and watched:
+		# 이미 바라봐 적었으면 다가가기와 바라보기를 다시 말하지 않음
+		if watched:
 			_set_step(5)
 			return
 		if not walk:
@@ -376,7 +422,7 @@ func frame(dt: float) -> void:
 		elif str(s.tut.get("straw", "")) == "":
 			say("'벌이'에서 볏짚을 팔거나, 먹이로 남겨요.", "남겨 둘게요", _leave_straw, false, true)
 		elif not Num.truthy(s.tut.get("ai")):
-			say("오른쪽 'AI'를 열고 이웃 이름을 눌러 봐요." if ui.is_phone() else "오른쪽 AI의 판단에서 이웃 이름을 눌러 봐요.")
+			say("오른쪽 '예보'를 열고 이웃 이름을 눌러 봐요." if ui.is_phone() else "오른쪽 예보에서 이웃 이름을 눌러 봐요.")
 		else:
 			_set_step(7)
 	elif st == 7:
@@ -430,16 +476,34 @@ func _which_way(target: Vector2) -> String:
 ## [열쇠, 조건, 글]. 첫 판에 없는 것(다른 구역, 사진)은 뺌. 자리 말은 고도 판의 배치에 맞춤(소식은 왼쪽 위)
 func _tip_list() -> Array:
 	return [
+		# 바닷가에 처음 들어왔을 때 하는 법(3차 회의 준형 1번). 관찰 자리 안내(걷는 화면의 알림)와 겹치지 않게 그 자리 밖에서만
+		["coast_intro", func(s, _Z): return str(s.zone) == "coast" and _zone_intro("coast") != "" and not _at_watch_spot(), _zone_intro("coast")],
 		["news", func(s, _Z): return (s.today.get("news", []) as Array).size() > 0 and (s.day > 1 or s.year > 1), "왼쪽 위 소식은 할 거리예요. 안 해도 돼요."],
 		["trash", func(_s, Z): return _near(Z.get("trash", []), "got", 2.6), "검은 것은 폐비닐이에요. 가까이 가면 주워요."],
 		["trace", func(_s, Z): return _near(Z.get("traces", []), "found", 3.0), "반짝이는 것은 흔적이에요. 가까이 가면 찾아요."],
 		["guest", func(_s, Z): return Z.get("guest") is Dictionary and Z.guest.get("state") == "waiting", "손님이 왔어요. 왼쪽 위에서 받을지 골라요."],
-		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary, "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
-		["care", func(s, _Z): return Num.truthy(s.flags.get("careOpen")), "이제 '돌봄'에서 푯말과 가림막을 살 수 있어요."],
-		["watergate", func(s, _Z): return care_tab and s.zone == "field", "물꼬를 논에 놓으면 얕은 물이 고여요."],
+		# 영국갯끈풀은 무엇인지 한 줄 더(3차 회의 준형 3번). 규칙에서는 번지지 않고, 두는 동안 날마다 편안함이 깎임(Sim 의 intruderLeft)
+		["intruder_spartina", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) == "spartina", "불청객 영국갯끈풀이 왔어요. 밖에서 들어온 풀이에요. 두면 날마다 이웃의 편안함이 깎여요. 왼쪽 위에서 걷어 내요."],
+		["intruder", func(_s, Z): return Z.get("intruder") is Dictionary and str(Z.intruder.get("id")) != "spartina", "불청객이 왔어요. 왼쪽 위에서 걷어 내요."],
+		["care", func(s, _Z): return Num.truthy(s.flags.get("careOpen")), "이제 아래 '돌봄'에서 푯말과 가림막을 살 수 있어요. 하나만 놓아도 들녘 이웃 모두가 날마다 더 편안해져요."],
+		["watergate", func(s, _Z): return care_tab and s.zone == "field", "물꼬를 논에 놓으면 얕은 물이 고여요. 두루미와 황새가 좋아해요."],
 		["stay", func(s, Z): return _stage_due(s, Z, 2), "머무는 이웃이 있어요. 바라보면 '머묾'이 적혀요."],
 		["settled", func(s, Z): return _stage_due(s, Z, 3), "깃든 이웃이 있어요. 바라보면 자리에 이름을 지어요."],
 	]
+
+
+## 구역의 처음 안내(zones.json 의 intro 줄들. 바닷가는 들녘과 다른 하는 법). 없으면 빈 글
+## 글은 내용 자료에 둠: 들녘만 여는 판의 스크립트에 다른 구역 이름이 들지 않게(test_ui_release_text)
+static func _zone_intro(zid: String) -> String:
+	var z: Dictionary = Game.content.zone(zid) if Game.content != null else {}
+	var lines: Variant = z.get("intro")
+	return "\n".join(PackedStringArray(lines)) if lines is Array else ""
+
+
+## 걷는 화면에서 탐조대나 관찰 자리(갯벌 카메라 등)에 서 있나. 그 자리의 안내 알림이 뜨는 동안 다른 안내를 겹쳐 띄우지 않으려고
+func _at_watch_spot() -> bool:
+	var w = ui.walk_node()
+	return Game.mode == Game.MODE_WALK and w != null and str(w.get("hide")) != ""
 
 
 func _near(list: Array, flag: String, r: float) -> bool:
@@ -484,5 +548,5 @@ func _tips(dt: float) -> void:
 			s.seen[tp[0]] = 1
 			Game.store.save()
 			say(tp[2], "", Callable(), true, tp[0] in BAR_TIPS and Game.mode == Game.MODE_TEND)
-			_tip_until = 10.0
+			_tip_until = 16.0 if tp[0] == "coast_intro" else 10.0  # 네 줄은 읽는 데 더 걸림
 			return

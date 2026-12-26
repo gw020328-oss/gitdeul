@@ -26,6 +26,9 @@ const PROPS := {
 	"bank_sedge": {"vis": "mid", "shadow": false, "h": 0.9},
 	"weir": {"vis": "big", "shadow": true, "h": 0.57},
 	"fishway": {"vis": "big", "shadow": true, "h": 0.44},
+	# 쉴 자리(어느 구역에나 있는 아이템)의 표시: 여름 숲의 샛길 막이 모형을 빌려 씀(사람이 들어가지 않는 자리. 들녘 푯말은 눈이 얹혀 있어 안 씀).
+	# 3차 회의, 나영: 놓아도 보이는 게 없음
+	"rest_post": {"vis": "mid", "shadow": true, "h": 0.75, "path": "res://assets/props/forest/path_block.glb"},
 	"village_house": {"vis": "big", "shadow": true, "h": 2.94},
 	"village_house_b": {"vis": "big", "shadow": true, "h": 3.4},
 	"village_house_c": {"vis": "big", "shadow": true, "h": 2.52},
@@ -49,7 +52,7 @@ func _init(l: StreamLand, hf: Callable, dens := 1.0) -> void:
 static func props() -> Dictionary:
 	var out := {}
 	for nm in PROPS:
-		out[nm] = {"path": DIR + nm + ".glb", "vis": PROPS[nm].vis, "shadow": PROPS[nm].shadow}
+		out[nm] = {"path": PROPS[nm].get("path", DIR + nm + ".glb"), "vis": PROPS[nm].vis, "shadow": PROPS[nm].shadow}
 	return out
 
 
@@ -212,15 +215,17 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 					if WorldHex.at_k(p.x, p.y) == key:
 						_grass(list, p, r, 0.8, Color(0.8, 1.0, 0.75))
 		"hut":
+			# 사람(1.7m)보다 뚜렷이 높은 집 한 채(키 약 2.9m). 칸 폭이 2.9m라 두 채는 못 들어감. 처마가 낮은 village_house_c 는 키우면 칸을 넘어 뺌.
+			# 난수는 전처럼 여섯 번 뽑아 같은 칸의 다른 것이 안 바뀌게 함
 			var ax := r.next() * PI
-			# 한 칸의 두 집은 서로 다른 꼴(12월 7일 모형 다시 만들기)
-			var hi := int(r.next() * HOUSES.size())
-			for sg: float in [-1.0, 1.0]:
-				var p := c + Vector2(cos(ax), sin(ax)) * sg * 0.27
-				var sc := 0.5 + r.next() * 0.08
-				hi = (hi + 1) % HOUSES.size()
-				_put(list, HOUSES[hi], p, _h(p) - 0.01, ax + (r.next() - 0.5) * 0.5 + PI / 2.0, Vector3(sc, sc, sc))
-				_solid(key, p, 1.1 * sc)
+			var hi := int(r.next() * HOUSES.size()) % 2
+			var sc := 0.84 + r.next() * 0.03
+			var face := 0.675 + (r.next() - 0.5) * 0.3  # 가꾸는 화면의 카메라 쪽
+			r.next()
+			r.next()
+			var p := c - Vector2(sin(face), cos(face)) * 0.15 + Vector2(cos(ax), sin(ax)) * 0.02
+			_put(list, HOUSES[hi], p, _h(p) - 0.01, face, Vector3(sc, sc, sc))
+			_solid(key, p, 1.4 * sc)
 		"weir":
 			var b := land.brook.at(c.x, c.y)
 			var yaw := atan2(b.fx, b.fz)  # 보는 흐름을 가로지름
@@ -229,7 +234,20 @@ func board_cell(key: String, tile: String, items: Dictionary = {}) -> Array:
 				var side := Vector2(-b.fz, b.fx) * 0.36
 				_put(list, "fishway", c + side, maxf(_h(c + side), land.wl - 0.05) - 0.01, yaw, Vector3.ONE)
 	list.append_array(_brook_cell(key, tile, r, c))
+	if items.get("rest", false):
+		_rest_post(list, key, c)
 	return list
+
+
+## 쉴 자리 칸: 칸 가장자리 쪽에 낮은 막이 하나. 물 칸이면 물속에 박혀 섬. 다른 것의 난수를 바꾸지 않게 따로 뽑음
+func _rest_post(list: Array, key: String, c: Vector2) -> void:
+	var r := _rng(key, 9)
+	var ang := r.next() * TAU
+	var p := c + Vector2(cos(ang), sin(ang)) * 0.3
+	if WorldHex.at_k(p.x, p.y) != key:
+		p = c
+	var h := maxf(_h(p), land.wl - 0.04)
+	_put(list, "rest_post", p, h - 0.01, ang + PI / 2.0, Vector3(0.7, 0.7, 0.7))
 
 
 ## 판의 칸 안을 지나는 물줄기: 바닥의 자갈, 그리고 깊은 물과 여울이 아니면 네 칸에 한 번 건너는 징검다리 (웹 판 brookCell)

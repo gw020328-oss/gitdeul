@@ -160,6 +160,11 @@ func process(_world: Node3D, _parent: Node3D, _dt: float) -> void:
 	pass
 
 
+## 구역만의 "알아채지 않는 자리"(world.hide_at 이 탐조대 다음에 물음). 자리 이름(바닷가 "mud_cam") 또는 "". x, z 는 미터
+func watch_spot_at(_world: Node3D, _x: float, _z: float) -> String:
+	return ""
+
+
 # ---------------------------------------------------------------- 흩뿌림
 
 ## 흩뿌릴 물건: 이름 -> {path glb 자리 또는 mesh 코드로 지은 Mesh, vis "small"|"mid"|"big"|"far", shadow 그림자를 드리우나,

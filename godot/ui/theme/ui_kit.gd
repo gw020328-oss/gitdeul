@@ -101,7 +101,21 @@ static func button(text: String, icon_name: String, m: Dictionary, variation: St
 
 
 ## 근거 도장(웹 판 .tag): 기운 네모. kind 는 model, literature, temp, game
-static func stamp(kind: String, m: Dictionary) -> Control:
+## variation: 글 꼴(기본 "Small"). 도감의 폰은 ""(본문 크기)
+## 굴림 칸 안에서 손가락 밀기가 막히지 않게 함(GD-46, 3차 회의: 사진첩과 AI 판단 목록이 밀리지 않던 것).
+## 누름을 먹는 조각(STOP: 단추, 카드)에 손가락을 대고 밀면 굴림 칸이 움직임을 받지 못함. 넘기게(PASS) 바꾸면 굴림 칸이 밀리고,
+## 고도는 밀기가 시작되면 단추의 누름을 취소함(4.7.2에서 화면 없이 확인. 민 뒤에 단추가 눌리지 않음). 짧게 누르면 단추는 그대로 눌림.
+## 글 칸(LineEdit, TextEdit)과 막대(Range), 안의 굴림 칸은 그대로 둠. 굴림 칸 바깥 어딘가에 STOP인 조각(창 틀)이 있어야 누름이 땅으로 새지 않음
+static func let_scroll(root: Node) -> void:
+	for c in root.get_children():
+		if c is Control and not (c is LineEdit or c is TextEdit or c is Range or c is ScrollContainer):
+			if (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+				(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		let_scroll(c)
+
+
+## variation: 글 꼴(기본 "Small"). 도감의 폰은 ""(본문 크기)
+static func stamp(kind: String, m: Dictionary, variation: String = "Small") -> Control:
 	var words: Dictionary = {}
 	var g = Engine.get_main_loop().root.get_node_or_null("Game") if Engine.get_main_loop() is SceneTree else null
 	if g != null and g.content != null:
@@ -119,7 +133,7 @@ static func stamp(kind: String, m: Dictionary) -> Control:
 	sb.content_margin_bottom = 1
 	pc.add_theme_stylebox_override("panel", sb)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := label(str(words.get(kind, kind)), "Small", col)
+	var l := label(str(words.get(kind, kind)), variation, col)
 	pc.add_child(l)
 	pc.rotation_degrees = NotebookTheme.TILT
 	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -183,6 +197,37 @@ class Meter:
 			var x := i * (bw + bw * 0.3)
 			var c2: Color = col if on else Color(C.line, 0.55)
 			draw_rect(Rect2(x, h - hs[i], bw, hs[i]), c2)
+
+
+## 편안함 막대(GD-63, 웹 판 .cf): 가는 줄을 편안함만큼 채우고, 머묾이 되는 자리에 눈금을 세움. 오른쪽 끝이 깃듦.
+## 숫자는 적지 않음(3차 회의: 글이 너무 많다). 채운 빛깔은 지금 단계의 빛깔
+class Comfort:
+	extends Control
+	var value := 0.0  # 채운 만큼 0~1. 1 이 깃듦
+	var mark := 0.5  # 머묾 눈금의 자리 0~1
+	var st := 1
+
+	func _init(comfort: float = 0.0, stay: float = 50.0, settle: float = 100.0, stage: int = 1, h: float = 8.0) -> void:
+		var top := maxf(settle, 1.0)
+		value = clampf(comfort / top, 0.0, 1.0)
+		mark = clampf(stay / top, 0.0, 1.0)
+		st = clampi(stage, 1, 3)
+		custom_minimum_size = Vector2(0.0, h)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var C := NotebookTheme.C
+		var w := size.x
+		var h := size.y
+		var bh := maxf(3.0, h * 0.6)
+		var y := (h - bh) * 0.5
+		# 빈 줄: line 은 폰에서 안 보여 ink_2 를 옅게(굴림 막대와 같은 까닭)
+		draw_rect(Rect2(0.0, y, w, bh), Color(C.ink_2, 0.22))
+		var col: Color = C[UiKit.STAGE_COLOR[st]]
+		draw_rect(Rect2(0.0, y, w * value, bh), col)
+		var tw := maxf(2.0, h * 0.3)
+		draw_rect(Rect2(clampf(w * mark - tw * 0.5, 0.0, w - tw), 0.0, tw, h), C.ink_2)
 
 
 ## 세 단계 표시(웹 판 .stg): 동그라미 안의 기호. state 는 done(채움), due(점선), off(흐림)

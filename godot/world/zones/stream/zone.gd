@@ -12,6 +12,8 @@ var _water_mat: ShaderMaterial
 var _board_water: MeshInstance3D
 var _ring_water: MeshInstance3D
 var _petals: StreamPetals
+## 걷는 화면이 읽는 자리 이름(world.hide_at). 냇가의 "알아채지 않는 자리"는 탐조대가 아니라 수중 카메라
+var hide_name := "water_cam"
 
 
 # ---------------------------------------------------------------- 하늘과 빛
@@ -136,6 +138,12 @@ func build_extra(world: Node3D, parent: Node3D) -> void:
 	_petals.setup(land.brook, _t.field_r, float(q.get("scatter", 1.0)))
 	_petals.visible = str(world.get("mode")) == "walk"
 	parent.add_child(_petals)
+	var cam := StreamCam.new()
+	cam.setup(land, world)
+	parent.add_child(cam)
+	var tr := StreamTraces.new()
+	tr.setup(land, world)
+	parent.add_child(tr)
 	if _ring_water != null:
 		_ring_water.visible = _petals.visible
 	_plug_fish()

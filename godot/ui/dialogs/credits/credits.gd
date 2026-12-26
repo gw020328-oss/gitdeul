@@ -25,7 +25,7 @@ func title() -> String:
 func _fill(b: VBoxContainer) -> void:
 	var d := data()
 	_section(b, str(d.get("team", {}).get("title", "만든 사람")), d.get("team", {}).get("lines", []))
-	_section(b, str(d.get("records", {}).get("title", "AI가 배운 기록")), d.get("records", {}).get("lines", []))
+	_section(b, str(d.get("records", {}).get("title", "예보가 배운 기록")), d.get("records", {}).get("lines", []))
 	# 이웃 이야기의 출처
 	var names: Dictionary = d.get("source_names", {})
 	_head(b, "이웃 이야기의 출처")

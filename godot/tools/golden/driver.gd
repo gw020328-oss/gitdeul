@@ -14,6 +14,8 @@ var store: Store
 var rules: Rules
 var sim: Sim
 var CFG: Dictionary
+## 하루를 마치고 잠들기 바로 앞에 부름(d). 일지 앞뒤 표가 씀
+var at_night := Callable()
 
 
 ## release: 구역 열림 스위치(Release). 없으면 모두 열림(웹 판과 같음)
@@ -122,6 +124,8 @@ func run(zid: String, policy: String, seed: int, max_days: int, stop_early: bool
 					break
 				out.chg += 1
 				out.low = minf(out.low, S.money)
+		if at_night.is_valid():
+			at_night.call(d)
 		var st := sim.settlement() if on_day.is_valid() else {}
 		var res := sim.next_morning()
 		if res == "yearEnd":

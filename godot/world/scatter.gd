@@ -29,6 +29,8 @@ var board_solids := {}
 var ring_solids: Array[Vector3] = []
 ## 나무 위에 앉는 자리(웹 판 W3.trees): 칸 열쇠 -> [Vector3 미터]
 var perches := {}
+## 놓는 것(DecorProps)이 설 자리: 칸 열쇠 -> [자리(미터), 반지름(미터)]. 그 안의 나무와 풀을 뺌
+var clearings := {}
 ## 앉을 자리의 가지 방향(라디안): 칸 열쇠 -> [float], perches 와 같은 차례. 구역이 줄 때만 있음
 var perch_yaw := {}
 var counts := {}
@@ -112,7 +114,7 @@ func build_all() -> void:
 	far_root.name = "Far"
 	add_child(far_root)
 	for k in terrain.tiles:
-		cell_items[k] = terrain.zone.board_cell(self, k)
+		cell_items[k] = _cleared(k, terrain.zone.board_cell(self, k))
 	_fill_board()
 	var bag := {}
 	for ci in terrain.cells.size():
@@ -134,8 +136,39 @@ func update_board(keys: PackedStringArray) -> void:
 			if terrain.tiles.has(nb):
 				set[nb] = true
 	for k in set:
-		cell_items[k] = terrain.zone.board_cell(self, k)
+		cell_items[k] = _cleared(k, terrain.zone.board_cell(self, k))
 	_fill_board()
+
+
+## 놓는 것이 설 자리의 나무와 풀을 뺌. 뺀 나무의 막힘과 앉는 자리도 함께 뺌
+func _cleared(k: String, list: Array) -> Array:
+	if not clearings.has(k):
+		return list
+	var at: Vector2 = clearings[k][0]
+	var rad: float = clearings[k][1]
+	var gone: Array[Vector2] = []
+	var out := []
+	for it in list:
+		var o: Vector3 = it[1].origin
+		if Vector2(o.x, o.z).distance_to(at) < rad:
+			gone.append(Vector2(o.x, o.z))
+		else:
+			out.append(it)
+	var near := func(p: Vector2) -> bool: return gone.any(func(g: Vector2) -> bool: return g.distance_to(p) < 0.3)
+	board_solids[k] = (board_solids.get(k, []) as Array).filter(func(v: Vector3) -> bool: return not near.call(Vector2(v.x, v.y)))
+	var ps: Array = perches.get(k, [])
+	var ys: Array = perch_yaw.get(k, [])
+	var ps2: Array[Vector3] = []
+	var ys2: Array[float] = []
+	for i in ps.size():
+		if not near.call(Vector2(ps[i].x, ps[i].z)):
+			ps2.append(ps[i])
+			if i < ys.size():
+				ys2.append(ys[i])
+	if perches.has(k):
+		perches[k] = ps2
+		perch_yaw[k] = ys2
+	return out
 
 
 func put(list: Array, nm: String, x: float, y: float, z: float, yaw: float, sc: Vector3, col := Color(1, 1, 1), tilt := Vector2.ZERO) -> void:

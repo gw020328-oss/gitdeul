@@ -105,3 +105,23 @@ func test_물범_바위_자리는_x_z_방향_꼴() -> bool:
 		ok(h > Tide.level(1, 0.4 * 420.0, 420.0) * U, "썰물에 드러나는 높이 (%.2f m)" % h)
 		ok(h < Tide.level(2, 0.4 * 420.0, 420.0) * U, "밀물에는 잠기는 높이 (%.2f m)" % h)
 	return true
+
+
+func test_구역을_지우면_갯벌_카메라의_화면도_지워짐() -> bool:
+	# 창을 열지 않고 떠나면 떠도는 화면이 남아 확인이 오류 줄로 끝났음(GD-46)
+	var before := _loose_views()
+	var w := WorldRoot.new()
+	tree.root.add_child(w)
+	w.build("coast")
+	ok(_loose_views() > before, "창을 열기 전에는 화면이 따로 있음")
+	w.free()
+	eq(_loose_views(), before, "구역과 함께 지워짐")
+	return true
+
+
+func _loose_views() -> int:
+	var n := 0
+	for id in Node.get_orphan_node_ids():
+		if instance_from_id(id) is SubViewport:
+			n += 1
+	return n

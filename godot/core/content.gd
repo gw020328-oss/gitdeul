@@ -37,6 +37,9 @@ var _vis_cache: Dictionary = {}
 var _guess: Array = []
 
 
+const ZONE_DECOR_PATH := "res://data/zone_decor.json"
+
+
 func _init(content_override: Variant = null) -> void:
 	var b: Dictionary = Cfg.read_json(BASE_PATH)
 	base = b.base
@@ -49,6 +52,11 @@ func _init(content_override: Variant = null) -> void:
 	words = Cfg.words()
 	var C: Dictionary = content_override if content_override != null else read_content()
 	_build(C, b.zoneCfg)
+	# 구역마다 놓는 것(서식지 요소와 꾸밈). 공통 꾸밈(decor)과 따로 둠
+	var zd = Cfg.read_json(ZONE_DECOR_PATH) if FileAccess.file_exists(ZONE_DECOR_PATH) else {}
+	for z in zones:
+		z.decor = zd.get(z.id, []) if zd is Dictionary else []
+		z.decorBy = by_id(z.decor)
 
 
 ## data/content/의 세 파일을 웹 판 build.py가 만드는 GD_CONTENT 꼴로 읽음

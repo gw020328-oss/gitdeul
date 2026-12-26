@@ -4,6 +4,7 @@ extends Node3D
 ##   무리 테두리: 고른 땅과 같은 칸들의 바깥 테두리(무리째). 웹 판 markType
 ##   손끝 칸: 마우스가 올라간 칸, 손가락이 닿은 칸. 굵은 테두리와, 바꿀 땅의 빛깔 속칠. 웹 판 showHover
 ##   바꿀 수 없는 칸: 붉은 테두리와 빗금 대신 붉은 속칠
+##   이웃 자리: 도감에 적은 이웃이 앉은 칸 가운데의 작은 육각 고리와 옅은 속칠(GD-64, 3차 회의 영현 5번, 준형 들녘 3번)
 ## 자리는 미터. 칸의 셈은 WorldHex(땅 단위)에 Terrain.U를 곱함.
 
 const U := 2.7
@@ -16,6 +17,11 @@ const C_GROUP := Color(1.0, 0.97, 0.88, 0.9)
 const C_CURSOR := Color(1.0, 0.99, 0.94, 1.0)
 const C_BLOCK := Color("c4553e")
 const C_SAME := Color(1.0, 0.99, 0.94, 0.75)
+## 이웃 자리 표시의 빛깔(무리 테두리의 흰빛, 붉은 테두리와 갈리게 호박빛)
+const C_HERE := Color(0.98, 0.76, 0.3, 0.95)
+## 이웃 자리 고리의 크기(칸 반지름에 견줌)와 띠 폭(미터)
+const HERE_R := 0.42
+const HERE_W := 0.13
 
 ## 높이를 묻는 곳(WorldRoot). 없으면 평평한 땅
 var world: Node = null
@@ -23,6 +29,10 @@ var world: Node = null
 var _group: MeshInstance3D
 var _cursor: MeshInstance3D
 var _fill: MeshInstance3D
+var _here: MeshInstance3D
+var _mat_here: StandardMaterial3D
+## 이웃 자리 표시를 한 칸들
+var here_keys: Array = []
 var _mat_group: StandardMaterial3D
 var _mat_cursor: StandardMaterial3D
 var _mat_fill: StandardMaterial3D
@@ -35,8 +45,10 @@ func _ready() -> void:
 	_mat_group = _make_mat(true, 1)
 	_mat_cursor = _make_mat(true, 3)
 	_mat_fill = _make_mat(true, 2)
+	_mat_here = _make_mat(true, 1)
 	_group = _mi("Group", _mat_group)
 	_fill = _mi("Fill", _mat_fill)
+	_here = _mi("Here", _mat_here)
 	_cursor = _mi("Cursor", _mat_cursor)
 
 
@@ -166,3 +178,35 @@ func set_cursor(k: String, style: String, fill: Color = Color(0, 0, 0, 0)) -> vo
 				var y := cy if p == c else _h(p.x, p.y)
 				sf.add_vertex(Vector3(p.x, y, p.y))
 	_fill.mesh = sf.commit()
+
+
+## 이웃 자리 표시. keys는 도감에 적은 이웃이 앉은 칸들. 비면 지움
+func set_here(keys: Array) -> void:
+	here_keys = keys.duplicate()
+	if keys.is_empty():
+		_here.mesh = null
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fc := Color(C_HERE.r, C_HERE.g, C_HERE.b, 0.28)
+	for k in keys:
+		var c := center_m(k)
+		var cy := _h(c.x, c.y)
+		var r := WorldHex.R * U * HERE_R
+		for i in 6:
+			var a0 := deg_to_rad(60.0 * i - 30.0)
+			var a1 := deg_to_rad(60.0 * (i + 1) - 30.0)
+			var o0 := c + Vector2(cos(a0), sin(a0)) * r
+			var o1 := c + Vector2(cos(a1), sin(a1)) * r
+			var in0 := c + (o0 - c) * (1.0 - HERE_W / r)
+			var in1 := c + (o1 - c) * (1.0 - HERE_W / r)
+			# 고리 띠
+			var v := [o0, o1, in1, in0]
+			for t in [0, 1, 2, 0, 2, 3]:
+				st.set_color(C_HERE)
+				st.add_vertex(Vector3(v[t].x, _h(v[t].x, v[t].y), v[t].y))
+			# 안쪽 옅은 속칠
+			for p in [c, in0, in1]:
+				st.set_color(fc)
+				st.add_vertex(Vector3(p.x, cy if p == c else _h(p.x, p.y), p.y))
+	_here.mesh = st.commit()

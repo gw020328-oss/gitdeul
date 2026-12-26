@@ -24,6 +24,7 @@ const SUB := {"phone_low": 3, "phone_mid": 4, "pc_low": 4, "pc_mid": 5, "pc_high
 var zone: WorldZone
 ## 구역이 덧붙인 노드(build_extra)를 담는 곳. 구역이 바뀌면 통째로 지워짐
 var zone_extra: Node3D
+var decor_props: DecorProps
 var terrain: Terrain
 var scatter: Scatter
 var far: FarLand
@@ -59,6 +60,9 @@ func _ready() -> void:
 		Bus.land.connect(_on_land)
 	if not Bus.settings_changed.is_connected(_on_settings):
 		Bus.settings_changed.connect(_on_settings)
+	# 구역을 완성하면 솟대가 섬
+	if Game.get("sim") != null and not Game.sim.zone_done.is_connected(_on_zone_done):
+		Game.sim.zone_done.connect(_on_zone_done)
 	set_mode(Game.mode)
 	set_time(time_of_day)
 
@@ -269,7 +273,7 @@ func _tiles_from_state() -> Array:
 func build(zid: String, zn: WorldZone = null) -> void:
 	var t0 := Time.get_ticks_usec()
 	zone_id = zid
-	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall"]:
+	for nm in ["Terrain", "Scatter", "Far", "ZoneExtra", "Snowfall", "DecorProps"]:
 		var old := get_node_or_null(nm)
 		if old:
 			old.free()
@@ -285,6 +289,7 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	scatter.name = "Scatter"
 	add_child(scatter)
 	scatter.setup(terrain, q)
+	scatter.clearings = DecorProps.clearings(content(), zid, DecorProps.forest_sotdae(self))
 	scatter.build_all()
 	far = FarLand.new()
 	far.name = "Far"
@@ -294,6 +299,11 @@ func build(zid: String, zn: WorldZone = null) -> void:
 	zone_extra.name = "ZoneExtra"
 	add_child(zone_extra)
 	zone.build_extra(self, zone_extra)
+	# 구역마다 놓는 것과 완성의 솟대(world/decor_props.gd)
+	decor_props = DecorProps.new()
+	decor_props.name = "DecorProps"
+	add_child(decor_props)
+	decor_props.setup(self)
 	snowfall = null
 	if bool(zone.env_values().get("snow", false)):
 		snowfall = Snowfall.new()
@@ -315,8 +325,11 @@ func update_cells(keys: PackedStringArray, changed: Dictionary = {}) -> float:
 		for k in keys:
 			ch[k] = ti[0].get(k, terrain.tiles.get(k, "grass"))
 	terrain.update_cells(ch)
+	scatter.clearings = DecorProps.clearings(content(), zone_id, DecorProps.forest_sotdae(self))
 	scatter.update_board(keys)
 	zone.cells_changed(self, zone_extra, keys)
+	if decor_props != null:
+		decor_props.rebuild()
 	return (Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -326,6 +339,16 @@ func _on_land(zid: String, keys: PackedStringArray, all: bool) -> void:
 		build(zid)
 	elif zid == zone_id:
 		update_cells(keys)
+
+
+func _on_zone_done(zid: String) -> void:
+	# 숲은 솟대 둘레의 나무도 비움
+	var at := DecorProps.forest_sotdae(self)
+	if zid == zone_id and at != Vector2.INF:
+		update_cells(PackedStringArray([WorldHex.at_k(at.x / Terrain.U, at.y / Terrain.U)]))
+		return
+	if decor_props != null:
+		decor_props.rebuild()
 
 
 ## 구역을 옮김(Bus.zone). 땅이 그 구역으로 다시 섬
@@ -445,17 +468,38 @@ func field_kind_at(x: float, z: float) -> String:
 	return terrain.fo_kind
 
 
-## 탐조대 안인가: "pavilion", "hide", "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
+## 탐조대 안인가: "pavilion", "hide", 구역만의 자리(zone.watch_spot_at. 바닷가 "mud_cam"), "" (웹 판 W3.hideAt. hideR 0.3 땅 단위)
 func hide_at(x: float, z: float) -> String:
 	var r := 0.3 * Terrain.U
+	# 구역이 제 자리 이름을 두면(냇가 수중 카메라 "water_cam") 그 이름. 셈은 탐조대와 같음
+	var nm = zone.get("hide_name") if zone != null else null
+	if nm != null:
+		for h in terrain.hides:
+			if Vector2(x, z).distance_to(h * Terrain.U) < r * 0.85:
+				return String(nm)
 	if tile_at(x, z) == "pavilion":
 		var c := WorldHex.center_k(cell_key_at(x, z)) * Terrain.U
 		if Vector2(x, z).distance_to(c) < r:
 			return "pavilion"
 	for h in terrain.hides:
-		if Vector2(x, z).distance_to(h * Terrain.U) < r * 0.85:
+		var hm: Vector2 = h * Terrain.U
+		if Vector2(x, z).distance_to(hm) < r * 0.85 or _in_hide_floor(Vector2(x, z), hm):
 			return "hide"
+	if zone != null:
+		return zone.watch_spot_at(self, x, z)  # 구역만의 자리(바닷가 갯벌 카메라 "mud_cam")
 	return ""
+
+
+## 탐조대 벽 안의 바닥(모형 bird_hide: 옆벽 ±1.11m, 창 난 앞벽 +0.945m, 뒤는 트임). 탐조대는 늘 판 가운데를 봄(yaw = atan2(-x, -z)).
+## 가운데 0.69m 원만 보면 창가나 옆벽 가에 선 사람은 이웃이 알아챘음(3차 회의, 탐조대 안인데 놀람). 몸 반지름을 빼고 뒤는 문턱까지
+static func _in_hide_floor(p: Vector2, hm: Vector2) -> bool:
+	if hm.length() < 1e-4:
+		return false
+	var fwd := -hm.normalized()  # 창 쪽(판 가운데)
+	var d := p - hm
+	var along := d.dot(fwd)
+	var side := absf(d.x * fwd.y - d.y * fwd.x)
+	return side < 0.85 and along > -0.95 and along < 0.7
 
 
 ## 탐조대 자리(미터)

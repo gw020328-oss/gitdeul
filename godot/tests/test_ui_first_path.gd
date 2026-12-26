@@ -184,7 +184,7 @@ func test_처음_온_사람이_밟는_길() -> bool:
 	ok(tut.act_btn.visible and tut.act_btn.text == "남겨 둘게요", "볏짚: 남겨 둘게요")
 	tut.act_btn.pressed.emit()
 	tut.frame(0.1)
-	ok(tut.line.text.contains("AI"), "AI의 판단을 눌러 보라는 안내")
+	ok(tut.line.text.contains("예보"), "예보를 눌러 보라는 안내")
 	ui.ai._set_open(true)
 	await frames(1)
 	ui.ai._pick("crane")

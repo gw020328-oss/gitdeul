@@ -3,7 +3,7 @@ extends RefCounted
 ## 게임이 트는 소리 모음(G6). 웹 판 audio.js 의 소리를 시작할 때 한 번 만들어 둠(Synth).
 ## 소리 파일을 내려받거나 쓰지 않음. 이름과 뜻은 audio/README.md 의 표.
 
-const FOOT_KINDS := ["dry", "snow", "wet"]
+const FOOT_KINDS := ["dry", "snow", "wet", "splash"]
 const FOOT_VARIANTS := 3
 
 ## 이름 -> AudioStreamWAV
@@ -56,6 +56,13 @@ func _footstep(noise: PackedFloat32Array, kind: String, rng: RandomNumberGenerat
 		"snow":
 			a = Synth.burst(noise, rng.randf() * 3.0, 1500.0, 1.1, 0.15, 0.42)
 			b = Synth.burst(noise, rng.randf() * 3.0, 4200.0, 1.4, 0.07, 0.13)
+		"splash":
+			# 냇가의 여울과 얕은 물(4차 회의, 나영: 딱딱한 소리 말고 물소리로). 물을 가르는 쉬익 + 낮은 출렁임 + 튀는 물방울
+			a = Synth.mix_into(Synth.burst(noise, rng.randf() * 3.0, 1300.0, 0.7, 0.24, 0.3), Synth.burst(noise, rng.randf() * 3.0, 340.0, 0.9, 0.3, 0.26), 0.02)
+			b = PackedFloat32Array()
+			for k in 3:
+				var f0 := rng.randf_range(700.0, 1100.0)
+				b = Synth.mix_into(b, Synth.drop(f0, f0 * rng.randf_range(1.5, 2.1), rng.randf_range(0.04, 0.07), 0.07), 0.05 + 0.045 * k + rng.randf() * 0.02)
 		_:
 			a = Synth.burst(noise, rng.randf() * 3.0, 700.0, 0.9, 0.1, 0.3)
 			b = Synth.burst(noise, rng.randf() * 3.0, 2600.0, 1.5, 0.05, 0.07)
@@ -83,6 +90,7 @@ func peak(sound_name: String) -> float:
 
 
 ## 발소리 하나의 이름. 마른땅, 눈, 물을 가르고 변형 하나를 고름
-static func foot_name(wet: bool, snow: float, variant: int) -> String:
-	var kind := "wet" if wet else ("snow" if snow > 0.5 else "dry")
+##   splash 냇가의 물(여울, 얕은 물)이면 물을 가르는 소리
+static func foot_name(wet: bool, snow: float, variant: int, splash: bool = false) -> String:
+	var kind := ("splash" if splash else "wet") if wet else ("snow" if snow > 0.5 else "dry")
 	return "foot_%s_%d" % [kind, variant % FOOT_VARIANTS]

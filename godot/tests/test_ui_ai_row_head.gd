@@ -83,7 +83,10 @@ func _head_visible(tag: String, id: String) -> void:
 	var l2: Control = v.get_child(1)
 	var sr: Rect2 = ui.ai.scroll.get_global_rect().grow(1.0)
 	ok(sr.encloses(l1.get_global_rect()), tag + ": 이름 줄이 보임 " + str(l1.get_global_rect()) + " / " + str(sr))
-	ok(sr.encloses(l2.get_global_rect()), tag + ": 올 가능성 줄이 보임 " + str(l2.get_global_rect()) + " / " + str(sr))
+	# 둘째 줄(할 것 한 문장의 머리). 12월 11일부터 올 가능성 낱말은 근거 창에 있고, 둘째 칸은 귀띔과 계획을 담아 길 수 있어 머리만 봄
+	var l2r := l2.get_global_rect()
+	l2r.size.y = minf(l2r.size.y, float(ui.ai.m.btn))
+	ok(sr.encloses(l2r), tag + ": 둘째 줄의 머리가 보임 " + str(l2r) + " / " + str(sr))
 	var sheet: Rect2 = ui.ai.sheet.get_global_rect()
 	ok(Rect2(Vector2.ZERO, ui.ai.sheet.get_viewport_rect().size).grow(1.0).encloses(sheet), tag + ": 창이 화면 안")
 	if ui.tools.visible:
@@ -129,8 +132,8 @@ func test_폰_긴_줄을_펼쳐도_이름이_보임() -> bool:
 		ui.state.sel_sp = ""
 		ui.ai._pick(id)
 		await _wait_busy()
-		var u: Control = ui.ai.find_child("Unknown", true, false)
-		if u != null and u.is_visible_in_tree():
+		var u: Label = ui.ai.find_child("Say", true, false)
+		if u != null and UiKit.plain(u.text).contains("본 적이 없어요"):
 			unk += 1
 			_head_visible("모름 " + id, id)
 	ok(unk >= 1, "모름 종을 지남 " + str(unk))

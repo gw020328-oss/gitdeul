@@ -321,14 +321,17 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 	var gid = z.earn.guest.get("id") if Num.truthy(z.earn.get("guest")) else null
 	var iid = z.intruder.get("id") if Num.truthy(z.get("intruder")) else null
 	if Num.truthy(Z.hardCame) and came.size() > 0 and not force:
-		if Num.truthy(gid) and r.next() < float(CFG.guestP):
+		var g_need = z.earn.guest.get("needs") if Num.truthy(gid) else null
+		if Num.truthy(gid) and (not Num.truthy(g_need) or g(n, g_need) > 0) and r.next() < float(z.earn.guest.get("p", CFG.guestP)):
 			Z.guest = {"state": "waiting"}
 		if Num.truthy(iid) and iid != gid and not Num.truthy(Z.intruder):
 			var money := 0.0
 			for t in z.tiles:
 				if t.money:
 					money += g(n, t.id)
-			if r.next() < float(CFG.intruderP) * (1.0 if money != 0 else 0.4):
+			var mo = z.intruder.get("more")
+			var more := 1.0 + Rules.over_part(mo.weight, g(n, mo.tile)) if Num.truthy(mo) else 1.0
+			if r.next() < float(CFG.intruderP) * (1.0 if money != 0 else 0.4) * more:
 				var ids := []
 				for x in content.base.intruderTable:
 					if x[2] == z.id and x[3] != "person":
@@ -470,6 +473,66 @@ func start_day(opt: Dictionary = {}) -> void:
 
 # ---------- 하루의 끝: 편안함을 셈함 ----------
 
+## 구역마다 놓는 것(zone_decor.json)을 고를 때 늘 붙는 말
+const DECOR_NOTE := "이웃의 예보와는 상관이 없어요."
+
+
+## 그 구역의 놓는 것이 이 땅에 놓일 수 있는가
+func decor_fits(z: Dictionary, def: Dictionary, tile_id: String) -> bool:
+	var t: Dictionary = z.tile.get(tile_id, {})
+	if Num.truthy(t.get("fixed")):
+		return false
+	# 돈 되는 칸은 이름을 적은 것만("*"에는 들지 않음)
+	return tile_id in def.placeOn or ("*" in def.placeOn and not Num.truthy(t.get("money")))
+
+
+## 서식지 요소의 효과가 켜져 있는가(config.json decorEffect)
+func decor_on(def: Dictionary) -> bool:
+	return def.kind == "habitat" and Num.truthy(CFG.get("decorEffect", {}).get(def.get("effectOf", def.id), true))
+
+
+## 놓는 것 하나의 풀이. 효과를 꺼 둔 것은 편안해진다고 적지 않음
+func decor_desc(def: Dictionary) -> String:
+	return str(def.does) + ". " + (("가까이 머무는 이웃이 조금 더 편안해져요. " + (str(def.note) + ". " if def.has("note") else "")) if decor_on(def) else (str(def.note) + ". " if def.kind == "decor" and def.has("note") else "")) + DECOR_NOTE
+
+
+func decor_where(z: Dictionary, def: Dictionary) -> String:
+	if "*" in def.placeOn:
+		return "아무 칸"
+	return ", ".join(def.placeOn.map(func(id): return str(z.tile[id].name) if z.tile.has(id) else str(id)))
+
+
+## 서식지 요소가 이웃 하나에게 주는 하루 편안함(설계 1장: 이웃이 와 있고, 그 자리에서 두 칸 안이면 +2, 둘 넘게 놓아도 +3까지).
+## 오는가(예보)에는 넣지 않음. config.json decorEffect 에서 요소마다 끔
+func decor_comfort(z: Dictionary, Z: Dictionary, sp_id: String) -> float:
+	if not Z.here.has(sp_id) or not Z.has("decor"):
+		return 0.0
+	var at: String = str(Z.here[sp_id].get("cell", ""))
+	if at == "":
+		return 0.0
+	var DC: Dictionary = CFG.get("decorComfort", {"each": 2, "max": 3, "near": 2})
+	var a := Hex.parse(at)
+	var houses: Array = Z.tiles.keys().filter(func(k): return Z.tiles[k] == "house")
+	var sum := 0.0
+	for k in Z.decor:
+		var def = z.get("decorBy", {}).get(Z.decor[k])
+		if def == null or not sp_id in def.get("helps", []) or not decor_on(def):
+			continue
+		if def.has("notWithItem") and Num.truthy(Z.items.get(k, {}).get(def.notWithItem)):
+			continue
+		if def.has("notNear") and Hex.neighbors(k).any(func(nb): return Z.tiles.get(nb) == def.notNear):
+			continue
+		var b := Hex.parse(k)
+		if Hex.dist(a.x - b.x, a.y - b.y) > float(DC.near):
+			continue
+		if def.has("farFromHouse") and houses.any(func(h):
+				var c := Hex.parse(h)
+				return Hex.dist(c.x - b.x, c.y - b.y) <= float(def.farFromHouse)):
+			continue
+		sum += float(def.get("each", DC.each))
+	return minf(sum, float(DC.max))
+
+
 func account() -> Dictionary:
 	var s := S()
 	var C: Dictionary = CFG.comfort
@@ -499,7 +562,7 @@ func account() -> Dictionary:
 			var c1 := c0
 			if Z.here.has(sp.id):
 				var SL := rules.level(rules.stay_score(sp.id, n, z.id))
-				var gain: float = float(C.stayGain[SL]) + (float(C.watched) if Num.truthy(T.watched.get(sp.id)) else 0.0) + care_pts - (float(C.spooked) if Num.truthy(T.spooked.get(sp.id)) else 0.0) - (float(C.dug) if Num.truthy(T.dug.get(sp.id)) else 0.0) - hit
+				var gain: float = float(C.stayGain[SL]) + (float(C.watched) if Num.truthy(T.watched.get(sp.id)) else 0.0) + care_pts + decor_comfort(z, Z, sp.id) - (float(C.spooked) if Num.truthy(T.spooked.get(sp.id)) else 0.0) - (float(C.dug) if Num.truthy(T.dug.get(sp.id)) else 0.0) - hit
 				c1 = maxf(0.0, minf(100.0, c0 + gain))
 			elif c0 > 0:
 				c1 = floorf(c0 / 2.0) if rules.level(rules.score(sp.id, n)) == 0 else maxf(0.0, c0 - float(C.awayDrop))
@@ -600,7 +663,7 @@ func settlement() -> Dictionary:
 		for id in T.traces:
 			if not id in uniq:
 				uniq.append(id)
-		rows.append(["흔적 " + str(T.traces.size()) + "개 찾음", "AI가 " + Text.join_names(uniq.map(func(id): return content.sp[id].name)) + "에 대해 더 자세히 말해 줌"])
+		rows.append(["흔적 " + str(T.traces.size()) + "개 찾음", "예보가 " + Text.join_names(uniq.map(func(id): return content.sp[id].name)) + "에 대해 더 자세히 말해 줌"])
 	if Num.truthy(T.trash):
 		rows.append(["폐비닐 " + Num.js_str(T.trash) + "개 주움", "돈 +" + Num.js_str(float(T.trash) * float(CFG.income.trash)) + ". 와 있는 이웃의 편안함이 오름"])
 	for zid in T.guest:
@@ -624,6 +687,8 @@ func settlement() -> Dictionary:
 		rows.append([content.zone(zid).name + "의 땅을 넓힘", "가꿀 칸이 늘어남"])
 	if Num.truthy(T.decor):
 		rows.append(["꾸밈 " + Num.js_str(T.decor) + "개", "보호구역의 모습이 달라짐"])
+	if Num.truthy(T.get("journal")):
+		rows.append(["관찰 일지를 씀", "돈 +" + Num.js_str(T.journal)])
 	# 내일의 가능성
 	var tomorrow := []
 	for z in open_zones():
@@ -693,6 +758,12 @@ func new_year() -> float:
 		s.comfort[sp.id] = C.nextYear.settle if c >= float(C.settle) else (C.nextYear.stay if c >= float(C.stay) else 0)
 	for z in open_zones():
 		s.z[z.id].sold = {}
+		# 해가 바뀌면 달라지는 놓는 것(산란 자갈은 절반이 쓸려 감)
+		var dec: Dictionary = s.z[z.id].get("decor", {})
+		for k in dec:
+			var to = z.get("decorBy", {}).get(dec[k], {}).get("yearTo")
+			if to != null:
+				dec[k] = to
 	land.emit(s.zone, PackedStringArray(), true)
 	start_day({"crop": sum.crop})
 	return sum.crop
@@ -704,6 +775,30 @@ func _cost_of(t: Dictionary) -> float:
 	if Num.truthy(t.get("decor")):
 		return float(Num.or_(CFG.decorCost, t.id, 3))
 	return float(Num.or_(CFG.cost, t.costLevel, 3))
+
+
+## 구역의 처음 판에 놓여 있던 돈 되는 칸인가(아직 헐지 않음). 처음 판(z.cfg.start)과 견주고,
+## 헐었던 처음 칸은 Z.torn에 남겨 같은 자리에 다시 지은 칸은 지은 칸으로 셈함. Z.torn은 처음 칸을 처음 헐 때 생김(옛 저장은 그대로 읽힘)
+func is_initial_money(zone_id: String, key: String) -> bool:
+	var z: Dictionary = content.zone(zone_id)
+	var Z: Dictionary = S().z[zone_id]
+	var cur = Z.tiles.get(key)
+	if cur == null or not z.tile.has(cur) or not z.tile[cur].money:
+		return false
+	var start: Dictionary = z.cfg.get("start", {})
+	if start.get(key) != cur:
+		return false
+	return not (Z.has("torn") and Num.truthy(Z.torn.get(key)))
+
+
+## 이 칸을 헐면(다른 칸으로 바꾸면) 돌아오는 돈. 돈 되는 칸이 아니거나 처음부터 놓여 있던 칸이면 0, 지은 돈 되는 칸이면 지은 값의 절반.
+## 헐기(apply)와 화면의 글(TendText.refund_at), 계획(Game.plan_spend)이 모두 이것을 씀
+func refund_of(zone_id: String, key: String) -> float:
+	var z: Dictionary = content.zone(zone_id)
+	var cur = S().z[zone_id].tiles.get(key)
+	if cur == null or not z.tile.has(cur) or not z.tile[cur].money or is_initial_money(zone_id, key):
+		return 0.0
+	return Num.js_round(_cost_of(z.tile[cur]) * float(CFG.bigRefund))
 
 
 func tile_cost(zone_id: String, id: String) -> float:
@@ -760,10 +855,19 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 			return _poor()
 		s.money -= cost
 		if curT.money:
-			var back := Num.js_round(_cost_of(curT) * float(CFG.bigRefund))
+			# 처음부터 놓여 있던 돈 되는 칸은 돌려주지 않음(규원, 12월 11일). 지은 칸만 절반
+			var back := refund_of(zone_id, key)
+			if is_initial_money(zone_id, key):
+				if not Z.has("torn"):
+					Z.torn = {}
+				Z.torn[key] = 1
 			s.money += back
-			res.msg = Text.josa(curT.name, "을/를") + " 헐었어요 · 돈 +" + Num.js_str(back)
-			res.sub = "지은 값의 절반이 돌아와요."
+			if back > 0:
+				res.msg = Text.josa(curT.name, "을/를") + " 헐었어요 · 돈 +" + Num.js_str(back)
+				res.sub = "지은 값의 절반이 돌아와요."
+			else:
+				res.msg = Text.josa(curT.name, "을/를") + " 헐었어요"
+				res.sub = "처음부터 있던 칸이라 돌아오는 돈이 없어요. 날마다 들어오던 수입이 사라져요."
 		# 새 칸에 놓을 수 없는 아이템은 거둬 둠
 		var it = Z.items.get(key)
 		if Num.truthy(it):
@@ -780,6 +884,10 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 				Z.items.erase(key)
 		Z.sold.erase(key)
 		Z.tiles[key] = tool.id
+		# 새 땅에 놓일 수 없는 구역의 놓는 것은 거둠(쉼섬은 물에만)
+		var zd = z.get("decorBy", {}).get(str(Z.decor.get(key, "")))
+		if zd != null and not decor_fits(z, zd, tool.id):
+			Z.decor.erase(key)
 		var pk: String = zone_id + "|" + cur + "|" + tool.id
 		var rk: String = zone_id + "|" + tool.id + "|" + cur
 		if Num.truthy(T.paint.get(rk)):
@@ -809,7 +917,8 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 			res.msg = Text.josa(def.name, "을/를") + " 거뒀어요"
 			res.sub = "다른 칸에 다시 놓을 때는 돈이 들지 않아요."
 		else:
-			if curT.fixed or curT.money:
+			# 돈 되는 칸에는 그 칸을 콕 집어 둔 아이템(보의 물고기 길)만 놓음
+			if curT.fixed or (curT.money and not cur in def.placeOn):
 				return {"ok": false, "msg": "여기에는 놓을 수 없어요"}
 			if not "*" in def.placeOn and not cur in def.placeOn:
 				return {"ok": false, "msg": Text.josa(def.name, "은/는") + " " + ", ".join(def.placeOn.map(func(id): return z.tile[id].name if z.tile.has(id) else id)) + "에만 놓을 수 있어요"}
@@ -842,9 +951,21 @@ func apply(zone_id: String, key: String, tool: Dictionary) -> Dictionary:
 	elif tt == "decor":
 		if curT.fixed:
 			return {"ok": false, "msg": Text.josa(curT.name, "은/는") + " 그대로 둬요"}
+		var zdef = z.get("decorBy", {}).get(tool.id)
 		if Z.decor.get(key) == tool.id:
 			Z.decor.erase(key)
 			res.msg = "꾸밈을 거뒀어요"
+		elif zdef != null and not decor_fits(z, zdef, cur):
+			return {"ok": false, "msg": Text.josa(zdef.name, "은/는") + " " + decor_where(z, zdef) + "에만 놓아요"}
+		elif zdef != null:
+			var zcost := float(Num.or_(CFG.decorCost, tool.id, 3))
+			if s.money < zcost:
+				return _poor()
+			s.money -= zcost
+			Z.decor[key] = tool.id
+			T.decor += 1
+			res.msg = Text.josa(zdef.name, "을/를") + " 놓았어요"
+			res.sub = DECOR_NOTE if not decor_on(zdef) else "가까이 머무는 이웃이 조금 더 편안해져요. " + DECOR_NOTE
 		else:
 			var cost := float(Num.or_(CFG.decorCost, tool.id, 3))
 			if s.money < cost:
@@ -1084,6 +1205,39 @@ func team_open(zid: String) -> bool:
 		arrive(z)
 		did().lv0[zid] = levels(zid)
 	return true
+
+
+## 깃든 이웃에게 짓는 이름의 꼴(3차 회의 뒤 규원이 고름). 새와 젖먹이동물은 처음 깃든 그 한 마리의 이름("neighbor"),
+## 물고기와 게와 풀은 깃든 자리의 이름("spot"). 깃듦은 종 단위 그대로임
+static func name_kind(sp: Dictionary) -> String:
+	return "neighbor" if str(sp.get("kind", "")) in ["bird", "mammal"] else "spot"
+
+
+## 이웃 이름을 비워 두었을 때의 이름
+static func neighbor_suggest(sp: Dictionary) -> String:
+	return "첫 " + str(sp.name)
+
+
+## 깃든 그 한 마리의 이름. 이웃 이름이 아니면(자리 이름이거나 아직 없음) 빈 글.
+## 꼴(kind)이 없는 옛 저장의 이름은 모두 자리 이름으로 침(그때는 자리에만 이름을 지었음)
+func neighbor_name(sp_id: String) -> String:
+	var nm = S().names.get(sp_id)
+	if nm is Dictionary and str(nm.get("kind", "spot")) == "neighbor":
+		return str(nm.get("name", ""))
+	return ""
+
+
+## 깃든 그 한 마리에게 이름을 지음(새와 젖먹이동물). 팻말과 지도는 자리 이름과 같은 칸(names[종])을 쓰고, 꼴만 "neighbor"를 더함.
+## name_spot 은 웹 판과 같게 둠(저장의 꼴이 웹 판 각본과 글자까지 같아야 함)
+func name_neighbor(sp_id: String, name: String) -> String:
+	var sp: Dictionary = content.sp[sp_id]
+	name = name.strip_edges().substr(0, 12)
+	if name == "":
+		name = neighbor_suggest(sp)
+	name_spot(sp_id, name)
+	S().names[sp_id]["kind"] = "neighbor"
+	_save_now()
+	return name
 
 
 func name_spot(sp_id: String, name: String) -> String:

@@ -14,6 +14,8 @@ var park_edit: LineEdit
 var confirm_reset := false
 ## 판 줄을 누른 횟수(일곱 번이면 팀 열쇠를 켜고 끔)
 var version_taps := 0
+## 바깥 주소를 여는 손(Error를 돌려줌). 시험이 바꿔 끼움(시험에서 진짜로 열면 브라우저가 뜸)
+var opener: Callable = OS.shell_open
 const TEAM_TAPS := 7
 const TEAM_SPEEDS := [["1", "1배"], ["4", "4배"], ["12", "12배"]]
 
@@ -110,22 +112,8 @@ func _fill(b: VBoxContainer) -> void:
 		ui.credits.open())
 	b.add_child(cb)
 	# 개인정보 처리방침과 지원: 주소가 정해지기 전(비어 있음)에는 줄이 안 나옴
-	var url := privacy_url()
-	if url != "":
-		var pb := UiKit.button("개인정보 처리방침", "", m)
-		pb.name = "Privacy"
-		pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		pb.tooltip_text = url
-		pb.pressed.connect(func(): OS.shell_open(url))
-		b.add_child(pb)
-	var surl := support_url()
-	if surl != "":
-		var sb := UiKit.button("도움말과 문의", "", m)
-		sb.name = "Support"
-		sb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		sb.tooltip_text = surl
-		sb.pressed.connect(func(): OS.shell_open(surl))
-		b.add_child(sb)
+	_link(b, "Privacy", "개인정보 처리방침", privacy_url())
+	_link(b, "Support", "도움말과 문의", support_url())
 	_head(b, "저장")
 	b.add_child(UiKit.para("이 기기에 저절로 저장돼요. 앱을 지우면 함께 지워져요.", "Small"))
 	var rb := UiKit.button("처음부터 다시", "", m)
@@ -153,6 +141,36 @@ func _fill(b: VBoxContainer) -> void:
 	vb.add_theme_color_override("font_color", NotebookTheme.C.ink_2)
 	vb.pressed.connect(_tap_version)
 	b.add_child(vb)
+
+
+## 바깥 주소를 여는 단추. 주소가 비면 줄을 두지 않음. 누르면 바로 아래에 주소도 보여 줌(단추가 죽은 것처럼 보이지 않게)
+## iOS는 내보내기 설정의 LSApplicationQueriesSchemes에 https가 있어야 열림(export_presets.cfg)
+func _link(b: VBoxContainer, nm: String, text: String, url: String) -> void:
+	if url == "":
+		return
+	var btn := UiKit.button(text, "", m)
+	btn.name = nm
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	btn.tooltip_text = url
+	b.add_child(btn)
+	var note := UiKit.label("", "Small")
+	note.name = nm + "Note"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.visible = false
+	b.add_child(note)
+	btn.pressed.connect(func(): _open_link(url, note))
+
+
+func _open_link(url: String, note: Label) -> void:
+	var err: int = opener.call(url)
+	print("설정: 주소 열기 %s, 반환값 %d(%s)" % [url, err, error_string(err)])
+	# 고도는 여는 일의 끝을 보지 않아 OK여도 안 열릴 수 있음. 그래서 주소는 늘 보여 줌
+	note.text = ("주소:\n" if err == OK else "열지 못했어요. 주소:\n") + url
+	note.visible = true
+	# 화면 아래쪽에서 눌러도 안내가 보이게 굴림
+	await get_tree().process_frame
+	if is_instance_valid(note) and scroll != null and is_instance_valid(scroll):
+		scroll.ensure_control_visible(note)
 
 
 ## 판 줄의 글: 이름과 판 번호
