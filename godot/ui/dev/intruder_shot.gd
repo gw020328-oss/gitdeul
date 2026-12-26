@@ -2,6 +2,7 @@ extends RefCounted
 ## 불청객이 땅을 보고 오는 화면의 그림 찍기 차림(GD-46). sets.json 의 intruder_land 묶음이 "setup"으로 부름.
 ## args: ui_shots 의 것(layout, input, notch, zones, here) + board({땅: 칸 수}, 나머지는 첫 땅) + who(불청객 id. 없으면 오기 전의 소식)
 ##       + fixed(참이면 걷어 낸 뒤의 알림) + days(들어온 지 며칠) + was(들어온 날의 땅. board 는 지금의 땅)
+##       + try(참이면 불청객 해 보기를 띄움)
 ##       + morning("left" 땅이 바뀌어 떠난 아침, "back" 걷어 낸 뒤 다시 온 아침)
 
 const UI_SHOTS := "res://ui/dev/ui_shots.gd"
@@ -40,6 +41,8 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	Bus.land.emit(zid, PackedStringArray(), true)
 	Bus.actors.emit()
 	ui.refresh()
+	if bool(a.get("try", false)):
+		ui.lessons.begin("intruder", true)
 	if bool(a.get("fixed", false)):
 		ui.news._fix()
 	for i in 6:
