@@ -55,6 +55,9 @@ z.tiles, z.tile["paddy"], z.items, z.item["sign"], z.paintTiles, z.base, z.speci
 var sp: Dictionary = Game.content.sp["crane"]     # 종 하나: name, zone, tier, kind, dayPart, hidden, traces, stages, likes, story
 Game.content.allsp                                # 모든 종(이름표 차례)
 Game.content.intruder["bass"]                     # 불청객
+Game.sim.intruder_why("stream")                   # 와 있는 불청객이 들어온 까닭 한 줄(core/intruder_land.gd. config의 intruderLand를 끄면 "")
+Game.sim.intruder_status("stream")                # "stay" 땅을 줄이면 떠남, "leaving" 내일 떠남, "spread" 값이 날마다 오름, "chance" 걷어 내면 끝, "" 없음
+Game.sim.intruder_cost("stream")                  # 걷어 내는 값. intruder_note 는 단추 아래의 작은 글
 Game.content.words.LV                             # ["낮음", "보통", "높음"] 등(웹 판 GD.TIER, GD.LV, GD.STG, GD.TRACE, GD.BASIS, GD.KEEPER)
 Game.content.vis_h("riffle")                      # 칸의 높이(웹 판 GD.vis.tile(id).h). 땅을 그리는 높이는 G2의 것
 ```
@@ -231,7 +234,8 @@ v 1, zone, mode, year, day, clock(초), money, started, keeper, park, tut{done, 
 flags{careOpen, allOpen, opened_<구역>}, comfort{종: 0~100}, met{}, rec{종: 0~3}, recInfo{종: [...]}, traceRec{}, names{종: {zone, cell, name, y, d}},
 settledOn{}, firstDay{}, photo{lens, use, n, alb}, house{wall}, today{...}, annals[], tally{}, watchedYesterday
 z.<구역>: open, done, rings, tiles{"q,r": 칸}, items{"q,r": {아이템: 1}}, stock{}, sold{}, decor{}, here{종: {cell, away}},
-          traces[{sp, type, what, cell, x, z, found}], trash[{cell, x, z, got}], guest{state}, intruder{id, days}, hardCame, cleaned
+          traces[{sp, type, what, cell, x, z, found}], trash[{cell, x, z, got}], guest{state}, intruder{id, days, stay}, hardCame, cleaned,
+          intr{k, quiet, back{id, day}, news{id, day, what}}   (불청객이 떠나고 다시 옴. 고도만의 것, 처음 쓸 때 생김. core/intruder_stay.gd)
 journal: pages[{y, d, zone, seen[], new[], up[[종, 단계]], m, g, memo, sv, sm}]   (관찰 일지. memo 직접 남긴 한 줄, sv 그날 낸 조사 기록 수, sm 그 돈은 있을 때만. 고도만의 것, 첫 쪽을 쓸 때 생김)
 first.<구역>: rings, tiles{}, items{}, decor{}   (구역을 처음 연 날의 판. 고도만의 것, Game이 남김. 옛 저장에서 이미 열려 있던 구역은 없음)
 ```

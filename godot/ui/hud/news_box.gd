@@ -336,11 +336,24 @@ func _guest() -> void:
 		var idef: Dictionary = Game.content.intruder.get(it.id, {})
 		var zi: Dictionary = z.get("intruder", {}) if z.get("intruder") is Dictionary else {}
 		v.add_child(UiKit.label("불청객: " + str(idef.get("name", it.id)), "Title"))
-		v.add_child(UiKit.para(str(idef.get("harm", zi.get("harm", "이웃의 편안함이 깎인다"))) + ".", "Small"))
-		var fix := UiKit.button("걷어 낸다 · 돈 " + Num.js_str(Game.cfg.intruderFixCost), "", m, "Primary")
+		# 작은 글이 붙는 날과 내일 떠나는 날은 해로움 줄을 빼서 세 줄을 넘지 않게 함
+		var note: String = Game.sim.intruder_note(zid)
+		if note == "" and Game.sim.intruder_status(zid) != "leaving":
+			v.add_child(UiKit.para(str(idef.get("harm", zi.get("harm", "이웃의 편안함이 깎인다"))) + ".", "Small"))
+		# 땅을 보고 들어온 까닭 한 줄(GD-46)
+		var why: String = Game.sim.intruder_why(zid)
+		if why != "":
+			var wl := UiKit.para(why, "Small")
+			wl.name = "IntruderWhy"
+			v.add_child(wl)
+		var fix := UiKit.button("걷어 낸다 · 돈 " + Num.js_str(Game.sim.intruder_cost(zid)), "", m, "Primary")
 		fix.name = "IntruderFix"
 		fix.pressed.connect(_fix)
 		v.add_child(fix)
+		if note != "":
+			var nl := UiKit.para(note, "Small")
+			nl.name = "IntruderNote"
+			v.add_child(nl)
 	# 손님, 불청객의 종이도 사진기를 든 동안은 같은 까닭으로 감춤
 	guest.visible = any and not _cam_up()
 	if any:
@@ -362,5 +375,11 @@ func _answer(take: bool) -> void:
 
 func _fix() -> void:
 	var r: Dictionary = Game.sim.fix_intruder(ui.zone_id())
-	Bus.toast.emit(str(r.get("msg", "")), str(r.get("sub", "")), 0)
+	var msg := str(r.get("msg", ""))
+	var sub := str(r.get("sub", ""))
+	if bool(r.get("ok", false)) and Game.sim.intruder_land != null and ui.is_phone():
+		# 폰의 알림은 첫 줄만 보이므로, 무엇을 줄이면 덜 오는지(GD-46)까지 두 줄로 한 번에 보임
+		ui.toasts.push(msg + ". " + sub, "", 8000, "two")
+	else:
+		Bus.toast.emit(msg, sub, 0)
 	Bus.ui.emit()

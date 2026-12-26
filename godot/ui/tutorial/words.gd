@@ -257,7 +257,9 @@ const LESSONS := {
 		}},
 	"intruder": {"name": "불청객", "icon": "kind_plant", "group": "zone", "tell": "밖에서 들어온 불청객을 걷어 낼지 둘지 내가 골라요.",
 		"cannot": "불청객이 들어온 날에 해 볼 수 있어요.",
-		"lines": {"choose": ["두면 날마다 이웃의 편안함이 {left} 깎이고, 걷어 내면 더 깎이지 않아요."]}},
+		"lines": {"choose": ["두면 날마다 이웃의 편안함이 {left} 깎이고, 걷어 내면 더 깎이지 않아요."],
+			"land": ["두면 날마다 이웃의 편안함이 {left} 깎여요. 땅을 바꾸면 스스로 떠나고, 걷어 내기만 하면 또 와요."],
+			"spread": ["두면 날마다 이웃의 편안함이 {left} 깎이고 뽑는 값도 올라요. 빨리 뽑을수록 싸요."]}},
 	"bankgrass": {"name": "물가 풀숲", "icon": "tile_bankwood", "group": "zone", "tell": "물가 풀숲은 수달이 숨을 곳이 돼요.",
 		"cannot": "",
 		"lines": {

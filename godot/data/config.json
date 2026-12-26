@@ -153,6 +153,8 @@
  },
  "guestP": 0.45,
  "intruderP": 0.35,
+ "intruderLand": true,
+ "intruderStay": true,
  "intruderFixCost": 8,
  "trashPerDay": 3,
  "walk": {

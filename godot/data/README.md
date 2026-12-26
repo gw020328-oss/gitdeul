@@ -31,3 +31,16 @@
 
 - 지금은 세 종(`wfgoose`, `swan`, `eoreumchi`)만 있음. 자료에 없는 종은 카드가 숨음
 - 칸 id는 `content/zones.json`의 칸 id(예: `paddy`, `water`, `riffle`)와 같아야 함. 틀린 id는 회색 기호로 나옴
+
+## intruder_land.json
+
+불청객이 땅을 보고 오는 셈(GD-46, `core/intruder_land.gd`)의 값과 글. 웹 판에 원본이 없음. 스위치는 `config.json`의 `intruderLand`이고, 끄면 전의 규칙과 똑같음.
+
+- 치우침(0~1) = 불청객이 좋아하는 땅의 몫(`tiles`, 불청객마다). 다른 땅만 넓은 것은 세지 않음
+- 곱하는 배: 치우침 0이면 구역의 `min`, 1이면 `max`. 어제 소식으로 미리 알리지 않았으면 1을 넘지 않음
+- 구역에 `text`가 있으면(바닷가) 그 글을 씀. 펄은 이웃의 집이라 줄이라고 말하지 않음
+- 값을 바꾼 뒤에는 `python3 godot/tools/intruder_sim.py`로 끈 판과 켠 판을 견줌
+- `stay`: 땅을 바꿔야 떠나는 규칙(`core/intruder_stay.gd`)의 값과 글. 스위치는 `config.json`의 `intruderStay`(`intruderLand`도 켜져 있어야 함). 끄면 걷어 내는 것으로 끝남
+  - `line` 치우침이 이 아래면 떠남, `max` 줄이라고 말하는 가장 많은 칸(넘으면 걷어 내는 것으로 끝), `back` 걷어 낸 뒤 다시 오는 날, `quiet` 떠난 뒤 안 오는 날, `costUp`과 `costMax` 걷어 내는 값이 오르는 폭과 끝
+  - 구역의 `spread`가 참이면(바닷가) 다시 오지 않는 대신 내버려 둔 날마다 값이 오름
+  - 값을 바꾼 뒤에는 `tools/intruder_stay_sim.gd`로 걷어 내기만 하는 사람과 땅을 바꾸는 사람을 견줌

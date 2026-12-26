@@ -99,7 +99,7 @@ func rows() -> Array:
 			"did": func(): return _fixed() > 0,
 			"steps": [
 				# 걷어 내도, 그대로 둔다고 눌러도 끝남
-				{"line": "choose", "at": func(): return _in(ui.news.guest, "IntruderFix"), "btn": UiTutorialWords.LESSON_SIDE, "latch": true, "ok": func(): return _fixed() > int(_base.fixed)},
+				{"line": func(): return {"stay": "land", "leaving": "land", "spread": "spread"}.get(Game.sim.intruder_status(ui.zone_id()), "choose"), "at": func(): return _in(ui.news.guest, "IntruderFix"), "btn": UiTutorialWords.LESSON_SIDE, "latch": true, "ok": func(): return _fixed() > int(_base.fixed)},
 			]},
 		{"key": "name", "where": "walk",
 			"due": func(): return _stage_sp(3) != "",
