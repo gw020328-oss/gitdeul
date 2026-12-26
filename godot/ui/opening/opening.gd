@@ -1,14 +1,14 @@
 class_name UiOpening
 extends Control
-## 오프닝(GD-46, 규원 12월 19일 "오프닝도 애니메이션 느낌으로"). 게임 엔진 안에서 도는 38초의 짧은 장면. 영상 파일은 없음.
+## 오프닝(GD-46, 규원 12월 19일 "오프닝도 애니메이션 느낌으로"). 게임 엔진 안에서 도는 38초의 짧은 장면. 넷째 컷만 짧은 영상 셋.
 ## 컷 다섯(콘티는 ui/opening/README.md)
 ##   1 새벽의 빈 겨울 들녘(0~7초)        2 지킴이가 걸어와 물꼬를 트고 볏짚을 남김, 칸이 바뀜(7~15초)
-##   3 기러기 무리, 이어 두루미가 내려앉음(15~23초)   4 봄 냇가, 여름 숲, 가을 바닷가가 한 장씩 스침(23~31초. 미리 찍은 그림)
+##   3 기러기 무리, 이어 두루미가 내려앉음(15~23초)   4 봄 냇가, 여름 숲, 가을 바닷가가 차례로 스침(23~31초. 미리 찍은 영상, 못 틀면 그림)
 ##   5 해 뜨는 들녘 위로 카메라가 올라 가꾸는 화면의 자리에 닿고, 시작 화면(제목)이 그 위에 떠오름(31~38초)
 ## 어디서든 한 번 누르거나 아무 키나 누르면 건너뜀. 처음 켤 때 한 번(설정 intro/opening_seen), 설정의 '오프닝 다시 보기'로 다시.
 ## 저장을 건드리지 않음: 물꼬는 땅(Terrain)이 보는 놓은 것(items)의 사본에만 적고 World.update_cells 에 칸을 직접 줌(Game.state 를 고치지 않음). 끝나면 상태의 칸으로 되돌림.
 ## 이웃은 ActorsRoot.spawn_one 으로 세우고 끝나면 지움. 원래 서 있던 이웃은 그동안 나무에서 떼어 두었다가 끝에 규칙대로 다시 세움(sync).
-## 넷째 컷은 구역을 다시 짓지 않고 그림을 씀(World.build 가 맥에서도 0.6~1.8초 멈춤). 그동안은 3D를 그리지 않음.
+## 넷째 컷은 구역을 다시 짓지 않고 미리 찍은 영상(clips/*.ogv. tools/opening_clips)을 틂(World.build 가 맥에서도 0.6~1.8초 멈춤). 그동안은 3D를 그리지 않음.
 
 signal ended
 
@@ -36,6 +36,13 @@ const STILLS := {
 	"forest": preload("res://ui/opening/stills/forest.webp"),
 	"coast": preload("res://ui/opening/stills/coast.webp"),
 }
+## 넷째 컷의 영상. 없거나 제때 첫 장이 안 나오면 위의 그림(STILLS)이 그대로 나옴. 자리를 글로 두어 파일이 없어도 오프닝이 열림
+static var clip_path := "res://ui/opening/clips/%s.ogv"
+## 영상을 컷보다 이만큼 먼저 틀어 첫 장을 풀어 둠(초). 영상 길이 3.6초 안에 마지막 컷이 옅어지는 것까지(3.42초) 들어가야 함
+const CLIP_PRE := 0.15
+## 컷이 시작되고 이만큼까지 첫 장이 안 나오면 그 컷은 끝까지 그림으로(도중에 바뀌어 튀지 않게)
+const CLIP_WAIT := 0.12
+const CLIP_ASPECT := 16.0 / 9.0
 ## 그림 찍기와 시험이 시간을 정해 볼 때 참(장면마다 시간이 흐르지 않음)
 static var test_hold := false
 ## 폰 단계(phone_low, phone_mid)에서 가볍게: 기러기 수, 오프닝 이웃과 지킴이의 그림자, 먼 풀(걷는 화면의 예산 그리기 150, 세모 30만 안)
@@ -84,7 +91,7 @@ var sub: Label
 var hint: Label
 var fade: ColorRect
 var still_box: Control
-var stills: Array = []   # [TextureRect, 구역 id, 이름표]
+var stills: Array = []   # [TextureRect, 구역 id, 이름표, 영상(VideoStreamPlayer 또는 null)]
 var lines: Array = []    # [시작, 끝, 글]
 
 
@@ -189,6 +196,8 @@ func play(is_replay: bool = false) -> void:
 
 
 func _process(dt: float) -> void:
+	if playing and test_hold:
+		_hold_clips()
 	if not playing or test_hold:
 		return
 	_input_after -= dt
@@ -417,6 +426,7 @@ func _build_overlay() -> void:
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tr.modulate.a = 0.0
 		still_box.add_child(tr)
+		var clip := _make_clip(str(z))
 		var tag := Label.new()
 		tag.text = str(Game.content.zone(z).name)
 		tag.add_theme_font_override("font", NotebookTheme.font("title"))
@@ -426,7 +436,7 @@ func _build_overlay() -> void:
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.modulate.a = 0.0
 		still_box.add_child(tag)
-		stills.append([tr, str(z), tag])
+		stills.append([tr, str(z), tag, clip])
 	bar_top = _bar("BarTop")
 	bar_bot = _bar("BarBottom")
 	sub = Label.new()
@@ -454,6 +464,25 @@ func _build_overlay() -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
 	lines = script_lines()
+
+
+## 구역의 영상을 읽어 화면에 얹어 둠(아직 틀지 않음). 파일이 없거나 못 읽으면 null
+func _make_clip(z: String) -> VideoStreamPlayer:
+	var path := clip_path % z
+	if not ResourceLoader.exists(path):
+		return null
+	var stream := load(path) as VideoStream
+	if stream == null:
+		return null
+	var v := VideoStreamPlayer.new()
+	v.name = "Clip_" + z
+	v.stream = stream
+	v.expand = true
+	v.volume = 0.0
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.visible = false
+	still_box.add_child(v)
+	return v
 
 
 func _bar(nm: String) -> ColorRect:
@@ -516,6 +545,7 @@ func seek(to: float) -> void:
 					a.tick(step, actors._observer())
 	if actors != null:
 		actors.throttle = thr
+	_seek_clips()
 
 
 func _once(key: String, at: float) -> bool:
@@ -750,8 +780,9 @@ func _apply_stills(vp: Vector2) -> void:
 			al = 0.0
 		if i == n - 1 and t > C5 - 0.15:
 			al = maxf(0.0, 1.0 - (t - (C5 - 0.15)) / 0.9)
+		var on_clip := _run_clip(i, a0, al, vp)
 		tr.modulate.a = al
-		tr.visible = al > 0.0
+		tr.visible = al > 0.0 and not on_clip
 		# 천천히 밀기(가운데로 조금씩 다가감, 그림마다 흐르는 쪽을 바꿈)
 		var u := clampf((t - a0) / (span + 0.6), 0.0, 1.0)
 		var sc := 1.04 + 0.07 * u
@@ -763,6 +794,52 @@ func _apply_stills(vp: Vector2) -> void:
 		tag.size = tag.get_combined_minimum_size()
 		var mg := UiLayout.margins(get_viewport())
 		tag.position = Vector2(mg.position.x + float(ui.m.gap) * 3.0, vp.y * BAR + float(ui.m.gap) * 2.0)
+
+
+## 컷 i 가 시작하는 때(초)
+func _cut_at(i: int) -> float:
+	return C4 + (C5 - C4) / float(stills.size()) * i
+
+
+## 영상을 틀고 보임. 돌려주는 값: 이 컷을 영상으로 보이는가(거짓이면 그림)
+func _run_clip(i: int, a0: float, al: float, vp: Vector2) -> bool:
+	var v: VideoStreamPlayer = stills[i][3]
+	if v == null:
+		return false
+	if al <= 0.0 and t > a0 + CLIP_WAIT:
+		if v.is_playing():
+			v.stop()
+		v.visible = false
+		return false
+	if t >= a0 - CLIP_PRE and not v.has_meta("on"):
+		v.set_meta("on", true)
+		v.play()
+	# 첫 장이 풀렸는가. 시간을 정해 보는 중(test_hold)에는 장면이 흐르지 않으므로 튼 것으로 침
+	if not v.has_meta("live") and v.is_playing() and (test_hold or v.stream_position > 0.0) and (test_hold or t < a0 + CLIP_WAIT):
+		v.set_meta("live", true)
+	var live := v.has_meta("live")
+	v.visible = live and al > 0.0
+	v.modulate.a = al
+	# 화면을 덮게 키워 가운데를 보임(폰은 16대 9보다 넓어 위아래가 잘림)
+	v.size = Vector2(maxf(vp.x, vp.y * CLIP_ASPECT), maxf(vp.y, vp.x / CLIP_ASPECT))
+	v.position = (vp - v.size) * 0.5
+	return live
+
+
+## 시간을 정해 볼 때(seek): 지금 컷의 영상을 그때로 감음. 몇 장면 앞에서부터 풀며 가고 _hold_clips 가 그때에 세움
+func _seek_clips() -> void:
+	for i in stills.size():
+		var v: VideoStreamPlayer = stills[i][3]
+		if v != null and v.is_playing():
+			v.paused = false
+			v.stream_position = maxf(0.0, t - _cut_at(i) + CLIP_PRE - 0.1)
+
+
+func _hold_clips() -> void:
+	for i in stills.size():
+		var v: VideoStreamPlayer = stills[i][3]
+		if v != null and v.is_playing() and v.stream_position >= t - _cut_at(i) + CLIP_PRE:
+			v.paused = true
 
 
 ## 지킴이: 7.4초에 남동쪽에서 걸어 들어와 11.2초에 세 칸 사이에 서고, 몸을 숙여 물꼬를 틈
