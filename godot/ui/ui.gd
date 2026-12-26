@@ -34,6 +34,8 @@ var survey_hud: UiSurveyHud
 var toasts: UiToasts
 var settlement: UiSettlement
 var tutorial: UiTutorial
+## 길잡이의 할 일 카드(예보의 길잡이 단추가 엶)
+var guide: UiGuide
 var intro: UiIntro
 ## 오프닝(ui/opening). 다시 지어도 남게 root 밖(이 CanvasLayer 바로 아래)에 둠
 var opening: UiOpening
@@ -283,6 +285,10 @@ func relayout() -> void:
 	root.add_child(tutorial)
 	tutorial.setup(self, m, mg)
 
+	guide = UiGuide.new()
+	root.add_child(guide)
+	guide.setup(self, m, mg)
+
 	toasts = UiToasts.new()
 	root.add_child(toasts)
 	toasts.setup(self, m, mg)
@@ -386,7 +392,7 @@ func _process(_dt: float) -> void:
 ## 보이는 조각의 글을 다시 채움(알림이 오면 다음 장면에 한 번)
 func refresh() -> void:
 	if not _started():
-		for n in [top, news, ai, tools, walkbar]:
+		for n in [top, news, ai, tools, walkbar, guide]:
 			if n != null:
 				n.visible = false
 		return
@@ -400,6 +406,8 @@ func refresh() -> void:
 	ai.visible = not walk
 	if ai.visible:
 		ai.refresh()
+	elif guide != null:
+		guide.refresh()
 	tools.visible = not walk
 	if tools.visible:
 		tools.refresh()

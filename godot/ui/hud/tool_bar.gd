@@ -38,6 +38,8 @@ var fold_btn: Button
 var _mg: Rect2
 ## 띠를 알아보게 하는 테두리가 뜬 뒤의 초. 0보다 작으면 없음
 var _nudge_t := -1.0
+## 비면 띠 전체, 아니면 이 이름의 칩만(flash)
+var _nudge_at := ""
 const NUDGE := 0.8
 
 
@@ -64,6 +66,14 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 func nudge() -> void:
 	if not is_visible_in_tree() or _nudge_t >= 0.0:
 		return
+	_nudge_at = ""
+	_nudge_t = 0.0
+	queue_redraw()
+
+
+## 칩 하나를 한 번 반짝임(길잡이가 도구를 바꿔 들었을 때)
+func flash(chip_name: String) -> void:
+	_nudge_at = chip_name
 	_nudge_t = 0.0
 	queue_redraw()
 
@@ -86,7 +96,13 @@ func _draw() -> void:
 	sb.set_corner_radius_all(int(float(m.radius) * 1.6))
 	sb.set_border_width_all(maxi(2, int(float(m.border) * 3.0)))
 	sb.border_color = Color(NotebookTheme.C.accent, 0.8 * k)
-	draw_style_box(sb, Rect2(Vector2.ZERO, size).grow(float(m.gap) * 0.45))
+	var r := Rect2(Vector2.ZERO, size)
+	if _nudge_at != "":
+		var c := find_child(_nudge_at, true, false) as Control
+		if c == null:
+			return
+		r = get_global_transform().affine_inverse() * c.get_global_rect()
+	draw_style_box(sb, r.grow(float(m.gap) * 0.45))
 
 
 func _tend() -> Node:

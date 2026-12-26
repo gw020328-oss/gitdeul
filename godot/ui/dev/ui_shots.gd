@@ -121,29 +121,21 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			if ui.ai.find_child("Busy", true, false) == null:
 				break
 			await tree.process_frame
-	# plan: 부르는 길 찾기. "before" 누르기 전, "busy" 찾는 동안, "after" 찾은 답(plan_paint 만큼 점선 칸을 누름), "none" 길이 없음. money 로 가진 돈을 맞춤
+	# plan: 길잡이. "before" 단추가 있는 예보, "after" 길잡이를 시작함(plan_paint 만큼 짚은 칸을 누름. 다 누르면 "다 됐어요"에서 멈춤).
+	# 길이 없는 때는 money 를 적게 주면 됨(진짜 답). money 로 가진 돈을 맞춤
 	if "plan" in a and "pick" in a:
 		if "money" in a:
 			game.state.money = float(a.money)
-		var zid := str(game.state.zone)
-		UiAiPanel._budget = 3
 		ui.ai.drop_plan()
 		ui.refresh()
-		if str(a.plan) == "none":
-			var n: Dictionary = game.rules.counts(zid)
-			ui.ai._plan = {"key": ui.ai._plan_key(zid, str(a.pick), n), "busy": false, "res": {"ok": false, "reason": "no_valid", "budget": 3, "moves": [], "species": {}}}
-			ui.refresh()
-		elif str(a.plan) != "before":
-			ui.ai._ask_plan(zid, str(a.pick))
-			for i in 14 if str(a.plan) == "busy" else 600:
+		if str(a.plan) != "before":
+			ui.ai._ask_plan(str(game.state.zone), str(a.pick))
+			for i in 900:
 				await tree.process_frame
 				if ui.ai._plan.res != null:
 					break
-			if str(a.plan) == "busy":
-				# 찍는 동안 답으로 넘어가지 않게 멈춤
-				ui.ai.set_process(false)
-				ui.ai._board().set_process(false)
-			for i in int(a.get("plan_paint", 0)):
+			ui.guide.set_process(false)
+			for i in int(a.get("plan_paint", 0)) if ui.ai._plan.get("steps") != null else 0:
 				var open: Array = ui.ai._plan.steps.open_slots()
 				if open.is_empty():
 					break
@@ -256,7 +248,8 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	if scr == "" and int(a.get("tut", 0)) == 0:
 		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
 		var came: Array = a.get("came", game.state.today.get("came", {}).get(str(game.state.zone), []))
-		ui.toasts.push(Num.js_str(game.state.day) + "일째 아침 · " + ui.morning_head(came), "", 60000, "morning")
+		if not ui.guide.visible:
+			ui.toasts.push(Num.js_str(game.state.day) + "일째 아침 · " + ui.morning_head(came), "", 60000, "morning")
 	await tree.process_frame
 	if ui.tutorial.visible:
 		ui.tutorial._place()

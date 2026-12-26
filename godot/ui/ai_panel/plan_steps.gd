@@ -1,6 +1,6 @@
 class_name PlanSteps
 extends RefCounted
-## "부르는 길 찾기"의 답(Planner의 답)을 판 위에서 칠할 칸 몇 개로 펼치고, 얼마나 칠했는지 셈(GD-46).
+## 길잡이의 답(Planner의 답)을 판 위에서 칠할 칸 몇 개로 펼치고, 얼마나 칠했는지 셈(GD-46).
 ## 예보는 칸의 자리를 보지 않고 종류마다의 개수만 봄. 그래서 여기의 자리(cell)는 "여기여야 한다"가 아니라 "이런 칸 하나"이고,
 ## 같은 땅의 다른 칸을 그 땅으로 바꿔도 하나를 칠한 것으로 침. 되돌리면 다시 남은 것이 됨.
 ## 판은 읽기만 함. 그리는 것은 TendPlan, 글과 막대는 UiPlanLook.
@@ -8,7 +8,7 @@ extends RefCounted
 var zone := ""
 var sp := ""
 var res: Dictionary = {}
-## {from, to, cell(점선을 두른 칸), by(칠한 칸. 비면 아직)}. cell이 비면 바꿀 땅이 판에 남아 있지 않음
+## {from, to, cell(짚은 칸), by(칠한 칸. 비면 아직)}. cell이 비면 바꿀 땅이 판에 남아 있지 않음
 var slots: Array = []
 var _was: Dictionary = {}
 ## 칸의 점수(클수록 먼저 고름): func(cell: String) -> float. 화면이 넣음(예보 창에 가리는가 등)
@@ -45,12 +45,29 @@ func finished() -> bool:
 	return not slots.is_empty() and open_slots().is_empty()
 
 
+## 할 일을 땅마다 모음(답의 차례대로): [{to, n, done}]
+func jobs() -> Array:
+	var out := []
+	for s in slots:
+		var at = null
+		for j in out:
+			if j.to == s.to:
+				at = j
+		if at == null:
+			at = {"to": s.to, "n": 0, "done": 0}
+			out.append(at)
+		at.n += 1
+		if s.by != "":
+			at.done += 1
+	return out
+
+
 ## 남은 칸을 바꿀 땅이 판에 없음(다시 찾아야 함)
 func lost() -> bool:
 	return open_slots().any(func(s): return s.cell == "")
 
 
-## 이 칸에 두른 점선이 바꾸라는 땅. 없으면 ""
+## 이 칸에 짚은 것이 바꾸라는 땅. 없으면 ""
 func to_at(k: String) -> String:
 	for s in slots:
 		if s.by == "" and s.cell == k and k != "":
@@ -72,7 +89,7 @@ func update(tiles: Dictionary) -> bool:
 			var k: String = s.by
 			s.by = ""
 			s.cell = k if land(str(tiles.get(k, ""))) == s.from and to_at(k) == "" else ""
-	# 새로 칠한 칸을 짝지음. 그 칸에 두른 점선이 먼저, 없으면 같은 바꾸기의 다른 점선
+	# 새로 칠한 칸을 짝지음. 그 칸에 짚은 것이 먼저, 없으면 같은 바꾸기의 다른 자리
 	for k in changed:
 		if slots.any(func(s): return s.by == k):
 			continue
@@ -83,13 +100,13 @@ func update(tiles: Dictionary) -> bool:
 			if s.by == "" and s.from == a and s.to == b and (hit == null or s.cell == k):
 				hit = s
 		if hit != null:
-			# 다른 칸을 칠했으면 그 칸의 점선은 줄어든 점선의 자리로 옮김
+			# 다른 칸을 칠했으면 그 칸을 짚던 것은 줄어든 것의 자리로 옮김
 			for s in slots:
 				if s != hit and s.by == "" and s.cell == k:
 					s.cell = hit.cell
 			hit.by = k
 	_was = tiles.duplicate()
-	# 점선을 두른 칸이 다른 땅이 되었으면 자리를 다시 고름
+	# 짚은 칸이 다른 땅이 되었으면 자리를 다시 고름
 	for s in slots:
 		if s.by == "" and (s.cell == "" or land(str(tiles.get(s.cell, ""))) != s.from):
 			s.cell = ""
@@ -107,7 +124,7 @@ func counts_after(n: Dictionary) -> Dictionary:
 	return m
 
 
-## 바꿀 칸 하나를 고름: 바꿀 땅이 이미 있는 곳의 옆(점선끼리도), 화면이 매긴 점수
+## 바꿀 칸 하나를 고름: 바꿀 땅이 이미 있는 곳의 옆(짚은 칸끼리도), 화면이 매긴 점수
 func _pick(slot: Dictionary, tiles: Dictionary) -> String:
 	var best := ""
 	var top := -INF

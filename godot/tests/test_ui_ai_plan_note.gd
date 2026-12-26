@@ -1,6 +1,6 @@
 extends TestCase
-## 부르는 길 찾기를 누르기 전과 누른 뒤(3차 회의 민영: "누르면 뭐가 되는지 모르겠다", 12월 26일 규원: "왜 있는지 잘 모르겠네").
-## 누르기 전에는 까닭 한 줄과 단추 하나뿐. 답은 폰 상자에서 굴리지 않고 다 보이고, 돈과 땅은 그대로임.
+## 길잡이를 누르기 전과 누른 뒤(3차 회의 민영: "누르면 뭐가 되는지 모르겠다", 12월 26일 규원: "왜 있는지 잘 모르겠네").
+## 누르기 전에는 까닭 한 줄과 단추 하나뿐. 누르면 예보 창이 접히고 할 일 카드 하나만 뜸. 돈과 땅은 그대로임.
 
 var main: Node
 var ui: GameUi
@@ -69,14 +69,11 @@ func test_누르기_전과_뒤() -> bool:
 		await frames(1)
 		if ui.ai._plan.res != null:
 			break
-	ui.refresh()
 	await frames(4)
-	eq(Game.state.money, money0, "길을 찾아도 돈은 그대로")
-	eq(Game.state.z.field.tiles, tiles0, "길을 찾아도 판은 그대로")
-	var ans: Control = ui.ai.find_child("PlanAnswer", true, false)
-	ok(ans != null, "답이 보임")
-	if ans != null:
-		var sr: Rect2 = ui.ai.scroll.get_global_rect().grow(1.0)
-		ok(sr.encloses(ans.get_global_rect()), "답이 굴림 없이 다 보임 " + str(ans.get_global_rect()) + " / " + str(sr))
+	eq(Game.state.money, money0, "길잡이를 시작해도 돈은 그대로")
+	eq(Game.state.z.field.tiles, tiles0, "길잡이를 시작해도 판은 그대로")
+	ok(not ui.ai.sheet.visible, "예보 창이 접힘")
+	ok(ui.guide.visible, "할 일 카드가 뜸")
+	ok(_texts(ui.guide).size() <= 5, "카드의 글은 할 일과 셈과 돈뿐 " + str(_texts(ui.guide)))
 	await _done()
 	return true

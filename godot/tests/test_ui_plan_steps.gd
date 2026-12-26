@@ -1,5 +1,5 @@
 extends TestCase
-## 부르는 길 찾기의 점선 칸(GD-46): 같은 땅의 어느 칸을 칠해도 하나로 침, 되돌리면 다시 남음, 점선을 누르면 바로 칠해짐, 다 칠하면 기다리라고 말함.
+## 길잡이(GD-46): 같은 땅의 어느 칸을 칠해도 하나로 침, 되돌리면 다시 남음, 짚은 칸을 누르면 바로 칠해지고 다음 도구로 바뀜, 다 하면 저절로 닫힘.
 
 var main: Node
 var ui: GameUi
@@ -59,93 +59,179 @@ func test_점선이_둘일_때_겹치는_칸() -> bool:
 	return true
 
 
-func test_눌러서_다_칠함() -> bool:
-	UiLayout.override_kind = UiLayout.PHONE
+func _start(kind: String) -> PlanSteps:
+	UiLayout.override_kind = kind
 	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
 	ui = main.get_node("UI")
 	await frames(2)
 	Game.new_game("", "")
 	Game.state.tut = {"done": true, "step": 0}
 	Game.set_mode(Game.MODE_TEND)
-	Game._set_input_kind(Game.INPUT_TOUCH)
+	Game._set_input_kind(Game.INPUT_TOUCH if kind == UiLayout.PHONE else Game.INPUT_PC)
 	Game.state.money = 40
+	# 논 12, 풀밭 20, 숲 4: 두루미의 답이 논과 습지인 판
+	for mv in [["paddy", "grass", 2], ["wood", "grass", 3]]:
+		var left: int = mv[2]
+		for k in Game.state.z.field.tiles:
+			if left > 0 and Game.state.z.field.tiles[k] == mv[0]:
+				Game.state.z.field.tiles[k] = mv[1]
+				left -= 1
 	ui.state.ai_open = true
+	ui.state.ai_pc_open = true
 	ui.relayout()
 	await frames(3)
 	tend = ui.tend_node()
-	ui.ai._pick("crane")
-	for i in 600:
-		await frames(1)
-		if ui.ai.find_child("PlanGo", true, false) != null:
-			break
-	ui.state.tab = "care"
+	tend.ask_here = false
+	ui.state.sel_sp = "crane"
 	ui.ai._ask_plan("field", "crane")
 	for i in 1200:
 		await frames(1)
 		if ui.ai._plan.res != null:
 			break
-	var steps: PlanSteps = ui.ai._plan.steps
-	ok(steps != null and steps.slots.size() > 0, "점선이 나옴")
+	await frames(2)
+	return ui.ai._plan.get("steps")
+
+
+func _end() -> void:
+	UiLayout.override_kind = ""
+	Game._set_input_kind(Game.INPUT_PC)
+	main.queue_free()
+	await frames(2)
+
+
+func _press(k: String) -> void:
+	tend._on_tap(tend.cell_screen_pos(k))
+	await frames(3)
+
+
+func test_눌러서_다_칠함() -> bool:
+	var steps := await _start(UiLayout.PHONE)
+	ok(steps != null and steps.slots.size() > 1, "길잡이가 시작됨")
+	if steps == null:
+		return true
 	var all := steps.slots.size()
 	var cell: String = steps.slots[0].cell
 	var to: String = steps.slots[0].to
-	# 엉뚱한 도구를 들고 있어도 점선의 땅으로
+	ok(not ui.ai.sheet.visible, "예보 창이 접힘")
+	ok(ui.guide.visible and ui.guide.find_child("Job_" + to, true, false) != null, "할 일 카드")
+	eq(tend.tool_id, to, "맞는 땅 도구를 미리 들고 있음")
+	eq(tend.plan.next_cell(), cell, "손가락이 첫 칸을 짚음")
+	ok(tend.plan.hand.visible and tend.plan.veil.visible, "손가락과 어두운 막")
+	var box: Rect2 = ui.guide.get_global_rect()
+	ok(Rect2(Vector2.ZERO, tree.root.get_visible_rect().size).encloses(box), "카드가 화면 안 " + str(box))
+	for s in steps.slots:
+		ok(not box.has_point(tend.cell_screen_pos(s.cell)), "짚은 칸이 카드에 안 가림")
+	# 엉뚱한 도구와 갈래여도 짚은 칸을 누르면 그 땅으로
+	ui.state.tab = "care"
 	tend.set_tool("water" if to != "water" else "wood")
-	tend._on_tap(tend.cell_screen_pos(cell))
-	await frames(3)
-	eq(Game.state.z.field.tiles[cell], to, "점선을 누르면 그 땅으로 바로 칠해짐")
-	eq(tend.tool_id, to, "그 땅이 도구로 들림")
+	await _press(cell)
+	eq(Game.state.z.field.tiles[cell], to, "짚은 칸을 누르면 바로 칠해짐")
 	eq(ui.state.tab, "tile", "도구 칸도 칸 갈래로")
-	eq(steps.done_count(), 1, "하나 줄어듦")
-	eq(tend.plan._marks.size(), all - 1, "판 위의 점선도 하나 줄어듦")
+	eq(steps.done_count(), 1, "하나 됨")
+	eq(tend.tool_id, steps.open_slots()[0].to, "다음 땅의 도구로 저절로 바뀜")
+	eq(tend.plan._marks.size(), all - 1, "밝은 칸이 하나 줄어듦")
+	eq(tend.plan.next_cell(), steps.open_slots()[0].cell, "손가락이 다음 칸으로")
 	ok(tend.undo_last(), "되돌리기")
 	await frames(3)
-	eq(steps.done_count(), 0, "되돌리면 점선이 돌아옴")
-	eq(tend.plan._marks.size(), all, "판 위에도")
+	eq(steps.done_count(), 0, "되돌리면 다시 남음")
+	eq(tend.plan._marks.size(), all, "밝은 칸도 돌아옴")
+	# 짚지 않은 같은 땅의 칸을 칠해도 하나로 침
+	var other := ""
+	for k in Game.state.z.field.tiles:
+		if Game.state.z.field.tiles[k] == steps.slots[0].from and not steps.slots.any(func(s): return s.cell == k):
+			other = k
+	Game.sim.apply("field", other, {"t": "tile", "id": to})
+	await frames(3)
+	eq(steps.done_count(), 1, "다른 칸을 칠해도 하나로 침")
 	# 화면 틀을 다시 지어도 이어짐
 	ui.relayout()
 	await frames(3)
-	ok(ui.ai._plan.get("steps") == steps, "다시 지어도 답이 남음")
+	ok(ui.ai._plan.get("steps") == steps and ui.guide.visible, "다시 지어도 이어짐")
 	for i in all:
 		if steps.finished():
 			break
-		tend.ask_here = false
-		tend._on_tap(tend.cell_screen_pos(steps.open_slots()[0].cell))
-		await frames(3)
+		await _press(steps.open_slots()[0].cell)
 	ok(steps.finished(), "다 칠함")
-	eq(tend.plan._marks.size(), 0, "점선이 없음")
-	var w: Label = ui.ai.find_child("PlanWait", true, false)
-	ok(w != null and UiKit.plain(w.text) == UiPlanLook.WAIT, "이제 기다려 봐요")
-	Bus.morning.emit()
+	eq(tend.plan._marks.size(), 0, "밝은 칸이 없음")
+	ok(not tend.plan.hand.visible and not tend.plan.veil.visible, "판이 다시 밝아짐")
+	var w: Label = ui.guide.find_child("Wait", true, false)
+	ok(w != null and UiKit.plain(w.text) == "이제 두루미를 기다려 봐요", "기다려 봐요")
+	eq(tend.tool_kind(), "", "도구를 내려놓음")
+	ui.guide._process(UiGuide.DONE_SEC + 0.1)
 	await frames(2)
-	ok(ui.ai._plan.res == null, "하룻밤이 지나면 걷힘")
-	UiLayout.override_kind = ""
-	Game._set_input_kind(Game.INPUT_PC)
+	ok(not ui.guide.visible and ui.ai._plan.res == null, "저절로 닫힘")
+	ok(not ui.ai.sheet.visible, "폰은 예보를 접은 채")
+	await _end()
 	return true
 
 
-func test_찾는_동안() -> bool:
-	TendPlan.test_still = 0
-	main = add_node((load("res://main.tscn") as PackedScene).instantiate())
-	ui = main.get_node("UI")
-	await frames(2)
-	Game.new_game("", "")
-	Game.state.tut = {"done": true, "step": 0}
-	Game.set_mode(Game.MODE_TEND)
-	ui.state.ai_pc_open = true
-	ui.relayout()
-	await frames(2)
-	ui.state.sel_sp = "crane"
-	ui.ai._ask_plan("field", "crane")
-	ok(ui.tend_node().plan.searching(), "칸들이 반짝임")
-	var t0 := Time.get_ticks_msec()
-	while ui.ai._plan.res == null and Time.get_ticks_msec() - t0 < 10000:
-		await frames(1)
-	ok(float(ui.ai._plan.t) >= UiAiPanel.FIND_SEC, "셈이 먼저 끝나도 이만큼은 보임")
-	ok(not ui.tend_node().plan.searching(), "답이 오면 그침")
+func test_닫기와_움직임_줄이기() -> bool:
 	TendPlan.test_still = 1
-	ui.ai._ask_plan("field", "crane")
-	ok(not ui.tend_node().plan.searching(), "움직임을 줄이면 건너뜀")
+	var steps := await _start(UiLayout.PC)
+	ok(steps != null and ui.guide.visible, "시작")
+	var pin: Control = tend.plan._marks.values()[0].pin
+	var p0 := pin.position
+	await frames(5)
+	eq(pin.position, p0, "움직임을 줄이면 기호가 멈춤")
+	eq(tend.plan.hand.press(), 1.0, "손가락도 짚은 채 멈춤")
+	TendPlan.test_still = 0
+	await frames(8)
+	ok(pin.position != p0, "아니면 통통 뜀")
+	TendPlan.test_still = 1
+	var money: float = Game.state.money
+	ui.guide.close_btn.pressed.emit()
 	await frames(3)
+	ok(not ui.guide.visible and tend.plan._marks.is_empty(), "닫으면 카드와 밝은 칸이 걷힘")
+	eq(Game.state.money, money, "닫아도 돈은 그대로")
+	ok(ui.ai.sheet.visible, "PC는 접어 둔 예보를 다시 폄")
+	# 걷는 화면에서는 숨고, 돌아오면 이어짐
+	ui.ai._ask_plan("field", "crane")
+	for i in 600:
+		await frames(1)
+		if ui.guide.visible:
+			break
+	Game.set_mode(Game.MODE_WALK)
+	await frames(3)
+	ok(not ui.guide.visible, "걷는 화면에서는 숨음")
+	Game.set_mode(Game.MODE_TEND)
+	await frames(3)
+	ok(ui.guide.visible, "돌아오면 이어짐")
 	TendPlan.test_still = -1
+	await _end()
+	return true
+
+
+func test_스스로_넓히고_까닭을_말함() -> bool:
+	var steps := await _start(UiLayout.PHONE)
+	ok(steps != null, "시작")
+	ui.ai.drop_plan()
+	ui.state.ai_open = true
+	Game.state.money = 0
+	ui.refresh()
+	ui.ai._ask_plan("field", "crane")
+	for i in 1200:
+		await frames(1)
+		if ui.ai._plan.res != null:
+			break
+	await frames(2)
+	eq(int(ui.ai._plan.k), 5, "세 칸에서 다섯 칸까지 넓혀 봄")
+	eq(str(ui.ai._plan.res.reason), "money", "돈 때문임을 앎")
+	var l: Label = ui.ai.find_child("PlanLine0", true, false)
+	ok(l != null and UiKit.plain(l.text) == "돈이 " + Num.js_str(ui.ai._plan.res.lack) + " 모자라요", "모자란 돈")
+	ok(not ui.guide.visible and tend.plan._marks.is_empty(), "길잡이는 시작하지 않음")
+	var sp: Dictionary = Game.plan_spend("field")
+	sp.money = float(ui.ai._plan.res.lack) - 1.0
+	ok(not Game.planner.plan(Game.rules.counts("field"), ["crane"], 3, Planner.MAX_TRY, sp).up, "말한 돈보다 1 적으면 세 칸으로는 아직 길이 없음")
+	# 모자란 만큼 채우면 시작됨
+	Game.state.money = float(ui.ai._plan.res.lack)
+	ui.refresh()
+	await frames(2)
+	ok(ui.ai.find_child("PlanGo", true, false) != null, "돈이 바뀌면 단추가 돌아옴")
+	ui.ai._ask_plan("field", "crane")
+	for i in 1200:
+		await frames(1)
+		if ui.ai._plan.res != null:
+			break
+	ok(Num.truthy(ui.ai._plan.res.ok) and Num.truthy(ui.ai._plan.res.up), "그 돈이면 길이 있음")
+	await _end()
 	return true

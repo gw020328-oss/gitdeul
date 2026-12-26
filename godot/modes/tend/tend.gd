@@ -45,9 +45,9 @@ var marks: TendMarks
 var bar: TendDevBar
 ## 판 위의 칸 꼬리표(드는 돈)와 한 번 묻기(이웃이 있는 칸). 3차 회의 피드백
 var overlay: TendOverlay
-## 예보 창의 '부르는 길 찾기'가 판 위에 보이는 점선 칸(TendPlan). 점선 칸을 누르면 그 땅이 도구로 들리고 바로 칠해짐
+## 길잡이가 판 위에 밝게 남긴 칸과 손가락(TendPlan). 밝은 칸을 누르면 그 땅이 도구로 들리고 바로 칠해짐
 var plan: TendPlan
-## 방금 점선을 눌러 칠한 칸. 손끝이 떠날 때까지 "이미 논" 같은 꼬리표를 띄우지 않음
+## 방금 밝은 칸을 눌러 칠한 칸. 손끝이 떠날 때까지 "이미 논" 같은 꼬리표를 띄우지 않음
 var _plan_cell := ""
 ## 칸 꼬리표를 띄우는가(찍기와 시험이 끌 수 있음)
 var show_cost_tag := true
@@ -486,7 +486,7 @@ func _paint_line(a: Vector2, b: Vector2) -> void:
 		use_cell(cell_at(a.lerp(b, float(i) / n)))
 
 
-## 점선 칸(TendPlan)을 눌렀으면 그 땅을 들고 한 붓으로 바로 칠함. 점선 칸이 아니면 거짓
+## 밝은 칸(TendPlan)을 눌렀으면 그 땅을 들고 한 붓으로 바로 칠함. 밝은 칸이 아니면 거짓
 func _tap_plan(pos: Vector2) -> bool:
 	var k := plan.hit(pos)
 	if k == "" or (overlay != null and overlay.asking()):
@@ -626,7 +626,7 @@ func _show_cost_tag(k: String) -> void:
 	elif k != "" and not overlay.asking():
 		overlay.hide_tag()
 		return
-	# 점선 칸이면 든 도구가 무엇이든 그 점선의 땅으로 바뀜
+	# 밝은 칸이면 든 도구가 무엇이든 그 칸이 바라는 땅으로 바뀜
 	var with := plan.tool_at(k) if plan != null else {}
 	if with.is_empty():
 		with = tool
@@ -758,7 +758,7 @@ func _mouse(e: InputEvent) -> void:
 				if _blocked(b.position):
 					return
 				bar.show_hint("", b.position, false)
-				# 점선 칸은 누른 칸 하나만(끌어도 옆 칸으로 번지지 않게)
+				# 밝은 칸은 누른 칸 하나만(끌어도 옆 칸으로 번지지 않게)
 				if _tap_plan(b.position):
 					get_viewport().set_input_as_handled()
 					return

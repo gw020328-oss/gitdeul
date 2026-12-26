@@ -6,6 +6,7 @@
 |---|---|
 | `tutorial.gd` (`UiTutorial`) | 차례와 장, 안내 종이, 단추 고리(`Coach`), 장 제목 띠, 땅 위의 고리. 첫 아침이 끝난 뒤에는 처음 마주칠 때 한 줄(TIPS) |
 | `recap.gd` (`UiTutorialRecap`) | 끝의 정리 한 장. 닫으면 첫 아침이 끝남 |
+| `guide.gd` (`UiGuide`), `hand.gd` (`UiHand`) | 길잡이의 할 일 카드와 손가락. 첫 아침과는 따로이고, 예보 창의 길잡이 단추가 엶(`ui/README.md`) |
 | `words.gd` (`UiTutorialWords`) | 말과 기호의 짝을 모은 표(장 제목, 안내 줄, 줄 앞 기호, 배우는 기호, 정리 한 장). 말을 고치거나 기호 그림이 바뀌면 여기만 고침 |
 
 ## 글자를 줄이는 원칙(규원 12월 12일)
