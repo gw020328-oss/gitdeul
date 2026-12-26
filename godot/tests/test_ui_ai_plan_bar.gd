@@ -1,7 +1,7 @@
 extends TestCase
-## AI 판단 창의 계획 줄(12월 9일, GD-50 영현이 폰에서 눌러 봄).
-## "- 3칸 +"의 -, +가 테두리 없는 Flat이라 바탕에 그냥 써진 것처럼 보였음: 테두리 있는 단추, 누르는 크기는 btn 이상.
-## 귀띔 칩("습지 +1")과 그 아래 "계획 세우기"가 각자 글 길이만큼이라 어긋났음: 폭이 같음.
+## 예보 창의 부르는 길 찾기 단추(12월 9일, GD-50 영현이 폰에서 눌러 봄).
+## 답 아래의 "칸을 더 적게", "더 많이"는 작은 글이지만 누르는 크기는 btn 이상이고 창 안에 있음.
+## 귀띔 칩("습지 +1")과 그 아래 "부르는 길 찾기"가 각자 글 길이만큼이라 어긋났음: 폭이 같음.
 
 var main: Node
 var ui: GameUi
@@ -48,31 +48,38 @@ func _wait_busy() -> void:
 
 
 func _check(tag: String) -> void:
-	var m: Dictionary = ui.ai.m
 	var seen_chip := false
+	var seen_bar := false
 	for id in GameUi.shown_species("field").map(func(s): return s.id):
 		if not UiAiPanel.plan_available("field", id):
 			continue
 		ui.state.sel_sp = ""
 		ui.ai._pick(id)
 		await _wait_busy()
-		for nm in ["PlanLess", "PlanMore"]:
-			var b: Button = ui.ai.find_child(nm, true, false)
-			ok(b != null, tag + " " + id + ": " + nm)
-			if b == null:
-				continue
-			ok(b.theme_type_variation != "Flat", tag + ": " + nm + "는 Flat이 아님")
-			var sb := b.get_theme_stylebox("normal")
-			ok(sb is StyleBoxFlat and (sb as StyleBoxFlat).border_width_top > 0, tag + ": " + nm + "에 테두리")
-			ok(b.size.x >= float(UiLayout.MIN_BTN[UiLayout.kind()]) - 0.5 and b.size.y >= float(UiLayout.MIN_BTN[UiLayout.kind()]) - 0.5, tag + ": " + nm + " 누르는 크기 " + str(b.size))
 		var chip: Control = ui.ai.find_child("HintChip", true, false)
 		var go: Control = ui.ai.find_child("PlanGo", true, false)
 		if chip != null and go != null and chip.is_visible_in_tree():
 			seen_chip = true
-			ok(absf(chip.size.x - go.size.x) <= 1.0, tag + " " + id + ": 칩과 계획 세우기의 폭이 같음 " + str(chip.size.x) + " / " + str(go.size.x))
+			ok(absf(chip.size.x - go.size.x) <= 1.0, tag + " " + id + ": 칩과 부르는 길 찾기의 폭이 같음 " + str(chip.size.x) + " / " + str(go.size.x))
 			var sr: Rect2 = ui.ai.sheet.get_global_rect().grow(1.0)
 			ok(sr.encloses(go.get_parent().get_global_rect()), tag + ": 계획 줄이 창 안")
-	ok(seen_chip, tag + ": 칩과 계획 세우기가 함께 나온 판을 지남")
+		ui.ai._ask_plan("field", id)
+		for i in 1200:
+			await frames(1)
+			if ui.ai._plan.res != null:
+				break
+		await frames(3)
+		for nm in ["PlanLess", "PlanMore"]:
+			var b: Button = ui.ai.find_child(nm, true, false)
+			if b == null:
+				continue
+			seen_bar = true
+			var least := float(UiLayout.MIN_BTN[UiLayout.kind()]) - 0.5
+			ok(b.size.x >= least and b.size.y >= least, tag + ": " + nm + " 누르는 크기 " + str(b.size))
+			var br := b.get_global_rect()
+			ok(br.position.x >= ui.ai.sheet.get_global_rect().position.x and br.end.x <= ui.ai.sheet.get_global_rect().end.x, tag + ": " + nm + "가 창 안")
+	ok(seen_bar, tag + ": 더 적게, 더 많이가 나온 판을 지남")
+	ok(seen_chip, tag + ": 칩과 부르는 길 찾기가 함께 나온 판을 지남")
 
 
 func test_폰_계획_줄() -> bool:

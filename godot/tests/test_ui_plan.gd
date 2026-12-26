@@ -1,9 +1,9 @@
 extends TestCase
-## 예산 계획을 AI 판단 표에서 부름(G7, 규칙은 G1의 Game.request_plan).
-## 1 들녘: 고른 이웃의 귀띔 아래 "계획 세우기"와 바꿀 칸 수. 누르면 기다리는 표시, 답이 오면 말과 칠할 칸 단추
-## 2 이유 다섯 가지마다 맞는 한 줄(no_model은 단추 자체가 없음)
-## 3 냇가(모델 없음)는 계획 칸이 없음
-## 4 폰 두 크기와 PC 두 크기에서 계획 칸이 AI 판 안이고 넘치지 않음
+## 부르는 길 찾기를 예보 창에서 부름(규칙은 Game.request_plan, 새 흐름은 GD-46).
+## 1 들녘: 고른 이웃 아래 단추 하나. 누르면 찾는 글, 답이 오면 막대 둘과 드는 돈과 다른 이웃 한 줄씩, 판 위에 점선 칸
+## 2 길이 없을 때 까닭마다 두 줄(왜, 다음에 해 볼 것). "더 적게", "더 많이"
+## 3 냇가(모델 없음)는 자리가 없음
+## 4 폰 두 크기와 PC 두 크기에서 예보 창 안이고 넘치지 않음
 
 const CASES := [
 	[UiLayout.PHONE, Vector2i(1200, 540), true],
@@ -84,105 +84,98 @@ func _field_ids() -> Array:
 	return GameUi.shown_species("field").map(func(x): return str(x.id)).filter(func(id): return game.rules.is_f(id))
 
 
+func _slots() -> Array:
+	return ui.ai._plan.steps.slots
+
+
 func test_들녘에서_부르면_기다렸다가_답() -> bool:
 	await _boot()
 	var ids := _field_ids()
 	ok(ids.size() == 7, "모델이 있는 이웃 일곱 (%d)" % ids.size())
-	# 기억을 비워 기다리는 표시를 볼 수 있게
 	game.planner = Planner.new(FieldModel.shared())
-	var found := ""
+	var found := 0
 	var first := true
 	for k in [3, 5]:
-		UiAiPanel._budget = k
 		for id in ids:
+			UiAiPanel._budget = k
 			await _pick(id)
 			var go: Button = ui.ai.find_child("PlanGo", true, false)
-			ok(go != null, id + ": 계획 세우기 단추")
+			if game.rules.level(game.rules.score(id, game.rules.counts("field"))) == 2:
+				ok(go == null, id + ": 이미 높음이면 단추가 없음")
+				continue
+			ok(go != null and go.text == UiPlanLook.GO, id + ": 부르는 길 찾기 단추")
 			if go == null:
 				continue
-			eq((ui.ai.find_child("PlanBudget", true, false) as Label).text, str(k) + "칸", id + ": 바꿀 칸 수")
+			ok(ui.ai.find_child("PlanBar", true, false) == null, id + ": 누르기 전에는 칸 수 고르기가 없음")
 			go.pressed.emit()
 			await frames(1)
 			if first:
-				ok(ui.ai.find_child("PlanBusy", true, false) != null or ui.ai.find_child("PlanAnswer", true, false) != null, "누르면 기다리는 표시(또는 기억한 답)")
+				ok(ui.ai.find_child("PlanBusy", true, false) != null or ui.ai.find_child("PlanAnswer", true, false) != null, "누르면 찾는 글(또는 기억한 답)")
 				first = false
 			ok(await _wait_answer(), id + ": 답이 옴")
 			var res: Dictionary = ui.ai._plan.res
-			var want: Array = UiAiPanel.plan_lines(res, "field", id, ui.ai.find_child("HintChip", true, false) != null)
-			eq(Array(_lines()), want, id + ": 글이 답에서 나온 말과 같음")
-			var nm := str(game.content.sp[id].name)
 			if Num.truthy(res.ok):
-				var t := "\n".join(_lines())
-				ok(t.contains(nm), id + ": 그 이웃의 이름")
-				ok(t.contains("바꾸면"), id + ": 무엇을 무엇으로 바꾸는지")
+				found += 1
 				var hint: Control = ui.ai.find_child("Hint", true, false)
-				ok(hint == null or not hint.visible, id + ": 찾은 계획이 귀띔을 대신함")
-				ok(t.contains("돈"), id + ": 드는 돈")
-				ok(t.ends_with("다른 이웃은 내려가지 않아요."), id + ": 다른 이웃은 내려가지 않음")
-				var chips: Node = ui.ai.find_child("PlanChips", true, false)
-				ok(chips != null and chips.get_child_count() > 0, id + ": 칠할 칸 단추")
-				if found == "" and chips != null and chips.get_child_count() > 0:
-					found = id
-					var c: Button = chips.get_child(0)
-					var to := str(c.name).trim_prefix("PlanChip_")
-					c.pressed.emit()
-					await frames(2)
-					ok(ui.tools != null and str(ui.tools.chips.find_child("Chip_" + to, true, false) != null), id + ": 칠할 칸 단추를 누르면 칸 고르기의 그 칸")
-				print("  계획 예 ", id, " k=", k, ": ", " ".join(_lines()))
+				ok(hint == null or not hint.visible, id + ": 찾은 답이 귀띔을 대신함")
+				ok(ui.ai.find_child("PlanNow", true, false) != null and ui.ai.find_child("PlanThen", true, false) != null, id + ": 막대 둘")
+				eq((ui.ai.find_child("PlanThen", true, false) as UiKit.Meter).lv, int(res.species[id].after), id + ": 바꾼 뒤의 막대가 답과 같음")
+				ok(_lines().has(UiPlanLook.cost_text(float(res.cost))), id + ": 드는 돈 " + str(_lines()))
+				ok(_lines().has(str(UiPlanLook.others(res, id).text)), id + ": 다른 이웃")
+				eq(_slots().size(), int(res.used), id + ": 점선이 바꿀 칸 수만큼")
+				var cells := {}
+				for s in _slots():
+					cells[s.cell] = true
+					eq(PlanSteps.land(str(game.state.z.field.tiles[s.cell])), s.from, id + ": 점선은 바꿀 땅 위에")
+				eq(cells.size(), _slots().size(), id + ": 점선이 서로 다른 칸")
+				eq(ui.tend_node().plan._marks.size(), _slots().size(), id + ": 판 위에 그려짐")
 			else:
-				print("  못 찾음 예 ", id, " k=", k, " ", res.reason, ": ", " ".join(_lines()))
-	ok(found != "", "찾은 계획이 하나는 있음")
+				eq(_lines().size(), 2, id + ": 못 찾으면 두 줄")
+	ok(found > 0, "찾은 답이 하나는 있음")
+	await _pick("")
+	eq(ui.tend_node().plan._marks.size(), 0, "이웃을 접으면 점선도 걷힘")
 	_restore()
 	return true
 
 
-func test_이유마다_한_줄() -> bool:
+func test_까닭마다_두_줄() -> bool:
 	await _boot()
+	game.state.money = 300
 	var id := "swan"
 	await _pick(id)
-	var nm := str(game.content.sp[id].name)
 	var n: Dictionary = game.rules.counts("field")
 	var cases := {
-		"already_high": "예보는 지금도",
-		"out_of_range": "기록에 없는 모습이라 계획을 말할 수 없어요",
-		"no_gain": "3칸 안에서, 가진 돈으로는 " + Text.josa(nm, "을/를") + " 부를 길이 없어요",
-		"no_valid": "부를 길은 있지만, 그러면 다른 이웃이 내려가요",
+		"already_high": "지금 땅으로도 잘 올 수 있어요.",
+		"out_of_range": "이런 땅은 본 적이 없어서",
+		"no_gain": "3칸까지 바꿔서는 큰고니를 부를 길이 없어요.",
+		"no_valid": "다른 이웃까지 지키면서 부를 길은",
 	}
 	for reason in cases:
+		UiAiPanel._budget = 3
 		ui.ai._plan = {"key": ui.ai._plan_key("field", id, n), "busy": false, "res": {"ok": false, "reason": reason, "budget": 3, "moves": [], "species": {}}}
 		ui.refresh()
 		await frames(1)
-		var t := "\n".join(_lines())
-		ok(t.contains(cases[reason]), reason + ": " + t)
-		ok(ui.ai.find_child("PlanChips", true, false) == null, reason + ": 칠할 칸 단추 없음")
-		if reason in ["no_gain", "no_valid"]:
-			ok(_lines().size() == 2, reason + ": 다른 길(귀띔이나 칸 수)로 넘기는 둘째 줄")
-	# 찾은 답(대조 꼴): 숲 2칸을 논으로, 풀밭 1칸을 습지로. 황새도 오름
-	var other := "stork" if id != "stork" else "crane"
-	var res := {"ok": true, "reason": "", "budget": 3, "used": 3, "up": true, "cost": 9.0,
-		"moves": [{"from": "wood", "to": "paddy", "n": 2}, {"from": "grass", "to": "marsh", "n": 1}],
-		"species": {id: {"before": 0, "after": 1}, other: {"before": 0, "after": 1}, "mallard": {"before": 2, "after": 2}}}
-	var L: Array = UiAiPanel.plan_lines(res, "field", id)
-	eq(L[0], "지금 " + nm + " 예보는 '낮음'이에요.", "지금")
-	eq(L[1], "숲 2칸을 논으로, 풀밭 1칸을 습지로 바꾸면 '보통'으로 올라요.", "바꾸면")
-	eq(L[2], "돈이 9 들어요.", "드는 돈")
-	eq(L[3], str(game.content.sp[other].name) + "도 '보통'으로 함께 올라요.", "함께 오르는 이웃")
-	eq(L[4], "다른 이웃은 내려가지 않아요.", "다른 이웃")
-	res.up = false
-	res.species[id].after = 0
-	ok(str(UiAiPanel.plan_lines(res, "field", id)[1]).ends_with("조금 나아지지만 '낮음' 그대로예요."), "점수만 오르면 단계 그대로라고 말함")
-	res.cost = -5.0
-	ok(UiAiPanel.plan_lines(res, "field", id).has("비닐하우스를 헐어 돈이 5 늘어요."), "돈이 돌아오면")
-	# 바꿀 칸 수
+		ok("\n".join(_lines()).contains(cases[reason]), reason + ": " + str(_lines()))
+		eq(_lines().size(), 2, reason + ": 왜 없는지와 다음에 해 볼 것")
+		eq(ui.tend_node().plan._marks.size(), 0, reason + ": 점선 없음")
+		eq(ui.ai.find_child("PlanMore", true, false) != null, reason in ["no_gain", "no_valid"], reason + ": 칸을 더 바꿔 볼 수 있을 때만 더 많이")
+	var none := {"ok": false, "reason": "no_gain"}
+	eq(UiPlanLook.fail_lines(none, id, 3, false, 1.0, 3.0)[0], "돈이 모자라 바꿀 수 있는 칸이 없어요.", "한 칸 값도 없을 때")
+	eq(UiPlanLook.fail_lines(none, id, 3, false, 9.0, 3.0)[1], "돈을 조금 모은 뒤 다시 찾아보세요.", "돈이 세 칸 값뿐일 때")
+	# 더 많이를 누르면 네 칸으로 다시 찾음
 	(ui.ai.find_child("PlanMore", true, false) as Button).pressed.emit()
-	await frames(1)
-	eq((ui.ai.find_child("PlanBudget", true, false) as Label).text, "4칸", "칸 수를 늘림")
-	ok(ui.ai.find_child("PlanAnswer", true, false) == null, "칸 수를 바꾸면 앞의 답을 걷음")
-	for i in 3:
-		(ui.ai.find_child("PlanMore", true, false) as Button).pressed.emit()
-		await frames(1)
-	eq((ui.ai.find_child("PlanBudget", true, false) as Label).text, "5칸", "5칸이 끝")
-	ok((ui.ai.find_child("PlanMore", true, false) as Button).disabled, "5칸에서 늘리기 막힘")
+	eq(UiAiPanel.plan_budget(), 4, "더 많이는 한 칸 더")
+	ok(await _wait_answer(), "다시 찾은 답이 옴")
+	eq(int(ui.ai._plan.res.budget), 4, "네 칸의 답")
+	# 글
+	eq(UiPlanLook.cost_text(9.0), "9 들어요", "돈")
+	eq(UiPlanLook.cost_text(-5.0), "5 돌아와요", "돈이 돌아오면")
+	var sp := {"swan": {"before": 0, "after": 1}, "stork": {"before": 1, "after": 1}}
+	eq(UiPlanLook.others({"species": sp}, id).text, "다른 이웃은 그대로예요", "그대로")
+	sp.stork.after = 2
+	eq(UiPlanLook.others({"species": sp}, id).text, "황새도 함께 올라요", "함께 오름")
+	sp.stork.after = 0
+	eq(UiPlanLook.others({"species": sp}, id).text, "황새는 오기 어려워질 수 있어요", "낮아지면 숨기지 않음")
 	_restore()
 	return true
 
@@ -254,7 +247,7 @@ func test_네_크기에서_넘치지_않음() -> bool:
 		for c in plan.find_children("PlanLine*", "Label", true, false):
 			split += _split_words(c as Label)
 		ok(split == "", tag + ": 낱말 가운데서 줄이 안 바뀜." + split)
-		ok(_lines().size() == 5, tag + ": 다섯 줄")
+		ok(_lines().size() >= 2, tag + ": 돈과 다른 이웃")
 	_restore()
 	return true
 

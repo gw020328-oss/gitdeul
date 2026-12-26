@@ -71,6 +71,16 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 				break
 			if game.state.z.field.tiles[k] == "paddy" and game.sim.apply("field", k, {"t": "tile", "id": str(pk[0])}).get("ok", false):
 				pn += 1
+	# tiles: [[이 땅, 저 땅으로, 몇 칸], ...] 새 판에서 그 땅 곁의 칸부터 바꿈(부르는 길 찾기의 판)
+	if "tiles" in a:
+		game.new_game("지킴이", "보호구역")
+		game.sim.paused = true
+	for tk in a.get("tiles", []):
+		var bk: Array = game.state.z.field.tiles.keys().filter(func(k): return game.state.z.field.tiles[k] == str(tk[0]))
+		bk.sort_custom(func(x, y): return _next_to(game, x, str(tk[1])) > _next_to(game, y, str(tk[1])) or (_next_to(game, x, str(tk[1])) == _next_to(game, y, str(tk[1])) and x < y))
+		for i in mini(int(tk[2]), bk.size()):
+			game.state.money = 200.0
+			game.sim.apply("field", bk[i], {"t": "tile", "id": str(tk[1])})
 	GameUi.test_bars_folded = 1 if bool(a.get("fold", false)) else 0
 	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
 	if bool(a.get("team", false)):
@@ -111,24 +121,36 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			if ui.ai.find_child("Busy", true, false) == null:
 				break
 			await tree.process_frame
-	# plan: 예산 계획(G7). "busy"는 기다리는 표시를, "after"는 실제로 부른 답을 보임. money 로 가진 돈을 맞춤
+	# plan: 부르는 길 찾기. "before" 누르기 전, "busy" 찾는 동안, "after" 찾은 답(plan_paint 만큼 점선 칸을 누름), "none" 길이 없음. money 로 가진 돈을 맞춤
 	if "plan" in a and "pick" in a:
 		if "money" in a:
 			game.state.money = float(a.money)
 		var zid := str(game.state.zone)
-		var n: Dictionary = game.rules.counts(zid)
 		UiAiPanel._budget = 3
-		ui.ai._plan = {"key": "", "busy": false, "res": null}
+		ui.ai.drop_plan()
 		ui.refresh()
-		if str(a.plan) == "busy":
-			ui.ai._plan = {"key": ui.ai._plan_key(zid, str(a.pick), n), "busy": true, "res": null}
+		if str(a.plan) == "none":
+			var n: Dictionary = game.rules.counts(zid)
+			ui.ai._plan = {"key": ui.ai._plan_key(zid, str(a.pick), n), "busy": false, "res": {"ok": false, "reason": "no_valid", "budget": 3, "moves": [], "species": {}}}
 			ui.refresh()
-		elif str(a.plan) == "after":
+		elif str(a.plan) != "before":
 			ui.ai._ask_plan(zid, str(a.pick))
-			for i in 600:
+			for i in 14 if str(a.plan) == "busy" else 600:
 				await tree.process_frame
 				if ui.ai._plan.res != null:
 					break
+			if str(a.plan) == "busy":
+				# 찍는 동안 답으로 넘어가지 않게 멈춤
+				ui.ai.set_process(false)
+				ui.ai._board().set_process(false)
+			for i in int(a.get("plan_paint", 0)):
+				var open: Array = ui.ai._plan.steps.open_slots()
+				if open.is_empty():
+					break
+				var t = ui.tend_node()
+				t._tap_plan(t.cell_screen_pos(open[0].cell))
+				for j in 6:
+					await tree.process_frame
 		await tree.process_frame
 	if "settlement" in opens:
 		ui.open_settlement(true)
@@ -249,6 +271,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			y = int(d.get_global_rect().position.y - ui.ai.rows_box.get_global_rect().position.y) - int(ui.ai.m.gap) * 4
 		ui.ai.scroll.scroll_vertical = y
 		await tree.process_frame
+
+
+## 그 칸 곁에 있는 그 땅의 수
+func _next_to(game: Node, k: String, land: String) -> int:
+	return Hex.neighbors(k).filter(func(o): return game.state.z.field.tiles.get(o, "") == land).size()
 
 
 ## 쇠기러기를 도감에 k단계까지 적음(장면마다 같은 그림이 나오게, 이미 적었으면 더 적지 않음)
