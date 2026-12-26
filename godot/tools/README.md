@@ -44,6 +44,7 @@ godot/tools/run_window.sh -- --path godot --resolution 1920x1080 --fixed-fps 30 
 | `bake/` | 이웃 모형 굽기 | G5 |
 | `fonts/` | 글꼴 줄이기 | G7 |
 | `export/` | 내보내기 | G9 |
+| `opening_clips/` | 오프닝 넷째 컷의 영상 셋을 찍어 ogv 로 묶기(쓰는 법은 `make.py` 머리, `ui/opening/README.md`) | GD-46 |
 
 ## 윈도우에서 (12월 9일, G8이 영현의 메모를 읽고 적음. 윈도우에서는 G8이 돌려 보지 않음)
 
