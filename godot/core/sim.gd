@@ -377,6 +377,7 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 	Z.traces = []
 	Z.trash = []
 	Z.guest = null
+	LandLearn.begin_zone(s, z.id)
 	for sp in z.species:
 		if sp.stub:
 			continue
@@ -385,8 +386,14 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 		var roll := r.next()
 		var tr := r.next()
 		var p: float = CFG.arriveP[sp.tier][L]
+		# 이 땅의 성격(core/land_learn.gd). 저장에 성격이 없으면 p는 그대로임
+		var learn: bool = LandLearn.active(s) and not force and not (ensure != null and sp.id in ensure) and _land_counts(z, Z, sp, n, unk, used)
+		p = LandLearn.shift(p, LandLearn.bias_of(s, sp.id))
 		if stage(sp.id) >= 2 and L >= 1:
 			p = maxf(p, float(CFG.returnP))
+			learn = false
+		if learn:
+			LandLearn.note(s, z.id, sp.id, L, roll < p)
 		if force or roll < p or (ensure != null and sp.id in ensure):
 			var cell = pick_cell(z, Z, sp, r, used)
 			if cell != null:
@@ -450,6 +457,18 @@ func arrive(z: Dictionary, force: bool = false, ensure: Variant = null) -> Array
 	return came
 
 
+## 오늘 이 이웃이 왔는가를 땅의 성격을 알아 가는 증거로 쳐도 되는가: 예보가 "모름"이 아니고 앉을 칸이 있음
+func _land_counts(z: Dictionary, Z: Dictionary, sp: Dictionary, n: Dictionary, unk: bool, used: Dictionary) -> bool:
+	if unk or not LandLearn.has_bias(sp) or rules.silent(sp.id) or rules.unknown_sp(sp.id, n):
+		return false
+	if PLACE.has(sp.id):
+		return not _cells_of(Z, PLACE[sp.id], used).is_empty()
+	if sp.kind == "fish":
+		var wl := content.vis_wl() - 0.03
+		return Z.tiles.values().any(func(id): return content.vis_h(id) < wl)
+	return true
+
+
 func levels(zone_id: String) -> Dictionary:
 	var z: Dictionary = content.zone(zone_id)
 	var n := rules.counts(zone_id)
@@ -503,6 +522,9 @@ func make_news() -> Array:
 			money += g(n, t.id)
 	var day := int(s.day)
 	var lv: Dictionary = did().lv0.get(zid, {})
+	var land_news := LandLearn.news_line(s, z)
+	if land_news != "":
+		out.append({"id": "land_learn", "text": land_news})
 	if Num.truthy(Z.guest):
 		add.call([GUEST_NEWS.get(zid), "guest"])
 	if Num.truthy(Z.intruder):
@@ -556,6 +578,7 @@ static func _num_eq(v: Variant, x: float) -> bool:
 
 func start_day(opt: Dictionary = {}) -> void:
 	var s := S()
+	LandLearn.close_day(s)
 	s.today = fresh_today()
 	s.clock = 0
 	speed = 1.0
@@ -1135,6 +1158,7 @@ func watched(sp_id: String) -> bool:
 	if Num.truthy(T.watched.get(sp_id)):
 		return false
 	T.watched[sp_id] = 1
+	LandLearn.looked(S(), content.sp[sp_id].zone)
 	tally("watch")
 	watched_sp.emit(sp_id)
 	return true
@@ -1145,6 +1169,7 @@ func ensure_here(zone_id: String, sp_id: String) -> void:
 	var s := S()
 	var z: Dictionary = content.zone(zone_id)
 	var Z: Dictionary = s.z[zone_id]
+	LandLearn.drop(s, zone_id, sp_id)
 	if Z.here.has(sp_id) and not Num.truthy(Z.here[sp_id].get("away")):
 		return
 	var cell = pick_cell(z, Z, content.sp[sp_id], Rng.new(float(s.day) * 31 + float(s.year)), {})
@@ -1185,6 +1210,7 @@ func record(sp_id: String) -> Dictionary:
 	s.rec[sp_id] += 1
 	var k = s.rec[sp_id]
 	T.recToday[sp_id] = 1
+	LandLearn.looked(s, sp.zone)
 	T.watched[sp_id] = 1
 	T.recs.append({"sp": sp_id, "k": k})
 	var gain = CFG.income.record[int(k) - 1]
@@ -1378,6 +1404,7 @@ func find_trace(zone_id: String, i: int) -> Variant:
 	if Num.truthy(t.found):
 		return null
 	t.found = true
+	LandLearn.looked(s, zone_id)
 	s.traceRec[t.sp] = s.traceRec.get(t.sp, 0) + 1
 	did().traces.append(t.sp)
 	tally("trace")
