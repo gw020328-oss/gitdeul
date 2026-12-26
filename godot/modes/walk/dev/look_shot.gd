@@ -3,7 +3,7 @@ extends RefCounted
 ## 화면 틀은 zone_view.gd(G8) 그대로. 대역 이웃(WalkStandIns) 하나를 사람 앞에 세우고, 손가락으로 끄는 것과 같은 길(walk.look)로 위아래를 움직임.
 ## args: zone_view.gd 의 것(sp 는 쓰지 않음) + at(open 트인 자리에서 이웃을 봄, trees 나무 사이, crown 앞의 나무 꼭대기, hide 탐조대 안에서 창 쪽), who(대역 이웃의 종), dist(이웃까지 m),
 ##       face(돌아서는 각, 도), drag(끄는 길이, 화면 높이의 배. 위가 +. 한계까지는 크게), act(binoc, cam, binoc_down), t(동작 뒤 초, 기본 1.5), walk(끈 뒤 앞으로 걷는 초),
-##       bird(나는 새의 높이 m), bird_sp(그 새의 종. 나는 동작이 든 모형으로), bird_d(나는 새까지 m), off(이웃을 화면 가운데에서 비껴 세우는 각, 도)
+##       tilt(든 뒤 이 각으로 바꿔 봄, 도. 각을 고를 때 견주려고), bird(나는 새의 높이 m), bird_sp(그 새의 종. 나는 동작이 든 모형으로), bird_d(나는 새까지 m), off(이웃을 화면 가운데에서 비껴 세우는 각, 도)
 ## 눈길의 각, 카메라 자리, 이웃이 화면 어디에 있는지를 LOOK 줄로 찍음
 
 const ZONE_VIEW := "res://tools/shots/zone_view.gd"
@@ -83,6 +83,9 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			_run(1.5)
 			w.set_binoc(false)
 		_run(float(a.get("t", 1.5)))
+		if a.has("tilt"):
+			w.pitch = deg_to_rad(float(a.tilt))
+			_run(DT)
 		_say(scene, act, who)
 	for i in 2:
 		await tree.process_frame

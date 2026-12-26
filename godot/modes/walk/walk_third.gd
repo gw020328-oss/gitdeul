@@ -38,6 +38,8 @@ const LEVEL := 0.5  # 지평선 가까이나 위를 보다가 걸으면 PITCH_HI
 const AIM_BELOW := 0.14
 const AIM_NEAR := 0.1  # 나는 새처럼 바라보기에 잡히지 않는 이웃은 화면 가운데에서 이 각 안이면
 const AIM_TURN := 0.6  # 이웃 쪽으로 몸을 돌리는 끝(라디안)
+const FAR_LOOK := -0.04  # 볼 이웃이 없을 때 쌍안경이 보는 각(라디안. 지평선 바로 아래라 먼 들판과 그 위가 함께 보임)
+const HEAD_ROOM := 0.35  # 쌍안경으로 키 큰 이웃을 볼 때 머리를 두는 자리(화면 가운데에서 위로, 세로 시야의 비)
 const AIM_FAR := 60.0  # 화면 가운데에 있는 나무나 집을 찾는 거리(m)
 const PITCH_MIN := 0.04
 const PITCH_MAX := 1.35
@@ -261,7 +263,8 @@ static func level(walk_pitch: float, dt: float) -> float:
 
 # ---------------------------------------------------------------- 쌍안경, 사진기를 들고 내릴 때의 눈길
 
-## 쌍안경이나 사진기를 듦: 3인칭의 각을 간직하고, 화면 가운데에 있던 것을 눈자리에서 보는 각을 walk.pitch 로
+## 쌍안경이나 사진기를 듦: 3인칭의 각을 간직하고, 화면 가운데에 있던 것을 눈자리에서 보는 각을 walk.pitch 로.
+## 쌍안경은 볼 이웃이 없으면 먼 데(FAR_LOOK)를 보고, 사진기는 가까운 것도 찍으니 가운데의 것을 지킴
 func raise(walk) -> void:
 	held = float(walk.pitch)
 	if _started and fp > 0.001:
@@ -271,8 +274,19 @@ func raise(walk) -> void:
 		walk.cam.transform = view_xform(VIEWS[view], walk.pos, walk.stand_y(), walk.yaw, held)
 		walk.cam.fov = float(VIEWS[view].fov)
 	var eye := Vector3(walk.pos.x, walk.stand_y() + walk.cfg.eye, walk.pos.y)
-	var to := _center(walk, eye) - eye
-	walk.pitch = clampf(atan2(to.y, maxf(0.05, Vector2(to.x, to.z).length())), -WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
+	var n := _target(walk)
+	var xf: Transform3D = walk.cam.transform
+	var to := (WalkWatch.body_mid(n) if n != null else _ray_end(walk, xf.origin, -xf.basis.z, eye)) - eye
+	var far := maxf(0.05, Vector2(to.x, to.z).length())
+	var p := atan2(to.y, far)
+	if walk.binoc and n != null:
+		# 가까운 키 큰 이웃은 몸 가운데를 보면 머리가 잘림. 머리가 들어오게 올리되, 몸 가운데도 화면에 남게
+		var room := deg_to_rad(walk.cfg.binoc_fov) * HEAD_ROOM
+		var head := atan2(n.global_position.y + WalkWatch.head_h(n) - eye.y, far)
+		p = maxf(p, minf(head - room, p + room))
+	elif walk.binoc:
+		p = maxf(p, FAR_LOOK)  # 볼 이웃이 없으면 발 앞의 땅 대신 먼 데. 나무 꼭대기나 하늘을 보던 중이면 그대로
+	walk.pitch = clampf(p, -WalkCfg.PITCH_MAX, WalkCfg.PITCH_MAX)
 	turn = clampf(angle_difference(float(walk.yaw), atan2(-to.x, -to.z)), -AIM_TURN, AIM_TURN)
 
 
@@ -292,27 +306,24 @@ func turn_step(dt: float) -> float:
 	return d
 
 
-## 3인칭 화면 가운데에 있는 것의 자리: 바라보던 이웃, 쌍안경에 잡힐 이웃, 가운데의 나는 새, 나무나 집이나 땅, 없으면 그쪽 먼 하늘
-func _center(walk, eye: Vector3) -> Vector3:
+## 들 때 볼 이웃: 바라보던 이웃, 쌍안경에 잡힐 이웃, 화면 가운데의 나는 새. 없으면 null
+func _target(walk) -> Node3D:
 	var xf: Transform3D = walk.cam.transform
-	var dir := -xf.basis.z
 	var n: Variant = walk.look_node
 	if not _aimable(walk, n, xf):
 		n = (walk.watch.pick(walk.actor_list(), walk.pos, walk.yaw, 1.0, walk.hide != "")[0] as Dictionary).get("node") if walk.watch != null else null
 	if _aimable(walk, n, xf):
-		return WalkWatch.body_mid(n)
+		return n
 	var best := AIM_NEAR
 	var bird: Node3D = null
 	for a: Dictionary in walk.actor_list():
 		if a.gone or a.state == "away" or not (a.node is Node3D):
 			continue
 		var to := WalkWatch.body_mid(a.node) - xf.origin
-		if to.length() < AIM_FAR and to.angle_to(dir) < best:
-			best = to.angle_to(dir)
+		if to.length() < AIM_FAR and to.angle_to(-xf.basis.z) < best:
+			best = to.angle_to(-xf.basis.z)
 			bird = a.node
-	if bird != null:
-		return WalkWatch.body_mid(bird)
-	return _ray_end(walk, xf.origin, dir, eye)
+	return bird
 
 
 ## 들 때 가운데로 삼을 만한 이웃인가: 화면 안에 보이고, 화면 가운데보다 한참 아래(하늘을 볼 때 발치)가 아님

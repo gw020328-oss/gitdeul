@@ -102,28 +102,83 @@ func _neighbour(w: WalkMode, p: Vector2, up: float = 0.0) -> Node3D:
 	return n
 
 
-## 아무 이웃이 없을 때: 든 뒤의 화면 가운데가 들기 전과 같은 땅의 자리
-func test_들어도_가운데의_땅이_그대로() -> bool:
+## 아무 이웃이 없을 때 쌍안경: 내려다보던 중이면 보던 쪽의 먼 데, 지평선 위를 보던 중이면 그 위를 그대로. 내리면 들기 전으로
+func test_아무도_없이_쌍안경을_들면_먼_데() -> bool:
+	var w: WalkMode = await _rig()
+	var p := _open_spot(w, 9.0)
+	for i in 8:
+		for pitch in [-0.45, -0.04, 0.35]:
+			var yaw := TAU * i / 8.0
+			_stand(w, p, yaw, pitch)
+			w.set_binoc(true)
+			_run(w, 1.0)
+			ok(_up(w) > -2.5, "%d도 %.2f: 발 앞의 땅이 아님 (%.1f도)" % [i * 45, pitch, _up(w)])
+			if pitch < 0.0:
+				near(_up(w), rad_to_deg(WalkThird.FAR_LOOK), 0.1, "%d도 %.2f: 먼 데" % [i * 45, pitch])
+			near(angle_difference(w.yaw, yaw), 0.0, 1e-4, "보던 쪽은 그대로")
+			w.set_binoc(false)
+			_run(w, 0.6)
+			near(w.pitch, pitch, 1e-4, "내리면 들기 전의 각")
+	for h in [0.55, 0.62, 1.0]:
+		_stand(w, p, 0.0)
+		_drag(w, h)
+		_run(w, 0.5)
+		var up := _up(w)
+		ok(up > 5.0, "지평선 위를 봄 (%.0f도)" % up)
+		w.set_binoc(true)
+		_run(w, 1.0)
+		ok(_up(w) > up - 0.2, "올려다보던 각에서 내려오지 않음 (%.1f -> %.1f도)" % [up, _up(w)])
+		w.set_binoc(false)
+		_run(w, 0.6)
+	_done(w)
+	return true
+
+
+## 가까운 키 큰 이웃은 머리가 쌍안경에 들어오고 몸 가운데도 남음. 작거나 먼 이웃은 몸 가운데 그대로
+func test_키_큰_이웃은_머리까지() -> bool:
+	var w: WalkMode = await _rig()
+	var p := _open_spot(w, 9.0)
+	var half := w.cfg.binoc_fov * 0.5
+	# [키, 거리, 올려 보는가]
+	for c in [[1.51, 5.0, true], [1.51, 14.0, false], [1.16, 4.0, true], [0.37, 3.0, false], [0.32, 3.0, false], [0.75, 6.0, false]]:
+		_stand(w, p, 0.0)
+		var n := _neighbour(w, p + Vector2(0.0, -float(c[1])))
+		n.set("h", float(c[0]))
+		_run(w, 0.2)
+		w.set_binoc(true)
+		_run(w, 1.2)
+		var mid := _off(w, WalkWatch.body_mid(n))
+		var head := _off(w, n.global_position + Vector3(0.0, float(c[0]), 0.0))
+		ok(mid < half, "%s: 몸 가운데가 화면 안 (%.1f도)" % [c, mid])
+		ok(head < half * 0.85, "%s: 머리가 화면 안 (%.1f도)" % [c, head])
+		ok(mid > 1.0 if c[2] else mid < 0.5, "%s: 머리가 잘릴 때만 올림 (%.1f도)" % [c, mid])
+		w.set_binoc(false)
+		_run(w, 0.5)
+		n.get_parent().free()
+		w.look_node = null
+		w.watch.reset()
+	_done(w)
+	return true
+
+
+## 사진기는 가까운 것도 찍으므로: 아무 이웃이 없으면 든 뒤의 화면 가운데가 들기 전과 같은 땅의 자리
+func test_사진기는_가운데의_땅이_그대로() -> bool:
 	var w: WalkMode = await _rig()
 	var p := _open_spot(w, 9.0)
 	ok(p.x != INF, "트인 자리가 있음")
 	w.cam_ready = true
 	var mid := w.get_viewport().get_visible_rect().size * 0.5
-	for lens in ["쌍안경", "사진기"]:
+	for lens in ["사진기"]:
 		for pitch in [-0.45, -0.04, 0.35]:
 			_stand(w, p, 0.5, pitch)
 			var a := w.ground_hit(mid)
 			var cam0 := w.cam.transform
 			ok(a.x != INF, "가운데가 땅")
-			if lens == "쌍안경":
-				w.set_binoc(true)
-			else:
-				w.set_cam(true)
+			w.set_cam(true)
 			_run(w, 1.0)
 			var b := w.ground_hit(mid)
 			# 가운데에 풀이나 볏단이 있으면 거기가 가운데이므로, 땅이 어긋나면 눈길이 가운데의 것을 지나는지로 봄
 			ok(a.distance_to(b) < 0.4 or _off(w, _closest(cam0, w.cam.transform)) < 0.5, "%s %.2f: 땅의 자리가 가까움 (%.2fm)" % [lens, pitch, a.distance_to(b)])
-			w.set_binoc(false)
 			w.set_cam(false)
 			_run(w, 1.0)
 			ok(w.cam.transform.origin.distance_to(cam0.origin) < 0.05, "%s %.2f: 내리면 들기 전의 자리" % [lens, pitch])
@@ -143,6 +198,7 @@ func _closest(a: Transform3D, b: Transform3D) -> Vector3:
 func test_들면_이웃이_가운데에() -> bool:
 	var w: WalkMode = await _rig()
 	var p := _open_spot(w, 9.0)
+	var room := w.cfg.binoc_fov * WalkThird.HEAD_ROOM  # 키 큰 이웃은 머리가 들어오게 이만큼까지 올려 봄
 	for c in [[4.0, 0.0], [6.0, 0.0], [6.0, 18.0], [6.0, -18.0], [14.0, 0.0], [14.0, 8.0]]:
 		for pitch in [-0.04, 0.35]:
 			_stand(w, p, 0.0, pitch)
@@ -158,8 +214,8 @@ func test_들면_이웃이_가운데에() -> bool:
 			for i in 36:
 				w.step(DT)
 				worst = maxf(worst, _off(w, WalkWatch.body_mid(n)))
-			ok(worst < off0 + 2.0, "%s %.2f: 옮겨 가는 동안 이웃이 가운데에서 멀어지지 않음 (%.1f -> %.1f도)" % [c, pitch, off0, worst])
-			ok(_off(w, WalkWatch.body_mid(n)) < 1.0, "%s %.2f: 이웃이 가운데 (%.1f도)" % [c, pitch, _off(w, WalkWatch.body_mid(n))])
+			ok(worst < maxf(off0, room) + 2.0, "%s %.2f: 옮겨 가는 동안 이웃이 가운데에서 멀어지지 않음 (%.1f -> %.1f도)" % [c, pitch, off0, worst])
+			ok(_off(w, WalkWatch.body_mid(n)) < (room + 0.5 if float(c[0]) < 7.0 else 1.0), "%s %.2f: 이웃이 가운데 (%.1f도)" % [c, pitch, _off(w, WalkWatch.body_mid(n))])
 			eq(w.look_node, n, "%s: 쌍안경으로 그 이웃을 바라봄" % [c])
 			w.set_binoc(false)
 			_run(w, 0.5)
