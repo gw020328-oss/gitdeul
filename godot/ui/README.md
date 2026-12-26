@@ -23,6 +23,7 @@
 | `hud/walk_bar.gd` | 걷는 화면: 손가락이면 큰 단추, PC면 키 안내 |
 | `hud/toasts.gd` | 잠깐 뜨는 알림 |
 | `ai_panel/ai_panel.gd` | AI 패널 |
+| `ai_panel/land_mark.gd` (`UiLandMark`) | 예보 창의 "내 땅" 표시와 까닭 창의 줄. 글은 `core/land_learn.gd` |
 | `dialogs/settlement/settlement.gd` | 오늘의 결산 창 |
 | `dialogs/sheet.gd` (`UiSheet`) | 창 하나의 틀(뒤 흐림, 종이, 제목, 굴림 몸, 단추 줄). PC는 가운데, 폰은 화면을 덮는 한 장. 열린 동안 시간이 멈춤 |
 | `dialogs/intro/intro.gd` | 시작 화면과 이름 짓기. 앱을 켜면 뜸(시험과 도구에서는 안 뜸). 새 판이면 쇠기러기가 반드시 오고 첫 아침을 엶 |

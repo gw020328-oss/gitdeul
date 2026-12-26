@@ -384,6 +384,7 @@ func _row(r: Dictionary, on: bool, zid: String, z: Dictionary, n: Dictionary) ->
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l1.add_child(sp)
+	UiLandMark.add_to(l1, r)
 	var mt := UiKit.Meter.new(int(r.L), bool(r.silent), float(m.meter))
 	mt.name = "Meter"
 	mt.tooltip_text = "예보: " + ("아직 모름" if r.silent else str(Game.content.words.LV[int(r.L)]))
@@ -1011,6 +1012,7 @@ func fill_basis(b: VBoxContainer, id: String) -> void:
 	zh.name = "ZoneHead"
 	b.add_child(zh)
 	b.add_child(_basis(zid, n))
+	UiLandMark.add_zone(b, zid)
 
 
 ## 근거 창 안, 한 이웃의 몫
@@ -1047,6 +1049,7 @@ func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) ->
 	var wl := UiKit.para(why, "Small")
 	wl.name = "Why"
 	v.add_child(wl)
+	UiLandMark.add_why(v, r)
 	# "모름" 뒤의 문장(닮은 실제 땅, 낯선 까닭, 판단의 출처)과 절충 한 줄
 	var unk_lines: Array = _unknown_lines(zid, id, n) if (r.unk or r.usp or r.silent) else []
 	if not unk_lines.is_empty():

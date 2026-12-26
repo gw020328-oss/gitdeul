@@ -336,6 +336,14 @@
    ]
   }
  },
+ "landLearn": {
+  "on": false,
+  "sd": 0.8,
+  "strongShare": 0.3,
+  "calm": 0.2,
+  "max": 2.5,
+  "sure": 0.8
+ },
  "journal": {
   "per": 1,
   "perMax": 2,

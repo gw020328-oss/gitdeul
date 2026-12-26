@@ -5,6 +5,7 @@ extends RefCounted
 ## fold(아래 띠를 접음), tool(가꾸기 도구를 듦, 칸 id), team(팀 열쇠를 켬), came(아침 띠에 쓸 온 이웃 id 목록), walk_mode(안내의 걷는 방식)
 ## launch(실행 인자 목록, 예: ["--touch", "--phone"]): 배치를 덮지 않고 실행 스위치(Game.launch_layout)로 고름. 팀원이 명령으로 띄운 것과 같은 길
 ## paints(여러 칸을 칠함), more(AI 창의 자세히를 엶), long(견본 긴 글), stroke(든 도구로 논 몇 칸을 한 붓에 칠함: 되돌리기 옆의 "이번에 쓴 돈"을 보임)
+## land(내 땅을 배우는 예보를 이 찍기에서만 켬: {종 id: [살펴본 날, 온 날]}. 빈 사전이면 아직 배운 것이 없는 판), land_news(그 소식 한 줄이 나온 아침)
 ## 사람의 설정 파일은 건드리지 않음(UiLayout.override_*, GameUi.test_bars_folded)
 
 const PHONE_INSETS := Rect2(162, 0, 162, 58)
@@ -76,6 +77,19 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 				break
 			if game.state.z.field.tiles[k] == "paddy" and game.sim.apply("field", k, {"t": "tile", "id": str(pk[0])}).get("ok", false):
 				pn += 1
+	# land: 성격은 0으로 두고 증거만 넣음. 다른 장면에는 남지 않게 늘 새로 맞춤
+	LandLearn.test_on = 1 if a.has("land") else -1
+	game.state.erase(LandLearn.KEY)
+	if a.has("land"):
+		LandLearn.ensure(game.state, game.content, 0)
+		var lv: Dictionary = game.sim.levels(here)
+		for sid in a.land:
+			var ev := {"n": [0, 0, 0], "k": [0, 0, 0]}
+			ev.n[int(lv[sid])] = int(a.land[sid][0])
+			ev.k[int(lv[sid])] = int(a.land[sid][1])
+			game.state.land.ev[sid] = ev
+		if bool(a.get("land_news", false)):
+			game.state.today.news = game.sim.make_news()
 	GameUi.test_bars_folded = 1 if bool(a.get("fold", false)) else 0
 	Game.test_team_key = 1 if bool(a.get("team", false)) else 0
 	if bool(a.get("team", false)):
