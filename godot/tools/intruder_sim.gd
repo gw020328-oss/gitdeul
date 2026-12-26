@@ -59,6 +59,8 @@ func _initialize() -> void:
 				if dr.store.S.today.news.any(func(x): return x.id == Sim.WARN_NEWS[zid]):
 					o.warn += 1
 				return false
+			# 게임처럼 땅의 성격(core/land_learn.gd)을 넣음. 끈 판과 켠 판이 같은 성격
+			dr.at_start = func(): LandLearn.ensure(dr.store.S, dr.content, hash("%s#%d" % [zid, i]))
 			dr.run(zid, "diligent" if policy == "normal" else "idle", i, days, false, Callable(), on_day)
 			for sp in dr.content.zone(zid).species:
 				if float(dr.store.S.rec.get(sp.id, 0)) >= 3:

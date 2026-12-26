@@ -230,6 +230,7 @@ func _boot_rules() -> void:
 	loaded_save = store.load()
 	# 구역이 이 판의 규칙으로 열리기 전에 남김(아직 안 열린 구역의 판이 곧 처음 모습)
 	_keep_first()
+	_keep_land()
 	_fit_release()
 
 
@@ -247,6 +248,7 @@ func has_save() -> bool:
 func new_game(keeper: String = "", park: String = "") -> void:
 	store.reset()
 	_keep_first(true)
+	_keep_land()
 	state.started = true
 	state.keeper = keeper
 	state.park = park
@@ -254,6 +256,13 @@ func new_game(keeper: String = "", park: String = "") -> void:
 	Bus.land.emit(state.zone, PackedStringArray(), true)
 	Bus.actors.emit()
 	Bus.ui.emit()
+
+
+## 이 판에 땅의 성격이 없으면 만듦(core/land_learn.gd. 새 판, 그리고 1.0과 1.1.0의 저장을 열 때). 만난 이웃과 깃든 이웃은 손대지 않음.
+## 시험과 도구에서는 만들지 않음(누가 오는지가 돌 때마다 달라짐). 이것을 보는 시험은 LandLearn.test_on을 1로 둠
+func _keep_land() -> void:
+	if not _is_tool_run() or LandLearn.test_on == 1:
+		LandLearn.ensure(state, content)
 
 
 ## 구역마다 처음 연 날의 판 모습(칸, 놓은 것, 꾸밈, 넓이)을 한 번 남김(GD-46 한 해의 변화). state.first[구역] = {rings, tiles, items, decor}.

@@ -18,6 +18,7 @@
 | `text.gd` | `Text` | `U.josa`, `U.joinNames` | 조사, 이름 잇기 |
 | `hex.gd` | `Hex` | `GD.hex` | 육각 칸의 셈 |
 | `cfg.gd` | `Cfg` | `GD.CFG`, 낱말 | `data/config.json`, `data/words.json` |
+| `land_learn.gd` | `LandLearn` | 없음(고도만) | 내 땅을 배우는 예보: 저장마다 다른 땅의 성격(`state.land`)과 살펴본 날로 알아 가는 셈. 스위치와 숫자는 `data/config.json`의 `landLearn`. 끄거나 `state.land`가 없으면 규칙은 1.1.0과 같음 |
 | `content.gd` | `Content` | `content.js`, `data_base.js`, `visuals.js`의 칸 높이 | 구역과 종 |
 | `store.gd` | `Store` | `state.js` | 지금 판(S)과 저장 |
 | `field_model.gd` | `FieldModel` | `field_model.js` | 겨울 들녘의 학생 모델, 판단 창구 |

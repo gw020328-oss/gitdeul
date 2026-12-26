@@ -22,6 +22,15 @@ const ZONE_MOVE := {
 const SCHOOL := {"pirami": true, "galgyeoni": true, "beodeulchi": true, "ayu": true, "bluegill": true}
 ## 물고기가 서는 깊이(0 물낯 ~ 1 바닥). 물빛이 투명하지 않아도 보이는 깊이 안에서만 가라앉음(FISH_MAX_SINK)
 const FISH_LEVEL := {"pirami": 0.25, "galgyeoni": 0.35, "ayu": 0.5, "beodeulchi": 0.85, "gamdol": 0.9, "eoreumchi": 0.95, "ssogari": 0.8, "bass": 0.5, "bluegill": 0.4}
+## 불청객 물고기만의 모습(actor_intruder_fish.gd). grow 토종 물고기의 크기에 곱하는 배, wake 물살 네모의 한 변(m),
+## ends 모형의 주둥이와 꼬리자루 z, girth 몸 가운데의 높이와 몸 높이의 반(모형 자리. 무늬를 그리는 데 씀)
+const INTRUDER_FISH := {
+	"bass": {"grow": 1.6, "wake": 3.0, "ends": Vector2(0.1725, -0.17), "girth": Vector2(0.067, 0.045)},
+	"bluegill": {"grow": 1.45, "wake": 2.6, "ends": Vector2(0.0878, -0.083), "girth": Vector2(0.035, 0.026)},
+}
+const INTRUDER_BACK := 0.8  # 몸 높이 가운데 물에 잠기는 몫. 나머지(등지느러미)는 물낯 위로 나옴
+const INTRUDER_ROLL := 0.3  # 라디안. 옆구리의 무늬가 위에서도 보이게 천천히 뒤척임
+const INTRUDER_VEIL := 0.6  # 물빛을 섞는 양에 곱함
 const FISH_MIN_DEPTH := 0.04  # m. 물고기가 들어가는 가장 얕은 물(웹 판은 0.135m 였는데 여울이 얕아 낮춤)
 const FISH_MAX_SINK := 0.45  # m. 물 속으로 가라앉는 가장 큰 깊이(그보다 깊은 물에서도 이만큼만)
 ## 땅의 짐승마다의 버릇(웹 판에는 없음. 게임 쪽 규칙). stroll 걷는 빠르기 배, flee 달아나는 빠르기 배, freeze 달아나기 전에 얼어붙는 시간(초),

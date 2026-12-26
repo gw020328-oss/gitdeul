@@ -337,6 +337,15 @@
    ]
   }
  },
+ "landLearn": {
+  "on": true,
+  "sd": 1.5,
+  "strongShare": 0.5,
+  "calm": 0.2,
+  "max": 3.5,
+  "sure": 0.9,
+  "looks": 5
+ },
  "journal": {
   "per": 1,
   "perMax": 2,
