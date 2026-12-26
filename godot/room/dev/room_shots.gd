@@ -77,22 +77,44 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	room.set_view(String(a.get("view", "main")), true)
 
 
-## 일지 창: "page"는 아직 안 쓴 다섯째 날, "grant"는 일곱째 쪽을 막 쓴 때
+## 일지 창. "page" 쓰기 전(다섯째 날), "writing" 쓰는 중, "done" 쓴 뒤, "empty" 만난 이웃이 없는 날을 쓴 뒤, "night" 밤에 쓴 뒤(닫기만),
+## "past" 지난 쪽, "grant" 일곱째 쪽을 막 쓴 뒤, "typing" 한 줄을 쓰는 중(자판이 화면 아래 절반을 덮은 것처럼)
 func _journal(st: Dictionary, what: String, room: RoomRoot) -> void:
 	st.erase("journal")
-	var last := 5 if what == "page" else 7
+	st.erase("survey")
+	st.today.erase("surveyN")
+	var last := 7 if what == "grant" else 5
 	for d in range(1, last):
 		st.day = d
-		st.today.watched = {"mallard": 1}
-		st.today.recs = []
-		Journal.write(st)
+		st.today.watched = {"mallard": 1, "swan": 1}
+		st.today.recs = [{"sp": "swan", "k": 1}] if d == last - 1 else []
+		Journal.write(st, "고니가 물 위에서 졸고 있었다" if d == last - 1 else "")
 	st.day = last
-	st.today.watched = {"crane": 1, "kestrel": 1, "mallard": 1, "swan": 1}
-	st.today.recs = [{"sp": "crane", "k": 1}, {"sp": "kestrel", "k": 2}]
+	st.today.watched = {} if what == "empty" else {"crane": 1, "kestrel": 1, "mallard": 1, "swan": 1}
+	st.today.recs = [] if what == "empty" else [{"sp": "crane", "k": 1}, {"sp": "kestrel", "k": 2}]
 	st["tut"] = {"done": true, "step": 0}
-	st.clock = Game.sim.phase_start("dusk") + 5.0
+	st.clock = Game.sim.phase_start("night" if what == "night" else "day") + 5.0
+	Game.sim.reset_phase()
+	if what != "empty":
+		for i in 2:
+			Survey.add(st, {"sp": "crane", "what": "track", "type": "passed"}, "field")
 	room.open_journal()
-	if what == "grant":
-		for i in 4:
-			await room.get_tree().process_frame
-		room.journal_sheet.write()
+	var sh := room.journal_sheet
+	if what in ["page", "typing", "writing", "done"]:
+		sh.memo = "두루미를 처음 만난 날!"
+		sh.rebuild()
+	for i in 4:
+		await room.get_tree().process_frame
+	if what == "typing":
+		(sh.find_child("MemoEdit", true, false) as LineEdit).grab_focus()
+		UiSheet.test_keyboard_h = 560.0
+	elif what == "past":
+		sh.at -= 1
+		sh.rebuild()
+	elif what != "page":
+		sh.write()
+		if what == "writing":
+			sh._tw.kill()
+			sh.ink(0.6)
+		else:
+			sh._stop_writing()

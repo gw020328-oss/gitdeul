@@ -177,7 +177,8 @@ func rows() -> Array:
 				_door_step(), _enter_step(),
 				{"line": func(): return "read" if int(_base.get("wrote", 0)) == 1 else "write", "at": func(): return _tag("rest"), "latch": true,
 					"ok": func(): return ev.has("journal") and (int(_base.get("wrote", 0)) == 1 or Journal.written_today(Game.state))},
-				{"line": "rest", "at": func(): return _room().hud.stand_btn, "latch": true, "ok": func(): return str(_room().resting) == "" and step_t > 0.6},
+				# 쓴 뒤 "닫기"를 골라 쉬지 않으면 건너뜀. 쉬는 동안에만 있는 걸음이라 일어나면 저절로 잠자리로
+				{"line": "rest", "when": func(): return _room() != null and str(_room().resting) != "", "at": func(): return _room().hud.stand_btn, "latch": true, "ok": func(): return str(_room().resting) == "" and step_t > 0.6},
 				{"line": "bed", "at": func(): return _tag("bed"), "btn": UiTutorialWords.BTN_GOT},
 			]},
 		{"key": "photo", "where": "walk",
