@@ -53,7 +53,7 @@ func test_수중_카메라_자리() -> bool:
 		ok(w.body.ok_spot(st.x, st.y), "카메라 자리에 설 수 있음 %s" % c.cell)
 		eq(w.world.hide_at(st.x, st.y), "water_cam", "카메라 자리는 water_cam(탐조대 규칙) %s" % c.cell)
 	# 걸어서 들어가면 창이 열림
-	StreamCam.told = false
+	w._told.erase("water_cam")
 	var st0: Vector2 = cam.cams[0].stand * Terrain.U
 	w.pos = w.body.nearest_ok(st0 + Vector2(0, 3.0))
 	w.walk_to(st0, false)
@@ -67,7 +67,11 @@ func test_수중_카메라_자리() -> bool:
 	cam._process(DT)
 	eq(cam.open_i, 0, "첫 카메라의 창이 열림")
 	ok(cam._layer.visible, "물속 창이 보임")
-	ok(StreamCam.told, "처음 한 번 안내")
+	await frames(2)
+	var svc := cam._vp.get_parent() as SubViewportContainer
+	eq(cam._vp.size, Vector2i(svc.size), "물속 그림의 크기는 담는 칸과 같음")
+	ok(cam._vp.size.x >= 320 and absf(float(cam._vp.size.x) / cam._vp.size.y - 16.0 / 9.0) < 0.02, "물속 그림은 16:9 (%s)" % cam._vp.size)
+	ok(w._told.has("water_cam"), "처음 한 번 안내(WalkMode.HIDE_TIPS)")
 	ok(cam._title.text.begins_with("물속 카메라 · "), "창 머리에 곁의 칸 이름 (%s)" % cam._title.text)
 	# 렌즈는 물속
 	var lens: Vector3 = cam._cam.transform.origin
