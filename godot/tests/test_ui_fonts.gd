@@ -69,6 +69,7 @@ func _collect() -> void:
 	var news = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/news.json"))
 	for n in news.news:
 		_walk(n.get("text", ""))
+	_walk(Cfg.read_json(IntruderLand.PATH))
 	_walk(game.content.words)
 	for p in game.cfg.phases:
 		_add(str(p.name))

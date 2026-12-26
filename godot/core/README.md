@@ -53,6 +53,7 @@ z.tiles, z.tile["paddy"], z.items, z.item["sign"], z.paintTiles, z.base, z.speci
 var sp: Dictionary = Game.content.sp["crane"]     # 종 하나: name, zone, tier, kind, dayPart, hidden, traces, stages, likes, story
 Game.content.allsp                                # 모든 종(이름표 차례)
 Game.content.intruder["bass"]                     # 불청객
+Game.sim.intruder_why("stream")                   # 와 있는 불청객이 들어온 까닭 한 줄(core/intruder_land.gd. config의 intruderLand를 끄면 "")
 Game.content.words.LV                             # ["낮음", "보통", "높음"] 등(웹 판 GD.TIER, GD.LV, GD.STG, GD.TRACE, GD.BASIS, GD.KEEPER)
 Game.content.vis_h("riffle")                      # 칸의 높이(웹 판 GD.vis.tile(id).h). 땅을 그리는 높이는 G2의 것
 ```

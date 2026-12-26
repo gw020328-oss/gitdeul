@@ -31,3 +31,11 @@
 
 - 지금은 세 종(`wfgoose`, `swan`, `eoreumchi`)만 있음. 자료에 없는 종은 카드가 숨음
 - 칸 id는 `content/zones.json`의 칸 id(예: `paddy`, `water`, `riffle`)와 같아야 함. 틀린 id는 회색 기호로 나옴
+
+## intruder_land.json
+
+불청객이 땅을 보고 오는 셈(GD-46, `core/intruder_land.gd`)의 값과 글. 웹 판에 원본이 없음. 스위치는 `config.json`의 `intruderLand`이고, 끄면 전의 규칙과 똑같음.
+
+- 치우침(0~1) = 한 가지 땅만 넓은 정도(`side`, `normal`까지) + 불청객이 좋아하는 땅의 몫(`tiles`, 냇가는 모델 점수 `modelW`와 깊은 물 `moreW`)
+- 곱하는 배: 치우침 0이면 `min`, `normal`이면 1, 1이면 `max`. 어제 소식으로 미리 알리지 않았으면 1을 넘지 않음
+- 값을 바꾼 뒤에는 `python3 godot/tools/intruder_sim.py`로 끈 판과 켠 판을 견줌

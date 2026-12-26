@@ -337,6 +337,12 @@ func _guest() -> void:
 		var zi: Dictionary = z.get("intruder", {}) if z.get("intruder") is Dictionary else {}
 		v.add_child(UiKit.label("불청객: " + str(idef.get("name", it.id)), "Title"))
 		v.add_child(UiKit.para(str(idef.get("harm", zi.get("harm", "이웃의 편안함이 깎인다"))) + ".", "Small"))
+		# 땅을 보고 들어온 까닭 한 줄(GD-46)
+		var why: String = Game.sim.intruder_why(zid)
+		if why != "":
+			var wl := UiKit.para(why, "Small")
+			wl.name = "IntruderWhy"
+			v.add_child(wl)
 		var fix := UiKit.button("걷어 낸다 · 돈 " + Num.js_str(Game.cfg.intruderFixCost), "", m, "Primary")
 		fix.name = "IntruderFix"
 		fix.pressed.connect(_fix)
@@ -362,5 +368,11 @@ func _answer(take: bool) -> void:
 
 func _fix() -> void:
 	var r: Dictionary = Game.sim.fix_intruder(ui.zone_id())
-	Bus.toast.emit(str(r.get("msg", "")), str(r.get("sub", "")), 0)
+	var msg := str(r.get("msg", ""))
+	var sub := str(r.get("sub", ""))
+	if bool(r.get("ok", false)) and Game.sim.intruder_land != null and ui.is_phone():
+		# 폰의 알림은 첫 줄만 보이므로, 무엇을 줄이면 덜 오는지(GD-46)까지 두 줄로 한 번에 보임
+		ui.toasts.push(msg + ". " + sub, "", 8000, "two")
+	else:
+		Bus.toast.emit(msg, sub, 0)
 	Bus.ui.emit()

@@ -203,6 +203,9 @@ func _boot_rules() -> void:
 		if z.id != "field":
 			rules.set_model(z.id, Rules.load_model(z.id))
 	sim = Sim.new(content, store, rules)
+	# 불청객이 땅을 보고 옴(GD-46). 끄면 전의 규칙 그대로
+	if IntruderLand.is_on():
+		sim.intruder_land = IntruderLand.new(content)
 	planner = Planner.new(FieldModel.shared())
 	release = Release.load_file()
 	sim.release = release

@@ -1,0 +1,60 @@
+{
+ "_": "불청객이 땅을 보고 옴(GD-46). core/intruder_land.gd 가 읽음. 스위치는 config.json 의 intruderLand. 땅마다의 lo, hi 는 온 땅에서 차지하는 몫, w 는 치우침에 더하는 크기. normal 은 보통으로 가꾼 판의 치우침(이때 전과 같은 빈도)",
+ "min": 0.3,
+ "max": 1.6,
+ "warn": 1.2,
+ "blameMin": 0.05,
+ "evenBelow": 0.8,
+ "side": {"lo": 0.25, "hi": 0.6, "from": "게임 규칙(규원이 정함: 고르게 가꾸면 드물게). 가장 넓은 땅 하나가 온 땅의 이 몫을 넘으면 오름"},
+ "from": "min, max, warn, blameMin, evenBelow(곱한 배가 이보다 낮으면 고른 땅으로 말함)는 게임 규칙",
+ "text": {
+  "why": "%s 많아 들어왔어요.",
+  "whySide": "한 가지 땅만 넓어서 들어왔어요.",
+  "whyEven": "땅은 고른데 가끔 이렇게 들어와요.",
+  "fix": "%s 줄이면 덜 와요.",
+  "fixSide": "여러 땅을 고르게 두면 덜 와요.",
+  "fixEven": "지금처럼 고르게 두면 드물게 와요."
+ },
+ "zones": {
+  "stream": {
+   "ids": ["bass", "bluegill"],
+   "names": {"pool": "깊은 물", "farm": "논밭", "village": "마을", "weir": "보"},
+   "swap": "bankwood",
+   "normal": 0.4,
+   "warn": "낯선 물고기가 보인대요.",
+   "model": "res://data/student_intruder_stream.json",
+   "modelW": 0.6,
+   "modelLo": 0.4,
+   "modelHi": 0.9,
+   "moreW": 0.4,
+   "tiles": {
+    "farm": {"lo": 0.15, "hi": 0.35, "w": 0.3},
+    "village": {"lo": 0.15, "hi": 0.35, "w": 0.2},
+    "weir": {"lo": 0.15, "hi": 0.35, "w": 0.3}
+   },
+   "from": "임시 값(12월 26일). 냇가의 모델이 오면 바꿈. 깊은 물은 zones.json intruder.more(이대성 외 2020)"
+  },
+  "forest": {
+   "ids": ["sika"],
+   "names": {"clearing": "풀밭과 벤 자리"},
+   "swap": "broadleaf",
+   "normal": 0.4,
+   "warn": "사슴 발자국이 보여요.",
+   "tiles": {
+    "clearing": {"lo": 0.2, "hi": 0.45, "w": 0.7}
+   },
+   "from": "임시 값(12월 26일). 근거와 값이 오면 바꿈"
+  },
+  "coast": {
+   "ids": ["spartina"],
+   "names": {"mud": "펄"},
+   "swap": "sand",
+   "normal": 0.4,
+   "warn": "낯선 풀이 번지고 있어요.",
+   "tiles": {
+    "mud": {"lo": 0.2, "hi": 0.5, "w": 0.7}
+   },
+   "from": "임시 값(12월 26일). 근거와 값이 오면 바꿈"
+  }
+ }
+}
