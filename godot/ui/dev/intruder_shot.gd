@@ -21,6 +21,7 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	Z.intruder = {"id": str(a.who), "days": int(a.get("days", 1))} if a.has("who") else null
 	game.state.day = 6
 	game.state.money = 40
+	Z.erase("intr")   # 앞 장면이 남긴 것
 	_fill(Z, a.get("was", a.board))
 	var stay: IntruderStay = game.sim.intruder_stay
 	if stay != null and Z.intruder != null:

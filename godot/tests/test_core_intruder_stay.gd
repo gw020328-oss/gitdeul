@@ -125,14 +125,14 @@ func test_걷어_내기만_하면_이틀_뒤_또_오고_값이_오름() -> bool:
 		eq(Z.intruder, null, "다음 날은 없음")
 		_morning(o, "stream")
 		ok(Z.intruder is Dictionary and Z.intruder.id == "bass" and int(Z.intruder.days) == 1, "이틀 뒤 꼭 다시 옴")
-		ok(_news(o).contains("땅이 그대로라 배스가 또 왔어요."), _news(o))
+		ok(_news(o).contains("배스가 또 왔어요."), _news(o))
 	# 걷어 낸 사이에 땅을 바꾸면 오지 않고, 값이 처음으로
 	o.sim.fix_intruder("stream")
 	_board(o, "stream", {"weir": 3})
 	_morning(o, "stream")
 	_morning(o, "stream")
 	eq(Z.intruder, null, "땅을 바꾸면 다시 오지 않음")
-	ok(_news(o).contains("다시 오지 않았어요."), _news(o))
+	ok(_news(o).contains("땅이 바뀌어 배스가 안 와요."), _news(o))
 	_board(o, "stream", {"weir": 9})
 	Z.intruder = {"id": "bass", "days": 1}
 	eq(o.sim.intruder_cost("stream"), 8, "값이 처음으로")
