@@ -337,6 +337,8 @@ func _model(a: Actor) -> void:
 		sc = mn / sz
 	if board_zone and a.kind != "plant":
 		sc = maxf(sc, minf(0.55 * U / sz, 1.6))
+	if ActorIntruderFish.fits(a):
+		sc *= float(ActorCfg.INTRUDER_FISH[a.sp].grow)
 	a.size = maxf(hgt, 0.03) * sc
 	a.pending = {"info": info, "scale": sc}
 	if meshy_on and not board_zone and ActorModels.has_rig(a.sp):
