@@ -123,11 +123,7 @@ func test_폰에서_일곱_종을_펼쳐도_창이_깨지지_않음() -> bool:
 		ui.state.sel_sp = ""
 		ui.ai._pick(id)
 		await _wait_busy()
-		ui.ai._ask_plan("field", id)
-		for i in 600:
-			await frames(1)
-			if ui.ai._plan.res != null:
-				break
+		ui.ai._plan = {"key": ui.ai._plan_key("field", id, Game.rules.counts("field")), "busy": false, "res": {"ok": false, "reason": "no_valid"}}
 		ui.refresh()
 		await frames(4)
 		if ui.ai._plan.res != null:

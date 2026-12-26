@@ -1,7 +1,6 @@
 extends TestCase
-## AI 판단 창의 계획 줄(12월 9일, GD-50 영현이 폰에서 눌러 봄).
-## "- 3칸 +"의 -, +가 테두리 없는 Flat이라 바탕에 그냥 써진 것처럼 보였음: 테두리 있는 단추, 누르는 크기는 btn 이상.
-## 귀띔 칩("습지 +1")과 그 아래 "계획 세우기"가 각자 글 길이만큼이라 어긋났음: 폭이 같음.
+## 예보 창의 길잡이 단추(12월 9일, GD-50 영현이 폰에서 눌러 봄).
+## 귀띔 칩("습지 +1")과 그 아래 "길잡이"가 각자 글 길이만큼이라 어긋났음: 폭이 같음.
 
 var main: Node
 var ui: GameUi
@@ -48,7 +47,6 @@ func _wait_busy() -> void:
 
 
 func _check(tag: String) -> void:
-	var m: Dictionary = ui.ai.m
 	var seen_chip := false
 	for id in GameUi.shown_species("field").map(func(s): return s.id):
 		if not UiAiPanel.plan_available("field", id):
@@ -56,23 +54,17 @@ func _check(tag: String) -> void:
 		ui.state.sel_sp = ""
 		ui.ai._pick(id)
 		await _wait_busy()
-		for nm in ["PlanLess", "PlanMore"]:
-			var b: Button = ui.ai.find_child(nm, true, false)
-			ok(b != null, tag + " " + id + ": " + nm)
-			if b == null:
-				continue
-			ok(b.theme_type_variation != "Flat", tag + ": " + nm + "는 Flat이 아님")
-			var sb := b.get_theme_stylebox("normal")
-			ok(sb is StyleBoxFlat and (sb as StyleBoxFlat).border_width_top > 0, tag + ": " + nm + "에 테두리")
-			ok(b.size.x >= float(UiLayout.MIN_BTN[UiLayout.kind()]) - 0.5 and b.size.y >= float(UiLayout.MIN_BTN[UiLayout.kind()]) - 0.5, tag + ": " + nm + " 누르는 크기 " + str(b.size))
 		var chip: Control = ui.ai.find_child("HintChip", true, false)
 		var go: Control = ui.ai.find_child("PlanGo", true, false)
 		if chip != null and go != null and chip.is_visible_in_tree():
 			seen_chip = true
-			ok(absf(chip.size.x - go.size.x) <= 1.0, tag + " " + id + ": 칩과 계획 세우기의 폭이 같음 " + str(chip.size.x) + " / " + str(go.size.x))
+			ok(absf(chip.size.x - go.size.x) <= 1.0, tag + " " + id + ": 칩과 길잡이의 폭이 같음 " + str(chip.size.x) + " / " + str(go.size.x))
 			var sr: Rect2 = ui.ai.sheet.get_global_rect().grow(1.0)
 			ok(sr.encloses(go.get_parent().get_global_rect()), tag + ": 계획 줄이 창 안")
-	ok(seen_chip, tag + ": 칩과 계획 세우기가 함께 나온 판을 지남")
+		if go != null:
+			var least := float(UiLayout.MIN_BTN[UiLayout.kind()]) - 0.5
+			ok(go.size.x >= least and go.size.y >= least, tag + ": 길잡이의 누르는 크기 " + str(go.size))
+	ok(seen_chip, tag + ": 칩과 길잡이가 함께 나온 판을 지남")
 
 
 func test_폰_계획_줄() -> bool:

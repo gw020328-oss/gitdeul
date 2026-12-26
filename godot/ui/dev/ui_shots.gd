@@ -77,6 +77,16 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 				break
 			if game.state.z.field.tiles[k] == "paddy" and game.sim.apply("field", k, {"t": "tile", "id": str(pk[0])}).get("ok", false):
 				pn += 1
+	# tiles: [[이 땅, 저 땅으로, 몇 칸], ...] 새 판에서 그 땅 곁의 칸부터 바꿈(부르는 길 찾기의 판)
+	if "tiles" in a:
+		game.new_game("지킴이", "보호구역")
+		game.sim.paused = true
+	for tk in a.get("tiles", []):
+		var bk: Array = game.state.z.field.tiles.keys().filter(func(k): return game.state.z.field.tiles[k] == str(tk[0]))
+		bk.sort_custom(func(x, y): return _next_to(game, x, str(tk[1])) > _next_to(game, y, str(tk[1])) or (_next_to(game, x, str(tk[1])) == _next_to(game, y, str(tk[1])) and x < y))
+		for i in mini(int(tk[2]), bk.size()):
+			game.state.money = 200.0
+			game.sim.apply("field", bk[i], {"t": "tile", "id": str(tk[1])})
 	# land: 성격은 0으로 두고 증거만 넣음. 다른 장면에는 남지 않게 늘 새로 맞춤
 	LandLearn.test_on = 1 if a.has("land") else -1
 	game.state.erase(LandLearn.KEY)
@@ -130,24 +140,31 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			if ui.ai.find_child("Busy", true, false) == null:
 				break
 			await tree.process_frame
-	# plan: 예산 계획(G7). "busy"는 기다리는 표시를, "after"는 실제로 부른 답을 보임. money 로 가진 돈을 맞춤
+	# plan: 길잡이. "before" 단추가 있는 예보, "after" 길잡이를 시작함(plan_paint 만큼 짚은 칸을 누름. 다 누르면 "다 됐어요"에서 멈춤).
+	# 길이 없는 때는 money 를 적게 주면 됨(진짜 답). money 로 가진 돈을 맞춤
 	if "plan" in a and "pick" in a:
 		if "money" in a:
 			game.state.money = float(a.money)
-		var zid := str(game.state.zone)
-		var n: Dictionary = game.rules.counts(zid)
-		UiAiPanel._budget = 3
-		ui.ai._plan = {"key": "", "busy": false, "res": null}
+		game.state.erase("guide")
+		if "steps" in a:
+			game.state.guide = {"n": int(a.steps)}
+		ui.ai.drop_plan()
 		ui.refresh()
-		if str(a.plan) == "busy":
-			ui.ai._plan = {"key": ui.ai._plan_key(zid, str(a.pick), n), "busy": true, "res": null}
-			ui.refresh()
-		elif str(a.plan) == "after":
-			ui.ai._ask_plan(zid, str(a.pick))
-			for i in 600:
+		if str(a.plan) != "before":
+			ui.ai._ask_plan(str(game.state.zone), str(a.pick))
+			for i in 900:
 				await tree.process_frame
 				if ui.ai._plan.res != null:
 					break
+			ui.guide.set_process(false)
+			for i in int(a.get("plan_paint", 0)) if ui.ai._plan.get("steps") != null else 0:
+				var open: Array = ui.ai._plan.steps.open_slots()
+				if open.is_empty():
+					break
+				var t = ui.tend_node()
+				t._tap_plan(t.cell_screen_pos(open[0].cell))
+				for j in 6:
+					await tree.process_frame
 		await tree.process_frame
 	if "settlement" in opens:
 		ui.open_settlement(true)
@@ -271,7 +288,8 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 	if scr == "" and int(a.get("tut", 0)) == 0 and not a.has("lesson"):
 		# 아침 띠: 실제 놀이와 같은 머리글(GameUi.morning_head)을 오늘 그 구역에 온 이웃(오늘의 소식 칸과 같은 자료)으로 지음
 		var came: Array = a.get("came", game.state.today.get("came", {}).get(str(game.state.zone), []))
-		ui.toasts.push(Num.js_str(game.state.day) + "일째 아침 · " + ui.morning_head(came), "", 60000, "morning")
+		if not ui.guide.visible:
+			ui.toasts.push(Num.js_str(game.state.day) + "일째 아침 · " + ui.morning_head(came), "", 60000, "morning")
 	await tree.process_frame
 	if ui.tutorial.visible:
 		ui.tutorial._place()
@@ -286,6 +304,11 @@ func shot_setup(main: Node, scene: Dictionary) -> void:
 			y = int(d.get_global_rect().position.y - ui.ai.rows_box.get_global_rect().position.y) - int(ui.ai.m.gap) * 4
 		ui.ai.scroll.scroll_vertical = y
 		await tree.process_frame
+
+
+## 그 칸 곁에 있는 그 땅의 수
+func _next_to(game: Node, k: String, land: String) -> int:
+	return Hex.neighbors(k).filter(func(o): return game.state.z.field.tiles.get(o, "") == land).size()
 
 
 func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> void:
@@ -400,12 +423,6 @@ func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> vo
 				await tree.process_frame
 				if ui.lessons._plan_part("PlanGo") != null:
 					break
-			if k > 2:
-				ui.ai._ask_plan(str(game.state.zone), str(ui.state.sel_sp))
-				for i in 900:
-					await tree.process_frame
-					if ui.ai._plan.res != null:
-						break
 		"guard":
 			# 어려운 발길 이웃을 적어 푯말과 가림막이 열린 판. lesson_k 1은 돌봄을 연 때, 2는 푯말을 든 때, 3은 놓은 뒤
 			game.state.flags.careOpen = true
@@ -448,6 +465,14 @@ func _lesson(ui: GameUi, game: Node, tree: SceneTree, key: String, k: int) -> vo
 	# 굳지 않는 걸음(그 자리에 서 있음, 도구를 듦)은 판의 모습에서 저절로 드러남
 	var soft := key in ["travel", "water_cam", "tree_hide", "mud_cam", "bankgrass", "nestbox", "channelopen"]
 	ui.lessons._les_w().k = 0 if soft else (mini(maxi(0, k), 1) if key == "stage" else maxi(0, k))
+	if key == "plan" and k > 2:
+		# 길이 없다는 답과 그때의 한 줄
+		var sid := str(ui.state.sel_sp)
+		ui.ai._plan = {"key": ui.ai._plan_key("field", sid, game.rules.counts("field")), "busy": false, "res": {"ok": false, "reason": "money", "lack": 2.0}}
+		ui.lessons.ev = {"planned_ok": false}
+		ui.lessons._plan_was = ui.ai._plan.res
+		ui.lessons._les_w().k = 3
+		ui.ai.refresh()
 	if key == "hidden" and k > 1:
 		game.state.rec[ui.lessons._goal()] = 1
 		Z.traces = []

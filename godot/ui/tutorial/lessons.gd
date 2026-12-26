@@ -269,7 +269,8 @@ func rows() -> Array:
 				{"line": "open", "at": func(): return ui.ai.tab, "ok": func(): return ui.ai._is_open()},
 				{"line": "pick", "at": func(): return _in(ui.ai.sheet, "Row_" + _plan_sp()), "ok": func(): return _plan_part("PlanGo") != null},
 				{"line": "plan", "at": func(): return _plan_part("PlanGo"), "latch": true, "ok": func(): return ev.has("planned")},
-				{"line": func(): return "read" if bool(ev.get("planned_ok", true)) else "read_no", "at": func(): return _plan_part("PlanAnswer"), "btn": UiTutorialWords.BTN_GOT},
+				# 길이 있으면 여기서 끝나고 길잡이의 카드와 손가락에 맡김. 없을 때만 한 줄 더
+				{"line": "read_no", "when": func(): return not bool(ev.get("planned_ok", true)), "at": func(): return _plan_part("PlanAnswer"), "btn": UiTutorialWords.BTN_GOT},
 			]},
 		{"key": "undo", "where": "tend",
 			"due": func(): return _tend().can_undo() and not _tend().undo.in_stroke(),
@@ -478,6 +479,10 @@ func begin(key: String, manual: bool = false) -> void:
 	# 상대가 되는 이웃을 처음에 정해 둠(때가 지나거나 흔적을 찾은 뒤에도 같은 이웃을 말하게)
 	l.sp = _hidden_sp() if key == "hidden" else (_late_sp() if key == "time" else "")
 	note_t = 0.0
+	if key == "plan" and ui.ai != null:
+		# 앞의 답이나 하던 길잡이를 걷어 단추부터 다시
+		ui.ai.drop_plan()
+		ui.ai.refresh()
 	_fresh_run()
 	Game.store.save()
 	Bus.ui.emit()
@@ -515,9 +520,15 @@ func _clear_now() -> void:
 func complete() -> void:
 	_mark_done(now())
 	_clear_now()
-	note_t = NOTE_T
 	gap = GAP
-	ui.tutorial.say_note(UiTutorialWords.LESSON_DONE)
+	if _guiding():
+		# 길잡이의 카드와 손가락이 이어받음. 종이를 겹쳐 띄우지 않음
+		note_t = 0.0
+		ui.tutorial.say("")
+		ui.tutorial.aim(null)
+	else:
+		note_t = NOTE_T
+		ui.tutorial.say_note(UiTutorialWords.LESSON_DONE)
 	Game.store.save()
 	Bus.ui.emit()
 
@@ -595,7 +606,7 @@ func frame(dt: float) -> bool:
 		return true
 	ui.tutorial.put_over(null)
 	var in_dex: bool = ui.dex != null and ui.dex.visible
-	if not enabled() or (ui.modal_open() and not in_dex) or (ui.opening != null and ui.opening.playing) or ui.going():
+	if not enabled() or _guiding() or (ui.modal_open() and not in_dex) or (ui.opening != null and ui.opening.playing) or ui.going():
 		return false
 	gap = maxf(0.0, gap - dt)
 	var resting := _resting(dt)
@@ -654,7 +665,8 @@ func _watch(dt: float) -> void:
 	if ui.dex != null and ui.dex.visible and _dex_part("StoryText") != null:
 		_seen("stage", "story")
 	var res = ui.ai._plan.res if ui.ai != null else null
-	if res != null and not is_same(res, _plan_was):
+	# 발자국이 없다는 답은 해 본 것이 아님
+	if res != null and not is_same(res, _plan_was) and str(res.get("reason", "")) != "no_step":
 		_plan_was = res
 		ev.planned_ok = Num.truthy(res.get("ok"))
 		_seen("plan", "planned")
@@ -703,6 +715,22 @@ func on_used(tool: Dictionary) -> void:
 ## 예보의 귀띔 단추를 누름(ai_panel.gd)
 func on_hint(tool: Dictionary) -> void:
 	_hint_tool = tool.duplicate()
+
+
+## 처음 해 보는 길잡이인가(발자국이 없어도 한 번은 엶. 목록에서 다시 할 때는 발자국을 씀)
+func guide_gift() -> bool:
+	return now() == "plan" and not done("plan")
+
+
+## 길잡이가 시작함(ai_panel.gd). 짚어 주는 것은 한 번에 하나라, 하던 다른 해 보기는 거둠
+func on_guide() -> void:
+	if now() != "plan":
+		drop()
+
+
+## 길잡이의 카드가 떠 있는가. 그동안에는 새 해 보기가 뜨지 않음
+func _guiding() -> bool:
+	return ui.guide != null and ui.guide.visible
 
 
 ## 도감의 초대 카드에서 까닭을 봄(dex.gd 의 why_shown)
@@ -1367,23 +1395,24 @@ func _item_can(id: String) -> String:
 
 # 계획
 
-## 계획을 세워 볼 만한 이웃: 고른 이웃이 먼저, 그다음 아직 '높음'이 아닌 이웃, 그다음 아는 이웃
+## 길잡이를 열어 볼 만한 이웃: 아직 '높음'이 아닌 이웃 가운데 고른 이웃이 먼저. 없으면 ""
 func _plan_sp() -> String:
 	var zid := ui.zone_id()
-	var ls: Array = ui.ai._rows(zid, Game.content.zone(zid), Game.rules.counts(zid)).filter(func(r): return not (r.unk or r.usp or r.silent) and UiAiPanel.plan_available(zid, str(r.id)))
-	if ls.is_empty():
-		return ""
-	var low: Array = ls.filter(func(r): return int(r.L) < 2)
-	for r in low if not low.is_empty() else ls:
+	var ls: Array = ui.ai._rows(zid, Game.content.zone(zid), Game.rules.counts(zid)).filter(func(r): return not (r.unk or r.usp or r.silent) and int(r.L) < 2 and UiAiPanel.plan_available(zid, str(r.id)))
+	for r in ls:
 		if str(r.id) == str(ui.state.sel_sp):
 			return str(r.id)
-	return str((low if not low.is_empty() else ls)[0].id)
+	return str(ls[0].id) if not ls.is_empty() else ""
 
 
 func _plan_can() -> String:
 	if ui.ai == null or not ui.zone_id() == "field":
 		return UiTutorialWords.LESSON_FIELD
-	return "" if _plan_sp() != "" else _cannot("plan")
+	var sp := _plan_sp()
+	if sp == "":
+		return _cannot("plan")
+	# 해 본 뒤 목록에서 다시 할 때는 발자국이 있어야 함(하는 중에는 막지 않음)
+	return UiPlanLook.NO_STEP if done("plan") and now() != "plan" and not GuideSteps.can_open(Game.state, sp) else ""
 
 
 func _plan_part(nm: String) -> Control:

@@ -281,6 +281,7 @@ func test_계획() -> bool:
 	await _boot()
 	_only("plan")
 	Game.state.money = 60
+	Game.state.guide = {"n": 0}
 	await _tend_mode()
 	ui.state.ai_open = false
 	ui.refresh()
@@ -307,20 +308,42 @@ func test_계획() -> bool:
 			break
 		await frames(1)
 	_go(0.1)
-	eq(_said(), _line("plan", "plan"), "고르면 계획 단추")
-	eq(ui.tutorial.coach.target, L._plan_part("PlanGo"), "계획 세우기를 가리킴")
+	eq(_said(), _line("plan", "plan"), "고르면 길잡이 단추")
+	eq(ui.tutorial.coach.target, L._plan_part("PlanGo"), "길잡이를 가리킴")
 	var land := str(_z().tiles)
 	(L._plan_part("PlanGo") as Button).pressed.emit()
 	ok(await _until_plan(), "답이 옴")
 	await frames(2)
 	_go(0.1)
-	eq(_said(), _line("plan", "read" if Num.truthy(ui.ai._plan.res.get("ok")) else "read_no"), "답을 읽는 법")
 	eq(str(_z().tiles), land, "땅은 그대로")
-	_hit_btn(UiTutorialWords.BTN_GOT)
-	_finished("plan")
+	ok(ui.guide.visible, "길잡이의 카드가 뜸")
+	eq(GuideSteps.count(Game.state), 0, "발자국이 없어도 처음 한 번은 엶")
+	eq(L.now(), "", "길잡이가 시작하면 해 보기는 끝남")
+	ok(L.done("plan"), "해 본 것으로 적힘")
+	eq(_said(), "", "길잡이의 카드가 있으니 끝났다는 종이는 없음")
+	# 길잡이가 짚는 동안에는 새 해 보기가 뜨지 않음(칠하면 되돌리기의 때가 됨)
+	L._les().done.erase("undo")
+	var st: PlanSteps = ui.ai._plan.steps
+	tend._on_tap(tend.cell_screen_pos(st.open_slots()[0].cell))
+	L.gap = 0.0
+	_go(2.0)
+	ok(tend.can_undo() and L.now() == "", "길잡이 동안에는 되돌리기 해 보기가 안 뜸")
+	L._put("done", "undo")
+	# 발자국이 없으면 다시 해 보기는 까닭 한 줄
+	ui.ai.close_guide()
+	Game.state.guide = {"n": 0}
+	eq(L.cannot("plan"), UiPlanLook.NO_STEP, "다시 할 때는 발자국이 있어야 함")
+	Game.state.guide = {"n": 2}
 	# 다시 해 볼 때는 앞의 답이 아니라 새로 세운 것만 침
 	await _from_list("plan", true)
-	eq(_said(), _line("plan", "plan"), "다시 하면 단추부터")
+	eq(_said(), _line("plan", "open"), "길잡이 뒤에는 예보가 접혀 있으니 열기부터")
+	ui.ai._set_open(true)
+	for i in 600:
+		await frames(1)
+		if L._plan_part("PlanGo") != null:
+			break
+	_go(0.1)
+	eq(_said(), _line("plan", "plan"), "열면 단추부터 다시")
 	Game.state.zone = "coast"
 	eq(L.cannot("plan"), UiTutorialWords.LESSON_FIELD, "들녘이 아니면 까닭 한 줄")
 	eq(L.cannot("guard"), UiTutorialWords.LESSON_FIELD, "푯말도")

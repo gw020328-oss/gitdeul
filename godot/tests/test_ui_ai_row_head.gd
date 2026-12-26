@@ -112,11 +112,7 @@ func test_폰_긴_줄을_펼쳐도_이름이_보임() -> bool:
 		await _wait_busy()
 		_head_visible("절충 " + id, id)
 		if not planned and UiAiPanel.plan_available("field", id):
-			ui.ai._ask_plan("field", id)
-			for i in 600:
-				await frames(1)
-				if ui.ai._plan.res != null:
-					break
+			ui.ai._plan = {"key": ui.ai._plan_key("field", id, Game.rules.counts("field")), "busy": false, "res": {"ok": false, "reason": "no_valid"}}
 			ui.refresh()
 			await frames(6)
 			planned = ui.ai.find_child("PlanAnswer", true, false) != null

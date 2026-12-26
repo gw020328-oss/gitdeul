@@ -249,13 +249,16 @@ func write() -> void:
 	var pg := Journal.write(Game.state, memo)
 	if pg.is_empty():
 		return
-	Journal.note_survey(Game.state, pg, Survey.submit(Game.state))  # 들녘의 집에서는 흔적 조사 기록도 함께 냄
+	var sv := Survey.submit(Game.state)
+	Journal.note_survey(Game.state, pg, sv)  # 들녘의 집에서는 흔적 조사 기록도 함께 냄
 	memo = ""
 	Game.store.save_now()
 	at = _last()
 	rebuild()
 	_start_writing()
 	Bus.ui.emit()
+	if sv.has("step"):
+		Bus.footprint.emit(sv.step)
 
 
 # ---------------------------------------------------------------- 손글씨가 적히는 모습

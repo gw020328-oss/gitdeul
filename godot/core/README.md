@@ -24,6 +24,7 @@
 | `field_model.gd` | `FieldModel` | `field_model.js` | 겨울 들녘의 학생 모델, 판단 창구 |
 | `rules.gd` | `Rules` | `rules.js` + `FM.install` | AI 판단(점수, 단계, 설명, 귀띔) |
 | `sim.gd` | `Sim` | `sim.js` | 하루의 흐름과 게임 규칙 |
+| `guide_steps.gd` | `GuideSteps` | 없음(GD-46) | 길잡이를 쓰는 값, 발자국. 흔적 조사 기록을 낼 때 하루 하나(셋까지) 얻고 길잡이를 열 때 하나 씀. 숫자는 `config.json`의 `guide`. 저장은 `state.guide` 하나이고 처음 쓰거나 얻을 때 생김. 없으면 `start`개로 읽어 옛 저장이 그대로 열림. `Survey.submit`의 답에 `step`(얻은 수, 가진 수, 가득)이 붙음 |
 | `game.gd` | 자동 로드 `Game` | `GD`, `main.js`의 시작 | 지금 판을 쥐고, 규칙의 알림을 `Bus`로 넘김 |
 
 ## 화면 쪽이 부르는 것 (G2, G3, G4, G6, G7, G10, G11)
@@ -183,6 +184,11 @@ Game.request_plan("field", ["swan"], 3)   # 구역, 부르고 싶은 종 1~3, �
 - 예산은 1~5(사양의 상한 5), 기본 3. 규칙에는 하루에 바꿀 칸 수의 한도가 없고 돈만 걸림(칸 하나를 바꾸는 값 `Sim.tile_cost`, 들녘은 3. 비닐하우스를 헐면 `js_round(16 x 0.5)` = 8이 돌아옴)
 - 그래서 예산 안의 상태 가운데 그날 가진 돈으로 할 수 있는 것만 따짐(사양의 `allowed`): 비닐하우스를 먼저 헐어 돈을 받고 나머지를 바꾸는 차례로, 걸음마다 값이 있어야 함. `Game.plan_spend(구역)`이 가진 돈, 칸마다 값, 돌아오는 돈을 넘김
 - 돈이 하나도 없으면 바꿀 수 있는 상태가 없어 `no_gain`
+
+문헌대로만(`lit`, 12월 26일)
+
+- `Game.request_plan`은 부르는 종의 문헌 방향이 좋은 땅만 늘리고, 좋은 땅은 줄이지 않는 답만 냄. 자료와 함수는 귀띔과 같음(`FieldModel._ok_add`, `likes`). 켜고 끄는 값은 `config.json`의 `guide.literature`(기본 켬)
+- `Planner.plan`의 마지막 인자. 안 주면 거르지 않아 기준 구현과 같은 답이 나옴(금본 비교는 이것으로 봄)
 
 사양과 다른 곳
 

@@ -114,15 +114,6 @@ func test_AI_판단_목록은_밀면_굴리고_떼면_고름() -> bool:
 	ui.state.sel_sp = ""
 	ui.ai._pick("beangoose")
 	await _wait_busy()
-	# 목록이 넘치게 계획의 답을 띄움(12월 11일부터 "자세히"는 근거 창으로 감)
-	Game.state.money = 60
-	ui.ai._ask_plan("field", "beangoose")
-	for i in 600:
-		await frames(1)
-		if ui.ai._plan.res != null:
-			break
-	ui.refresh()
-	await frames(6)
 	var sc: ScrollContainer = ui.ai.scroll
 	ok(sc.get_v_scroll_bar().max_value > sc.size.y + 20.0, "목록이 넘쳐 굴릴 수 있음")
 	sc.scroll_vertical = 0
@@ -164,7 +155,7 @@ func test_AI_판단_목록은_밀면_굴리고_떼면_고름() -> bool:
 	var more: Button = ui.ai.find_child("Row_crane", true, false).find_child("PlanGo", true, false)
 	if more != null:
 		await _tap(_at(more))
-		eq(ui.state.sel_sp, "crane", "줄 안의 계획 세우기를 눌러도 줄은 그대로")
+		eq(ui.state.sel_sp, "crane", "줄 안의 길잡이를 눌러도 줄은 그대로")
 	await _done()
 	return true
 

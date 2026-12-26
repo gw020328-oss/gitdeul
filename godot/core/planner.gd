@@ -138,16 +138,17 @@ static func affordable(s0: Array, s: Array, money: float, cost: Dictionary, refu
 ## 계획 하나. 순수한 셈이라 따로 도는 일에서 불러도 됨(학생 모델의 기억은 잠금).
 ## n0: 지금 판의 칸 개수. targets: 목표 종(1~3). k: 예산(1~5).
 ## spend: {money, cost{칸: 값}, refund} 이면 그날 할 수 있는 바꾸기만(없으면 돈을 보지 않음. 기준 구현과 견줄 때).
-func plan(n0: Dictionary, targets: Array, k: int = K_DEFAULT, max_try: int = MAX_TRY, spend: Variant = null) -> Dictionary:
+## lit: 부르는 종의 문헌 방향대로만(좋은 땅만 늘리고, 좋은 땅은 줄이지 않음. 길잡이가 씀, config 의 guide.literature). 거짓이면 기준 구현과 같음
+func plan(n0: Dictionary, targets: Array, k: int = K_DEFAULT, max_try: int = MAX_TRY, spend: Variant = null, lit: bool = false) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	k = clampi(k, 1, K_MAX)
-	var ck := ",".join(PackedStringArray(targets)) + "|" + str(k) + "|" + str(max_try) + "|" + Rules.n_key(n0) + "|" + (Num.js_json(spend) if spend != null else "")
+	var ck := ",".join(PackedStringArray(targets)) + "|" + str(k) + "|" + str(max_try) + "|" + Rules.n_key(n0) + "|" + (Num.js_json(spend) if spend != null else "") + ("|lit" if lit else "")
 	_lock.lock()
 	var hit = _cache.get(ck)
 	_lock.unlock()
 	if hit != null:
 		return hit
-	var res := _plan(n0, targets, k, max_try, spend)
+	var res := _plan(n0, targets, k, max_try, spend, lit)
 	res.ms = (Time.get_ticks_usec() - t0) / 1000.0
 	_lock.lock()
 	if _cache.size() >= CACHE_MAX:
@@ -158,16 +159,26 @@ func plan(n0: Dictionary, targets: Array, k: int = K_DEFAULT, max_try: int = MAX
 
 
 ## 이 판의 답을 이미 셈해 두었는가
-func ready(n0: Dictionary, targets: Array, k: int, max_try: int, spend: Variant) -> bool:
+func ready(n0: Dictionary, targets: Array, k: int, max_try: int, spend: Variant, lit: bool = false) -> bool:
 	k = clampi(k, 1, K_MAX)
-	var ck := ",".join(PackedStringArray(targets)) + "|" + str(k) + "|" + str(max_try) + "|" + Rules.n_key(n0) + "|" + (Num.js_json(spend) if spend != null else "")
+	var ck := ",".join(PackedStringArray(targets)) + "|" + str(k) + "|" + str(max_try) + "|" + Rules.n_key(n0) + "|" + (Num.js_json(spend) if spend != null else "") + ("|lit" if lit else "")
 	_lock.lock()
 	var hit := _cache.has(ck)
 	_lock.unlock()
 	return hit
 
 
-func _plan(n0: Dictionary, targets: Array, k: int, max_try: int, spend: Variant) -> Dictionary:
+## 이 바꾸기가 모든 목표 종의 문헌 방향대로인가. 귀띔과 같은 자료와 함수(FieldModel._ok_add, likes)를 씀
+func by_literature(s0: Array, s: Array, targets: Array) -> bool:
+	for a in 6:
+		if s[a] > s0[a] and not targets.all(func(t): return fm._ok_add(t, LANDS[a])):
+			return false
+		if s[a] < s0[a] and targets.any(func(t): return fm.likes(t, LANDS[a])):
+			return false
+	return true
+
+
+func _plan(n0: Dictionary, targets: Array, k: int, max_try: int, spend: Variant, lit: bool) -> Dictionary:
 	var ids: Array = fm.species_ids
 	var s0 := state_of(n0)
 	var sc0 := {}
@@ -197,6 +208,8 @@ func _plan(n0: Dictionary, targets: Array, k: int, max_try: int, spend: Variant)
 	var ns := []
 	var obj := PackedFloat64Array()
 	for j in S.size():
+		if lit and not by_literature(s0, S[j], targets):
+			continue
 		if spend != null and not affordable(s0, S[j], float(spend.money), spend.cost, spend.refund):
 			continue
 		var n := n_of(S[j], n0)

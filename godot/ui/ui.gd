@@ -34,6 +34,10 @@ var survey_hud: UiSurveyHud
 var toasts: UiToasts
 var settlement: UiSettlement
 var tutorial: UiTutorial
+## 길잡이의 할 일 카드(예보의 길잡이 단추가 엶)
+var guide: UiGuide
+## 길잡이에 쓰는 발자국을 얻는 순간
+var step_gain: UiStepGain
 ## 해 보기(ui/tutorial/lessons.gd). 다시 지어도 남게 root 밖에 둠
 var lessons: UiLessons
 var intro: UiIntro
@@ -296,6 +300,10 @@ func relayout() -> void:
 	root.add_child(tutorial)
 	tutorial.setup(self, m, mg)
 
+	guide = UiGuide.new()
+	root.add_child(guide)
+	guide.setup(self, m, mg)
+
 	toasts = UiToasts.new()
 	root.add_child(toasts)
 	toasts.setup(self, m, mg)
@@ -356,6 +364,10 @@ func relayout() -> void:
 	for sh in [dex, settings, year_end, credits, ending, name_spot, look_dlg, map, album, zone_open, lesson_list, intro]:
 		(sh as UiSheet).closed.connect(_next_queued)
 
+	step_gain = UiStepGain.new()
+	root.add_child(step_gain)
+	step_gain.setup(self, m, mg)
+
 	fade = ColorRect.new()
 	fade.name = "Fade"
 	fade.color = Color(0.09, 0.08, 0.07, 0.0)
@@ -409,7 +421,7 @@ func _process(_dt: float) -> void:
 ## 보이는 조각의 글을 다시 채움(알림이 오면 다음 장면에 한 번)
 func refresh() -> void:
 	if not _started():
-		for n in [top, news, ai, tools, walkbar]:
+		for n in [top, news, ai, tools, walkbar, guide]:
 			if n != null:
 				n.visible = false
 		return
@@ -423,6 +435,8 @@ func refresh() -> void:
 	ai.visible = not walk
 	if ai.visible:
 		ai.refresh()
+	elif guide != null:
+		guide.refresh()
 	tools.visible = not walk
 	if tools.visible:
 		tools.refresh()

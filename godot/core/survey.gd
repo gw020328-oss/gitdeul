@@ -101,6 +101,8 @@ static func submit(state: Dictionary) -> Dictionary:
 		T.survey = float(T.get("survey", 0)) + got
 		T.surveyN = int(float(T.get("surveyN", 0))) + int(q.n)
 	q.erase("used")
+	# 길잡이에 쓰는 발자국(core/guide_steps.gd)
+	q.step = GuideSteps.earn(state)
 	return q
 
 

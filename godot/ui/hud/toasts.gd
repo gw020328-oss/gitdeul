@@ -40,6 +40,9 @@ func _place() -> void:
 		w = maxf(float(m.btn) * 4.0, minf(w, right - left))
 		x = left
 		y = _mg.position.y
+	# 길잡이의 할 일 카드와 겹치지 않게 그 아래로
+	if ui.guide != null and ui.guide.visible:
+		y = maxf(y, ui.guide.get_global_rect().end.y + float(m.gap))
 	custom_minimum_size.x = w
 	size.x = w
 	# GD-46: 종이 띠는 글 길이만큼만(짧은 글에 긴 칸이 남지 않게). 눌러 펼친 것은 다 씀

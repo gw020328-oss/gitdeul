@@ -48,6 +48,10 @@ var marks: TendMarks
 var bar: TendDevBar
 ## 판 위의 칸 꼬리표(드는 돈)와 한 번 묻기(이웃이 있는 칸). 3차 회의 피드백
 var overlay: TendOverlay
+## 길잡이가 판 위에 밝게 남긴 칸과 손가락(TendPlan). 밝은 칸을 누르면 그 땅이 도구로 들리고 바로 칠해짐
+var plan: TendPlan
+## 방금 밝은 칸을 눌러 칠한 칸. 손끝이 떠날 때까지 "이미 논" 같은 꼬리표를 띄우지 않음
+var _plan_cell := ""
 ## 칸 꼬리표를 띄우는가(찍기와 시험이 끌 수 있음)
 var show_cost_tag := true
 var undo := TendUndo.new()
@@ -106,6 +110,9 @@ func _ready() -> void:
 	_make_bar()
 	overlay = TendOverlay.new()
 	add_child(overlay)
+	plan = TendPlan.new()
+	add_child(plan)
+	plan.setup(self)
 	Bus.mode.connect(_apply)
 	Bus.land.connect(_on_land)
 	Bus.objects.connect(_check_undo)
@@ -136,6 +143,8 @@ func _apply(mode_id: String) -> void:
 		overlay.visible = _on
 		overlay.hide_tag()
 		overlay.close_ask()
+	if plan != null:
+		plan.set_on(_on)
 	gestures.reset()
 	_end_stroke()
 	if _on:
@@ -481,6 +490,23 @@ func _paint_line(a: Vector2, b: Vector2) -> void:
 		use_cell(cell_at(a.lerp(b, float(i) / n)))
 
 
+## 밝은 칸(TendPlan)을 눌렀으면 그 땅을 들고 한 붓으로 바로 칠함. 밝은 칸이 아니면 거짓
+func _tap_plan(pos: Vector2) -> bool:
+	var k := plan.hit(pos)
+	if k == "" or (overlay != null and overlay.asking()):
+		return false
+	var u := _game_ui()
+	if u != null and str(u.state.get("tab", "tile")) != "tile":
+		Bus.pal_tab.emit("tile")
+	set_tool_dict(plan.tool_at(k))
+	_begin_stroke()
+	_plan_cell = k
+	use_cell(k)
+	_end_stroke()
+	overlay.hide_tag()
+	return true
+
+
 ## 마지막 붓을 되돌림(되돌리기 단추, Ctrl+Z)
 func undo_last() -> bool:
 	_end_stroke()
@@ -600,10 +626,19 @@ func _ready_overlay() -> bool:
 func _show_cost_tag(k: String) -> void:
 	if not _ready_overlay():
 		return
-	if k == "" or tool.is_empty() or not show_cost_tag or not _on or overlay.asking():
+	if k != _plan_cell:
+		_plan_cell = ""
+	elif k != "" and not overlay.asking():
 		overlay.hide_tag()
 		return
-	var pv := TendText.preview(zone_id(), k, tool)
+	# 밝은 칸이면 든 도구가 무엇이든 그 칸이 바라는 땅으로 바뀜
+	var with := plan.tool_at(k) if plan != null else {}
+	if with.is_empty():
+		with = tool
+	if k == "" or with.is_empty() or not show_cost_tag or not _on or overlay.asking():
+		overlay.hide_tag()
+		return
+	var pv := TendText.preview(zone_id(), k, with)
 	overlay.show_tag(str(pv.text), cell_screen_pos(k), pv.state in ["poor", "block"])
 
 
@@ -727,8 +762,12 @@ func _mouse(e: InputEvent) -> void:
 			if b.pressed:
 				if _blocked(b.position):
 					return
-				_mouse_paint = true
 				bar.show_hint("", b.position, false)
+				# 밝은 칸은 누른 칸 하나만(끌어도 옆 칸으로 번지지 않게)
+				if _tap_plan(b.position):
+					get_viewport().set_input_as_handled()
+					return
+				_mouse_paint = true
 				if not tool.is_empty():
 					_begin_stroke()
 					use_cell(cell_at(b.position))
@@ -812,6 +851,8 @@ func _on_tap(pos: Vector2) -> void:
 		return
 	var k := cell_at(pos)
 	_show_touch(k)
+	if _tap_plan(pos):
+		return
 	if not tool.is_empty():
 		_begin_stroke()
 		use_cell(k)

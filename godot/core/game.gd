@@ -451,15 +451,20 @@ func request_plan(zone_id: String, species_ids: Array, budget: int = Planner.K_D
 		return
 	var n := rules.counts(zone_id)
 	var spend := plan_spend(zone_id)
-	if planner.ready(n, ids, budget, Planner.MAX_TRY, spend):
-		plan_ready.emit(zone_id, ids, planner.plan(n, ids, budget, Planner.MAX_TRY, spend))
+	if planner.ready(n, ids, budget, Planner.MAX_TRY, spend, plan_lit()):
+		plan_ready.emit(zone_id, ids, planner.plan(n, ids, budget, Planner.MAX_TRY, spend, plan_lit()))
 		return
 	plan_busy.emit(zone_id, ids)
 	var key := zone_id + "|" + ",".join(PackedStringArray(ids)) + "|" + str(budget) + "|" + Rules.n_key(n) + "|" + Num.js_json(spend)
 	if _plan_jobs.has(key):
 		return
-	var job := WorkerThreadPool.add_task(planner.plan.bind(n, ids, budget, Planner.MAX_TRY, spend), false, "깃들 계획")
+	var job := WorkerThreadPool.add_task(planner.plan.bind(n, ids, budget, Planner.MAX_TRY, spend, plan_lit()), false, "깃들 계획")
 	_plan_jobs[key] = {"id": job, "zone": zone_id, "ids": ids, "n": n, "budget": budget, "spend": spend}
+
+
+## 길잡이가 부르는 이웃의 문헌 방향대로만 권하는가(규원 12월 26일). 끄면 문헌에 방향이 없는 땅도 권함
+func plan_lit() -> bool:
+	return bool(GuideSteps.cfg().get("literature", true))
 
 
 ## 계획이 그날 할 수 있는 바꾸기만 내도록 넘기는 값: 가진 돈, 칸마다 바꾸는 값(Sim.tile_cost), 비닐하우스를 헐면 돌아오는 돈
@@ -487,7 +492,7 @@ func _poll_plan() -> void:
 		WorkerThreadPool.wait_for_task_completion(j.id)
 		_plan_jobs.erase(key)
 		# 셈은 기억에 있음. 판이 그사이 바뀌었으면 청한 때의 판에 대한 답이니 다시 청할지는 화면이 정함
-		plan_ready.emit(j.zone, j.ids, planner.plan(j.n, j.ids, j.budget, Planner.MAX_TRY, j.spend))
+		plan_ready.emit(j.zone, j.ids, planner.plan(j.n, j.ids, j.budget, Planner.MAX_TRY, j.spend, plan_lit()))
 
 
 ## 따로 도는 계획 셈이 남아 있는가

@@ -4,11 +4,12 @@ extends Control
 ## PC: 붙박이 종이, 처음에 펼침(머리의 단추로 접음). 폰: 서랍. 처음에 접혀 높음, 보통, 낮음의 개수만 보임.
 ## 줄마다 이름, 와 있음, 단계, 어려운 발길, 올 가능성 막대. 고른 이웃만 까닭 한 줄과 귀띔(칸 기호와 한 문장).
 ## 귀띔 셈은 무거워 Game.request_explain 으로 따로 돌림. 늦으면 "살펴보는 중".
-## 예산 계획(G1의 Game.request_plan): 학생 모델이 있는 구역(들녘)에서 고른 이웃의 귀띔 아래 "계획 세우기"와 바꿀 칸 수(1~5, 기본 3).
-## 누를 때만 셈함. 답은 대조 꼴(지금은 이렇고, 이렇게 바꾸면 이렇게 됨)의 말과 칠할 칸 단추. 판을 스스로 고치지 않음
+## 길잡이(G1의 Game.request_plan): 학생 모델이 있는 구역(들녘)에서 고른 이웃 아래 단추 하나. 누를 때만 셈하고, 길이 있으면 이 창을 접고 시작함.
+## 할 일 카드는 ui/tutorial/guide.gd, 밝은 칸과 손가락은 modes/tend/tend_plan.gd. 판을 스스로 고치지 않고 칠하는 것은 사람.
+## 글과 막대는 plan_look.gd, 칠한 칸 짝짓기는 plan_steps.gd
 ## 깃듦 조건(GD-66, Sim.settle_need): 어려운 발길 줄의 편안함 막대 아래에 기호(그림과 채워지는 칸이나 점). 글은 누르면 말풍선(ai_need.gd).
 ## 글 줄인 꼴(brief. 가꾸는 화면과 같은 스위치 UiToolBar.compact_on): 고르지 않은 줄에는 문장이 없고 고른 줄에는 하나까지.
-## 막대의 뜻, 계획의 설명 세 줄, 계획 답의 나머지 줄은 한 겹 뒤(말풍선과 근거 창). 스위치를 끄면 1.0의 글 그대로
+## 막대의 뜻과 길잡이의 설명은 한 겹 뒤(근거 창). 스위치를 끄면 1.0의 글 그대로
 
 var ui: GameUi
 var m: Dictionary
@@ -18,8 +19,15 @@ var rows_box: VBoxContainer
 var scroll: ScrollContainer
 var basis_box: VBoxContainer
 var _exp := {"sp": "", "key": "", "text": "", "busy": false}
-## 예산 계획: 지금 보이는 답의 열쇠(구역|이웃|칸 수|판|돈), 기다리는 중인가, 답
-var _plan := {"key": "", "busy": false, "res": null}
+## 길잡이: 청한 때의 열쇠(구역|이웃|판|돈), 기다리는 중인가(busy), 답(res). 시작하면 steps(PlanSteps), 카드에 쓰는 fill, cost, rose, done.
+## 칠하는 동안 화면 틀을 다시 지어도 이어지게 화면의 상태(ui.state.plan)에 둠
+var _plan: Dictionary:
+	get:
+		if not ui.state.has("plan"):
+			ui.state.plan = {"key": "", "busy": false, "res": null}
+		return ui.state.plan
+	set(v):
+		ui.state.plan = v
 var _mg: Rect2
 ## 근거 창(따로 뜨는 시트. ai_basis.gd)
 var basis: UiAiBasis
@@ -27,7 +35,7 @@ var basis: UiAiBasis
 var _sel_row: Control
 ## 시험, 찍기용: "모름" 뒤 문장(unknown, 배열)과 절충 한 줄(tradeoff)을 이 글로 바꿈. 비면 규칙의 글. 견본 글 자체는 ui/dev와 시험에만 둠
 static var test_more := {}
-## 열린 말풍선의 열쇠("need:crane", "plan_note", "plan_all"). 비면 닫힘. 창을 다시 그려도 그 단추가 남아 있으면 다시 엶
+## 열린 말풍선의 열쇠("need:crane"). 비면 닫힘. 창을 다시 그려도 그 단추가 남아 있으면 다시 엶
 var _tip := ""
 var tip_box: PanelContainer
 
@@ -48,6 +56,8 @@ func setup(u: GameUi, metrics: Dictionary, mg: Rect2) -> void:
 	Game.explain_busy.connect(_on_busy)
 	if Game.has_signal("plan_ready"):
 		Game.plan_ready.connect(_on_plan_ready)
+	Bus.morning.connect(_plan_morning)
+	Bus.land.connect(_plan_land)
 
 	tab = PanelContainer.new()
 	tab.name = "Tab"
@@ -164,6 +174,7 @@ func refresh() -> void:
 	var z: Dictionary = Game.content.zone(zid)
 	var n: Dictionary = Game.rules.counts(zid)
 	var rows := _rows(zid, z, n)
+	_sync_plan(zid, n)
 	var open := _is_open()
 	tab.visible = not open
 	sheet.visible = open
@@ -449,7 +460,7 @@ func _row_input(e: InputEvent, id: String, pc: Control) -> void:
 	if not (e is InputEventMouseButton) or e.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if e.pressed:
-		# 줄 안의 단추(자세히, 계획 세우기 등)를 누른 것은 그 단추의 일
+		# 줄 안의 단추(길잡이 등)를 누른 것은 그 단추의 일
 		var h := get_viewport().gui_get_hovered_control()
 		var on_button := false
 		while h != null and h != pc:
@@ -611,7 +622,7 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 		row.add_child(_hint_text("머물게 하려면 돌봄을 놓아 보세요."))
 	elif known and L < 2 and plan_available(zid, id):
 		# 한 종류 칸 몇 개로는 안 될 때(규칙의 글은 "칸 몇 개로는 부족해요"). 잘라 말하지 않고 계획으로 이끎
-		var t := _hint_text("한 가지 칸만 바꿔서는 어려워요.")
+		var t := _hint_text(UiPlanLook.WHY)
 		t.name = "HintToPlan"
 		row.add_child(t)
 	else:
@@ -625,20 +636,18 @@ func _explain(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) -> Contr
 	row.name = "Hint"
 	row.visible = row.get_child_count() > 0
 	box.add_child(row)
-	# 예산 계획(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
-	# "모름"(본 적 없는 땅, 기록 없음)일 때는 계획도 말할 수 없으니 두지 않음
-	if plan_available(zid, id) and known:
-		var pb := _plan_box(r, zid, z, n, hh != null)
+	# 길잡이(학생 모델이 있는 구역의 일곱 종만). 냇가, 숲, 바닷가는 자리도 없음(지금의 귀띔만)
+	# "모름"(본 적 없는 땅, 기록 없음)일 때는 길도 말할 수 없고, 이미 높음이면 찾을 것이 없으니 두지 않음(하는 중에는 둠).
+	# 첫 아침 안내가 도는 동안에도 두지 않음(짚어 주는 것은 한 번에 하나만)
+	if plan_available(zid, id) and (known and L < 2 or _plan.res != null) and not (ui.tutorial != null and ui.tutorial.active()):
+		var pb := _plan_box(r, zid)
 		box.add_child(pb)
-		# 귀띔 칩과 "계획 세우기"는 위아래로 놓이니 폭을 긴 쪽에 맞춤(12월 9일 폰: 각자 글 길이만큼이라 어긋나 보였음)
+		# 귀띔 칩과 단추는 위아래로 놓이니 폭을 긴 쪽에 맞춤(12월 9일 폰: 각자 글 길이만큼이라 어긋나 보였음)
 		var go: Control = pb.find_child("PlanGo", true, false)
 		if chip != null and go != null:
 			_same_width.call_deferred(chip, go)
-		# 계획을 찾았으면 그 답이 귀띔을 대신함(귀띔의 "칸 몇 개로는 부족해요"와 서로 다른 말을 하지 않게)
-		if _plan.res != null and Num.truthy(_plan.res.get("ok")):
-			row.visible = false
-		elif brief() and _plan.res != null:
-			# 글 줄인 꼴: 못 찾았다는 답 한 문장이 귀띔의 글을 대신함(문장은 하나까지). 칩은 남김
+		if brief() and _plan.res != null and not Num.truthy(_plan.res.get("ok")):
+			# 글 줄인 꼴: 길이 없다는 한 문장이 귀띔의 글을 대신함(문장은 하나까지). 칩은 남김
 			for c in row.get_children():
 				if c is Label:
 					c.visible = false
@@ -734,181 +743,207 @@ class ContribBar:
 		draw_colored_polygon(PackedVector2Array([Vector2(tip, h * 0.1), Vector2(tip + d, h * 0.5), Vector2(tip, h * 0.9)]), col)
 
 
-# ---------------------------------------------------------------- 예산 계획
+# ---------------------------------------------------------------- 길잡이
 
-## 이 구역, 이 이웃에 계획을 부를 수 있는가(Game.request_plan 이 no_model 을 곧바로 돌려주는 경우는 단추를 두지 않음)
+## 이 구역, 이 이웃에 길을 물을 수 있는가(Game.request_plan 이 no_model 을 곧바로 돌려주는 경우는 단추를 두지 않음)
 static func plan_available(zid: String, id: String) -> bool:
 	return Game.has_method("request_plan") and Game.rules != null and Game.rules.fm != null and zid == "field" and Game.rules.is_f(id) \
 		and not Num.truthy(Game.content.sp[id].get("stub"))
 
 
-static func plan_budget() -> int:
-	return clampi(int(_budget), 1, 5)
-
-
-static var _budget := 3
-
-
 func _plan_key(zid: String, id: String, n: Dictionary) -> String:
-	return zid + "|" + id + "|" + str(plan_budget()) + "|" + Rules.n_key(n) + "|" + Num.js_str(Game.state.money)
+	return zid + "|" + id + "|" + Rules.n_key(n) + "|" + Num.js_str(Game.state.money) + "|" + str(GuideSteps.count(Game.state))
 
 
-## 계획 칸: 단추와 바꿀 칸 수, 기다리는 표시, 답
-func _plan_box(r: Dictionary, zid: String, z: Dictionary, n: Dictionary, has_hint: bool) -> Control:
+## 판 위의 밝은 칸과 손가락(가꾸는 화면). 없으면 null
+func _board() -> TendPlan:
+	var t = ui.tend_node()
+	return t.plan if t != null and t.get("plan") is TendPlan else null
+
+
+## 길잡이를 걷음(닫기, 다른 이웃을 고름, 새 판. 안내가 처음부터 다시 보일 때도 부름)
+func drop_plan() -> void:
+	if bool(_plan.get("done", false)):
+		GuideSteps.finish(Game.state, (_plan.steps as PlanSteps).sp)
+		Game.store.save()
+	_plan = {"key": "", "busy": false, "res": null}
+	_sync_board()
+
+
+## 카드의 닫기, 또는 다 하고 저절로 닫힘. 칠한 것은 그대로 두고, PC는 접어 둔 예보 창을 다시 폄(폰은 판을 가리지 않게 접은 채)
+func close_guide() -> void:
+	if bool(_plan.get("was_open", false)) and not ui.is_phone():
+		ui.state.ai_pc_open = true
+	drop_plan()
+	ui.refresh()
+
+
+## 창을 다시 그리기 전에: 칠한 칸을 답에 맞추고, 낡은 답을 걷고, 카드와 판 위를 지금 것으로 맞춤
+func _sync_plan(zid: String, n: Dictionary) -> void:
+	var p := _plan
+	var id := str(ui.state.sel_sp)
+	var steps: PlanSteps = p.get("steps")
+	if steps != null and (steps.zone != zid or steps.sp != id):
+		drop_plan()
+	elif steps != null:
+		var was := steps.done_count()
+		if steps.update(Game.state.z[zid].tiles):
+			_follow(steps, n, steps.done_count() != was)
+		_sync_board()
+	elif p.key != "" and p.key != _plan_key(zid, id, n):
+		drop_plan()
+	elif p.res != null and Num.truthy(p.res.get("ok")):
+		steps = PlanSteps.new(zid, id, p.res, Game.state.z[zid].tiles, _cell_rate)
+		p.steps = steps
+		_follow(steps, n, true)
+		_sync_board()
+	if ui.guide != null:
+		ui.guide.refresh()
+
+
+## 판이 바뀐 뒤의 길잡이: 막대, 남은 돈, 다 했는가, 다음 칸의 도구
+func _follow(steps: PlanSteps, n: Dictionary, moved: bool) -> void:
+	var p := _plan
+	var id := steps.sp
+	var spd: Dictionary = steps.res.species.get(id, {})
+	var before := int(spd.get("before", 0))
+	var now: int = Game.rules.level(Game.rules.score(id, n))
+	var then: int = Game.rules.level(Game.rules.score(id, steps.counts_after(n)))
+	var fin := steps.finished()
+	if not fin and (steps.lost() or then < int(spd.get("after", then))):
+		# 답을 밖에서 받은 구역(start_guide)은 다시 물을 데가 없어 걷음
+		if not plan_available(steps.zone, id):
+			drop_plan()
+			return
+		# 그사이 다른 칸을 칠해 이 길로는 안 됨. 지금 판에서 다시 찾음
+		p.erase("steps")
+		p.again = true
+		_ask_plan(steps.zone, id)
+		return
+	var k := float(steps.done_count()) / maxf(1.0, steps.slots.size())
+	p.fill = float(now) if fin else minf(maxf(float(now), before + k * (then - before)), maxf(float(now), then - 0.1))
+	p.cost = _cost_left(steps)
+	p.rose = now > before
+	p.done = fin
+	p.done_t = 0.0
+	if not moved:
+		return
+	var t = ui.tend_node()
+	if t == null:
+		return
+	if fin:
+		# 다 한 뒤 무심코 누른 칸이 칠해지지 않게 도구를 내려놓음
+		t.set_tool_dict({})
+		return
+	var to: String = steps.open_slots()[0].to
+	if t.tool_kind() != "tile" or t.tool_id != to:
+		ui.state.tab = "tile"
+		t.set_tool_dict({"t": "tile", "id": to})
+		ui.tools.flash.call_deferred("Chip_" + to)
+
+
+func _sync_board() -> void:
+	var b := _board()
+	if b != null:
+		b.show_steps(null if bool(_plan.get("done", false)) else _plan.get("steps"))
+
+
+## 짚을 칸의 점수: 화면 안이고 창과 카드에 가리지 않는 칸, 이웃이 앉지 않았고 놓인 것이 없는 칸을 먼저
+func _cell_rate(k: String) -> float:
+	var t = ui.tend_node()
+	var Z: Dictionary = Game.state.z[ui.zone_id()]
+	var v := 0.0
+	if not Z.items.get(k, {}).is_empty() or Z.decor.has(k):
+		v -= 2.0
+	if t == null or not t.is_inside_tree():
+		return v
+	if t.neighbour_at(k) != "":
+		v -= 4.0
+	var at: Vector2 = t.cell_screen_pos(k)
+	var half := float(m.btn) * 0.6
+	if not get_viewport_rect().grow(-half).has_point(at):
+		return v - 10.0
+	var boxes: Array = []
+	if ui.guide != null:
+		boxes.append(ui.guide.rect())
+	for c in [sheet if _is_open() else tab, ui.tools, ui.top, ui.news]:
+		if c != null and is_instance_valid(c) and c.is_visible_in_tree():
+			boxes.append(c.get_global_rect())
+	for box in boxes:
+		if box.size.y < get_viewport_rect().size.y * 0.9 and box.grow(half).has_point(at):
+			return v - 8.0
+	# 나무에 가리지 않게 숲 곁은 덜, 화면 앞쪽을 조금 더
+	for nk in Hex.neighbors(k):
+		if Z.tiles.get(nk, "") == "wood":
+			v -= 0.25
+	return v + at.y / get_viewport_rect().size.y * 0.8
+
+
+func _plan_morning() -> void:
+	# 하룻밤이 지나면 걷음. 발자국 하나는 그날까지임
+	if is_inside_tree() and _plan.get("steps") != null:
+		drop_plan()
+
+
+## 판 전체가 바뀌면(새로 하기, 땅 넓히기, 해 넘김) 앞의 답은 맞지 않음
+func _plan_land(_z: String, _k: PackedStringArray, all: bool) -> void:
+	if all and is_inside_tree() and _plan.key != "":
+		drop_plan()
+
+
+## 단추 하나. 길이 없으면 그 자리에 까닭 한 줄
+func _plan_box(r: Dictionary, zid: String) -> Control:
 	var id: String = r.id
 	var box := UiKit.vbox(float(m.gap) * 0.4)
 	box.name = "Plan"
-	var key := _plan_key(zid, id, n)
-	if _plan.key != key:
-		_plan = {"key": "", "busy": false, "res": null}
-	# 단추 줄: 계획 세우기, 바꿀 칸 수(- n칸 +)
-	var bar := UiKit.hbox(float(m.gap) * 0.5)
-	bar.name = "PlanBar"
-	box.add_child(bar)
-	var go := UiKit.button("계획 세우기", "", m, "Primary" if _plan.res == null else "")
-	go.name = "PlanGo"
-	go.tooltip_text = "바꿀 칸 수와 가진 돈 안에서 " + Text.josa(str(r.name), "을/를") + " 부르는 길을 찾아요. 땅은 바뀌지 않아요"
-	go.disabled = _plan.busy
-	go.pressed.connect(func():
-		if bool(go.get_meta("held", false)):
-			go.set_meta("held", false)  # 길게 눌러 설명을 본 것(글 줄인 꼴). 계획은 세우지 않음
-			return
-		_ask_plan(zid, id))
-	bar.add_child(go)
-	# - n칸 + : 테두리 있는 기본 단추(Flat은 닫기, 소식 넘기기 등이 함께 써서 테마는 그대로). 눈에 띄게, 누르는 크기는 btn 그대로
-	var minus := UiKit.button("-", "", m)
-	minus.name = "PlanLess"
-	minus.tooltip_text = "바꿀 칸 줄이기"
-	minus.disabled = plan_budget() <= 1 or _plan.busy
-	minus.pressed.connect(func(): _set_budget(plan_budget() - 1))
-	bar.add_child(minus)
-	var bl := UiKit.label(str(plan_budget()) + "칸", "")
-	bl.name = "PlanBudget"
-	bl.tooltip_text = "한 번에 바꿀 칸 수"
-	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bar.add_child(bl)
-	var plus := UiKit.button("+", "", m)
-	plus.name = "PlanMore"
-	plus.tooltip_text = "바꿀 칸 늘리기"
-	plus.disabled = plan_budget() >= 5 or _plan.busy
-	plus.pressed.connect(func(): _set_budget(plan_budget() + 1))
-	bar.add_child(plus)
-	if _plan.busy:
-		var b := UiKit.label("살펴보는 중", "Note", NotebookTheme.C.ink_2)
-		b.name = "PlanBusy"
-		box.add_child(b)
-		return box
-	if _plan.res == null and brief():
-		# 글 줄인 꼴: 설명 세 줄은 한 겹 뒤. 단추를 길게 누르면 말풍선(PC는 올려놓으면 풀이), 근거 창에도 있음
-		go.tooltip_text = " ".join(PackedStringArray(plan_note_lines()))
-		_tip_anchor(go, "plan_note", UiAiNeed.plain_lines(plan_note_lines()), true)
-		return box
-	if _plan.res == null:
-		# 무엇을 해 주는지, 누르면 무슨 일이 생기는지(3차 회의 민영: "누르면 뭐가 되는지 모르겠다"). 답이 나오면 답이 대신 말함
-		var note := UiKit.vbox(float(m.gap) * 0.15)
-		note.name = "PlanNote"
-		for l in plan_note_lines():
-			note.add_child(UiKit.para(l, "Small"))
-		box.add_child(note)
-		return box
-	var res: Dictionary = _plan.res
-	var out := UiKit.vbox(float(m.gap) * 0.3)
-	out.name = "PlanAnswer"
-	box.add_child(out)
-	var lines := plan_lines(res, zid, id, has_hint)
-	var all: Button = null
-	if brief():
-		# 글 줄인 꼴: 답은 한 문장(찾았으면 "이렇게 바꾸면 이렇게 돼요", 못 찾았으면 까닭). 나머지 줄은 "자세히"를 누르면 말풍선
-		var l := UiKit.para(str(lines[plan_one(res, lines)]), "")
+	if _plan.res != null and not Num.truthy(_plan.res.get("ok")):
+		var out := UiKit.hbox(float(m.gap) * 0.6)
+		out.name = "PlanAnswer"
+		out.custom_minimum_size.y = float(m.btn)
+		box.add_child(out)
+		var ic := UiKit.icon("coin" if str(_plan.res.reason) == "money" else "track", float(m.icon) * 0.85, NotebookTheme.C.ink_2)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		out.add_child(ic)
+		var l := UiKit.para(UiPlanLook.fail_line(_plan.res), "")
 		l.name = "PlanLine0"
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		out.add_child(l)
-		# 드는 돈은 칠할지 정할 때 보는 값이라 "자세히" 뒤로 보내지 않고 밖에 둠
-		var ci := plan_cost(res, lines)
-		if ci >= 0:
-			var c := UiKit.para(str(lines[ci]), "")
-			c.name = "PlanCost"
-			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			out.add_child(c)
-		if lines.size() > 1:
-			all = UiKit.button("자세히", "", m, "Flat")
-			_pad_flat(all)
-			all.name = "PlanAll"
-			all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			all.tooltip_text = " ".join(PackedStringArray(lines))
-			_tip_anchor(all, "plan_all", UiAiNeed.plain_lines(lines))
-	else:
-		for i in lines.size():
-			var l := UiKit.para(str(lines[i]), "")
-			l.name = "PlanLine" + str(i)
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			out.add_child(l)
-	# 칠할 칸을 짚어 줌: 누르면 아래 칸 고르기에서 그 칸을 듦(어느 칸을 바꿀지는 사용자가 고름)
-	if Num.truthy(res.get("ok")):
-		var adds := {}
-		for mv in res.get("moves", []):
-			adds[str(mv.to)] = int(adds.get(str(mv.to), 0)) + int(mv.n)
-		if not adds.is_empty():
-			var chips := HFlowContainer.new()
-			chips.name = "PlanChips"
-			chips.add_theme_constant_override("h_separation", int(float(m.gap) * 0.5))
-			chips.add_theme_constant_override("v_separation", int(float(m.gap) * 0.4))
-			out.add_child(chips)
-			for to in adds:
-				if not z.tile.has(to):
-					continue
-				var c := _chip(zid, z, {"T": to, "k": adds[to]})
-				c.name = "PlanChip_" + to
-				chips.add_child(c)
-			if all != null:
-				chips.add_child(all)
-				all = null
-	if all != null:
-		out.add_child(all)
+		if str(_plan.res.reason) == "no_step":
+			var w := UiKit.button(UiPlanLook.WALK, "walk", m, "Primary")
+			w.name = "GuideWalk"
+			w.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			w.pressed.connect(func(): Game.set_mode(Game.MODE_WALK))
+			box.add_child(w)
+		return box
+	# 앞의 발자국 기호와 수는 가진 발자국. 오늘 이미 연 이웃이면 또 쓰지 않으니 수 대신 "이어 하기"
+	var free := GuideSteps.opened(Game.state, id)
+	var can := GuideSteps.can_open(Game.state, id) or _gift()
+	var word := UiPlanLook.FINDING if _plan.busy else (UiPlanLook.AGAIN if free else str(GuideSteps.count(Game.state)) + "  " + UiPlanLook.GO)
+	var go := UiKit.button(word, "track", m, "Primary" if can else "")
+	if not can:
+		go.modulate.a = 0.62
+	go.name = "PlanBusy" if _plan.busy else "PlanGo"
+	go.disabled = _plan.busy
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	go.tooltip_text = Text.josa(str(r.name), "이/가") + " 오기 좋게 바꿀 칸을 땅 위에서 하나씩 짚어 줘요" + ("" if free else "\n발자국 " + Num.js_str(GuideSteps.cfg().cost) + "개를 써요")
+	go.pressed.connect(func(): _ask_plan(zid, id))
+	box.add_child(go)
 	return box
+
+
+## 남은 칸을 칠하는 데 드는 돈
+func _cost_left(steps: PlanSteps) -> float:
+	var c := 0.0
+	for s in steps.open_slots():
+		c += Game.sim.tile_cost(steps.zone, s.to) - TendText.refund_at(steps.zone, s.cell)
+	return c
 
 
 ## 글의 첫 문장(마침표와 그 뒤의 빈칸까지가 한 문장). 한 문장이면 그대로
 static func first_sentence(text: String) -> String:
 	var i := text.find(". ")
 	return text if i < 0 else text.substr(0, i + 1)
-
-
-## 글 줄인 꼴에서 답으로 남기는 한 문장의 자리: 찾았으면 "이렇게 바꾸면 이렇게 돼요"(둘째 줄), 못 찾았으면 까닭(첫 줄)
-static func plan_one(res: Dictionary, lines: Array) -> int:
-	return 1 if Num.truthy(res.get("ok")) and lines.size() > 1 else 0
-
-
-## 글 줄인 꼴에서 답 아래에 따로 보이는 "드는 돈" 줄의 자리(plan_lines 의 셋째 줄: 들어요, 늘어요, 들지 않아요). 계획을 못 찾았으면 없음(-1)
-static func plan_cost(res: Dictionary, lines: Array) -> int:
-	return 2 if Num.truthy(res.get("ok")) and lines.size() > 2 else -1
-
-
-## 글만 있는 Flat 단추("자세히")의 안쪽 여백을 맞춤. Flat 은 눌린 꼴과 올려놓은 꼴에만 안쪽 여백(테마의 _box: 좌우 gap, 위아래 gap 의 0.4)이 있어,
-## 글이 단추 폭을 거의 채우면 눌렀을 때 글 자리가 모자라 글이 잘림("자세히"가 "자세"로). 안 눌린 꼴에도 같은 여백을 둬 처음부터 그만큼 넓게 잡음.
-## 손가락 화면에서는 손을 뗀 뒤에도 올려놓은 꼴(흰 네모)이 남으므로 그 꼴을 비움(누르는 동안의 꼴은 그대로)
-func _pad_flat(b: Button) -> void:
-	var g := float(m.gap)
-	for st in ["normal", "disabled", "hover"]:
-		if st == "hover" and not UiLayout.touch():
-			continue
-		var sb := StyleBoxEmpty.new()
-		sb.content_margin_left = g
-		sb.content_margin_right = g
-		sb.content_margin_top = g * 0.4
-		sb.content_margin_bottom = g * 0.4
-		b.add_theme_stylebox_override(st, sb)
-
-
-## 계획 세우기의 설명 세 줄. 폰 상자에서 굴리지 않고 다 보이게 줄마다 한 줄 길이로 짧게(12월 11일). 사실만: 셈만 하고 판과 돈을 바꾸지 않음(칸을 칠하는 것은 사람). 칠할 때 돈이 듦.
-## 방금 칠한 붓은 되돌리면 돈까지 돌아옴(modes/tend/tend_undo.gd. 아침이 오거나 구역을 바꾸거나 다른 일로 판이 바뀌면 되돌리기가 비고,
-## 놀라 비킨 이웃은 돌아오지 않음. 그래서 "그날 안에"가 아니라 "방금 칠한 것"이라고 씀)
-static func plan_note_lines() -> Array:
-	return [
-		"가진 돈 안에서 부를 칸을 예보가 찾아요.",
-		"땅과 돈은 그대로, 칸은 직접 칠해요.",
-		"방금 칠한 것은 되돌릴 수 있어요.",
-	]
 
 
 ## 두 단추의 폭을 긴 쪽에 맞춤. 글의 넓이는 테마를 받은 뒤(창에 붙은 뒤)에야 알 수 있어 미뤄 부름
@@ -922,103 +957,147 @@ func _same_width(a: Control, b: Control) -> void:
 	b.custom_minimum_size.x = w
 
 
-func _set_budget(k: int) -> void:
-	_budget = clampi(k, 1, 5)
-	_plan = {"key": "", "busy": false, "res": null}
-	refresh()
+## 처음 해 보는 "길잡이" 해 보기에서 발자국이 없으면 한 번은 그냥 엶
+func _gift() -> bool:
+	return ui.lessons != null and ui.lessons.guide_gift()
 
 
+## 길잡이 단추. 이미 하는 중이면(예보를 다시 펼쳐 누름) 창만 접음
 func _ask_plan(zid: String, id: String) -> void:
+	var p := _plan
+	var steps: PlanSteps = p.get("steps")
 	var n: Dictionary = Game.rules.counts(zid)
-	_plan = {"key": _plan_key(zid, id, n), "busy": true, "res": null}
-	refresh()
-	Game.request_plan.call_deferred(zid, [id], plan_budget())
+	if steps != null and steps.sp == id and not steps.lost() and _is_open():
+		_fold()
+		ui.refresh()
+		return
+	# 하던 길잡이가 다시 찾는 것(_follow)이면 또 쓰지 않음
+	var again := bool(p.get("again", false))
+	if not again and not GuideSteps.can_open(Game.state, id) and not _gift():
+		_plan = {"key": _plan_key(zid, id, n), "busy": false, "res": {"ok": false, "reason": "no_step"}}
+		refresh()
+		return
+	_plan = {"key": _plan_key(zid, id, n), "again": again, "busy": true, "res": null, "k": Planner.K_DEFAULT, "best": null, "was_open": bool(p.get("was_open", false)) or _is_open()}
+	refresh.call_deferred()
+	Game.request_plan.call_deferred(zid, [id], Planner.K_DEFAULT)
 
 
+## 답이 옴. 세 칸으로 막대가 오르는 길이 없으면 넷, 다섯으로 스스로 넓힘
 func _on_plan_ready(zid: String, ids: Array, result: Dictionary) -> void:
-	if _plan.key == "" or ids.size() != 1 or not is_inside_tree():
+	if _plan.key == "" or not _plan.busy or ids.size() != 1 or not is_inside_tree():
 		return
 	var id := str(ids[0])
 	var n: Dictionary = Game.rules.counts(zid)
-	# 답은 청한 때의 판에 대한 것. 그사이 판이나 돈, 칸 수가 바뀌었으면 버림(단추가 다시 보임)
-	if _plan.key != _plan_key(zid, id, n) or int(result.get("budget", plan_budget())) != plan_budget():
+	# 답은 청한 때의 판에 대한 것. 그사이 판이나 돈이 바뀌었으면 버림(단추가 다시 보임)
+	if _plan.key != _plan_key(zid, id, n) or int(result.get("budget", 0)) != int(_plan.k):
 		return
+	var ok := Num.truthy(result.get("ok"))
+	if ok and Num.truthy(result.get("up")):
+		_start(result)
+		return
+	# 오르는 길이 끝내 없으면 그 가운데 점수가 가장 많이 오르는 것(같으면 칸이 적은 것)
+	if ok and (_plan.best == null or float(result.species[id].score_after) > float(_plan.best.species[id].score_after) + 1e-9):
+		_plan.best = result
+	if int(_plan.k) < Planner.K_MAX and (ok or str(result.reason) in [Planner.NO_GAIN, Planner.NO_VALID]):
+		_plan.k = int(_plan.k) + 1
+		Game.request_plan.call_deferred(zid, [id], int(_plan.k))
+		return
+	var lack := _lack(zid, id, n) if ok or str(result.reason) in [Planner.NO_GAIN, Planner.NO_VALID] else 0.0
+	if lack > 0.0:
+		_no_way({"ok": false, "reason": "money", "lack": lack})
+	elif _plan.best != null:
+		_start(_plan.best)
+	else:
+		_no_way(result)
+
+
+## 돈만 더 있으면 세 칸으로 오르는 길이 있는가. 있으면 모자란 돈 가운데 가장 적은 것(돈이 많을수록 닿는 판이 늘기만 하므로 반씩 좁힘)
+func _lack(zid: String, id: String, n: Dictionary) -> float:
+	var spend: Dictionary = Game.plan_spend(zid)
+	var have := float(spend.money)
+	var top := ceilf(Planner.K_DEFAULT * float(spend.cost.values().max()) - have)
+	if top <= 0.0 or not _rises(id, n, spend, have + top):
+		return 0.0
+	var lo := 0.0
+	while top - lo > 1.0:
+		var mid := floorf((lo + top) * 0.5)
+		if _rises(id, n, spend, have + mid):
+			top = mid
+		else:
+			lo = mid
+	return top
+
+
+func _rises(id: String, n: Dictionary, spend: Dictionary, money: float) -> bool:
+	var sp := spend.duplicate()
+	sp.money = money
+	var res: Dictionary = Game.planner.plan(n, [id], Planner.K_DEFAULT, Planner.MAX_TRY, sp, Game.plan_lit())
+	return Num.truthy(res.ok) and Num.truthy(res.up)
+
+
+func _fold() -> void:
+	if ui.is_phone():
+		ui.state.ai_open = false
+	else:
+		ui.state.ai_pc_open = false
+
+
+## 답을 바로 받아 길잡이를 시작하는 문. 다른 구역에 붙일 때 씀(들녘은 계획기의 답이 _on_plan_ready 로 옴).
+## res 에 꼭 있어야 하는 것은 moves([{from, to, n}]) 하나. 이웃의 단계(species)와 up 은 없으면 규칙의 지금 점수로 채움.
+## 시작했으면 참. 지금 구역이 아니거나, 바꿀 칸이 판에 모자라거나, 발자국이 없으면 거짓(아무것도 바꾸지 않음)
+func start_guide(zid: String, id: String, res: Dictionary) -> bool:
+	# 다 하고 닫히기를 기다리는 카드는 먼저 닫음
+	if bool(_plan.get("done", false)):
+		drop_plan()
+	if zid != ui.zone_id() or not GuideSteps.can_open(Game.state, id):
+		return false
+	var steps := PlanSteps.new(zid, id, res, Game.state.z[zid].tiles)
+	if steps.slots.is_empty() or steps.lost():
+		return false
+	var n: Dictionary = Game.rules.counts(zid)
+	var full := res.duplicate(true)
+	full.ok = true
+	if not full.has("species"):
+		full.species = {}
+	if not full.species.has(id):
+		full.species[id] = {"before": Game.rules.level(Game.rules.score(id, n)), "after": Game.rules.level(Game.rules.score(id, steps.counts_after(n)))}
+	if not full.has("up"):
+		full.up = int(full.species[id].after) > int(full.species[id].before)
+	var was_open := _is_open()
+	drop_plan()
+	ui.state.sel_sp = id
+	_plan = {"key": _plan_key(zid, id, n), "again": false, "busy": true, "res": null, "was_open": was_open}
+	_start(full)
+	return true
+
+
+## 길잡이를 시작함: 예보 창을 접고(짚을 칸을 가리지 않게) 도구 칸을 편 뒤 칸을 고름
+func _start(res: Dictionary) -> void:
+	_fold()
+	if ui.lessons != null:
+		ui.lessons.on_guide()
+	if ui.bars_folded():
+		ui.set_bars_folded(false)
+	ui.refresh()
+	# 짚는 동안에는 아침 띠를 걷어 할 일 카드만 보이게
+	ui.toasts.drop_kind("morning")
+	# 발자국은 길을 찾은 뒤에만 씀. 막대가 오르지 않는 답이면 쓰지 않음
+	if not bool(_plan.get("again", false)) and Num.truthy(res.get("up")):
+		GuideSteps.open(Game.state, str(ui.state.sel_sp), _gift())
+		Game.store.save()
+		_plan.key = _plan_key(ui.zone_id(), str(ui.state.sel_sp), Game.rules.counts(ui.zone_id()))
 	_plan.busy = false
-	_plan.res = result
+	_plan.res = res
+	ui.refresh()
+
+
+func _no_way(res: Dictionary) -> void:
+	_plan.busy = false
+	_plan.res = res
+	# 하던 길잡이가 다시 찾다가 길을 잃은 때는 접었던 창을 펴 까닭을 보임
+	if not _is_open():
+		_set_open(true)
 	refresh()
-
-
-## 칸 이름(계획의 열쇠 marsh는 갈대밭을 더한 습지)
-static func _land(zid: String, key: String) -> String:
-	var t: Dictionary = Game.content.zone(zid).tile
-	return str(t[key].name) if t.has(key) else key
-
-
-## 계획의 답을 말로(대조 꼴). 찾았으면: 지금, 바꾸면, 드는 돈, 함께 오르는 이웃, 다른 이웃은 내려가지 않음. 못 찾았으면 이유 한 줄
-static func plan_lines(res: Dictionary, zid: String, id: String, has_hint: bool = false) -> Array:
-	var LV: Array = Game.content.words.LV
-	var nm := str(Game.content.sp[id].name)
-	var spd: Dictionary = res.get("species", {})
-	var me: Dictionary = spd.get(id, {})
-	var out := []
-	if not Num.truthy(res.get("ok")):
-		var k := str(plan_budget())
-		match str(res.get("reason", "")):
-			"already_high":
-				out.append(nm + " 예보는 지금도 '" + str(LV[2]) + "'이에요. 바꾸지 않아도 돼요.")
-			"out_of_range":
-				out.append("지금 땅은 기록에 없는 모습이라 계획을 말할 수 없어요.")
-			"no_gain":
-				out.append(k + "칸 안에서, 가진 돈으로는 " + Text.josa(nm, "을/를") + " 부를 길이 없어요.")
-			"no_valid":
-				out.append(Text.josa(nm, "을/를") + " 부를 길은 있지만, 그러면 다른 이웃이 내려가요.")
-			_:
-				out.append("이 구역은 아직 계획을 세울 수 없어요.")
-		if str(res.get("reason", "")) in ["no_gain", "no_valid"]:
-			out.append("위의 귀띔처럼 한 가지씩 바꿔 보세요." if has_hint else ("칸 수를 늘려 보세요." if plan_budget() < 5 else "돌봄을 놓거나 돈을 모아 다시 세워 보세요."))
-		return out
-	var b := int(me.get("before", 0))
-	var a := int(me.get("after", b))
-	out.append("지금 " + nm + " 예보는 '" + str(LV[b]) + "'이에요.")
-	# 같은 칸으로 바뀌는 것은 묶음: "풀밭 1칸과 숲 1칸을 물로, 숲 1칸을 습지로"
-	var by_to := {}
-	for mv in res.get("moves", []):
-		var to := str(mv.to)
-		if not by_to.has(to):
-			by_to[to] = []
-		by_to[to].append(_land(zid, str(mv.from)) + " " + Num.js_str(mv.n) + "칸")
-	var parts := PackedStringArray()
-	for to in by_to:
-		parts.append(Text.join_names(by_to[to]) + "을 " + Text.josa(_land(zid, to), "으로/로"))
-	var how := ", ".join(parts) + " 바꾸면"
-	if Num.truthy(res.get("up")) and a > b:
-		out.append(how + " '" + str(LV[a]) + "'으로 올라요.")
-	else:
-		out.append(how + " 조금 나아지지만 '" + str(LV[b]) + "' 그대로예요.")
-	var cost := float(res.get("cost", 0))
-	if cost > 0:
-		out.append("돈이 " + Num.js_str(cost) + " 들어요.")
-	elif cost < 0:
-		out.append("비닐하우스를 헐어 돈이 " + Num.js_str(-cost) + " 늘어요.")
-	else:
-		out.append("돈은 들지 않아요.")
-	# 함께 오르는 이웃
-	var with := []
-	var with_lv := 0
-	for o in spd:
-		if str(o) == id or not Game.content.sp.has(o):
-			continue
-		var ob := int(spd[o].get("before", 0))
-		var oa := int(spd[o].get("after", ob))
-		if oa > ob:
-			with.append(str(Game.content.sp[o].name))
-			with_lv = oa
-	if with.size() == 1:
-		out.append(str(with[0]) + "도 '" + str(LV[with_lv]) + "'으로 함께 올라요.")
-	elif with.size() > 1:
-		out.append(Text.join_names(with) + "도 함께 올라요.")
-	out.append("다른 이웃은 내려가지 않아요.")
-	return out
 
 
 ## "모름" 뒤에 붙일 문장(차례대로: 닮은 실제 땅, 낯선 까닭 한 줄, 판단의 출처). 규칙 쪽에 unknown_detail(구역, 이웃, 칸 수)이 서면
@@ -1147,14 +1226,14 @@ func _basis_species(r: Dictionary, zid: String, z: Dictionary, n: Dictionary) ->
 	var nd: Dictionary = r.get("need", {})
 	if not nd.is_empty() and not bool(nd.done):
 		v.add_child(UiAiNeed.basis_block(nd, m))
-	# 글 줄인 꼴에서 상자 밖으로 보낸 글: 편안함 막대의 뜻, 계획 세우기의 설명
+	# 글 줄인 꼴에서 상자 밖으로 보낸 글: 편안함 막대의 뜻, 길잡이의 설명
 	if brief():
 		if int(r.st) >= 1 and int(r.st) < 3:
 			var cn := UiKit.para(COMFORT_CAP, "Small")
 			cn.name = "ComfortNote"
 			v.add_child(cn)
 		if plan_available(zid, id) and not (r.unk or r.usp or r.silent):
-			var pn := UiKit.para("계획 세우기: " + " ".join(PackedStringArray(plan_note_lines())), "Small")
+			var pn := UiKit.para(UiPlanLook.NOTE, "Small")
 			pn.name = "PlanNoteBasis"
 			v.add_child(pn)
 	if _exp.busy and _exp.sp == id:

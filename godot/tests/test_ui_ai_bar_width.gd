@@ -68,20 +68,15 @@ func _open(id: String) -> void:
 	await _wait_busy()
 
 
-## 줄이 넘치는 판: 두루미를 펼치고 계획의 답을 띄움(12월 11일부터 "자세히"는 근거 창으로 가서, 줄을 길게 하는 것은 계획의 답)
+## 줄이 넘치는 판: 두루미를 펼침
 func _scene() -> void:
 	Game.state.money = 60
 	ui.refresh()
 	await frames(2)
 	await _open("crane")
-	ui.ai._ask_plan("field", "crane")
-	for i in 600:
-		await frames(1)
-		if ui.ai._plan.res != null:
-			break
 	ui.refresh()
 	await frames(8)
-	# PC의 설계 높이는 1080이라 줄 일곱과 계획 답으로는 넘치지 않을 수 있음. 넘치는 판을 흉내 내려고 목록 끝에 빈 칸을 더함
+	# PC의 설계 높이는 1080이라 줄 일곱으로는 넘치지 않을 수 있음. 넘치는 판을 흉내 내려고 목록 끝에 빈 칸을 더함
 	if not ui.is_phone():
 		var pad := Control.new()
 		pad.name = "TestPad"
