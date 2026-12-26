@@ -147,6 +147,7 @@ func test_탐조대에_드나들_때_튀지_않음() -> bool:
 			w.step(1.0 / fps)
 		var fast := 0.0
 		var seen := 0.0
+		var wait := 0.0  # 머리 가까이 온 뒤 눈높이로 다 옮겨 갈 때까지(그동안 창 아래 판자가 화면을 채움)
 		var close := INF  # 들어서며 가장 가까이 당긴 거리(머리에서)
 		var back := 0.0  # 눈높이로 옮기기 전에 거기서 도로 물러난 만큼
 		w.walk_to(h)
@@ -157,13 +158,16 @@ func test_탐조대에_드나들_때_튀지_않음() -> bool:
 			w.step(1.0 / fps)
 			fast = maxf(fast, was.distance_to(w.cam.transform.origin) * fps)
 			seen = maxf(seen, w.hide_view.k)
+			var d := w.cam.transform.origin.distance_to(Vector3(w.pos.x, w.third_rig.base_y + 1.25, w.pos.y))
+			if seen < 1.0 and d < 1.5:
+				wait += 1.0 / fps
 			if seen == 0.0:
-				var d := w.cam.transform.origin.distance_to(Vector3(w.pos.x, w.third_rig.base_y + 1.25, w.pos.y))
 				close = minf(close, d)
 				back = maxf(back, d - close)
 		eq(seen, 1.0, "%d장면: 눈높이로 옮겨 갔음" % fps)
 		eq(w.hide_view.k, 0.0, "%d장면: 다시 3인칭" % fps)
 		ok(back < 0.6, "%d장면: 들어서며 당겼다가 도로 물러나지 않음 (%.2fm)" % [fps, back])
+		ok(wait < 1.3, "%d장면: 창 아래 판자 앞에 오래 머물지 않음 (%.2f초)" % [fps, wait])
 		ok(fast < 13.0, "%d장면: 카메라가 한 번에 물러나지 않음 (%.1fm/초)" % [fps, fast])
 	Game.set_mode(Game.MODE_TEND)
 	w.release_mouse()

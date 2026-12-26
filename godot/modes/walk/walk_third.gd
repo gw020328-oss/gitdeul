@@ -57,7 +57,7 @@ const LEAD_BY := [3.0, 9.0, 5.0]  # 앞이 막혀 겨눔점을 당기거나 다�
 const RISE_BY := [6.0, 25.0, 9.0]  # 딛는 높이와 땅을 피해 올린 높이(m)
 ## 걷는 쪽과 도는 쪽으로 이만큼 앞(초)까지 가림을 미리 봄. 이어질 가림이면 닿기 전에 당기기 시작하고, 곧 지나갈 가림이면 그대로 둠
 const AHEAD := [0.0, 0.25, 0.5, 0.75, 1.0]
-const AHEAD_EVERY := 0.05  # 앞을 다시 보는 간격(초)
+const AHEAD_EVERY := 0.1333  # 앞의 때를 모두 한 번씩 다시 보는 간격(초). 한 장면에 몰지 않고 차례로 하나씩 봄
 const AHEAD_V := 3.0  # 앞의 가림까지 남은 1초에 이만큼(m)은 아직 덜 당겨도 됨
 const BRIEF := 0.4  # 이보다 짧게 스치는 가림에는 당기지 않음(초)
 const NEAR := 2.5  # 이보다 가까이(m)는
@@ -70,7 +70,7 @@ const STEP := 0.25  # 가림을 찍어 보는 간격(m)
 const CAM_PAD := 0.2
 ## 가림을 피해 바꿔 볼 내려다보는 각(라디안, 기본 각에 더함). 낮게(탐조대와 정자 지붕 밑, 나무 가지 밑), 높게(울타리, 바위 너머)
 const TRY := [-0.2, -0.36, -0.5, 0.25, 0.5]
-const TRY_EVERY := 0.1  # 각을 바꿔 보는 간격(초)
+const TRY_EVERY := 0.2  # 각을 모두 한 번씩 바꿔 보는 간격(초). 이것도 차례로 나눠 봄
 const TRY_COST := 2.5  # 각을 1라디안 바꾸는 것을 거리 몇 m 손해로 치는가
 const TRY_UNDER := 0.7  # 손으로 정한 각에서 물러날 수 있는 거리가 제 거리의 이만큼보다 짧을 때만 각을 바꿔 봄
 const TRY_KEEP := 1.5  # 지금 고른 각은 이만큼(m) 좋게 쳐서, 비슷한 두 각을 오가지 않게 함
@@ -109,6 +109,8 @@ var _obs: Array = []
 var _obs_at := Vector2(INF, INF)
 var _obs_t := 0.0
 var _try_t := 0.0
+var _try_i := 0  # 다음에 볼 각(0은 손으로 정한 각, 그 뒤로 TRY)
+var _try_got: Array = []  # 이번 차례에 본 각마다의 트인 정도
 var _try_off := 0.0  # 가림을 피해 고른 내려다보는 각의 차이
 var _try_now := 0.0  # 그 차이 가운데 지금 화면에 든 만큼
 var _try_clear := 0.0  # 손으로 정한 각이 트여 있은 시간
@@ -116,7 +118,8 @@ var _block_t := 0.0  # 가림이 이어진 시간
 var _near_t := 0.0  # NEAR 안으로 당겨야 하는 가림이 이어진 시간
 var _out_t := 0.0  # 물러날 수 있게 된 뒤의 시간
 var _fits: Array = []  # AHEAD 의 때마다 물러날 수 있는 거리
-var _fit_t := 0.0
+var _fit_t := 0.5
+var _fit_i := 0  # 다음에 볼 앞의 때
 var _lift := 0.0  # 땅을 피해 올린 높이
 var _v := {}  # _glide 로 따라가는 것들의 지금 빠르기
 var _go := Vector2.ZERO  # 걷는 빠르기(m/초, 앞을 미리 볼 때)
@@ -168,6 +171,9 @@ func reset() -> void:
 	_obs_at = Vector2(INF, INF)
 	_v.clear()
 	_fits.clear()
+	_try_i = 0
+	_try_t = 0.0
+	_fit_t = 0.5  # 각을 보는 장면과 앞을 보는 장면이 엇갈리게(초당 60장면)
 	_block_t = 0.0
 	_near_t = 0.0
 	_out_t = 0.0
@@ -214,7 +220,10 @@ func apply(walk, eye: Transform3D, dt: float, act: bool = true) -> void:
 	if not _started:
 		dist = want
 	else:
-		_follow_dist(_goal(walk, v, want, p0, dt), dt)
+		var goal := _goal(walk, v, want, p0, dt)
+		if walk.hide_view.settling(walk):
+			goal = maxf(goal, minf(dist, INSIDE))
+		_follow_dist(goal, dt)
 		if walk.hide_view.k >= 1.0 and dist > INSIDE:  # 이때 3인칭의 자리는 화면에 나오지 않음
 			dist = INSIDE
 			_v.erase("dist")
@@ -275,30 +284,42 @@ func _fit_at(walk, v: Dictionary, t: float, p: float) -> float:
 	return fit_dist(walk, aim, back_dir(p, yaw), float(v.dist))
 
 
-## 막혔으면 내려다보는 각을 바꿔 봄(TRY_EVERY 초마다 한 번). 지금과 조금 뒤를 함께 보고, 지금 고른 각을 좋게 쳐서 오가지 않게 함
+## 막혔으면 내려다보는 각을 바꿔 봄(TRY_EVERY 초에 걸쳐 하나씩). 지금과 조금 뒤를 함께 보고, 지금 고른 각을 좋게 쳐서 오가지 않게 함
 func _pick_off(walk, v: Dictionary, p0: float, dt: float) -> void:
-	_try_t += dt
-	if _started and _try_t < TRY_EVERY:
+	var n := TRY.size() + 1
+	if not _started:
+		for i in n:
+			_try_one(walk, v, p0)
 		return
+	_try_t += dt * n / TRY_EVERY
+	for i in mini(n, int(_try_t + 1e-4)):
+		_try_t -= 1.0
+		_try_one(walk, v, p0)
+
+
+func _try_one(walk, v: Dictionary, p0: float) -> void:
 	var full := float(v.dist)
-	var c0 := _worth(walk, v, p0)
-	tried = c0 < full * TRY_UNDER  # 조금 당기면 되는 가림에는 각을 바꾸지 않고, 바꿨던 각도 되돌림
-	_try_clear = 0.0 if tried or not _started else _try_clear + _try_t
-	_try_t = 0.0
-	if not tried:
-		if _try_clear >= TRY_STAY or not _started:
+	if _try_i == 0:
+		_try_got = [_worth(walk, v, p0)]
+		tried = float(_try_got[0]) < full * TRY_UNDER  # 조금 당기면 되는 가림에는 각을 바꾸지 않고, 바꿨던 각도 되돌림
+		_try_clear = 0.0 if tried or not _started else _try_clear + TRY_EVERY
+		if not tried and (_try_clear >= TRY_STAY or not _started):
 			_try_off = 0.0
+	elif tried:
+		_try_got.append(_worth(walk, v, clampf(p0 + float(TRY[_try_i - 1]), PITCH_MIN, PITCH_MAX)))
+	_try_i = (_try_i + 1) % (TRY.size() + 1)
+	if _try_i != 0 or not tried:
 		return
-	var best := c0 + (TRY_KEEP if _started and _try_off == 0.0 else 0.0)
+	var best := float(_try_got[0]) + (TRY_KEEP if _started and _try_off == 0.0 else 0.0)
 	var pick := 0.0
-	for off: float in TRY:
-		var p := clampf(p0 + off, PITCH_MIN, PITCH_MAX)
-		var sc := _worth(walk, v, p) - absf(p - p0) * TRY_COST
-		if _started and absf(_try_off - (p - p0)) < 0.05:
+	for i in TRY.size():
+		var off := clampf(p0 + float(TRY[i]), PITCH_MIN, PITCH_MAX) - p0
+		var sc := float(_try_got[i + 1]) - absf(off) * TRY_COST
+		if _started and absf(_try_off - off) < 0.05:
 			sc += TRY_KEEP
 		if sc > best + 0.05:
 			best = sc
-			pick = p - p0
+			pick = off
 	_try_off = pick
 
 
@@ -311,14 +332,25 @@ func _worth(walk, v: Dictionary, p: float) -> float:
 ## 이번 장면에 카메라가 향할 거리. want 는 지금 물러날 수 있는 거리
 func _goal(walk, v: Dictionary, want: float, p0: float, dt: float) -> float:
 	var full := float(v.dist)
-	_fit_t += dt
-	if _fits.size() != AHEAD.size() or _fit_t >= AHEAD_EVERY:
-		_fit_t = 0.0
-		var still := _go.length() < 0.2 and absf(_spin) < 0.1 and absf(_try_off - _try_now) < 0.02
+	var n := AHEAD.size() - 1
+	var still := _go.length() < 0.2 and absf(_spin) < 0.1 and absf(_try_off - _try_now) < 0.02
+	_fit_t += dt * n / AHEAD_EVERY
+	var todo := mini(n, int(_fit_t + 1e-2))
+	_fit_t = maxf(0.0, _fit_t - todo)
+	if _fits.size() != AHEAD.size():
 		_fits.resize(AHEAD.size())
-		for i in range(1, AHEAD.size()):
-			_fits[i] = want if still else _fit_at(walk, v, AHEAD[i], clampf(p0 + lerpf(_try_now, _try_off, AHEAD[i] / 0.6), PITCH_MIN, PITCH_MAX))
-		_fit_at(walk, v, 0.0, cam_pitch)  # 가림 후보를 지금 것으로 되돌림
+		_fits.fill(want)
+		todo = n
+	if still:
+		_fits.fill(want)
+	elif todo > 0:
+		var now_list := _list  # 가림 후보는 지금 것을 돌려 둠
+		var now_sight := _sight
+		for i in todo:
+			_fit_i = _fit_i % n + 1
+			_fits[_fit_i] = _fit_at(walk, v, AHEAD[_fit_i], clampf(p0 + lerpf(_try_now, _try_off, AHEAD[_fit_i] / 0.6), PITCH_MIN, PITCH_MAX))
+		_list = now_list
+		_sight = now_sight
 	_fits[0] = want
 	var goal := full
 	var i := 0

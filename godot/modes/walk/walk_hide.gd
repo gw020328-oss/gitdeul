@@ -17,6 +17,7 @@ const IN_TURN := 1.2
 const OUT_TIME := 0.5
 const FOV := 28.0  # 세로 도. 쌍안경(14도)은 걷는 화면(52도)보다 네 배, 이것은 두 배 가까이 보임
 const ENTER_OFF := 1.13  # 창 쪽에서 이만큼(65도) 넘게 돌아서 있으면 옮기지 않음
+const IN_OFF := 0.7  # 창 쪽에서 이만큼(40도) 안을 보며 걸어 들면 멈추기를 기다리지 않고 옮김
 const LEAVE_OFF := 1.48  # 보다가 이만큼(85도) 넘게 돌아서면 3인칭으로
 const AIM_OFF := 0.6  # 창 쪽에서 이 안의 이웃이 있으면 그 이웃을 봄
 const PITCH_LO := -0.5
@@ -84,6 +85,7 @@ var _home := Vector2.ZERO
 var _best_d := INF
 var _stuck := 0.0
 var _hint_t := 0.0
+var _inward := false  # 창 쪽으로 걸어 들어왔는가
 var _out_t := 0.0
 var _hint_day := -1
 var _been := {}
@@ -131,6 +133,7 @@ func step(walk, dt: float, act: bool) -> void:
 	_hand_t += dt
 	if walk.pos.distance_to(_pos) > WalkThird.JUMP:
 		reset()
+	var go: Vector2 = walk.pos - _pos
 	_pos = walk.pos
 	if not act:
 		return  # 창이 열린 동안은 보던 그대로
@@ -142,6 +145,11 @@ func step(walk, dt: float, act: bool) -> void:
 		if _kind != "":
 			_leave()
 		_hint(walk, dt)
+	if _kind == "":
+		_inward = false
+	elif walk.moving and go != Vector2.ZERO:
+		# 제 이름을 둔 구역(냇가의 물속 카메라)은 벽이 있는 탐조대가 아님. 가장자리에서 잠깐 hide 로 불려도 옮기지 않음
+		_inward = _kind == "hide" and walk.world.zone != null and walk.world.zone.get("hide_name") == null and go.normalized().dot(Vector2(-sin(_win), -cos(_win))) > 0.5
 	_view(walk, dt)
 
 
@@ -197,14 +205,19 @@ func _has_view() -> bool:
 	return _kind in ["hide", "tree_hide", "pavilion"]
 
 
+## 탐조대에 창을 보고 들어섰는가(곧 눈높이로 옮길 참). 창 쪽으로 걷는 동안과 멈춘 뒤 모두
+func settling(walk) -> bool:
+	return walk.third != "" and (on or _inward) and absf(angle_difference(_win, float(walk.yaw))) < IN_OFF
+
+
 func _view(walk, dt: float) -> void:
 	var lens: bool = walk.binoc or walk.cam_on
 	var off := absf(angle_difference(_win, float(walk.yaw))) if _kind != "pavilion" else 0.0
 	if on:
-		on = walk.third != "" and _has_view() and not walk.moving and (off < LEAVE_OFF or lens)
+		on = walk.third != "" and _has_view() and (not walk.moving or _inward) and (off < LEAVE_OFF or lens)
 		if not on:
 			_turn = 0.0
-	elif walk.third != "" and _has_view() and not lens and walk.still_t > WAIT and _hand_t > WAIT and off < ENTER_OFF \
+	elif walk.third != "" and _has_view() and not lens and (walk.still_t > WAIT or settling(walk)) and _hand_t > WAIT and off < ENTER_OFF \
 			and not (walk.survey != null and walk.survey.surveying()):
 		on = true
 		_start(walk)
