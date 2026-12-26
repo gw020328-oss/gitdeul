@@ -137,10 +137,117 @@ func stage(sp_id: String) -> int:
 	var s := S()
 	var c := float(s.comfort.get(sp_id, 0))
 	if c >= float(CFG.comfort.settle):
-		return 3
+		return 3 if settle_ok(sp_id) else 2
 	if c >= float(CFG.comfort.stay):
 		return 2
 	return 1 if Num.truthy(s.met.get(sp_id)) else 0
+
+
+# ---------- 깃듦 조건(GD-66) ----------
+
+## 편안함이 다 차도 그 이웃의 조건 하나가 맞아야 깃듦. 조건과 숫자, 글, 근거, 출처는 이 자료 파일에만 있음(코드에 숫자 없음).
+## 자료의 "on"이 false이면 아무것도 묻지 않고(지금 규칙과 글자까지 같음) 저장에도 새 열쇠를 두지 않음.
+## 도감에 깃듦을 한 번 적은 뒤(rec 3)에는 조건을 다시 묻지 않음
+const SETTLE_PATH := "res://data/content/settle_conditions.json"
+## 시험과 찍기: true, false로 자료의 "on"을 덮음. null이면 자료대로
+static var settle_force: Variant = null
+static var _settle: Dictionary = {}
+
+
+## { on, note, by: { 종 id: 조건 } }. 처음 부를 때 한 번 읽음
+static func settle_data() -> Dictionary:
+	if _settle.is_empty():
+		var d: Variant = Cfg.read_json(SETTLE_PATH) if FileAccess.file_exists(SETTLE_PATH) else {}
+		var by := {}
+		var on := false
+		var note := ""
+		if d is Dictionary:
+			on = d.get("on") == true
+			note = str(d.get("note", ""))
+			for o in d.get("species", []):
+				if o is Dictionary and Num.truthy(o.get("id")):
+					by[str(o.id)] = o
+		_settle = {"on": on, "note": note, "by": by}
+	return _settle
+
+
+static func settle_on() -> bool:
+	if settle_force != null:
+		return bool(settle_force)
+	return bool(settle_data().on)
+
+
+## 조건이 세는 것의 지금 값. count: left 작은 벌이를 하지 않고 남긴 칸, item 그 아이템을 놓은 칸,
+## adj next 칸과 맞닿은 tile 칸, calm 처음 만난 뒤(놀라게 했으면 그 뒤) 지난 날
+func _settle_have(d: Dictionary, sp_id: String) -> float:
+	var s := S()
+	var zid := str(content.sp[sp_id].zone)
+	if not s.z.has(zid):
+		return 0.0
+	match str(d.get("count", "")):
+		"left":
+			var n := rules.counts(zid)
+			return g(n, "soldable") - g(n, "sold")
+		"item":
+			return g(rules.counts(zid), "@" + str(d.get("item", "")))
+		"adj":
+			var tiles: Dictionary = s.z[zid].tiles
+			var a := str(d.get("tile", ""))
+			var b := str(d.get("next", ""))
+			var k := 0.0
+			for key in tiles:
+				if tiles[key] == a and Hex.neighbors(key).any(func(nb): return tiles.get(nb, "") == b):
+					k += 1.0
+			return k
+		"calm":
+			var from: Variant = Num.or_(s, "calmFrom", {}).get(sp_id, s.firstDay.get(sp_id))
+			if from is Dictionary and from.has("y") and from.has("d"):
+				var yd := float(CFG.yearDays)
+				return maxf(0.0, (float(s.year) - float(from.y)) * yd + float(s.day) - float(from.d))
+	return 0.0
+
+
+## 화면이 읽는 조건. 조건이 없는 이웃이거나 꺼져 있으면 {}.
+## { id, count, mark, icon, what, unit, need, have, ok, done, wait, why, basis, sources, note }. done 은 이미 깃듦을 적은 뒤,
+## wait 는 편안함은 다 찼는데 조건만 남은 때
+func settle_need(sp_id: String) -> Dictionary:
+	if not settle_on() or not content.sp.has(sp_id):
+		return {}
+	var d: Variant = settle_data().by.get(sp_id)
+	if not (d is Dictionary):
+		return {}
+	var need := float(d.get("need", 0))
+	var have := _settle_have(d, sp_id)
+	var done: bool = float(S().rec.get(sp_id, 0)) >= 3
+	var met: bool = done or have >= need
+	var full: bool = float(S().comfort.get(sp_id, 0)) >= float(CFG.comfort.settle)
+	return {"id": sp_id, "wait": full and not met, "count": str(d.get("count", "")), "mark": str(d.get("mark", "cell")), "icon": str(d.get("icon", "")),
+		"what": str(d.get("what", "")), "unit": str(d.get("unit", "")), "need": need, "have": have, "ok": met, "done": done,
+		"why": str(d.get("why", "")), "basis": str(d.get("basis", "literature")), "sources": d.get("sources", []), "note": str(settle_data().note)}
+
+
+func settle_ok(sp_id: String) -> bool:
+	if not settle_on():
+		return true
+	var d: Variant = settle_data().by.get(sp_id)
+	if not (d is Dictionary) or not content.sp.has(sp_id):
+		return true
+	if float(S().rec.get(sp_id, 0)) >= 3:
+		return true
+	return _settle_have(d, sp_id) >= float(d.get("need", 0))
+
+
+## 놀라게 한 날을 적어 둠(날 수를 세는 조건의 이웃만, 켜져 있을 때만). 옛 저장에는 이 열쇠가 없고, 그때는 처음 만난 날부터 셈
+func _settle_spooked(sp_id: String) -> void:
+	if not settle_on():
+		return
+	var d: Variant = settle_data().by.get(sp_id)
+	if not (d is Dictionary) or str(d.get("count", "")) != "calm":
+		return
+	var s := S()
+	if not s.has("calmFrom"):
+		s.calmFrom = {}
+	s.calmFrom[sp_id] = {"y": s.year, "d": s.day}
 
 
 ## 지금 이 이웃을 볼 수 있는가: 와 있고, 자리를 비키지 않았고, 지금이 나오는 때이고, 숨는 이웃이면 이미 만난 뒤여야 함
@@ -1057,6 +1164,7 @@ func spooked(sp_id: String) -> bool:
 	if Num.truthy(T.spooked.get(sp_id)):
 		return false
 	T.spooked[sp_id] = 1
+	_settle_spooked(sp_id)
 	return true
 
 
