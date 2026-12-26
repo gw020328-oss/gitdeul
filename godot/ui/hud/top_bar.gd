@@ -175,8 +175,10 @@ func refresh() -> void:
 	if Game.is_zone_done(zid):
 		keeper = " · " + str(z.get("keeper", "")) + (" " + str(s.keeper) if Num.truthy(s.get("keeper")) else "")
 	ttl.text = str(z.name) + keeper
-	day.text = Num.js_str(s.day) + "일째"
-	day.tooltip_text = Num.js_str(s.year) + "해째 " + str(z.season) + " · " + Num.js_str(s.day) + "일째 / " + Num.js_str(Game.cfg.yearDays)
+	# 해 넘김 창이 떠 있는 동안 저장 값은 "한 해의 날 수 + 1"(새해에 1로 돌아감). 보이는 날만 마지막 날에서 멈춤
+	var shown := shown_day(float(s.day))
+	day.text = Num.js_str(shown) + "일째"
+	day.tooltip_text = Num.js_str(s.year) + "해째 " + str(z.season) + " · " + Num.js_str(shown) + "일째 / " + Num.js_str(Game.cfg.yearDays)
 	phase.text = str(ph.name)
 	sun.texture = UiKit.tex("moon" if ph.id in ["dusk", "night"] else "sun")
 	# 글 줄인 화면: 이름은 한 겹 뒤로(구역 기호, 해/달에 올려놓으면 나옴)
@@ -219,6 +221,14 @@ func tick() -> void:
 	if clock != null and Game.sim != null and Game.state.get("clock") != null:
 		clock.at = float(Game.state.clock) / float(Game.cfg.dayLen)
 		clock.queue_redraw()
+
+
+## 위 띠에 보이는 날: 한 해의 날 수(Game.cfg.yearDays)를 넘지 않음.
+## 마지막 날 밤을 넘기면 저장 값(state.day)은 하루 더 가 있고(core/sim.gd), 해 넘김 창을 닫아 새해가 되면 1로 돌아감.
+## 그 사이에 "15일째"가 보였음(12월 26일). 저장 값과 물때 셈은 그대로 두고 보이는 글만 멈춤
+static func shown_day(day: float) -> float:
+	var last := float(Game.cfg.get("yearDays", 0.0))
+	return minf(day, last) if last > 0.0 else day
 
 
 ## 바닷가에서만 물때를 보임(Tide.is_low: 물이 가운데보다 낮으면 썰물. 그때 펄의 게 구멍이 드러남)
